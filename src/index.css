@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #f6f4ec;
+    color: #263e37;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html.dark body {
+    background-color: #15201b;
+    color: #e6e4d8;
+  }
+}
+
+.font-display {
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+.app-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background-image: radial-gradient(rgba(54, 89, 77, 0.035) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+.book-cover {
+  box-shadow: 0 10px 24px rgba(36, 56, 47, 0.12);
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html.dark main {
+  background-color: #15201b;
+  color: #e6e4d8;
+}
+html.dark .bg-\[\#fbfaf4\],
+html.dark .bg-\[\#fbfaf4\]\/80,
+html.dark .bg-\[\#fffdf7\],
+html.dark .bg-\[\#eeefe1\],
+html.dark .bg-\[\#eae9df\] {
+  background-color: #1e2d26 !important;
+  color: #e6e4d8 !important;
+}
+html.dark .border-\[\#e2e2d7\],
+html.dark .border-\[\#e8e5d8\],
+html.dark .border-\[\#e4e2d8\],
+html.dark .border-\[\#e3e2d7\],
+html.dark .border-\[\#e1e1d3\],
+html.dark .border-\[\#e7e5da\],
+html.dark .border-\[\#d7d8cb\] {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+html.dark .text-\[\#263e37\],
+html.dark .text-\[\#2c443b\],
+html.dark .text-\[\#36594d\],
+html.dark .text-\[\#52685d\] {
+  color: #e6e4d8 !important;
+}
+html.dark .text-\[\#71817a\],
+html.dark .text-\[\#77847c\],
+html.dark .text-\[\#75827a\],
+html.dark .text-\[\#687970\] {
+  color: #a4b2a9 !important;
+}
+html.dark .bg-\[\#e8eadb\],
+html.dark .bg-\[\#e8e9d9\] {
+  background-color: #293c33 !important;
+  color: #d6e2d8 !important;
+}
+
+.reader-night {
+  background-color: #141f1a;
+  color: #e6e4d8;
+}
+.reader-night .reader-toolbar {
+  background-color: #1a2822;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.reader-night .reader-stage {
+  background-color: #141f1a;
+}
+.night-reader {
+  filter: invert(0.88) hue-rotate(180deg) brightness(0.95) contrast(0.95);
+}
