@@ -34,6 +34,7 @@ import { useTheme } from '../lib/theme';
 import { startListening, stopListening, stopSpeaking, subscribeVoiceState, type VoiceStatusSnapshot } from '../lib/voice-service';
 import {
   WEDNESDAY_ACRONYM,
+  WEDNESDAY_FULL_NAME,
   dispatchWednesdayAction,
   getDeviceCapabilitiesSummary,
   runWednesdayCommand,
@@ -655,9 +656,10 @@ export default function StudyHelperModal({
               </div>
 
               <div className="rounded-2xl border border-current/15 p-3">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
-                  W.E.D.N.E.S.D.A.Y. Principles &amp; Zeroth/Three Laws Ethic
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
+                  W.E.D.N.E.S.D.A.Y. &amp; Zeroth/Three Laws Ethic
                 </p>
+                <p className={`mb-2 text-[11px] font-medium ${subText}`}>{WEDNESDAY_FULL_NAME}</p>
                 <div className="grid gap-1.5 sm:grid-cols-3">
                   {WEDNESDAY_ACRONYM.map((item, i) => (
                     <div key={`${item.letter}-${i}`} className="rounded-xl border border-current/10 px-2.5 py-1.5">

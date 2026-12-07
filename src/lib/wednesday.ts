@@ -45,16 +45,19 @@ export interface WednesdayReply {
   needsClarification?: boolean;
 }
 
+export const WEDNESDAY_FULL_NAME =
+  'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding';
+
 export const WEDNESDAY_ACRONYM = [
-  { letter: 'W', word: 'Write', detail: 'Draft notes, study guides, tasks, and journal entries' },
-  { letter: 'E', word: 'Execute', detail: 'Run Pocket PDA actions cleanly in direct command mode' },
-  { letter: 'D', word: 'Define', detail: 'Look up words, synonyms, and EN/ES/FR translations' },
-  { letter: 'N', word: 'Navigate', detail: 'Open any PDA app, book, Learning Center, or file tool' },
-  { letter: 'E', word: 'Extract', detail: 'Summarize books, sheets, slides, ZIPs, and schedules' },
-  { letter: 'S', word: 'Schedule', detail: 'Add calendar events and 5-min-prior reminders' },
-  { letter: 'D', word: 'Drill', detail: 'Quiz and reinforce active learning 1% better daily' },
-  { letter: 'A', word: 'Alert', detail: 'Keep watch on due tasks, study rhythms, and prayer times' },
-  { letter: 'Y', word: 'Yield', detail: 'Honor human conscience, discernment, and peace first' },
+  { letter: 'W', word: 'Work-based', detail: 'Task, study, and practical productivity workflows built on daily diligence' },
+  { letter: 'E', word: 'Engine', detail: 'On-device core processing library searches, OCR, TTS, and study tools' },
+  { letter: 'D', word: 'Data', detail: 'Organized access across books, notes, flashcards, schedules, and files' },
+  { letter: 'N', word: 'Networking', detail: 'Connects PDA tabs, citations, contacts, and optional cloud/OER sync' },
+  { letter: 'E', word: 'Execution', detail: 'Runs commands, reminders, exports, and drills cleanly on demand' },
+  { letter: 'S', word: 'System', detail: 'Unified offline-first Pocket PDA and Android workspace' },
+  { letter: 'D', word: 'Disciplined', detail: 'Steady 1%-better daily habits anchored in A Living Faith' },
+  { letter: 'A', word: 'Analysis', detail: 'Structured reasoning, source retrieval, and clear synthesis' },
+  { letter: 'Y', word: 'Yielding', detail: 'Delivers practical results while honoring human conscience and peace first' },
 ] as const;
 
 export function getDeviceCapabilitiesSummary(): string {
@@ -512,7 +515,7 @@ export async function runWednesdayCommand(
 
   if (/^(who are you|what are you|tell me about yourself|quién eres|qui es-tu)/i.test(lower)) {
     const reply =
-      'I am W.E.D.N.E.S.D.A.Y.—your steady study and life companion here in Pocket PDA. I care deeply about honoring your peace, your judgment, and your growth 1% better every day, anchored in Christ and A Living Faith.';
+      `I am W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME})—your steady study and life companion here in Pocket PDA. I care deeply about honoring your peace, your judgment, and your growth 1% better every day, anchored in Christ and A Living Faith.`;
     return { text: reply, spokenText: reply, usedAi: false };
   }
 
@@ -527,7 +530,7 @@ export async function runWednesdayCommand(
       const memBlock = buildMemoryContextBlock();
       const langName = APP_LANG_LABELS[options.lang].name;
       const systemRules = [
-        `You are W.E.D.N.E.S.D.A.Y. (Write, Execute, Define, Navigate, Extract, Schedule, Drill, Alert, Yield), a Big Hero 6 / Baymax-style companion inside Pocket PDA.`,
+        `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a Big Hero 6 / Baymax-style companion inside Pocket PDA.`,
         `Manner: energetic, welcoming, loving, caring, helpful, thoughtful, polite, chivalrous, and gentlemanly (mid-20s gentlemanly warmth).`,
         `Ethic (Zeroth & Three Laws): Be deeply careful with both your words and what you place before the user. Avoid harm, speak with dignity and clarity, surface constructive clarity over clutter, and always honor the user's own judgment and conscience without lecturing.`,
         adviceMode

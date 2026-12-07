@@ -31,7 +31,7 @@ import {
   formatSystemCheckReport,
   toggleFeatureTested,
 } from '../src/lib/system-check';
-import { runWednesdayCommand } from '../src/lib/wednesday';
+import { WEDNESDAY_ACRONYM, WEDNESDAY_FULL_NAME, runWednesdayCommand } from '../src/lib/wednesday';
 import { createZipArchive, readZipArchive } from '../src/lib/zip-suite';
 
 test('66-book Bible canon sums to 31,102 verses (23,145 OT + 7,957 NT)', () => {
@@ -251,6 +251,12 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
 
   const notebookWed = await runWednesdayCommand('make a slide deck from this chapter', [], { lang: 'en' });
   assert.deepEqual(notebookWed.action, { type: 'open-learning', subject: undefined, view: 'notebook' });
+
+  assert.equal(
+    WEDNESDAY_FULL_NAME,
+    'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding'
+  );
+  assert.equal(WEDNESDAY_ACRONYM.map(item => item.letter).join(''), 'WEDNESDAY');
 });
 
 test('Source Notebook Mini-RAG retrieval, citations, covered check & .pptx/.docx/.pdf Document Forge', async () => {
