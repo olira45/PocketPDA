@@ -221,7 +221,7 @@ export default function SystemCheckModal({
             <div className="min-w-0">
               <h2 className="font-display truncate text-lg leading-tight">System Check &amp; Diagnostic</h2>
               <p className={`truncate text-[11px] ${subText}`}>
-                {capabilities.runtimeMode} · v{capabilities.appVersion} · {testedCount}/{features.length} tested
+                {capabilities.releaseLabel} · v{capabilities.appVersion} · {capabilities.runtimeMode} · {testedCount}/{features.length} tested
               </p>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { loadCloudSyncConfig } from './cloud-sync';
 import { loadExamGoals, loadFlashcards } from './academic-db';
 import type { Book } from './library-db';
 import {
+  APP_RELEASE_LABEL,
   APP_VERSION,
   isRunningInAndroidApp,
   loadGeminiApiKey,
@@ -27,6 +28,7 @@ export interface FeatureDiagnosticItem {
 
 export interface DeviceCapabilitiesReport {
   checkedAt: number;
+  releaseLabel: string;
   appVersion: string;
   runtimeMode: 'Android APK (Native Bridge)' | 'Web / PWA Browser';
   online: boolean;
@@ -231,6 +233,7 @@ export function collectSystemCheckSnapshot(input: {
 
   const capabilities: DeviceCapabilitiesReport = {
     checkedAt: now,
+    releaseLabel: APP_RELEASE_LABEL,
     appVersion: APP_VERSION,
     runtimeMode: android ? 'Android APK (Native Bridge)' : 'Web / PWA Browser',
     online,
@@ -470,7 +473,7 @@ export function formatSystemCheckReport(
   const needsCount = features.filter(f => f.autoStatus === 'needs-setup').length;
 
   const lines: string[] = [
-    `POCKET PDA SYSTEM CHECK REPORT (v${cap.appVersion})`,
+    `${cap.releaseLabel} (v${cap.appVersion}) — System Check Report`,
     `Checked: ${new Date(cap.checkedAt).toLocaleString()}`,
     `Runtime: ${cap.runtimeMode}`,
     `Network: ${cap.online ? 'Online' : 'Offline'}`,

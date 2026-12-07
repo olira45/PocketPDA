@@ -193,6 +193,7 @@ export const PDA_STORAGE_KEY = 'pocket-library-pda-v1';
 export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark 1';
 export const APP_VERSION = '1.3.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {

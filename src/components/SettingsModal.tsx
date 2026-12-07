@@ -30,6 +30,7 @@ import {
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import type { Book } from '../lib/library-db';
 import {
+  APP_RELEASE_LABEL,
   APP_VERSION,
   isRunningInAndroidApp,
   loadDisplayPrefs,
@@ -167,7 +168,7 @@ export default function SettingsModal({
   async function handleCheckAppUpdate() {
     setStatusMsg('');
     if (isRunningInAndroidApp()) {
-      setStatusMsg(`Running Pocket PDA Android v${APP_VERSION} (applicationId com.olira45.pocketlibrary). New PocketPDA.apk builds install directly over this app without uninstalling.`);
+      setStatusMsg(`Running ${APP_RELEASE_LABEL} Android (v${APP_VERSION}, applicationId com.olira45.pocketlibrary). New PocketPDA.apk builds install directly over this app without uninstalling.`);
       return;
     }
     if ('serviceWorker' in navigator) {
@@ -461,7 +462,7 @@ export default function SettingsModal({
           {/* App Version & Friction-Free Update Check */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-3.5">
             <div>
-              <p className="font-bold">Pocket PDA v{APP_VERSION}</p>
+              <p className="font-bold">{APP_RELEASE_LABEL} (v{APP_VERSION})</p>
               <p className={`text-[11px] ${subText}`}>
                 {isRunningInAndroidApp()
                   ? 'Consistent package ID allows in-place APK upgrades without data loss.'

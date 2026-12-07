@@ -603,7 +603,7 @@ export default function Pda() {
         if (!isAndroid && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           try {
             new Notification(due.reminder.title, {
-              body: due.reminder.body || 'Pocket Library PDA Reminder',
+              body: due.reminder.body || 'Pocket PDA Reminder',
               icon: '/icon-192.png',
               tag: `${due.reminder.id}-${due.windowTriggerAt}`,
             });
@@ -1564,6 +1564,7 @@ export default function Pda() {
               <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
               <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
                 {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                <span className="hidden sm:inline"> · Mark 1</span>
               </span>
             </span>
           </button>
@@ -2874,7 +2875,7 @@ export default function Pda() {
                 <p className={`text-xs ${subText}`}>
                   {isAndroid
                     ? 'Scheduled reminders trigger real Android notifications on your Pixel even when the app is closed.'
-                    : 'Enable browser notifications for background alerts while Pocket Library is open.'}
+                    : 'Enable browser notifications for background alerts while Pocket PDA is open.'}
                 </p>
               </div>
               {isAndroid ? (

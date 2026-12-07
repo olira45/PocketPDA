@@ -15,7 +15,7 @@ import {
 import { BIBLE_BOOKS_66, BIBLE_CANONS } from '../src/lib/bible-prayer';
 import { importCalendarFromText, importTasksFromText } from '../src/lib/importers';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText } from '../src/lib/office-suite';
-import { EMPTY_PDA_STORE } from '../src/lib/pda-db';
+import { APP_RELEASE_LABEL, EMPTY_PDA_STORE } from '../src/lib/pda-db';
 import { generateQrMatrix, generateQrSvg } from '../src/lib/qr-code';
 import {
   LEARNER_POSITIONING,
@@ -230,8 +230,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark 1');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /POCKET PDA SYSTEM CHECK REPORT \(v1\.3\.0\)/);
+  assert.match(report, /Pocket PDA — Mark 1 \(v1\.3\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
