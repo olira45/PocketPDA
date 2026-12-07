@@ -1,4 +1,5 @@
 import { APP_LANG_LABELS, type AppLang } from './i18n';
+import { lookupOfflineLexiconPack } from './offline-packs';
 import { loadGeminiApiKey, loadStudyPrefs, toLocalDateIso } from './pda-db';
 import { callStudyGemini } from './study-helper';
 import { speakWord } from './voice-service';
@@ -344,6 +345,31 @@ export function lookupWordOffline(rawWord: string, lang: AppLang = 'en'): Lexica
   return curated ? toCuratedEntry(curated, lang, 'curated') : null;
 }
 
+export async function lookupWordOfflineAsync(rawWord: string, lang: AppLang = 'en'): Promise<LexicalEntry | null> {
+  const syncHit = lookupWordOffline(rawWord, lang);
+  if (syncHit) return syncHit;
+  const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
+  if (!clean) return null;
+  const vaultHit = await lookupOfflineLexiconPack(clean, lang);
+  if (!vaultHit) return null;
+  return {
+    word: vaultHit.w,
+    lang: vaultHit.l,
+    meanings: [
+      {
+        partOfSpeech: vaultHit.p || 'word',
+        definitions: [{ definition: vaultHit.d }],
+        synonyms: vaultHit.s || [],
+        antonyms: [],
+      },
+    ],
+    relatedWords: vaultHit.s || [],
+    source: 'curated',
+    geminiNote: vaultHit.g,
+    fetchedAt: Date.now(),
+  };
+}
+
 export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise<LexicalEntry> {
   const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
   if (!clean) throw new Error('Enter a word to look up.');
@@ -362,6 +388,15 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
     bank.find(w => foldAccents(w.word) === foldAccents(clean));
 
   const studyPrefs = loadStudyPrefs();
+  if (studyPrefs.localOnly) {
+    const offlineEntry = await lookupWordOfflineAsync(clean, lang);
+    if (offlineEntry) {
+      recordWordHistory(offlineEntry);
+      return offlineEntry;
+    }
+    throw new Error(`No offline lexicon entry found for "${clean}" in Strict Local-Only Mode.`);
+  }
+
   const apiKey = loadGeminiApiKey();
   const canUseGemini = !studyPrefs.localOnly && Boolean(apiKey.trim());
 
@@ -464,6 +499,14 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
     saveDictCache(cache);
     recordWordHistory(entry);
     return entry;
+  }
+
+  const offlineVaultEntry = await lookupWordOfflineAsync(clean, lang);
+  if (offlineVaultEntry) {
+    cache[cacheKey] = offlineVaultEntry;
+    saveDictCache(cache);
+    recordWordHistory(offlineVaultEntry);
+    return offlineVaultEntry;
   }
 
   if (canUseGemini && (lang === 'es' || lang === 'fr')) {

@@ -24,6 +24,12 @@ import {
 } from 'lucide-react';
 import { listVaultFiles } from '../lib/files-vault';
 import type { Book } from '../lib/library-db';
+import {
+  ensureOfflinePacksUnpacked,
+  getOfflineVaultStatus,
+  requestPersistentStorageShield,
+  type OfflineVaultStatus,
+} from '../lib/offline-packs';
 import { callAndroidAsync, exportDownloadFile, isRunningInAndroidApp, type PdaStore } from '../lib/pda-db';
 import {
   LEARNER_POSITIONING,
@@ -61,6 +67,8 @@ export default function SystemCheckModal({
   const [filter, setFilter] = useState<DiagnosticFilter>('all');
   const [testedMap, setTestedMap] = useState<Record<string, number>>(loadTestedFeatureMap);
   const [vaultFilesCount, setVaultFilesCount] = useState<number | undefined>(undefined);
+  const [vaultStatus, setVaultStatus] = useState<OfflineVaultStatus | null>(null);
+  const [reloadingPacks, setReloadingPacks] = useState(false);
   const [storageEstimateMb, setStorageEstimateMb] = useState<{ usedMb: number; quotaMb: number } | undefined>(undefined);
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true
@@ -73,6 +81,12 @@ export default function SystemCheckModal({
     void listVaultFiles()
       .then(list => {
         if (!cancelled) setVaultFilesCount(list.length);
+      })
+      .catch(() => {});
+
+    void getOfflineVaultStatus()
+      .then(v => {
+        if (!cancelled) setVaultStatus(v);
       })
       .catch(() => {});
 
@@ -166,6 +180,23 @@ export default function SystemCheckModal({
     const report = formatSystemCheckReport(capabilities, features);
     exportDownloadFile(`pocket-pda-system-check-${new Date().toISOString().slice(0, 10)}.txt`, 'text/plain;charset=utf-8', report);
     showNotice('Saved System Check report (.txt).');
+  }
+
+  async function handleVerifyReloadPacks() {
+    setReloadingPacks(true);
+    try {
+      await requestPersistentStorageShield();
+      const res = await ensureOfflinePacksUnpacked(true);
+      setVaultStatus(res);
+      setTick(t => t + 1);
+      showNotice(
+        res.ready
+          ? `Offline Vault verified (${res.totalPackMb} MB: ${res.bibleVerses.toLocaleString()} verses, ${res.lexiconEntries.toLocaleString()} lexicon entries, ${res.primerSubjects} primers).`
+          : res.error || 'Could not reload offline packs.'
+      );
+    } finally {
+      setReloadingPacks(false);
+    }
   }
 
   function handleSavePositioningBrief() {
@@ -356,11 +387,36 @@ export default function SystemCheckModal({
                     IndexedDB: {capabilities.indexedDbAvailable ? 'Active' : 'Missing'} · LS: {capabilities.localStorageAvailable ? 'OK' : 'Missing'}
                   </p>
                   <p className={`mt-0.5 text-[11px] ${subText}`}>
+                    Persistent Lock: {vaultStatus?.persisted === true ? 'Locked' : vaultStatus?.persisted === false ? 'Standard' : 'Checking'} ·{' '}
                     {capabilities.storageEstimateMb
                       ? `${capabilities.storageEstimateMb.usedMb} MB used / ${capabilities.storageEstimateMb.quotaMb} MB quota`
                       : `Gemini Key: ${capabilities.geminiConfigured ? 'Set' : 'Not set'}`}
                   </p>
                 </div>
+              </div>
+
+              {/* Offline Knowledge Vault Pack Telemetry */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-3">
+                <div>
+                  <p className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                    <ShieldCheck size={12} className="text-[#45695a]" /> Offline Knowledge Vault (v{vaultStatus?.version || '2.0.0'})
+                  </p>
+                  <p className="mt-1 text-xs font-semibold">
+                    {vaultStatus?.ready
+                      ? `${vaultStatus.totalPackMb} MB unpacked · ${vaultStatus.bibleBooks} Bible books (${vaultStatus.bibleVerses.toLocaleString()} verses) · ${vaultStatus.lexiconEntries.toLocaleString()} lexicon entries · ${vaultStatus.primerSubjects} subject primers`
+                      : vaultStatus?.unpacking
+                        ? 'Unpacking offline knowledge packs into IndexedDB…'
+                        : 'Offline vault pending unpack'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={reloadingPacks}
+                  onClick={() => void handleVerifyReloadPacks()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                >
+                  <RefreshCw size={11} className={reloadingPacks ? 'animate-spin' : ''} /> Verify / Reload Offline Packs
+                </button>
               </div>
 
               {/* Saved Entity Counts */}

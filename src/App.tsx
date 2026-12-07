@@ -1,12 +1,14 @@
-import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
-import { ArrowLeft, BookOpen } from 'lucide-react';
+import { ArrowLeft, BookOpen, RefreshCw } from 'lucide-react';
 import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
 import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { I18nProvider } from './lib/i18n';
+import { scheduleBackgroundVaultUnpack } from './lib/offline-packs';
 import { ThemeProvider } from './lib/theme';
+import { applyPendingAppUpdate, initUpdateChecker, subscribeAppUpdate, type AppUpdateState } from './lib/update-checker';
 import { recordFeatureSeconds } from './lib/usage-tracker';
 import type { WednesdayActionType } from './lib/wednesday';
 
@@ -131,10 +133,29 @@ function NotFound() {
 }
 
 export default function App() {
+  const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
+
+  useEffect(() => {
+    scheduleBackgroundVaultUnpack();
+    initUpdateChecker();
+    return subscribeAppUpdate(setUpdateState);
+  }, []);
+
   return (
     <ThemeProvider>
       <I18nProvider>
         <RoutedErrorBoundary>
+          {updateState?.updateReady && (
+            <div className="sticky top-0 z-50 border-b border-emerald-700/25 bg-[#2d4a3e] px-3 py-2 text-center text-xs font-semibold text-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => void applyPendingAppUpdate()}
+                className="inline-flex items-center gap-1.5 underline decoration-white/60 underline-offset-2 hover:opacity-90"
+              >
+                <RefreshCw size={12} /> {updateState.bannerText}
+              </button>
+            </div>
+          )}
           <Switch>
             <Route path="/" component={Pda} />
             <Route path="/pda" component={Pda} />

@@ -20,6 +20,12 @@ import { APP_LANG_LABELS, type AppLang } from './i18n';
 import { SUBJECT_CENTERS } from './learning-hub';
 import type { Book } from './library-db';
 import {
+  getAllOfflineSubjectPrimers,
+  lookupOfflineBiblePassage,
+  lookupOfflineLexiconPack,
+  searchOfflineBiblePack,
+} from './offline-packs';
+import {
   cancelNativeReminder,
   isRunningInAndroidApp,
   loadGeminiApiKey,
@@ -1504,7 +1510,7 @@ export async function runWednesdayCommand(
     }
   }
 
-  // 12. Layer 3 — Automatic Local Desk Search (Memory Bank, Notes, Learning Hub, Bible, Flashcards, Source Notebook)
+  // 12. Layer 3 — Automatic Local Desk Search (Memory Bank, Notes, Learning Hub, Bible, Flashcards, Source Notebook, Offline Vault)
   const localHits = runLayer3LocalDeskSearch(q, store, books);
   if (localHits) {
     return finalize({
@@ -1514,6 +1520,65 @@ export async function runWednesdayCommand(
       topic: q.slice(0, 60),
       referencedSource: localHits.topSource,
     });
+  }
+
+  // 12b. Offline IndexedDB Vault Packs (Full 66-book Bible, Academic Lexicon, Subject Primers)
+  try {
+    const exactBible = await lookupOfflineBiblePassage(q);
+    if (exactBible) {
+      const reply = `${exactBible.reference} — ${exactBible.text}`;
+      return finalize({
+        text: reply,
+        spokenText: reply,
+        usedAi: false,
+        topic: exactBible.reference,
+        referencedSource: exactBible.reference,
+      });
+    }
+
+    const vaultLines: string[] = [];
+    let topVaultSource: string | undefined;
+
+    const cleanWords = norm.split(/\s+/).filter(w => w.length >= 3 && !STOP_TERMS.has(w));
+    if (cleanWords.length > 0 && cleanWords.length <= 3) {
+      const lexHit = await lookupOfflineLexiconPack(cleanWords.join(' '), lang);
+      if (lexHit) {
+        topVaultSource = lexHit.w;
+        vaultLines.push(`• [Lexicon: ${lexHit.w}${lexHit.p ? ` (${lexHit.p})` : ''}] ${lexHit.d}`);
+      }
+    }
+
+    const primers = await getAllOfflineSubjectPrimers();
+    for (const p of primers) {
+      for (const c of p.foundationalConcepts) {
+        const hay = `${c.term} ${c.summary} ${c.example}`.toLowerCase();
+        if (cleanWords.some(w => hay.includes(w))) {
+          topVaultSource ||= p.title;
+          vaultLines.push(`• [${p.title} Primer — ${c.term}] ${c.summary}`);
+          break;
+        }
+      }
+      if (vaultLines.length >= 3) break;
+    }
+
+    const bibleHits = await searchOfflineBiblePack(q, 3);
+    for (const bv of bibleHits) {
+      topVaultSource ||= bv.reference;
+      vaultLines.push(`• [Bible: ${bv.reference}] "${bv.text}"`);
+    }
+
+    if (vaultLines.length > 0) {
+      const reply = [`From your offline Knowledge Vault for "${q}":`, '', ...vaultLines.slice(0, 5)].join('\n');
+      return finalize({
+        text: reply,
+        spokenText: reply,
+        usedAi: false,
+        topic: q.slice(0, 60),
+        referencedSource: topVaultSource,
+      });
+    }
+  } catch {
+    // IndexedDB vault optional fallback
   }
 
   // Honest "nothing saved on the desk covers that yet" reply (zero question-echoing!)

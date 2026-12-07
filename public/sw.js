@@ -1,6 +1,6 @@
-const CACHE_NAME = 'pocket-library-v4';
+const CACHE_NAME = 'pocket-pda-mark2-v5';
 const SHARE_CACHE = 'pocket-pda-share-v1';
-const APP_SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -60,21 +60,29 @@ self.addEventListener('fetch', event => {
 
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
+  // Network-first for HTML navigation, index.html, and version.json so updates arrive promptly
+  if (
+    request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/index.html' ||
+    url.pathname === '/version.json'
+  ) {
     event.respondWith(
       fetch(request, { cache: 'no-store' })
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then(cache => cache.put('/', copy));
+            const cacheKey = request.mode === 'navigate' ? '/' : url.pathname;
+            void caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, copy));
           }
           return response;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(request.mode === 'navigate' ? '/' : url.pathname))
     );
     return;
   }
 
+  // Cache-first for offline knowledge packs (/packs/*.json) and hashed Vite assets
   event.respondWith(
     caches.match(request).then(cached => {
       const networkFetch = fetch(request)

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Brain,
@@ -21,16 +21,27 @@ import {
   downloadLatestFromOneDrive,
   exportSnapshotLocally,
   exportSnapshotWithNativePicker,
+  getLastExternalBackupLabel,
+  listRecoveryPoints,
   loadCloudSyncConfig,
   restoreFullSnapshot,
+  restoreRecoveryPoint,
   saveCloudSyncConfig,
   uploadSnapshotToGoogleDrive,
   uploadSnapshotToOneDrive,
   type CloudSyncConfig,
+  type RecoveryPointEntry,
 } from '../lib/cloud-sync';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import type { Book } from '../lib/library-db';
+import {
+  ensureOfflinePacksUnpacked,
+  getOfflineVaultStatus,
+  requestPersistentStorageShield,
+  type OfflineVaultStatus,
+} from '../lib/offline-packs';
 import { verifyGeminiConnection } from '../lib/study-helper';
+import { applyPendingAppUpdate, checkForAppUpdate } from '../lib/update-checker';
 import {
   APP_RELEASE_LABEL,
   APP_VERSION,
@@ -79,7 +90,23 @@ export default function SettingsModal({
   const [busy, setBusy] = useState(false);
   const [testingGemini, setTestingGemini] = useState(false);
   const [geminiTestMsg, setGeminiTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [vaultStatus, setVaultStatus] = useState<OfflineVaultStatus | null>(null);
+  const [recoveryPoints, setRecoveryPoints] = useState<RecoveryPointEntry[]>([]);
+  const [reloadingPacks, setReloadingPacks] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getOfflineVaultStatus().then(v => {
+      if (!cancelled) setVaultStatus(v);
+    });
+    void listRecoveryPoints().then(list => {
+      if (!cancelled) setRecoveryPoints(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function updateStudy(next: StudyHelperPrefs) {
     setStudyPrefs(next);
@@ -189,23 +216,42 @@ export default function SettingsModal({
       setStatusMsg(`Running ${APP_RELEASE_LABEL} Android (v${APP_VERSION}, applicationId com.olira45.pocketlibrary). New PocketPDA.apk builds install directly over this app without uninstalling.`);
       return;
     }
-    if ('serviceWorker' in navigator) {
-      try {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg) {
-          await reg.update();
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-            setStatusMsg('Updated PWA bundle downloaded! Reloading…');
-            window.setTimeout(() => window.location.reload(), 900);
-            return;
-          }
-          setStatusMsg(`PWA bundle checked (v${APP_VERSION}) — you are on the latest cached version.`);
-          return;
-        }
-      } catch {}
+    const upd = await checkForAppUpdate();
+    if (upd.updateReady) {
+      setStatusMsg(`Update ready (v${upd.remoteVersion})! Applying update safely…`);
+      await applyPendingAppUpdate();
+      return;
     }
-    setStatusMsg(`Web version v${APP_VERSION} active.`);
+    setStatusMsg(`Web/PWA build checked (v${APP_VERSION}) — you are on the latest cached version.`);
+  }
+
+  async function handleReloadOfflinePacks() {
+    setReloadingPacks(true);
+    try {
+      await requestPersistentStorageShield();
+      const res = await ensureOfflinePacksUnpacked(true);
+      setVaultStatus(res);
+      setStatusMsg(
+        res.ready
+          ? `Offline Vault verified (${res.totalPackMb} MB · ${res.bibleVerses.toLocaleString()} Bible verses · ${res.lexiconEntries.toLocaleString()} lexicon entries).`
+          : res.error || 'Could not verify offline packs.'
+      );
+    } finally {
+      setReloadingPacks(false);
+    }
+  }
+
+  async function handleRestoreRecoveryPoint(dateIso: string) {
+    setBusy(true);
+    try {
+      const msg = await restoreRecoveryPoint(dateIso, books);
+      onSnapshotRestored(msg);
+      setStatusMsg(`Restored local recovery point (${dateIso}): ${msg}`);
+    } catch (e) {
+      setStatusMsg((e as Error).message || 'Could not restore recovery point.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   const cardCls = isDark
@@ -437,7 +483,47 @@ export default function SettingsModal({
                 <p className={`text-[11px] ${subText}`}>
                   Complete snapshot: PDA, SM-2 Flashcards, Exam Goals, Learning Hub Book Assignments, Bible Progress, Liturgy &amp; Memory Bank. Token-free native saving works directly into Google Drive, OneDrive, and iCloud Drive folders.
                 </p>
+                <p className="mt-1 text-[11px] font-semibold text-[#45695a]">{getLastExternalBackupLabel()}</p>
               </div>
+            </div>
+
+            {recoveryPoints.length > 0 && (
+              <div className="rounded-xl border border-current/12 p-2.5">
+                <p className="font-semibold">Rolling 3-Day Auto Recovery Points (On-Device)</p>
+                <p className={`text-[10px] ${subText}`}>Quiet daily snapshots stay in IndexedDB if you ever need to rewind accidentally deleted notes.</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {recoveryPoints.map(pt => (
+                    <button
+                      key={pt.dateIso}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleRestoreRecoveryPoint(pt.dateIso)}
+                      className="rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                    >
+                      Restore {pt.dateIso}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-current/12 p-2.5">
+              <div>
+                <p className="font-semibold">Offline Knowledge Vault Packs</p>
+                <p className={`text-[10px] ${subText}`}>
+                  {vaultStatus?.ready
+                    ? `${vaultStatus.totalPackMb} MB cached (${vaultStatus.bibleVerses.toLocaleString()} verses · ${vaultStatus.lexiconEntries.toLocaleString()} lexicon · ${vaultStatus.primerSubjects} primers) · ${vaultStatus.persisted ? 'Persistent Vault Locked' : 'Local IndexedDB'}`
+                    : 'Offline vault unpack pending'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={reloadingPacks}
+                onClick={() => void handleReloadOfflinePacks()}
+                className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={reloadingPacks ? 'animate-spin' : ''} /> Verify / Reload Offline Packs
+              </button>
             </div>
 
             <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void handleImportFile(e.target.files)} />

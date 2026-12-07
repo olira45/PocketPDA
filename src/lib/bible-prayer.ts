@@ -1,4 +1,5 @@
-import { toLocalDateIso, type PdaReminder, type PrayerReminderMeta } from './pda-db';
+import { lookupOfflineBiblePassage } from './offline-packs';
+import { loadStudyPrefs, toLocalDateIso, type PdaReminder, type PrayerReminderMeta } from './pda-db';
 
 export interface DailyVerse {
   verseNumber: number;
@@ -672,7 +673,19 @@ export async function lookupBiblePassage(reference: string): Promise<{ reference
   const key = clean.toLowerCase();
   if (cache[key]) return cache[key];
 
+  // Check unpacked 66-book KJV Offline Vault in IndexedDB first (works 100% in airplane mode)
+  const offlineVaultHit = await lookupOfflineBiblePassage(clean);
+  if (offlineVaultHit) {
+    return offlineVaultHit;
+  }
+
   const curated = VERSE_SEEDS.find(v => v.reference.toLowerCase() === key);
+  if (loadStudyPrefs().localOnly) {
+    if (curated) {
+      return { reference: curated.reference, text: curated.text, translation: 'Offline Bank' };
+    }
+    throw new Error(`"${clean}" is still unpacking into the offline Bible vault or was not recognized.`);
+  }
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {

@@ -78,6 +78,7 @@ import {
   type PrayerKey,
 } from '../lib/bible-prayer';
 import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord } from '../lib/dictionary';
+import { saveDailyRecoveryPointIfNeeded } from '../lib/cloud-sync';
 import { saveVaultFile, type VaultFile } from '../lib/files-vault';
 import { APP_LANG_LABELS, useI18n, type AppLang, type I18nKey } from '../lib/i18n';
 import { importCalendarFromText, importTasksFromText } from '../lib/importers';
@@ -314,6 +315,7 @@ export default function Pda() {
     void getBooks()
       .then(list => {
         setBooks(list);
+        void saveDailyRecoveryPointIfNeeded(list);
         list.forEach(b => {
           void loadIndexedBookPagesAsync(b.id);
         });

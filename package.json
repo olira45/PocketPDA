@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/make-icons.mjs && vite build",
+    "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build",
+    "build:packs": "node scripts/build-offline-packs.mjs",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs"
   },

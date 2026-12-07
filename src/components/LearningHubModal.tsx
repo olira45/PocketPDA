@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { BookOpen, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles, X } from 'lucide-react';
 import type { Book } from '../lib/library-db';
@@ -8,6 +8,7 @@ import {
   loadSubjectBookMap,
   type SubjectId,
 } from '../lib/learning-hub';
+import { getOfflineSubjectPrimer, type OfflineSubjectPrimer } from '../lib/offline-packs';
 import type { PdaNote } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 import type { SharePayload } from './ShareSheetModal';
@@ -42,6 +43,17 @@ export default function LearningHubModal({
   const [centerView, setCenterView] = useState<'guide' | 'notebook'>(initialView);
   const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
   const [drillNote, setDrillNote] = useState('');
+  const [primer, setPrimer] = useState<OfflineSubjectPrimer | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getOfflineSubjectPrimer(activeId).then(p => {
+      if (!cancelled) setPrimer(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId]);
 
   const active = SUBJECT_CENTERS.find(s => s.id === activeId) ?? SUBJECT_CENTERS[0];
   const assignedBooks = books.filter(
@@ -246,6 +258,61 @@ export default function LearningHubModal({
               </div>
             </div>
           </div>
+
+          {/* Offline Subject Primer (Foundational Concepts, Thinkers, Frameworks & Lenses) */}
+          {primer && (
+            <div className="space-y-3 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/[0.05] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#36594d] dark:text-[#b7d6c6]">
+                  Offline Subject Primer · Built-In College Reference
+                </p>
+                <span className={`text-[10px] ${subText}`}>
+                  {primer.foundationalConcepts.length} concepts · {primer.keyThinkers.length} thinkers · 100% offline
+                </span>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                {primer.foundationalConcepts.map(c => (
+                  <div key={c.term} className="rounded-xl border border-current/12 bg-white/60 p-2.5 dark:bg-black/20">
+                    <p className="font-semibold">{c.term}</p>
+                    <p className={`mt-0.5 text-[11px] leading-relaxed ${subText}`}>{c.summary}</p>
+                    <p className="mt-1 text-[10px] italic opacity-75">Ex: {c.example}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-current/12 bg-white/50 p-2.5 dark:bg-black/15">
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-75">Key Thinkers &amp; Timeline</p>
+                  <div className="space-y-1.5">
+                    {primer.keyThinkers.map(k => (
+                      <p key={k.name} className="text-[11px]">
+                        <strong>{k.name}</strong> ({k.era}): {k.contribution}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-current/12 bg-white/50 p-2.5 dark:bg-black/15">
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-75">
+                    Frameworks, Fallacies &amp; Ethical Lenses
+                  </p>
+                  <div className="space-y-1.5">
+                    {primer.primaryFrameworks.map(f => (
+                      <p key={f.title} className="text-[11px]">
+                        <strong>{f.title}:</strong> {f.steps.join(' -> ')}
+                      </p>
+                    ))}
+                    {primer.logicalFallaciesAndLenses.map(l => (
+                      <p key={l.name} className="text-[11px]">
+                        <strong>{l.name}:</strong> {l.description} <em>({l.checkQuestion})</em>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Assigned Books & Subject Notes */}
           <div className="grid gap-3 md:grid-cols-2">

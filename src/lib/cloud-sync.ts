@@ -29,6 +29,7 @@ import {
   savePdaStore,
   saveStudyPrefs,
   syncAllNativeReminders,
+  toLocalDateIso,
   type DisplayPrefs,
   type PdaStore,
   type StudyHelperPrefs,
@@ -248,6 +249,7 @@ export async function uploadSnapshotToGoogleDrive(token: string, snapshot: FullP
   if (!res.ok) {
     throw new Error(`Google Drive returned status ${res.status}. If your school blocks third-party OAuth, use Save to Drive / File Picker instead.`);
   }
+  recordExternalBackupNow();
   const data = (await res.json()) as { id?: string; name?: string };
   return `Uploaded ${data.name || filename} to Google Drive.`;
 }
@@ -270,6 +272,7 @@ export async function uploadSnapshotToOneDrive(token: string, snapshot: FullPock
   if (!res.ok) {
     throw new Error(`OneDrive returned status ${res.status}. If your school policy restricts OAuth tokens, use Save to OneDrive / File Picker instead.`);
   }
+  recordExternalBackupNow();
   return `Uploaded ${filename} to OneDrive (/PocketPDA/${filename}).`;
 }
 
@@ -311,6 +314,7 @@ export async function downloadLatestFromGoogleDrive(token: string): Promise<stri
 }
 
 export function exportSnapshotLocally(snapshot: FullPocketSnapshot): void {
+  recordExternalBackupNow();
   exportDownloadFile(
     `pocket-pda-snapshot-${new Date().toISOString().slice(0, 10)}.json`,
     'application/json',
@@ -336,6 +340,7 @@ export async function exportSnapshotWithNativePicker(snapshot: FullPocketSnapsho
       const writable = await handle.createWritable();
       await writable.write(json);
       await writable.close();
+      recordExternalBackupNow();
       return `Saved ${filename} directly to your chosen Drive / OneDrive / iCloud folder.`;
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return 'Save cancelled.';
@@ -348,6 +353,7 @@ export async function exportSnapshotWithNativePicker(snapshot: FullPocketSnapsho
       const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
       if (!nav.canShare || nav.canShare({ files: [file] })) {
         await navigator.share({ title: 'Pocket PDA Full Snapshot', files: [file] });
+        recordExternalBackupNow();
         return `Shared ${filename} via native Drive / OneDrive / iCloud sheet.`;
       }
     } catch (err) {
@@ -357,4 +363,144 @@ export async function exportSnapshotWithNativePicker(snapshot: FullPocketSnapsho
 
   exportSnapshotLocally(snapshot);
   return `Downloaded ${filename} (save it into Google Drive, OneDrive, or iCloud Drive).`;
+}
+
+// =========================================================================
+// Rolling 3-Day Automatic Local Recovery Points + External Backup Age
+// =========================================================================
+
+const RECOVERY_DB_NAME = 'pocket-recovery-snapshots-v1';
+const RECOVERY_STORE = 'daily';
+const LAST_EXTERNAL_BACKUP_KEY = 'pocket-library-last-external-backup-v1';
+
+export interface RecoveryPointEntry {
+  dateIso: string;
+  savedAt: number;
+  summary: string;
+  snapshotJson: string;
+}
+
+const memoryRecoveryFallback = new Map<string, RecoveryPointEntry>();
+
+export function recordExternalBackupNow(ts = Date.now()): void {
+  try {
+    localStorage.setItem(LAST_EXTERNAL_BACKUP_KEY, String(ts));
+  } catch {}
+}
+
+export function getLastExternalBackupAt(): number | null {
+  try {
+    const raw = localStorage.getItem(LAST_EXTERNAL_BACKUP_KEY);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getDaysSinceLastExternalBackup(now = Date.now()): number | null {
+  const ts = getLastExternalBackupAt();
+  if (!ts) return null;
+  return Math.max(0, Math.floor((now - ts) / 86_400_000));
+}
+
+export function getLastExternalBackupLabel(now = Date.now()): string {
+  const days = getDaysSinceLastExternalBackup(now);
+  if (days === null) return 'Last external file backup: Not yet exported';
+  if (days === 0) return 'Last external file backup: Today';
+  return `Last external file backup: ${days} day${days === 1 ? '' : 's'} ago`;
+}
+
+function openRecoveryDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open(RECOVERY_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(RECOVERY_STORE)) {
+          req.result.createObjectStore(RECOVERY_STORE, { keyPath: 'dateIso' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function listRecoveryPoints(): Promise<RecoveryPointEntry[]> {
+  const db = await openRecoveryDb();
+  if (!db) {
+    return Array.from(memoryRecoveryFallback.values()).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+  }
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(RECOVERY_STORE, 'readonly');
+      const req = tx.objectStore(RECOVERY_STORE).getAll();
+      req.onsuccess = () => {
+        const list = ((req.result as RecoveryPointEntry[]) || []).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+        resolve(list);
+      };
+      req.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+export async function saveDailyRecoveryPointIfNeeded(
+  booksOverride?: Book[],
+  dateIso = toLocalDateIso(),
+  force = false
+): Promise<RecoveryPointEntry | null> {
+  const existing = await listRecoveryPoints();
+  if (!force && existing.some(r => r.dateIso === dateIso)) {
+    return existing.find(r => r.dateIso === dateIso) || null;
+  }
+
+  const snap = await buildFullSnapshot(booksOverride);
+  const entry: RecoveryPointEntry = {
+    dateIso,
+    savedAt: Date.now(),
+    summary: `${snap.pda.notes.length} notes · ${snap.pda.tasks.length} tasks · ${snap.flashcards?.length || 0} cards · ${snap.books.length} books`,
+    snapshotJson: JSON.stringify(snap),
+  };
+
+  const db = await openRecoveryDb();
+  if (!db) {
+    memoryRecoveryFallback.set(dateIso, entry);
+    const sorted = Array.from(memoryRecoveryFallback.keys()).sort((a, b) => b.localeCompare(a));
+    for (const oldKey of sorted.slice(3)) memoryRecoveryFallback.delete(oldKey);
+    return entry;
+  }
+
+  await new Promise<void>(resolve => {
+    try {
+      const tx = db.transaction(RECOVERY_STORE, 'readwrite');
+      const store = tx.objectStore(RECOVERY_STORE);
+      store.put(entry);
+      const keepDates = Array.from(new Set([dateIso, ...existing.map(r => r.dateIso)]))
+        .sort((a, b) => b.localeCompare(a))
+        .slice(3);
+      for (const item of existing) {
+        if (!keepDates.includes(item.dateIso)) {
+          store.delete(item.dateIso);
+        }
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+  return entry;
+}
+
+export async function restoreRecoveryPoint(dateIso: string, booksOverride?: Book[]): Promise<string> {
+  const list = await listRecoveryPoints();
+  const target = list.find(r => r.dateIso === dateIso);
+  if (!target) throw new Error(`No local recovery point found for ${dateIso}.`);
+  return restoreFullSnapshot(target.snapshotJson, booksOverride);
 }

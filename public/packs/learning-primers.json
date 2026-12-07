@@ -1,0 +1,663 @@
+{
+  "version": "2.0.0",
+  "subjectCount": 6,
+  "subjects": {
+    "math": {
+      "title": "Mathematics",
+      "foundationalConcepts": [
+        {
+          "term": "Limit & Continuity",
+          "summary": "Behavior of f(x) arbitrarily close to a point; basis for derivatives and integrals.",
+          "example": "lim(x->0) sin(x)/x = 1"
+        },
+        {
+          "term": "Derivative (Instantaneous Rate)",
+          "summary": "Slope of the tangent line and local linear approximation.",
+          "example": "d/dx (x^3) = 3x^2"
+        },
+        {
+          "term": "Fundamental Theorem of Calculus",
+          "summary": "Links differentiation and definite integration as inverse operations.",
+          "example": "Integral from a to b of f(x)dx = F(b) - F(a)"
+        },
+        {
+          "term": "Vector Space & Span",
+          "summary": "Set of vectors closed under addition and scalar multiplication; span covers all linear combinations.",
+          "example": "Standard basis {(1,0), (0,1)} spans R^2"
+        },
+        {
+          "term": "Eigenvalues & Eigenvectors",
+          "summary": "Invariant directions under a linear map Av = lambda*v.",
+          "example": "Principal axes in data compression and oscillations"
+        },
+        {
+          "term": "Bayes’ Theorem",
+          "summary": "Updates prior belief P(H) given new evidence E: P(H|E) = P(E|H)P(H)/P(E).",
+          "example": "Diagnostic test false-positive adjustment"
+        },
+        {
+          "term": "Proof by Contradiction & Induction",
+          "summary": "Contradiction assumes ~P to derive impossibility; induction proves base case P(1) and step P(k)->P(k+1).",
+          "example": "Irrationality of sqrt(2)"
+        }
+      ],
+      "keyThinkers": [
+        {
+          "name": "Euclid of Alexandria",
+          "era": "c. 300 BC",
+          "contribution": "Axiomatic geometry and rigorous deductive proof in Elements."
+        },
+        {
+          "name": "Muhammad ibn Musa al-Khwarizmi",
+          "era": "c. 780–850",
+          "contribution": "Systematic algebra (al-jabr) and algorithmic solution methods."
+        },
+        {
+          "name": "Isaac Newton & Gottfried Leibniz",
+          "era": "17th Century",
+          "contribution": "Independent invention of differential and integral calculus."
+        },
+        {
+          "name": "Leonhard Euler",
+          "era": "1707–1783",
+          "contribution": "Function notation f(x), graph theory, and e^(i*pi) + 1 = 0."
+        },
+        {
+          "name": "Emmy Noether",
+          "era": "1882–1935",
+          "contribution": "Abstract algebra (rings/ideals) and symmetry-conservation theorem."
+        }
+      ],
+      "primaryFrameworks": [
+        {
+          "title": "Polya’s 4-Step Problem Solving",
+          "steps": [
+            "Understand the unknowns, data, and constraints.",
+            "Devise a plan (draw, test small cases, match patterns).",
+            "Carry out each algebraic/logical step cleanly.",
+            "Verify edge cases, units, and reasonableness."
+          ]
+        },
+        {
+          "title": "Proof Verification Checklist",
+          "steps": [
+            "List every hypothesis explicitly.",
+            "Check quantifiers (for all vs. there exists).",
+            "Ensure zero division by zero or unstated assumptions.",
+            "Test conclusion on a concrete boundary case."
+          ]
+        }
+      ],
+      "logicalFallaciesAndLenses": [
+        {
+          "name": "Base-Rate Neglect",
+          "description": "Ignoring prior probability when interpreting conditional statistics.",
+          "checkQuestion": "What is the underlying prevalence before this test?"
+        },
+        {
+          "name": "Dividing by Zero / Extraneous Roots",
+          "description": "Algebraic manipulation that silently introduces invalid domain solutions.",
+          "checkQuestion": "Did every step preserve equivalence on the domain?"
+        },
+        {
+          "name": "Affirming the Consequent",
+          "description": "Assuming \"If P then Q; Q is true; therefore P\" is valid.",
+          "checkQuestion": "Could another hypothesis Q cause the same result?"
+        }
+      ],
+      "timeline": [
+        {
+          "period": "c. 300 BC",
+          "milestone": "Euclid’s Elements codifies axiomatic proof."
+        },
+        {
+          "period": "c. 820 AD",
+          "milestone": "Al-Khwarizmi publishes foundational treatise on algebra."
+        },
+        {
+          "period": "1687",
+          "milestone": "Newton’s Principia applies calculus to universal gravitation."
+        },
+        {
+          "period": "1936",
+          "milestone": "Alan Turing formalizes computability and algorithms."
+        }
+      ],
+      "seminarGuides": [
+        {
+          "title": "Why Proof Matters Beyond Computation",
+          "prompt": "Explain the difference between verifying 1,000 examples and proving a statement for all integers.",
+          "takeaways": [
+            "Counterexamples disprove universal claims.",
+            "Induction bridges finite steps to infinity."
+          ]
+        }
+      ]
+    },
+    "english": {
+      "title": "English & Literature / Language Arts",
+      "foundationalConcepts": [
+        {
+          "term": "Thesis & Counterargument",
+          "summary": "A debatable central claim strengthened by charitably engaging the strongest counter-evidence.",
+          "example": "Although X suggests..., close reading of Y reveals..."
+        },
+        {
+          "term": "Aristotelian Appeals (Ethos, Pathos, Logos)",
+          "summary": "Credibility, empathy, and reasoned evidence working together in persuasive prose.",
+          "example": "Balanced civic speech"
+        },
+        {
+          "term": "Close Reading & Diction",
+          "summary": "Analyzing word choice, syntax, imagery, and tone rather than summarizing plot.",
+          "example": "Tracking recurring light/dark motifs"
+        },
+        {
+          "term": "Narrative Point of View",
+          "summary": "First-person, third-person limited, or omniscient perspective shaping reader trust.",
+          "example": "Unreliable narrator irony"
+        },
+        {
+          "term": "Concise Active Voice",
+          "summary": "Placing clear agents as grammatical subjects with strong verbs.",
+          "example": "\"The committee approved the draft\" vs. passive wordiness"
+        }
+      ],
+      "keyThinkers": [
+        {
+          "name": "Aristotle",
+          "era": "384–322 BC",
+          "contribution": "Rhetoric and Poetics: ethos, pathos, logos, plot, and catharsis."
+        },
+        {
+          "name": "William Shakespeare",
+          "era": "1564–1616",
+          "contribution": "Dramatic mastery of character psychology and blank verse."
+        },
+        {
+          "name": "George Orwell",
+          "era": "1903–1950",
+          "contribution": "Politics and the English Language: plain, honest prose against euphemism."
+        },
+        {
+          "name": "C.S. Lewis",
+          "era": "1898–1963",
+          "contribution": "Literary criticism, myth, and lucid apologetic prose."
+        }
+      ],
+      "primaryFrameworks": [
+        {
+          "title": "ICE Quotation Integration",
+          "steps": [
+            "Introduce the speaker and context.",
+            "Cite the exact brief quote with page number.",
+            "Explain how the language proves your claim."
+          ]
+        },
+        {
+          "title": "5-Pass Revision Loop",
+          "steps": [
+            "Check thesis clarity.",
+            "Verify paragraph topic sentences.",
+            "Cut filler adjectives and passive padding.",
+            "Read aloud for cadence and rhythm.",
+            "Verify MLA/APA/Chicago citations."
+          ]
+        }
+      ],
+      "logicalFallaciesAndLenses": [
+        {
+          "name": "Ad Hominem",
+          "description": "Attacking the author’s motive or character instead of the text’s argument.",
+          "checkQuestion": "Does my critique address the claim itself?"
+        },
+        {
+          "name": "Strawman Summary",
+          "description": "Caricaturing an opposing view before refuting it.",
+          "checkQuestion": "Would the author recognize this summary as fair?"
+        },
+        {
+          "name": "Moral Lens: Truthfulness in Language",
+          "description": "Using precise words rather than manipulative spin.",
+          "checkQuestion": "At what cost does exaggerated rhetoric harm clarity?"
+        }
+      ],
+      "timeline": [
+        {
+          "period": "4th c. BC",
+          "milestone": "Aristotle composes Rhetoric and Poetics."
+        },
+        {
+          "period": "1600s",
+          "milestone": "King James Bible & Shakespeare shape modern English cadence."
+        },
+        {
+          "period": "1946",
+          "milestone": "Orwell’s essay champions clear, honest public prose."
+        }
+      ],
+      "seminarGuides": [
+        {
+          "title": "Reading Literature with Empathy and Discernment",
+          "prompt": "How do motif and dialogue expose character blind spots without authorial preaching?",
+          "takeaways": [
+            "Show-don’t-tell reveals moral tension.",
+            "Cadence mirrors inner composure or chaos."
+          ]
+        }
+      ]
+    },
+    "history": {
+      "title": "History & Political Science",
+      "foundationalConcepts": [
+        {
+          "term": "Primary vs. Secondary Sources",
+          "summary": "Direct contemporaneous artifacts/documents vs. later scholarly analysis.",
+          "example": "Treaty text vs. modern textbook summary"
+        },
+        {
+          "term": "Positive vs. Negative Peace",
+          "summary": "Absence of armed violence (negative) vs. presence of justice, reconciliation, and flourishing (positive).",
+          "example": "Post-war reconstruction vs. temporary truce"
+        },
+        {
+          "term": "Separation of Powers & Checks",
+          "summary": "Dividing legislative, executive, and judicial authority to prevent tyranny.",
+          "example": "Constitutional governance"
+        },
+        {
+          "term": "Realism, Liberalism & Constructivism",
+          "summary": "IR frameworks emphasizing power/security, institutions/trade, or shared norms/identities.",
+          "example": "Analyzing diplomatic treaties"
+        },
+        {
+          "term": "Historiographical Context",
+          "summary": "Evaluating who wrote a record, for whom, when, and what silences remain.",
+          "example": "Cross-checking court chronicles with letters"
+        }
+      ],
+      "keyThinkers": [
+        {
+          "name": "Thucydides",
+          "era": "c. 460–400 BC",
+          "contribution": "Empirical history and power dynamics in History of the Peloponnesian War."
+        },
+        {
+          "name": "Montesquieu",
+          "era": "1689–1755",
+          "contribution": "The Spirit of the Laws: separation of powers."
+        },
+        {
+          "name": "Alexis de Tocqueville",
+          "era": "1805–1859",
+          "contribution": "Democracy in America: civic associations and voluntary virtue."
+        },
+        {
+          "name": "Martin Luther King Jr.",
+          "era": "1929–1968",
+          "contribution": "Nonviolent moral resistance anchored in natural law and neighbor-love."
+        }
+      ],
+      "primaryFrameworks": [
+        {
+          "title": "SOAPS Primary Source Protocol",
+          "steps": [
+            "Speaker (author & role)",
+            "Occasion (date, crisis, setting)",
+            "Audience (intended readers)",
+            "Purpose (persuade, legislate, record)",
+            "Significance & Corroboration"
+          ]
+        }
+      ],
+      "logicalFallaciesAndLenses": [
+        {
+          "name": "Presentism",
+          "description": "Judging historical actors without understanding their available knowledge or constraints while still holding moral clarity.",
+          "checkQuestion": "What constraints did actors face, and what universal moral truth still holds?"
+        },
+        {
+          "name": "Post Hoc Ergo Propter Hoc",
+          "description": "Assuming event A caused event B solely because A happened first.",
+          "checkQuestion": "What structural or multi-causal factors intervened?"
+        },
+        {
+          "name": "At What Cost? (Peace & Power Lens)",
+          "description": "Asking whether a geopolitical victory created lasting justice or seeded future grievance.",
+          "checkQuestion": "Does this policy build positive peace or merely suppress symptoms?"
+        }
+      ],
+      "timeline": [
+        {
+          "period": "1215",
+          "milestone": "Magna Carta limits sovereign power under law."
+        },
+        {
+          "period": "1648",
+          "milestone": "Peace of Westphalia shapes modern state sovereignty."
+        },
+        {
+          "period": "1787",
+          "milestone": "US Constitution codifies federal separation of powers."
+        },
+        {
+          "period": "1948",
+          "milestone": "Universal Declaration of Human Rights."
+        }
+      ],
+      "seminarGuides": [
+        {
+          "title": "Balancing Realism and Moral Restraint",
+          "prompt": "When nations pursue security, how do Entry #63’s Art of Peace and Art of Love reshape strategy?",
+          "takeaways": [
+            "Deterrence without cruelty.",
+            "Reconciliation secures durable peace."
+          ]
+        }
+      ]
+    },
+    "science": {
+      "title": "Science (All Sciences)",
+      "foundationalConcepts": [
+        {
+          "term": "Falsifiable Hypothesis & Controls",
+          "summary": "Testable prediction isolating independent, dependent, and controlled variables.",
+          "example": "Double-blind experimental trial"
+        },
+        {
+          "term": "Conservation of Energy & Mass",
+          "summary": "Total energy/mass within a closed system boundary remains constant across transformations.",
+          "example": "Balancing chemical equations & mechanical energy"
+        },
+        {
+          "term": "Cellular Respiration & ATP",
+          "summary": "Converting glucose and oxygen into usable ATP energy inside mitochondria.",
+          "example": "C6H12O6 + 6O2 -> 6CO2 + 6H2O + ATP"
+        },
+        {
+          "term": "Newton’s Laws & Equilibrium",
+          "summary": "Inertia, F = ma, and equal-opposite action/reaction pairs.",
+          "example": "Free-body force diagram before solving"
+        },
+        {
+          "term": "Thermodynamics (1st & 2nd Laws)",
+          "summary": "Energy conservation and inevitable entropy increase in spontaneous isolated processes.",
+          "example": "Heat engine efficiency limits"
+        }
+      ],
+      "keyThinkers": [
+        {
+          "name": "Ibn al-Haytham (Alhazen)",
+          "era": "965–1040",
+          "contribution": "Controlled empirical experimentation in Book of Optics."
+        },
+        {
+          "name": "Galileo Galilei",
+          "era": "1564–1642",
+          "contribution": "Kinematic laws and telescopic observation."
+        },
+        {
+          "name": "Marie Curie",
+          "era": "1867–1934",
+          "contribution": "Pioneering radioactivity research; first two-time Nobel laureate."
+        },
+        {
+          "name": "Gregor Mendel",
+          "era": "1822–1884",
+          "contribution": "Quantitative laws of genetic inheritance."
+        }
+      ],
+      "primaryFrameworks": [
+        {
+          "title": "Lab Analysis Workflow",
+          "steps": [
+            "Define system boundary & units.",
+            "State null & alternative hypotheses.",
+            "Record raw measurements with uncertainty.",
+            "Compare model prediction vs. observed error bars.",
+            "Report limitations honestly."
+          ]
+        }
+      ],
+      "logicalFallaciesAndLenses": [
+        {
+          "name": "Correlation vs. Causation",
+          "description": "Confusing observed association with direct causal mechanism.",
+          "checkQuestion": "Have confounding variables been controlled?"
+        },
+        {
+          "name": "Cherry-Picking Data",
+          "description": "Highlighting supportive trials while discarding anomalies.",
+          "checkQuestion": "Were outliers investigated transparently?"
+        }
+      ],
+      "timeline": [
+        {
+          "period": "1021",
+          "milestone": "Ibn al-Haytham advances controlled experimental method."
+        },
+        {
+          "period": "1869",
+          "milestone": "Mendeleev organizes the Periodic Table of Elements."
+        },
+        {
+          "period": "1953",
+          "milestone": "DNA double-helix structure elucidated."
+        }
+      ],
+      "seminarGuides": [
+        {
+          "title": "Drawing the System Boundary First",
+          "prompt": "Why do dimensional analysis and conservation checks prevent most STEM errors before any calculator is touched?",
+          "takeaways": [
+            "Units catch formula mistakes immediately.",
+            "Scale checks validate intuition."
+          ]
+        }
+      ]
+    },
+    "philosophy": {
+      "title": "Philosophy",
+      "foundationalConcepts": [
+        {
+          "term": "Validity vs. Soundness",
+          "summary": "A deductive argument is valid if conclusion follows from premises; sound if valid AND all premises are true.",
+          "example": "Checking both form and factual truth"
+        },
+        {
+          "term": "Four Cardinal Virtues",
+          "summary": "Prudence (wise discernment), Justice (giving each their due), Fortitude (steady courage), Temperance (self-mastery).",
+          "example": "Daily habit formation"
+        },
+        {
+          "term": "Kierkegaard’s Neighbor-Love",
+          "summary": "Love grounded in duty and selfless attention to the concrete person before us, guarding against hidden self-deception.",
+          "example": "Works of Love"
+        },
+        {
+          "term": "Cosmic Asymmetry of Good & Evil",
+          "summary": "Goodness is original and self-sustaining; evil is derivative/parasitic, a distortion of good.",
+          "example": "Augustine & A Living Faith"
+        },
+        {
+          "term": "Is-Ought Distinction",
+          "summary": "Descriptive facts alone do not logically establish moral obligation without a normative premise.",
+          "example": "Hume’s Guillotine"
+        }
+      ],
+      "keyThinkers": [
+        {
+          "name": "Socrates & Plato",
+          "era": "5th–4th c. BC",
+          "contribution": "Elenchus dialogue, virtue as soul harmony, and love of wisdom."
+        },
+        {
+          "name": "Aristotle",
+          "era": "384–322 BC",
+          "contribution": "Nicomachean Ethics: habit, the golden mean, and eudaimonia."
+        },
+        {
+          "name": "Thomas Aquinas",
+          "era": "1225–1274",
+          "contribution": "Synthesis of faith and reason, natural law, and second causes."
+        },
+        {
+          "name": "Søren Kierkegaard",
+          "era": "1813–1855",
+          "contribution": "Existential earnestness, stages on life’s way, and neighbor-love."
+        }
+      ],
+      "primaryFrameworks": [
+        {
+          "title": "Philosophical Argument Audit",
+          "steps": [
+            "Restate the thesis in steelman form.",
+            "List explicit and hidden premises.",
+            "Test deductive validity or inductive strength.",
+            "Examine moral/practical trade-offs: at what cost?"
+          ]
+        }
+      ],
+      "logicalFallaciesAndLenses": [
+        {
+          "name": "Equivocation",
+          "description": "Shifting a key term’s meaning mid-argument.",
+          "checkQuestion": "Does every occurrence of this word mean the exact same thing?"
+        },
+        {
+          "name": "False Dichotomy",
+          "description": "Forcing two extremes while ignoring constructive synthesis.",
+          "checkQuestion": "Is there a third path honoring both values?"
+        },
+        {
+          "name": "Moral Lens: Entry #63 Filter",
+          "description": "Filtering clever strategy through the Art of Love so means never betray the neighbor.",
+          "checkQuestion": "Effective yes—but at what moral or relational cost?"
+        }
+      ],
+      "timeline": [
+        {
+          "period": "c. 380 BC",
+          "milestone": "Plato’s Republic examines justice and the soul."
+        },
+        {
+          "period": "1273",
+          "milestone": "Aquinas’s Summa Theologiae harmonizes reason and revelation."
+        },
+        {
+          "period": "1847",
+          "milestone": "Kierkegaard publishes Works of Love."
+        }
+      ],
+      "seminarGuides": [
+        {
+          "title": "Self-Examination & Blind Spots",
+          "prompt": "How can an intelligent person construct airtight logic yet remain blind to an unexamined moral premise?",
+          "takeaways": [
+            "Test assumptions with humble peers.",
+            "Measure theories by lived fruit."
+          ]
+        }
+      ]
+    },
+    "religion": {
+      "title": "Religious Studies",
+      "foundationalConcepts": [
+        {
+          "term": "Unified Redemptive Arc",
+          "summary": "Creation, Imago Dei, Promise, Law & Prophets, Fulfillment in Jesus Christ, Cross & Grace, Living Faith, New Creation.",
+          "example": "Luke 24:27; Matthew 5:17"
+        },
+        {
+          "term": "Jesus as the Living Translation",
+          "summary": "God’s Word made flesh (John 1:14), translating divine grace and truth into human history.",
+          "example": "Incarnation & character of Christ"
+        },
+        {
+          "term": "Orthopraxy & 1% Daily Growth",
+          "summary": "Embodying faith through faithful daily habits, service, and steady character growth.",
+          "example": "James 2:17; A Living Faith v3.4"
+        },
+        {
+          "term": "Divine Providence & Second Causes",
+          "summary": "God sustains and redeems history through free human agency and natural order without authoring evil.",
+          "example": "Genesis 50:20; Romans 8:28"
+        },
+        {
+          "term": "Entry #63: The Ultimate Filter",
+          "summary": "Mastering both the Art of Peace and the Art of War, governed completely by the Art of Love.",
+          "example": "1 Corinthians 13:13"
+        }
+      ],
+      "keyThinkers": [
+        {
+          "name": "Apostle Paul",
+          "era": "1st Century",
+          "contribution": "Epistles articulating grace, justification, reconciliation, and neighbor-love."
+        },
+        {
+          "name": "Augustine of Hippo",
+          "era": "354–430",
+          "contribution": "Confessions, City of God, and evil as privation of the good."
+        },
+        {
+          "name": "Søren Kierkegaard",
+          "era": "1813–1855",
+          "contribution": "Christian existentialism and concrete neighbor-love."
+        },
+        {
+          "name": "Omar Lira",
+          "era": "Contemporary",
+          "contribution": "A Living Faith (v3.4): Orthopraxy, Cosmic Asymmetry, Providence, Guarding Chain, and The 63 Irrefutables."
+        }
+      ],
+      "primaryFrameworks": [
+        {
+          "title": "Christ-Centered Textual Reading",
+          "steps": [
+            "Read the passage in immediate chapter context.",
+            "Note historical setting and literary genre.",
+            "Trace connection to the Law, Prophets, and Christ.",
+            "Identify one concrete orthopraxy action for today."
+          ]
+        }
+      ],
+      "logicalFallaciesAndLenses": [
+        {
+          "name": "Proof-Texting Out of Context",
+          "description": "Isolating a half-verse from its surrounding paragraph or covenant arc.",
+          "checkQuestion": "What comes immediately before and after this verse?"
+        },
+        {
+          "name": "Separating Orthodoxy from Orthopraxy",
+          "description": "Treating creed as abstract trivia detached from love of neighbor.",
+          "checkQuestion": "How does this truth transform my speech and service today?"
+        }
+      ],
+      "timeline": [
+        {
+          "period": "c. 30–33 AD",
+          "milestone": "Ministry, Cross, and Resurrection of Jesus Christ."
+        },
+        {
+          "period": "397 AD",
+          "milestone": "Augustine writes Confessions."
+        },
+        {
+          "period": "1517",
+          "milestone": "Reformation renews focus on Scripture and grace."
+        }
+      ],
+      "seminarGuides": [
+        {
+          "title": "Direct-to-God Prayer & Spiritual Steadiness",
+          "prompt": "How do daily prayer rhythms (Liturgy of the Hours & 5-minute-prior windows) anchor study amid busyness?",
+          "takeaways": [
+            "Withdrawal to pray precedes sustainable service (Luke 5:16).",
+            "Prayer re-centers ambition under love."
+          ]
+        }
+      ]
+    }
+  }
+}
