@@ -1,11 +1,11 @@
-# Pocket PDA — Mark 1 (`v1.3.0`)
+# Pocket PDA — Mark 1 (`v1.3.1`)
 
 **Pocket PDA — Mark 1** is a private, offline-first personal study companion, PDF library, academic studio, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
 
 Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**. Every book, note, highlight, flashcard, memory entry, and backup stays strictly on your device.
 
 * **Live Web / PWA App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
-* **Android Package:** `com.olira45.pocketlibrary` (`v1.3.0`, `versionCode 4`)
+* **Android Package:** `com.olira45.pocketlibrary` (`v1.3.1`, `versionCode 5`)
 * **License:** MIT
 
 ---
@@ -28,8 +28,9 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 ## All 19 Integrated Modules
 
-### 1. Holy Bible & Full-Canon Verse Tracker
-* **Full-Bible Progress:** Tracks reading across the **31,102-verse** 66-book Protestant canon (`23,145` Old Testament + `7,957` New Testament) by default, with selectable **73-book (`35,660`)**, **Expanded (`39,500`)**, and **Custom** canon counts—replacing any 365-day ceiling and displaying a completion milestone alert once every tracked verse is finished.
+### 1. Holy Bible, Direct-to-God Prayers & Liturgy of the Hours
+* **Full-Bible Progress & Accurate Card Metadata:** Separates the **Daily Devotional Verse** (displaying exact Testament/chapter/verse metadata and neighboring book context) from the **Sequential Canon Bookmark** tracking across the **31,102-verse** 66-book Protestant canon (`23,145` OT + `7,957` NT) by default, with selectable **73-book (`35,660`)**, **Expanded (`39,500`)**, and **Custom** canon counts.
+* **Prayer of the Day, Direct-to-God Prayers & Liturgy of the Hours:** Pairs every Daily Verse with a theme-matched **Prayer of the Day**, includes a **Direct-to-God Prayers** collection (adapting spiritual-protection themes so 100% of prayer is addressed directly to Almighty God and the Lord Jesus Christ), and offers a 4-hour **Liturgy of the Hours** daily cadence (Morning/Lauds Praise, Midday Wisdom & Steadiness, Evening/Vespers Thanksgiving, Night/Compline Peace & Rest) linked with solar prayer windows—all with `Listen` TTS and Save to Notes.
 * **Daily Study Tools:** Calendar or Sequential reading modes, 7 redemptive-arc threads, 6-day history, `1x` and `0.7x` audio playback, live passage lookup (`bible-api.com` with local cache and offline seed fallback), and one-tap **Save to Notes / Journal**.
 
 ### 2. 5-Minute-Prior Daily Prayer Reminders
@@ -49,10 +50,12 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 * **Highlights, Bookmarks & Citations:** Tap sentences to highlight (`Yellow`, `Green`, `Blue`) with marginal notes, bookmark pages, create **+ Flashcards**, copy formatted **MLA / APA / Chicago / BibTeX** citations, or export a `.txt` study guide.
 
 ### 4. W.E.D.N.E.S.D.A.Y. Companion, Memory Bank & Unified Voice
-* **W.E.D.N.E.S.D.A.Y.:** *Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding*—a steady, warm, polite, gentlemanly study companion accessible from its tile or a **persistent, draggable 48×48px floating waveform bubble** on every screen (edge-snapping, tap to listen/stop, automatic return to standby, plus typed command fallback).
-* **Unified Voice Layer:** Routes all speech and listening through one shared service across Android native TTS/STT and Web Speech, tuned to a calm mid-20s male voice register (`rate: 1.0`, `pitch: 0.94`, `preferMale: true`).
+* **W.E.D.N.E.S.D.A.Y.:** *Working Everyday Data Network Engine System Designed And Yours* ("Wednesday")—a calm, observant, gentlemanly male study partner accessible from his Home tile or a **persistent, draggable 48×48px floating waveform bubble** on every screen (edge-snapping, tap to listen/stop, automatic return to standby, plus typed command fallback).
+* **20-Turn Rolling Desk Thread & Spatial Awareness:** Shares a 20-turn `DeskThread` in `IndexedDB` between the floating bubble and full Companion modal, reads active screen/PDF page/note/flashcard context (`ActiveDeskSnapshot`), offers **Test My Grasp** Socratic self-checks, provides one-tap **`[Undo]`** on write commands, and posts complete uncut replies or full threads straight into Notes & Journal.
+* **3-State Brain Banner & 3-Layer Local Router:** Displays live brain state (`STRICT LOCAL-ONLY MODE`, `OFFLINE BRAIN`, or `HYBRID BRAIN` powered by active `gemini-2.5-flash` / `gemini-2.5-flash-lite` with `AIza…` and `AQ.…` key support and live `Test Connection`). Offline queries route through Layer 1 (19-module & live-count awareness), Layer 2 (honest external feed boundaries with cached solar dawn/sunset timing), and Layer 3 (automatic local search across Memory Bank, Notes, Learning Hub, Bible, Flashcards, and full-book Source Notebook indexes with clickable `[Book Title, p. X]` citations).
+* **Unified Gentleman Voice Layer:** Applies a speech-only `normalizeForSpeech` scrubber before TTS (pronouncing `W.E.D.N.E.S.D.A.Y.` as "Wednesday", expanding Scripture references like `Psalm 139:14` and `1 John 4:19`, reading citations naturally, and stripping markdown) alongside Android native TTS/STT and Apple/iOS Safari WebKit male voice prioritization (`Daniel`, `Aaron`, `Arthur`, `Reed`, `Evan`, `Alex`, `Fred`).
 * **Ethic, Scripture Counsel & Knowledge Base:** Grounded in a principled ethic inspired by the Zeroth and Three Laws (avoid harm, speak with clarity, honor human judgment), Christ-centered Scripture counsel tracing the unified redemptive arc across both Testaments, and a persistent **Memory Bank** preloaded with 7 editable pillars from Omar Lira's *A Living Faith (Version 3.4)* (Orthopraxy / 1% daily growth, The Tao & Cosmic Asymmetry, Jesus as the Living Translation & *Imago Dei*, Divine Providence & Second Causes, Kierkegaard's Neighbor-Love, Five Pillars / Four Cardinal Virtues / Guarding Chain, and The 63 Irrefutables including Entry #63).
-* **Full Action Routing:** Responds naturally to greetings and check-ins and executes commands across Pocket PDA (open Bible, Library, Learning Hub, Source Notebook, Academic Studio, System Check, Sheets/Slides/ZIP, Dictionary, Settings, Usage; add tasks, notes, calendar events, reminders, or Memory Bank entries; toggle prayer reminders).
+* **Full Action Routing:** Responds naturally to greetings and check-ins and executes commands across Pocket PDA (open Bible, Library, Learning Hub, Source Notebook, Academic Studio, System Check, Sheets/Slides/ZIP, Dictionary, Settings, Usage; add tasks, notes, calendar events, reminders, flashcards, or Memory Bank entries with `[Undo]`; toggle prayer reminders).
 
 ### 5. Six-Center Learning Hub & Scoped Source Notebook (Mini-RAG)
 * **Six Subject Centers:** **Mathematics**, **English & Literature / Language Arts**, **History & Political Science**, **Science**, **Philosophy**, and **Religious Studies**—each with starter guides, topic chips, 4 curated open-access OER links (24 total across OpenStax, LibreTexts, MIT OCW, Project Gutenberg, Purdue OWL, SEP, CCEL, Sefaria, BibleHub, etc.), Wednesday study drills, subject book assignment, and filtered notes.
@@ -95,10 +98,19 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 ## Privacy, Local Storage & Backup Architecture
 
 * **100% On-Device Data:**
-  * `IndexedDB`: `pocket-library` (PDFs, covers, metadata), `pocket-library-search-index` (full-text search index), and `pocket-library-files-v1` (Universal File Vault).
-  * `localStorage`: PDA records, flashcards, exam goals, Bible progress, prayer cache, dictionary cache, Wednesday Memory Bank, usage stats, and diagnostic test flags.
-* **Portable Snapshots & Cloud Sync:** Exports/restores a lightweight `FullPocketSnapshot v2` `.json` file (excluding raw PDF binary blobs to stay compact). Supports optional user-supplied OAuth Bearer tokens for direct **Google Drive v3** and **Microsoft Graph OneDrive** uploads, falling back cleanly to local download or Android Share Sheet when school IT restricts third-party OAuth.
-* **Optional External Services:** Works offline out of the box. External calls occur only when online for free public endpoints (`api.aladhan.com`, `bible-api.com`, `api.dictionaryapi.dev`, `api.datamuse.com`, `{es,fr}.wiktionary.org`, `api.mymemory.translated.net`) or when you explicitly disable `Local-Only` mode and enter your own **Google Gemini API key** (stored locally on your device).
+  * `IndexedDB`: `pocket-library` (PDFs, covers, metadata), `pocket-library-search-index` (full-text search index), `pocket-source-index-db` (full-book 300–600+ page Source Notebook indexes with no 120-page cap), `pocket-note-media-db` (Note photo & lecture audio blobs), `pocket-wednesday-desk-db` (20-turn Desk Thread), and `pocket-library-files-v1` (Universal File Vault).
+  * `localStorage`: PDA records, flashcards, exam goals, Learning Hub assignments, Bible progress, liturgy prefs, prayer cache, dictionary cache, Wednesday Memory Bank, usage stats, and diagnostic test flags.
+* **Portable Snapshots & Cloud Sync (`FullPocketSnapshot v3`):** Exports/restores PDA tasks/calendar/notes/reminders/contacts, SM-2 flashcards, exam goals, Learning Hub book assignments, Bible 31,102-verse progress, Liturgy preferences, Wednesday Memory Bank, and Library metadata. Supports token-free native saving directly into **Google Drive, OneDrive, and iCloud Drive** via file picker / Share Sheet as well as optional user-supplied OAuth Bearer tokens.
+* **Optional External Services:** Works offline out of the box. External calls occur only when online for free public endpoints (`api.aladhan.com`, `bible-api.com`, `api.dictionaryapi.dev`, `api.datamuse.com`, `{es,fr}.wiktionary.org`, `api.mymemory.translated.net`) or when you explicitly disable `Local-Only` mode and enter your own **Google Gemini API key** (`AIza…` or `AQ.…`, stored locally on your device).
+
+---
+
+## Install on iPhone / iPad (Safari PWA) & E-Reader Export
+
+1. Open [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev) in **Safari** on iPhone or iPad.
+2. Tap the **Share** button (square with upward arrow) and choose **Add to Home Screen**.
+3. Launch **Pocket PDA** from your Home Screen for standalone offline use, safe-area layout, prioritized WebKit male speech (`Daniel`, `Aaron`, `Arthur`, `Fred`), and direct snapshot saving into **iCloud Drive / Files**.
+4. For e-readers or desktop reading, export any Source Notebook brief, study guide, or snapshot as `.pdf`, `.docx`, `.pptx`, `.txt`, or `.json` directly to your device Files or Drive folder.
 
 ---
 
@@ -106,7 +118,7 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 * **Android APK vs. Web / iOS:** Native background alarms (`AlarmManager`), on-device **ML Kit** Digital Ink & Scanned-Page OCR, and direct `ContactsContract` / `CalendarContract` imports run inside `PocketPDA.apk` on Android. On Web/PWA/iOS, reminders fire while the app is open with notification permission granted, scanned-PDF OCR uses optional Gemini Vision, and voice availability depends on the browser's Web Speech API.
 * **Cloud OAuth & School Accounts:** Direct API uploads to Google Drive or OneDrive require pasting a manual OAuth Bearer token (no client secrets are bundled). Without a token, users can export locally or share directly through Android Share Sheet / Drive / OneDrive web tabs.
-* **Offline Parsing & Storage Limits:** Offline Syllabus parsing and Source Notebook retrieval use deterministic regex and keyword/phrase scoring (no local vector database); Source Notebook caches up to 120 pages per book in `localStorage`. Legacy binary `.xls` and `.doc` files are inspected as raw text/metadata or handed off externally. Lecture audio recordings are stored as base64 data URLs inside `localStorage` and are best kept as concise clips. Offline QR codes support up to 260 characters (ISO/IEC 18004 Byte-mode Versions 1–10).
+* **Offline Parsing & Storage Limits:** Offline Syllabus parsing and Source Notebook retrieval use deterministic regex and keyword/phrase scoring (no local vector database); full-book Source Notebook indexes and newly recorded Note audio/photo blobs are stored in `IndexedDB` so large 300–600+ page textbooks and lecture clips do not crowd `localStorage`. Legacy binary `.xls` and `.doc` files are inspected as raw text/metadata or handed off externally. Offline QR codes support up to 260 characters (ISO/IEC 18004 Byte-mode Versions 1–10).
 * **Backward Compatibility:** Internal storage prefixes and the Android package ID (`com.olira45.pocketlibrary`) retain their original identifiers intentionally so new APK builds install cleanly in place without wiping existing books or settings.
 
 ---

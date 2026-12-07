@@ -8,15 +8,32 @@ import {
   formatCitation,
   importFlashcardsCsv,
   inspectClassPackZip,
+  loadExamGoals,
+  loadFlashcards,
   parseSyllabusText,
   reviewFlashcard,
+  saveExamGoals,
+  saveFlashcards,
   syllabusItemsToStoreRecords,
 } from '../src/lib/academic-db';
-import { BIBLE_BOOKS_66, BIBLE_CANONS } from '../src/lib/bible-prayer';
+import {
+  BIBLE_BOOKS_66,
+  BIBLE_CANONS,
+  DIRECT_TO_GOD_PRAYERS,
+  LITURGY_OF_THE_HOURS,
+  getDailyVerse,
+  getSequentialCanonBookmark,
+  loadBibleProgress,
+  loadLiturgyPrefs,
+  saveBibleProgress,
+  saveLiturgyPrefs,
+} from '../src/lib/bible-prayer';
+import { buildFullSnapshot, restoreFullSnapshot } from '../src/lib/cloud-sync';
+import { assignBookToSubject, loadSubjectBookMap } from '../src/lib/learning-hub';
 import { importCalendarFromText, importTasksFromText } from '../src/lib/importers';
 import { generateForgeDocxBytes, generateForgePdfBytes, generateForgePptxBytes } from '../src/lib/document-forge';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText } from '../src/lib/office-suite';
-import { APP_RELEASE_LABEL, EMPTY_PDA_STORE } from '../src/lib/pda-db';
+import { APP_RELEASE_LABEL, APP_VERSION, EMPTY_PDA_STORE, loadPdaStore } from '../src/lib/pda-db';
 import { generateQrMatrix, generateQrSvg } from '../src/lib/qr-code';
 import {
   buildDocumentFromPassages,
@@ -24,6 +41,7 @@ import {
   retrieveGroundedPassages,
   runSourceNotebookQuery,
 } from '../src/lib/source-notebook';
+import { getWednesdayBrainState } from '../src/lib/study-helper';
 import {
   LEARNER_POSITIONING,
   clearTestedFeatureMap,
@@ -31,7 +49,18 @@ import {
   formatSystemCheckReport,
   toggleFeatureTested,
 } from '../src/lib/system-check';
-import { WEDNESDAY_ACRONYM, WEDNESDAY_FULL_NAME, runWednesdayCommand } from '../src/lib/wednesday';
+import { normalizeForSpeech } from '../src/lib/voice-service';
+import {
+  WEDNESDAY_ACRONYM,
+  WEDNESDAY_FULL_NAME,
+  WEDNESDAY_IDENTITY_LINE,
+  appendDeskTurn,
+  clearDeskThread,
+  executeWednesdayUndo,
+  formatFullThreadForNote,
+  getDeskThreadState,
+  runWednesdayCommand,
+} from '../src/lib/wednesday';
 import { createZipArchive, readZipArchive } from '../src/lib/zip-suite';
 
 test('66-book Bible canon sums to 31,102 verses (23,145 OT + 7,957 NT)', () => {
@@ -239,8 +268,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark 1');
+  assert.equal(APP_VERSION, '1.3.1');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark 1 \(v1\.3\.0\)/);
+  assert.match(report, /Pocket PDA — Mark 1 \(v1\.3\.1\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -327,4 +357,119 @@ test('Source Notebook Mini-RAG retrieval, citations, covered check & .pptx/.docx
   assert.match(pdfText, /xref/);
   assert.match(pdfText, /Page 2 of 2/);
   assert.match(pdfText, /%%EOF\s*$/);
+});
+
+test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-state brain banner', async () => {
+  const queries = [
+    'why are you called wednesday',
+    'why is your name wednesday?',
+    'why wednesday',
+    'what does wednesday stand for',
+    'what does w.e.d.n.e.s.d.a.y. stand for?',
+  ];
+  for (const q of queries) {
+    const res = await runWednesdayCommand(q, { lang: 'en', books: [] });
+    assert.ok(res.text.includes(WEDNESDAY_IDENTITY_LINE), `Missing canonical identity for "${q}"`);
+    assert.equal(res.usedAi, false);
+  }
+
+  const spoken = normalizeForSpeech(
+    '**W.E.D.N.E.S.D.A.Y.** reads Psalm 139:14 and 1 John 4:19 from [Ethics & Peace, p. 42] (v3.4) `note`.'
+  );
+  assert.ok(spoken.includes('Wednesday'), `Expected "Wednesday" in "${spoken}"`);
+  assert.ok(!spoken.includes('W.E.D.N.E.S.D.A.Y.'), `Acronym periods leaked into speech: "${spoken}"`);
+  assert.ok(spoken.includes('Psalm 139, verse 14'), `Expected Psalm normalization in "${spoken}"`);
+  assert.ok(spoken.includes('First John chapter 4, verse 19'), `Expected 1 John normalization in "${spoken}"`);
+  assert.ok(spoken.includes('from Ethics & Peace, page 42'), `Expected citation normalization in "${spoken}"`);
+  assert.ok(spoken.includes('version 3 point 4'), `Expected version normalization in "${spoken}"`);
+  assert.ok(!/[*#`_]/.test(spoken), `Markdown symbols leaked into speech: "${spoken}"`);
+
+  assert.equal(getWednesdayBrainState(true, 'AIza123').label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
+  assert.equal(getWednesdayBrainState(false, '').label, 'OFFLINE BRAIN (NO API KEY ADDED — ON-DEVICE READY)');
+  assert.equal(getWednesdayBrainState(false, 'AQ.testKey').label, 'HYBRID BRAIN (ON-DEVICE + GEMINI 2.5 CONNECTED)');
+});
+
+test('3-layer offline router eliminates question echoing, persists 20-turn Desk Thread, and supports Undo', async () => {
+  const unknown = await runWednesdayCommand('quantum flux capacitor widgets', { lang: 'en', books: [] });
+  assert.ok(!unknown.text.includes('so if you would like to think through'), 'Generic question echoing must not appear');
+  assert.match(unknown.text, /nothing saved on your desk covers that topic yet/i);
+
+  const layer1 = await runWednesdayCommand('what modules do you have', { lang: 'en', books: [] });
+  assert.match(layer1.text, /19 integrated modules/i);
+
+  const layer2 = await runWednesdayCommand('what is the weather forecast today', { lang: 'en', books: [] });
+  assert.match(layer2.text, /do not carry a live external weather/i);
+
+  const layer3 = await runWednesdayCommand('tell me about Entry #63 Art of Love', { lang: 'en', books: [] });
+  assert.match(layer3.text, /Entry #63|Irrefutables|Art of Love/i);
+
+  clearDeskThread();
+  for (let i = 1; i <= 25; i++) {
+    appendDeskTurn(`Question ${i}`, { text: `Answer ${i} full paragraph without truncation.`, usedAi: false });
+  }
+  const thread = getDeskThreadState();
+  assert.equal(thread.messages.length, 40); // 20 rolling turns
+  assert.equal(thread.messages[0].text, 'Question 6');
+  const fullNote = formatFullThreadForNote(thread.messages);
+  assert.match(fullNote, /Answer 25 full paragraph without truncation/);
+
+  const added = await runWednesdayCommand('add task Finish Chapter 7', { lang: 'en', books: [] });
+  assert.ok(added.undo, 'Task creation should include Undo payload');
+  assert.equal(loadPdaStore().tasks.filter(t => t.title === 'Finish Chapter 7').length, 1);
+  assert.equal(executeWednesdayUndo(added.undo!), true);
+  assert.equal(loadPdaStore().tasks.filter(t => t.title === 'Finish Chapter 7').length, 0);
+  clearDeskThread();
+});
+
+test('Home Bible card separates devotional metadata (Psalm 139:14) from canon bookmark and includes Direct-to-God prayers', () => {
+  localStorage.clear();
+  const psalmDay = getDailyVerse('2026-01-05'); // Arc 0 -> Psalm 139:14 (Wonder)
+  assert.equal(psalmDay.reference, 'Psalm 139:14');
+  assert.match(psalmDay.bookLocation, /Psalms.*OT.*Chapter 139 of 150/);
+  assert.ok(!/Genesis/i.test(psalmDay.bookLocation), `Psalm 139:14 must never be labeled Genesis: ${psalmDay.bookLocation}`);
+  assert.match(psalmDay.arcConnection, /Psalms context:.*Psalm 19:1.*Psalm 139:14/);
+  assert.ok(!/1533/.test(psalmDay.arcConnection), `Must not use Genesis verse 1533 count: ${psalmDay.arcConnection}`);
+  assert.ok(psalmDay.prayerOfTheDay.length > 20);
+  assert.match(psalmDay.prayerOfTheDay, /Lord God|Jesus Christ/);
+
+  const decDay = getDailyVerse('2026-12-07'); // Day 341 -> Romans 12:21 (Overcoming with Good)
+  assert.equal(decDay.reference, 'Romans 12:21');
+  assert.match(decDay.bookLocation, /Romans.*NT.*Chapter 12 of 16/);
+  assert.ok(!/Genesis/i.test(decDay.bookLocation));
+
+  const bookmark = getSequentialCanonBookmark();
+  assert.match(bookmark.label, /Canon Bookmark: 0 \/ 31,102/);
+
+  const defense = DIRECT_TO_GOD_PRAYERS.find(p => p.id === 'spiritual-defense');
+  assert.ok(defense);
+  assert.match(defense.prayerText, /Almighty God.*Jesus Christ/i);
+  assert.ok(!/saint michael|archangel|pray for us/i.test(defense.prayerText));
+  assert.equal(LITURGY_OF_THE_HOURS.length, 4);
+});
+
+test('Expanded FullPocketSnapshot v3 round-trips flashcards, exam goals, Learning Hub assignments, Bible progress, and liturgy prefs', async () => {
+  localStorage.clear();
+  const card = createFlashcard({ deck: 'PHIL 101', front: 'Orthopraxy', back: 'Faith lived daily [Ethics, p. 12]', sourceBookId: 'b1', page: 12 });
+  saveFlashcards([card]);
+  saveExamGoals([{ id: 'ex1', title: 'Midterm', course: 'PHIL 101', examDate: '2026-12-20', bookId: 'b1', completed: false, createdAt: 1 }]);
+  assignBookToSubject('b1', 'philosophy');
+  saveBibleProgress({ mode: 'sequential', canon: 'protestant', customTotalVerses: 31102, currentVerse: 450, completedVerses: 449 });
+  saveLiturgyPrefs({ preferredHourId: 'vespers', includePrayerOfTheDayInHome: true });
+
+  const snap = await buildFullSnapshot([]);
+  assert.equal(snap.version, 3);
+  assert.equal(snap.flashcards?.length, 1);
+  assert.equal(snap.examGoals?.length, 1);
+  assert.equal(snap.subjectBookMap?.b1, 'philosophy');
+  assert.equal(snap.bibleProgress?.completedVerses, 449);
+  assert.equal(snap.liturgyPrefs?.preferredHourId, 'vespers');
+
+  localStorage.clear();
+  const msg = await restoreFullSnapshot(JSON.stringify(snap), []);
+  assert.match(msg, /flashcard/i);
+  assert.equal(loadFlashcards()[0].front, 'Orthopraxy');
+  assert.equal(loadExamGoals()[0].title, 'Midterm');
+  assert.equal(loadSubjectBookMap().b1, 'philosophy');
+  assert.equal(loadBibleProgress().completedVerses, 449);
+  assert.equal(loadLiturgyPrefs().preferredHourId, 'vespers');
 });

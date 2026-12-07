@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-library-v2';
+const CACHE_NAME = 'pocket-library-v3';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
