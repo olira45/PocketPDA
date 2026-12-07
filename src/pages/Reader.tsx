@@ -13,6 +13,7 @@ import { CitationStyle, createFlashcard, formatCitation, loadFlashcards, saveFla
 import { callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
+import { setActiveDeskSnapshot } from '../lib/wednesday';
 
 type FontChoice = 'serif' | 'sans' | 'readable' | 'dyslexic';
 type PaperSurface = 'cream' | 'parchment' | 'sepia' | 'newsprint';
@@ -568,6 +569,45 @@ export default function Reader() {
       setOcrBusyPage(null);
     }
   }, [book, id]);
+
+  useEffect(() => {
+    if (!book) return;
+    let cancelled = false;
+    const syncSnapshot = (paras: string[]) => {
+      if (cancelled) return;
+      const pageHighlights = annotations.highlights
+        .filter(h => h.page === page)
+        .map(h => ({ text: h.text, note: h.note || undefined }));
+      setActiveDeskSnapshot({
+        activeView: 'reader',
+        readerBook: {
+          bookId: book.id,
+          title: book.title,
+          author: book.author,
+          currentPage: page,
+          totalPages: book.totalPages,
+          pageText: paras.join('\n\n'),
+          highlightsOnPage: pageHighlights,
+        },
+      });
+    };
+    const existing = textMap[page] || textCacheRef.current[page];
+    if (existing?.length) {
+      syncSnapshot(existing);
+    } else {
+      syncSnapshot([]);
+      void ensurePageParas(page).then(syncSnapshot).catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [book, page, textMap, annotations.highlights, ensurePageParas]);
+
+  useEffect(() => {
+    return () => {
+      setActiveDeskSnapshot({ readerBook: null });
+    };
+  }, []);
 
   function addFlashcardFromQuote(frontText: string, backText: string, pageNum: number) {
     if (!book) return;

@@ -23,6 +23,8 @@ const EN_STRINGS = {
   sheetsAndSlides: 'Sheets & Slides',
   universalSuite: 'Universal Suite',
   wednesday: 'Wednesday',
+  wednesdayIdentityLine:
+    'I am your Working Everyday Data Network Engine System Designed And Yours, or W.E.D.N.E.S.D.A.Y. for short.',
   readingNook: 'Reading nook',
   tasks: 'Tasks',
   calendar: 'Calendar',
@@ -110,6 +112,8 @@ const ES_STRINGS: Partial<Record<I18nKey, string>> = {
   sheetsAndSlides: 'Hojas y Diapos',
   universalSuite: 'Suite Universal',
   wednesday: 'Wednesday',
+  wednesdayIdentityLine:
+    'Soy tu Working Everyday Data Network Engine System Designed And Yours, o W.E.D.N.E.S.D.A.Y. para abreviar.',
   readingNook: 'Rincón de lectura',
   tasks: 'Tareas',
   calendar: 'Calendario',
@@ -195,6 +199,8 @@ const FR_STRINGS: Partial<Record<I18nKey, string>> = {
   sheetsAndSlides: 'Tableaux & Diapos',
   universalSuite: 'Suite Universelle',
   wednesday: 'Wednesday',
+  wednesdayIdentityLine:
+    'Je suis votre Working Everyday Data Network Engine System Designed And Yours, ou W.E.D.N.E.S.D.A.Y. en abrégé.',
   readingNook: 'Coin lecture',
   tasks: 'Tâches',
   calendar: 'Calendrier',

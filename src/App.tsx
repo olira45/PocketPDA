@@ -66,6 +66,13 @@ function GlobalCompanionAndTracking() {
         setLocation('/library');
         return;
       }
+      if (action.type === 'open-book-page') {
+        try {
+          sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: action.bookId, page: action.page }));
+        } catch {}
+        setLocation(`/read/${action.bookId}`);
+        return;
+      }
       if (location !== '/' && location !== '/pda') {
         if (action.type === 'navigate') {
           setLocation(`/?tab=${encodeURIComponent(action.target)}`);

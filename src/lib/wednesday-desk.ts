@@ -1,0 +1,263 @@
+import type { SubjectId } from './learning-hub';
+
+export interface ActiveReaderContext {
+  bookId: string;
+  title: string;
+  author?: string;
+  currentPage: number;
+  totalPages: number;
+  pageText: string;
+  highlightsOnPage: Array<{ text: string; note?: string }>;
+}
+
+export interface ActiveDeskSnapshot {
+  activeView: string;
+  activeModal?: string;
+  readerBook?: ActiveReaderContext | null;
+  activeNote?: { id: string; title: string; body: string } | null;
+  activeSubject?: { id: SubjectId; title: string } | null;
+  updatedAt: number;
+}
+
+export interface WednesdayUndoPayload {
+  id: string;
+  kind: 'task' | 'note' | 'reminder' | 'event' | 'memory' | 'flashcards';
+  targetIds: string[];
+  label: string;
+}
+
+export interface DeskTurnMessage {
+  id: string;
+  role: 'user' | 'wednesday';
+  text: string;
+  createdAt: number;
+  usedAi?: boolean;
+  modeLabel?: string;
+  undo?: WednesdayUndoPayload;
+  undone?: boolean;
+}
+
+export interface DeskThreadState {
+  messages: DeskTurnMessage[];
+  lastActiveTopic: string;
+  lastReferencedSource: string;
+  testMyGraspPending: boolean;
+  restReminderShown?: boolean;
+  updatedAt: number;
+}
+
+const MAX_THREAD_MESSAGES = 40; // 20 user + 20 Wednesday turns
+const THREAD_DB_NAME = 'pocket-wednesday-desk-db';
+const THREAD_STORE_NAME = 'desk';
+const THREAD_KEY = 'active-thread';
+
+let activeDeskSnapshot: ActiveDeskSnapshot = {
+  activeView: 'home',
+  readerBook: null,
+  activeNote: null,
+  activeSubject: null,
+  updatedAt: Date.now(),
+};
+
+const deskListeners = new Set<(snap: ActiveDeskSnapshot) => void>();
+
+export function getActiveDeskSnapshot(): ActiveDeskSnapshot {
+  return activeDeskSnapshot;
+}
+
+export function setActiveDeskSnapshot(patch: Partial<ActiveDeskSnapshot>): void {
+  activeDeskSnapshot = {
+    ...activeDeskSnapshot,
+    ...patch,
+    updatedAt: Date.now(),
+  };
+  deskListeners.forEach(fn => {
+    try {
+      fn(activeDeskSnapshot);
+    } catch {}
+  });
+}
+
+export function subscribeActiveDesk(fn: (snap: ActiveDeskSnapshot) => void): () => void {
+  deskListeners.add(fn);
+  fn(activeDeskSnapshot);
+  return () => {
+    deskListeners.delete(fn);
+  };
+}
+
+let threadState: DeskThreadState = {
+  messages: [],
+  lastActiveTopic: '',
+  lastReferencedSource: '',
+  testMyGraspPending: false,
+  restReminderShown: false,
+  updatedAt: Date.now(),
+};
+
+let threadHydrated = false;
+const threadListeners = new Set<(state: DeskThreadState) => void>();
+
+function notifyThreadListeners() {
+  threadListeners.forEach(fn => {
+    try {
+      fn(threadState);
+    } catch {}
+  });
+}
+
+function openDeskDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open(THREAD_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(THREAD_STORE_NAME)) {
+          db.createObjectStore(THREAD_STORE_NAME);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function persistThreadToIdb(next: DeskThreadState): Promise<void> {
+  const db = await openDeskDb();
+  if (!db) return;
+  try {
+    await new Promise<void>(resolve => {
+      const tx = db.transaction(THREAD_STORE_NAME, 'readwrite');
+      tx.objectStore(THREAD_STORE_NAME).put(next, THREAD_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {}
+}
+
+export async function initDeskThread(): Promise<DeskThreadState> {
+  if (threadHydrated) return threadState;
+  const db = await openDeskDb();
+  if (!db) {
+    threadHydrated = true;
+    return threadState;
+  }
+  try {
+    const saved = await new Promise<DeskThreadState | null>(resolve => {
+      const tx = db.transaction(THREAD_STORE_NAME, 'readonly');
+      const req = tx.objectStore(THREAD_STORE_NAME).get(THREAD_KEY);
+      req.onsuccess = () => resolve((req.result as DeskThreadState | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    });
+    if (saved && Array.isArray(saved.messages) && threadState.messages.length === 0) {
+      threadState = {
+        messages: saved.messages.slice(-MAX_THREAD_MESSAGES),
+        lastActiveTopic: saved.lastActiveTopic || '',
+        lastReferencedSource: saved.lastReferencedSource || '',
+        testMyGraspPending: Boolean(saved.testMyGraspPending),
+        restReminderShown: Boolean(saved.restReminderShown),
+        updatedAt: saved.updatedAt || Date.now(),
+      };
+      notifyThreadListeners();
+    }
+  } catch {}
+  threadHydrated = true;
+  return threadState;
+}
+
+export function getDeskThreadState(): DeskThreadState {
+  return threadState;
+}
+
+export function subscribeDeskThread(fn: (state: DeskThreadState) => void): () => void {
+  threadListeners.add(fn);
+  fn(threadState);
+  void initDeskThread();
+  return () => {
+    threadListeners.delete(fn);
+  };
+}
+
+export function appendDeskTurn(
+  userText: string,
+  reply: {
+    text: string;
+    usedAi: boolean;
+    modeLabel?: string;
+    topic?: string;
+    referencedSource?: string;
+    undo?: WednesdayUndoPayload;
+    testMyGraspPending?: boolean;
+    restReminderShown?: boolean;
+  }
+): DeskThreadState {
+  const now = Date.now();
+  const userMsg: DeskTurnMessage = {
+    id: `u-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    role: 'user',
+    text: userText.trim(),
+    createdAt: now,
+  };
+  const wedMsg: DeskTurnMessage = {
+    id: `w-${now + 1}-${Math.random().toString(36).slice(2, 6)}`,
+    role: 'wednesday',
+    text: reply.text,
+    createdAt: now + 1,
+    usedAi: reply.usedAi,
+    modeLabel: reply.modeLabel,
+    undo: reply.undo,
+    undone: false,
+  };
+
+  const nextMessages = [...threadState.messages, userMsg, wedMsg].slice(-MAX_THREAD_MESSAGES);
+  threadState = {
+    messages: nextMessages,
+    lastActiveTopic: reply.topic !== undefined ? reply.topic : threadState.lastActiveTopic,
+    lastReferencedSource:
+      reply.referencedSource !== undefined ? reply.referencedSource : threadState.lastReferencedSource,
+    testMyGraspPending:
+      reply.testMyGraspPending !== undefined ? reply.testMyGraspPending : false,
+    restReminderShown: reply.restReminderShown ?? threadState.restReminderShown,
+    updatedAt: now + 1,
+  };
+  notifyThreadListeners();
+  void persistThreadToIdb(threadState);
+  return threadState;
+}
+
+export function markDeskTurnUndone(messageId: string): DeskThreadState {
+  threadState = {
+    ...threadState,
+    messages: threadState.messages.map(m => (m.id === messageId ? { ...m, undone: true } : m)),
+    updatedAt: Date.now(),
+  };
+  notifyThreadListeners();
+  void persistThreadToIdb(threadState);
+  return threadState;
+}
+
+export function clearDeskThread(): DeskThreadState {
+  threadState = {
+    messages: [],
+    lastActiveTopic: '',
+    lastReferencedSource: '',
+    testMyGraspPending: false,
+    restReminderShown: false,
+    updatedAt: Date.now(),
+  };
+  notifyThreadListeners();
+  void persistThreadToIdb(threadState);
+  return threadState;
+}
+
+export function formatFullThreadForNote(messages: DeskTurnMessage[]): string {
+  return messages
+    .map(m => {
+      const speaker = m.role === 'user' ? 'You' : 'W.E.D.N.E.S.D.A.Y.';
+      return `${speaker}:\n${m.text}`;
+    })
+    .join('\n\n---\n\n');
+}

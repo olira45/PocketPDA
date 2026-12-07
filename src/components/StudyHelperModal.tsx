@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Brain,
+  CheckCircle2,
+  FilePlus2,
   Lock,
   Mic,
   Plus,
@@ -9,6 +11,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Undo2,
   Volume2,
   Wifi,
   X,
@@ -24,10 +27,13 @@ import {
   type StudyContextScopes,
   type StudyHelperPrefs,
 } from '../lib/pda-db';
+import { parseTextWithCitations } from '../lib/source-notebook';
 import {
   buildCrossAppContext,
   callStudyGemini,
+  getWednesdayBrainState,
   runLocalStudyAssistant,
+  verifyGeminiConnection,
   type StudyActionKind,
 } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
@@ -35,10 +41,22 @@ import { startListening, stopListening, stopSpeaking, subscribeVoiceState, type 
 import {
   WEDNESDAY_ACRONYM,
   WEDNESDAY_FULL_NAME,
+  WEDNESDAY_IDENTITY_LINE,
+  appendDeskTurn,
+  clearDeskThread,
   dispatchWednesdayAction,
+  executeWednesdayUndo,
+  formatFullThreadForNote,
+  getActiveDeskSnapshot,
+  getDeskThreadState,
   getDeviceCapabilitiesSummary,
+  markDeskTurnUndone,
   runWednesdayCommand,
   speakWednesdayReply,
+  subscribeActiveDesk,
+  subscribeDeskThread,
+  type ActiveDeskSnapshot,
+  type DeskThreadState,
 } from '../lib/wednesday';
 import {
   addMemoryEntry,
@@ -96,11 +114,15 @@ export default function StudyHelperModal({
   const [memories, setMemories] = useState<MemoryEntry[]>(loadWednesdayMemory);
   const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
   const [question, setQuestion] = useState(initialPrompt || '');
-  const [answer, setAnswer] = useState('');
-  const [usedMode, setUsedMode] = useState<'local' | 'gemini' | ''>('');
+  const [thread, setThread] = useState<DeskThreadState>(getDeskThreadState);
+  const [deskSnap, setDeskSnap] = useState<ActiveDeskSnapshot>(getActiveDeskSnapshot);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [testingConn, setTestingConn] = useState(false);
+  const [connResult, setConnResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [voiceSnap, setVoiceSnap] = useState<VoiceStatusSnapshot>({ state: 'idle', source: '', transcript: '', error: '' });
+  const threadEndRef = useRef<HTMLDivElement>(null);
 
   // Memory form state
   const [memCat, setMemCat] = useState<MemoryCategory>('study-context');
@@ -109,6 +131,12 @@ export default function StudyHelperModal({
   const [editingMemId, setEditingMemId] = useState<string | null>(null);
 
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
+  useEffect(() => subscribeDeskThread(setThread), []);
+  useEffect(() => subscribeActiveDesk(setDeskSnap), []);
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [thread.messages.length, busy]);
 
   function updatePrefs(next: StudyHelperPrefs) {
     setPrefs(next);
@@ -130,26 +158,102 @@ export default function StudyHelperModal({
   function handleKeyChange(val: string) {
     setApiKey(val);
     saveGeminiApiKey(val);
+    setConnResult(null);
+  }
+
+  async function handleTestConnection() {
+    setTestingConn(true);
+    setConnResult(null);
+    try {
+      const res = await verifyGeminiConnection(apiKey);
+      setConnResult(res);
+    } finally {
+      setTestingConn(false);
+    }
+  }
+
+  function resolveBookIdByTitle(title: string): string | undefined {
+    const low = title.trim().toLowerCase();
+    return (
+      books.find(b => b.title.toLowerCase() === low)?.id ||
+      books.find(b => b.title.toLowerCase().includes(low) || low.includes(b.title.toLowerCase()))?.id
+    );
+  }
+
+  function renderTextWithCitations(text: string) {
+    return parseTextWithCitations(text).map((seg, i) => {
+      if (seg.type === 'citation' && seg.page && seg.bookTitle) {
+        const targetId = resolveBookIdByTitle(seg.bookTitle);
+        if (targetId) {
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                dispatchWednesdayAction({ type: 'open-book-page', bookId: targetId, page: seg.page! });
+                onClose();
+              }}
+              className="mx-0.5 inline-flex items-center rounded-md bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[#36594d]"
+            >
+              {seg.raw}
+            </button>
+          );
+        }
+      }
+      return <span key={i}>{seg.raw}</span>;
+    });
   }
 
   async function runAction(kind: StudyActionKind, customText = question) {
     setError('');
+    setNotice('');
     setBusy(true);
     try {
       if (kind === 'custom') {
-        const res = await runWednesdayCommand(customText, { lang, books, store });
-        setAnswer(res.text);
-        setUsedMode(res.usedAi ? 'gemini' : 'local');
+        const promptText = customText.trim();
+        if (!promptText) return;
+        const res = await runWednesdayCommand(promptText, {
+          lang,
+          books,
+          store,
+          deskSnapshot: deskSnap,
+          recentTurns: thread.messages,
+          lastActiveTopic: thread.lastActiveTopic,
+          lastReferencedSource: thread.lastReferencedSource,
+          testMyGraspPending: thread.testMyGraspPending,
+        });
+        appendDeskTurn(promptText, {
+          text: res.text,
+          usedAi: res.usedAi,
+          modeLabel: res.usedAi ? 'Hybrid Brain · Gemini 2.5' : 'Wednesday On-Device',
+          topic: res.topic,
+          referencedSource: res.referencedSource,
+          undo: res.undo,
+          testMyGraspPending: res.testMyGraspPending,
+          restReminderShown: res.restReminderShown,
+        });
+        setQuestion('');
         if (res.action) dispatchWednesdayAction(res.action);
         speakWednesdayReply(res.spokenText, lang);
         return;
       }
 
+      const labelForTurn =
+        kind === 'today-plan'
+          ? t('todaysStudyPlan')
+          : kind === 'cross-summary'
+            ? t('crossAppSummary')
+            : t('quizMe');
+
       const canUseAi = !prefs.localOnly && Boolean(apiKey.trim());
       if (!canUseAi) {
         const localOut = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes);
-        setAnswer(localOut);
-        setUsedMode('local');
+        appendDeskTurn(labelForTurn, {
+          text: localOut,
+          usedAi: false,
+          modeLabel: 'Wednesday On-Device',
+          topic: labelForTurn,
+        });
         return;
       }
 
@@ -162,15 +266,24 @@ export default function StudyHelperModal({
             : 'Write 4 short self-test study questions (with brief answers) drawn from my recent notes, journal, and books.';
 
       const langName = APP_LANG_LABELS[lang].name;
-      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y., a warm, gentlemanly, caring study companion in Pocket PDA. Answer concisely in ${langName} using the shared Pocket PDA data below.\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
+      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA. Answer concisely in ${langName} using the shared Pocket PDA data below.\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
       const result = await callStudyGemini(apiKey, fullPrompt);
-      setAnswer(result);
-      setUsedMode('gemini');
-      speakWednesdayReply(result.slice(0, 500), lang);
+      appendDeskTurn(labelForTurn, {
+        text: result,
+        usedAi: true,
+        modeLabel: 'Hybrid Brain · Gemini 2.5',
+        topic: labelForTurn,
+      });
+      speakWednesdayReply(result, lang);
     } catch (e) {
-      setError((e as Error).message || 'Could not reach Gemini; switched to local view.');
-      setAnswer(runLocalStudyAssistant(kind, customText, store, books, prefs.scopes));
-      setUsedMode('local');
+      const msg = (e as Error).message || 'Could not reach Gemini; switched to local view.';
+      setError(msg);
+      const fallback = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes);
+      appendDeskTurn(kind, {
+        text: fallback,
+        usedAi: false,
+        modeLabel: 'Wednesday On-Device',
+      });
     } finally {
       setBusy(false);
     }
@@ -226,29 +339,27 @@ export default function StudyHelperModal({
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
-  const isLocalActive = prefs.localOnly || !apiKey.trim();
+  const brain = getWednesdayBrainState(prefs.localOnly, apiKey);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
       <div
         onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
+        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Sparkles size={18} className="shrink-0 text-[#45695a]" />
             <div className="min-w-0">
               <h2 className="font-display truncate text-lg">W.E.D.N.E.S.D.A.Y. Companion</h2>
-              <p className="flex items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-wider opacity-70">
-                {isLocalActive ? (
-                  <>
-                    <Lock size={10} /> {t('localOnlyActive')}
-                  </>
-                ) : (
-                  <>
-                    <Wifi size={10} /> {t('geminiSharedContext')}
-                  </>
-                )}
+              <p
+                data-testid="wednesday-brain-banner"
+                className={`flex items-center gap-1 truncate text-[10px] font-bold uppercase tracking-wider ${
+                  brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-75'
+                }`}
+              >
+                {brain.mode === 'hybrid-gemini' ? <Wifi size={10} /> : <Lock size={10} />}
+                {brain.label}
               </p>
             </div>
           </div>
@@ -265,7 +376,7 @@ export default function StudyHelperModal({
               modalTab === 'companion' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Sparkles size={12} /> Companion
+            <Sparkles size={12} /> Companion ({Math.ceil(thread.messages.length / 2)}/20)
           </button>
           <button
             type="button"
@@ -292,8 +403,14 @@ export default function StudyHelperModal({
             <>
               <div className="rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3">
                 <p className="font-semibold text-[#45695a]">At your service! I am Wednesday.</p>
-                <p className={`mt-0.5 text-[11px] leading-relaxed ${subText}`}>
-                  Your steady companion grounded in care, clarity, Scripture, and <em>A Living Faith (v3.4)</em>. Device: {getDeviceCapabilitiesSummary()}.
+                <p className="mt-0.5 text-[11px] font-medium leading-relaxed">{WEDNESDAY_IDENTITY_LINE}</p>
+                <p className={`mt-1 text-[10px] leading-relaxed ${subText}`}>
+                  Grounded in care, clarity, Scripture, and <em>A Living Faith (v3.4)</em>. Device: {getDeviceCapabilitiesSummary()}.
+                  {deskSnap.readerBook
+                    ? ` · Active Reader: ${deskSnap.readerBook.title} (p. ${deskSnap.readerBook.currentPage})`
+                    : deskSnap.activeNote
+                      ? ` · Active Note: ${deskSnap.activeNote.title}`
+                      : ''}
                 </p>
               </div>
 
@@ -301,50 +418,58 @@ export default function StudyHelperModal({
                 <button
                   type="button"
                   disabled={busy}
+                  onClick={() => void runAction('custom', 'Brief me for today')}
+                  className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
+                >
+                  Brief me for today
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Summarize this page')}
+                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                >
+                  Summarize this page
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Make flashcards from this page')}
+                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                >
+                  Make flashcards
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Define tough words here')}
+                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                >
+                  Define tough words
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Test My Grasp')}
+                  className="rounded-full border border-[#a66854]/40 bg-[#a66854]/10 px-3 py-1 text-[11px] font-semibold text-[#8c4b37] hover:bg-[#a66854]/15 disabled:opacity-50 dark:text-[#e3b2a3]"
+                >
+                  Test My Grasp
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
                   onClick={() => void runAction('today-plan')}
-                  className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
+                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
                 >
                   {t('todaysStudyPlan')}
                 </button>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void runAction('cross-summary')}
-                  className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  {t('crossAppSummary')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
                   onClick={() => void runAction('quiz')}
-                  className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
+                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
                 >
                   {t('quizMe')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    const p = 'I need Scripture-anchored advice and calm encouragement for today.';
-                    setQuestion(p);
-                    void runAction('custom', p);
-                  }}
-                  className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  Scripture Advice
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    const p = 'Remind me of Entry #63 and A Living Faith.';
-                    setQuestion(p);
-                    void runAction('custom', p);
-                  }}
-                  className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  Living Faith #63
                 </button>
               </div>
 
@@ -365,7 +490,11 @@ export default function StudyHelperModal({
                   type="text"
                   value={question}
                   onChange={e => setQuestion(e.target.value)}
-                  placeholder="Command or ask Wednesday (e.g. 'Add task...', 'Need advice...')…"
+                  placeholder={
+                    thread.testMyGraspPending
+                      ? 'Explain the concept in plain words…'
+                      : "Ask Wednesday, follow up ('unpack that second part'), or command…"
+                  }
                   className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
                 />
                 <button
@@ -378,52 +507,127 @@ export default function StudyHelperModal({
               </form>
 
               {error && <p className="rounded-xl bg-[#fbede7] px-3 py-2 text-xs text-[#874c3e]">{error}</p>}
+              {notice && (
+                <p className="flex items-center gap-1.5 rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-semibold text-[#45695a]">
+                  <CheckCircle2 size={14} /> {notice}
+                </p>
+              )}
 
-              <div className="rounded-2xl border border-current/15 p-3.5 text-xs leading-relaxed">
-                {busy ? (
-                  <p className="py-6 text-center opacity-65">Thinking thoughtfully…</p>
-                ) : answer ? (
-                  <>
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
-                        {usedMode === 'gemini' ? 'Wednesday via Gemini' : 'Wednesday On-Device'}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {voiceSnap.state === 'speaking' ? (
-                          <button
-                            type="button"
-                            onClick={stopSpeaking}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#b24b3a] px-2.5 py-0.5 text-[10px] font-semibold text-white"
-                          >
-                            <Square size={10} fill="currentColor" /> Stop Voice
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => speakWednesdayReply(answer, lang)}
-                            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
-                          >
-                            <Volume2 size={11} /> Speak
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <p className="whitespace-pre-wrap">{answer}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSaveAsNote(`Wednesday: ${(question || 'Study Companion').slice(0, 40)}`, answer);
-                        onClose();
-                      }}
-                      className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
-                    >
-                      <Plus size={13} /> {t('saveToNotes')}
-                    </button>
-                  </>
-                ) : (
-                  <p className={`py-4 text-center ${subText}`}>
-                    Tap the mic, choose a shortcut above, or type a command or question.
+              <div className="rounded-2xl border border-current/15 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-current/10 pb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-65">
+                    Desk Thread ({Math.ceil(thread.messages.length / 2)} / 20 turns)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {voiceSnap.state === 'speaking' && (
+                      <button
+                        type="button"
+                        onClick={stopSpeaking}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#b24b3a] px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                      >
+                        <Square size={10} fill="currentColor" /> Stop Voice
+                      </button>
+                    )}
+                    {thread.messages.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSaveAsNote(
+                              `Wednesday Desk Thread (${new Date().toLocaleDateString()})`,
+                              formatFullThreadForNote(thread.messages)
+                            );
+                            setNotice('Posted full uncut Desk Thread to Notes & Journal.');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                        >
+                          <FilePlus2 size={10} /> + Post Full Thread to Notes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearDeskThread();
+                            setNotice('');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold opacity-80 hover:opacity-100"
+                        >
+                          Clear Desk
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {thread.messages.length === 0 && !busy ? (
+                  <p className={`py-5 text-center ${subText}`}>
+                    Tap the mic, pick a quick action above, or ask Wednesday anything on your desk.
                   </p>
+                ) : (
+                  <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+                    {thread.messages.map((msg, idx) => (
+                      <div
+                        key={msg.id}
+                        className={`rounded-xl border p-2.5 text-xs leading-relaxed ${
+                          msg.role === 'user'
+                            ? 'ml-6 border-[#45695a]/25 bg-[#45695a]/10'
+                            : 'mr-2 border-current/12 bg-black/[0.02] dark:bg-white/[0.03]'
+                        }`}
+                      >
+                        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                            {msg.role === 'user' ? 'You' : msg.modeLabel || 'Wednesday'}
+                          </span>
+                          {msg.role === 'wednesday' && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {msg.undo && (
+                                <button
+                                  type="button"
+                                  disabled={msg.undone}
+                                  onClick={() => {
+                                    if (msg.undo && executeWednesdayUndo(msg.undo)) {
+                                      markDeskTurnUndone(msg.id);
+                                      setNotice(`Undone: ${msg.undo.label}`);
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    msg.undone
+                                      ? 'border border-current/15 opacity-55'
+                                      : 'bg-[#a66854] text-white hover:opacity-90'
+                                  }`}
+                                >
+                                  <Undo2 size={10} /> {msg.undone ? 'Undone ✓' : 'Undo'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => speakWednesdayReply(msg.text, lang)}
+                                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                              >
+                                <Volume2 size={10} /> Speak
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const prevUser = idx > 0 ? thread.messages[idx - 1]?.text : '';
+                                  const noteTitle = `Wednesday: ${(prevUser || 'Study Reply').slice(0, 46)}`;
+                                  onSaveAsNote(noteTitle, msg.text);
+                                  setNotice('Posted complete reply to Notes & Journal.');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-semibold text-white"
+                              >
+                                <Plus size={10} /> + Post Reply to Notes
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="whitespace-pre-wrap">
+                          {msg.role === 'wednesday' ? renderTextWithCitations(msg.text) : msg.text}
+                        </div>
+                      </div>
+                    ))}
+                    {busy && <p className="py-2 text-center text-xs opacity-65">Thinking thoughtfully…</p>}
+                    <div ref={threadEndRef} />
+                  </div>
                 )}
               </div>
             </>
@@ -620,15 +824,30 @@ export default function StudyHelperModal({
                 {!prefs.localOnly && (
                   <div>
                     <label className="mb-1 block font-semibold opacity-80">
-                      Gemini API Key (from aistudio.google.com, stored on-device)
+                      Gemini API Key (AIza… or AQ.…, stored on-device)
                     </label>
-                    <input
-                      type="password"
-                      value={apiKey}
-                      onChange={e => handleKeyChange(e.target.value)}
-                      placeholder="Paste Gemini API key…"
-                      className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
-                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        type="password"
+                        value={apiKey}
+                        onChange={e => handleKeyChange(e.target.value)}
+                        placeholder="Paste Gemini API key…"
+                        className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                      />
+                      <button
+                        type="button"
+                        disabled={testingConn || !apiKey.trim()}
+                        onClick={() => void handleTestConnection()}
+                        className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
+                      >
+                        {testingConn ? 'Testing…' : 'Test Connection'}
+                      </button>
+                    </div>
+                    {connResult && (
+                      <p className={`mt-1.5 text-[11px] font-semibold ${connResult.ok ? 'text-[#45695a]' : 'text-[#b24b3a]'}`}>
+                        {connResult.message}
+                      </p>
+                    )}
                   </div>
                 )}
 

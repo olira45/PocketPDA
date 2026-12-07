@@ -81,7 +81,7 @@ import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord 
 import { saveVaultFile, type VaultFile } from '../lib/files-vault';
 import { APP_LANG_LABELS, useI18n, type AppLang, type I18nKey } from '../lib/i18n';
 import { importCalendarFromText, importTasksFromText } from '../lib/importers';
-import type { SubjectId } from '../lib/learning-hub';
+import { SUBJECT_CENTERS, type SubjectId } from '../lib/learning-hub';
 import type { Book } from '../lib/library-db';
 import { getBooks, saveBook } from '../lib/library-db';
 import {
@@ -120,7 +120,11 @@ import { readPdf } from '../lib/pdf-tools';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
-import type { WednesdayActionType } from '../lib/wednesday';
+import {
+  WEDNESDAY_IDENTITY_LINE,
+  setActiveDeskSnapshot,
+  type WednesdayActionType,
+} from '../lib/wednesday';
 
 type PdaTab = 'today' | 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts';
 
@@ -343,6 +347,51 @@ export default function Pda() {
     };
   }, [tab, showBible, showLearningHub, showOfficeSuite, dictWord, showStudyHelper, showSettings, showUsage]);
 
+  // Sync spatial awareness snapshot for Wednesday across views and modals
+  useEffect(() => {
+    const activeModal = showBible
+      ? 'bible'
+      : showLearningHub
+        ? 'learning'
+        : showAcademicStudio
+          ? 'academic'
+          : showOfficeSuite
+            ? 'office'
+            : showSettings
+              ? 'settings'
+              : showSystemCheck
+                ? 'system-check'
+                : showUsage
+                  ? 'usage'
+                  : dictWord !== null
+                    ? 'dictionary'
+                    : showStudyHelper
+                      ? 'wednesday'
+                      : undefined;
+    const subj = learningSubject ? SUBJECT_CENTERS.find(s => s.id === learningSubject) : undefined;
+    setActiveDeskSnapshot({
+      activeView: tab === 'today' ? 'home' : tab,
+      activeModal,
+      activeNote: noteModal?.body
+        ? { id: noteModal.id || 'draft', title: noteModal.title || 'Active Note', body: noteModal.body }
+        : null,
+      activeSubject: subj ? { id: subj.id, title: subj.title } : null,
+    });
+  }, [
+    tab,
+    showBible,
+    showLearningHub,
+    showAcademicStudio,
+    showOfficeSuite,
+    showSettings,
+    showSystemCheck,
+    showUsage,
+    dictWord,
+    showStudyHelper,
+    noteModal,
+    learningSubject,
+  ]);
+
   // Listen for Wednesday companion actions (from floating bubble or modal)
   useEffect(() => {
     const applyAction = (action: WednesdayActionType) => {
@@ -393,6 +442,13 @@ export default function Pda() {
       }
       if (action.type === 'enable-prayers') {
         enableAllPrayerReminders();
+        return;
+      }
+      if (action.type === 'open-book-page') {
+        try {
+          sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: action.bookId, page: action.page }));
+        } catch {}
+        setLocation(`/read/${action.bookId}`);
         return;
       }
       if (action.type === 'navigate') {
@@ -2000,7 +2056,9 @@ export default function Pda() {
                     <Sparkles size={20} />
                   </span>
                   <span className="text-xs font-semibold">{t('wednesday')}</span>
-                  <span className={`text-[10px] ${subText}`}>Companion &amp; Memory</span>
+                  <span className={`text-[9.5px] leading-snug ${subText}`}>
+                    {t('wednesdayIdentityLine') || WEDNESDAY_IDENTITY_LINE}
+                  </span>
                 </button>
 
                 <button

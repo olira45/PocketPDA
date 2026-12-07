@@ -246,15 +246,15 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.match(report, /Trade & Apprenticeship Learners/);
   assert.equal(LEARNER_POSITIONING.length, 3);
 
-  const wedReply = await runWednesdayCommand('run system check', [], { lang: 'en' });
+  const wedReply = await runWednesdayCommand('run system check', { lang: 'en', books: [] });
   assert.deepEqual(wedReply.action, { type: 'open-system-check' });
 
-  const notebookWed = await runWednesdayCommand('make a slide deck from this chapter', [], { lang: 'en' });
+  const notebookWed = await runWednesdayCommand('make a slide deck from this chapter', { lang: 'en', books: [] });
   assert.deepEqual(notebookWed.action, { type: 'open-learning', subject: undefined, view: 'notebook' });
 
   assert.equal(
     WEDNESDAY_FULL_NAME,
-    'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding'
+    'Working Everyday Data Network Engine System Designed And Yours'
   );
   assert.equal(WEDNESDAY_ACRONYM.map(item => item.letter).join(''), 'WEDNESDAY');
 });

@@ -4,7 +4,84 @@ import { toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'] as const;
+export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] as const;
+
+export type WednesdayBrainMode = 'strict-local' | 'offline-no-key' | 'hybrid-gemini';
+
+export function getWednesdayBrainState(
+  localOnly: boolean,
+  apiKey: string
+): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean } {
+  const hasKey = Boolean(apiKey.trim());
+  if (localOnly) {
+    return {
+      mode: 'strict-local',
+      label: 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)',
+      isLocalOnly: true,
+      hasKey,
+    };
+  }
+  if (!hasKey) {
+    return {
+      mode: 'offline-no-key',
+      label: 'OFFLINE BRAIN (NO API KEY ADDED — ON-DEVICE READY)',
+      isLocalOnly: false,
+      hasKey: false,
+    };
+  }
+  return {
+    mode: 'hybrid-gemini',
+    label: 'HYBRID BRAIN (ON-DEVICE + GEMINI 2.5 CONNECTED)',
+    isLocalOnly: false,
+    hasKey: true,
+  };
+}
+
+export async function verifyGeminiConnection(
+  apiKey: string
+): Promise<{ ok: boolean; model?: string; message: string }> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    return { ok: false, message: 'Enter a Gemini API key (AIza… or AQ.…) first.' };
+  }
+  let lastErr = 'Could not reach Gemini 2.5.';
+  for (const model of GEMINI_MODELS) {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with: OK' }] }] }),
+          signal: ctrl.signal,
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        error?: { message?: string };
+      };
+      if (res.ok && data.candidates?.length) {
+        return {
+          ok: true,
+          model,
+          message: `Connected cleanly to ${model}. Hybrid Brain is ready.`,
+        };
+      }
+      lastErr = data.error?.message || `HTTP ${res.status}`;
+      if (res.status === 400 || res.status === 401 || res.status === 403) break;
+    } catch (e) {
+      lastErr =
+        (e as Error).name === 'AbortError'
+          ? 'Connection test timed out.'
+          : (e as Error).message || 'Network error.';
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  return { ok: false, message: `Verification failed: ${lastErr}` };
+}
 
 export async function callStudyGemini(apiKey: string, prompt: string): Promise<string> {
   const cleanKey = apiKey.trim();

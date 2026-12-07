@@ -29,6 +29,7 @@ import {
 } from '../lib/cloud-sync';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import type { Book } from '../lib/library-db';
+import { verifyGeminiConnection } from '../lib/study-helper';
 import {
   APP_RELEASE_LABEL,
   APP_VERSION,
@@ -75,6 +76,8 @@ export default function SettingsModal({
   const [cloudCfg, setCloudCfg] = useState<CloudSyncConfig>(loadCloudSyncConfig);
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [testingGemini, setTestingGemini] = useState(false);
+  const [geminiTestMsg, setGeminiTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
   function updateStudy(next: StudyHelperPrefs) {
@@ -309,17 +312,41 @@ export default function SettingsModal({
 
             {!studyPrefs.localOnly && (
               <div>
-                <label className="mb-1 block font-semibold opacity-80">Gemini API Key (stored locally on device)</label>
-                <input
-                  type="password"
-                  value={apiKey}
-                  onChange={e => {
-                    setApiKey(e.target.value);
-                    saveGeminiApiKey(e.target.value);
-                  }}
-                  placeholder="Paste Gemini API key…"
-                  className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
-                />
+                <label className="mb-1 block font-semibold opacity-80">
+                  Gemini API Key (AIza… or AQ.…, stored locally on device)
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="password"
+                    value={apiKey}
+                    onChange={e => {
+                      setApiKey(e.target.value);
+                      saveGeminiApiKey(e.target.value);
+                      setGeminiTestMsg(null);
+                    }}
+                    placeholder="Paste Gemini API key…"
+                    className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                  />
+                  <button
+                    type="button"
+                    disabled={testingGemini || !apiKey.trim()}
+                    onClick={() => {
+                      setTestingGemini(true);
+                      setGeminiTestMsg(null);
+                      void verifyGeminiConnection(apiKey)
+                        .then(r => setGeminiTestMsg({ ok: r.ok, text: r.message }))
+                        .finally(() => setTestingGemini(false));
+                    }}
+                    className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
+                  >
+                    {testingGemini ? 'Testing…' : 'Test Connection'}
+                  </button>
+                </div>
+                {geminiTestMsg && (
+                  <p className={`mt-1.5 text-[11px] font-semibold ${geminiTestMsg.ok ? 'text-[#45695a]' : 'text-[#b24b3a]'}`}>
+                    {geminiTestMsg.text}
+                  </p>
+                )}
               </div>
             )}
           </div>

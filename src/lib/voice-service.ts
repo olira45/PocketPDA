@@ -20,6 +20,8 @@ interface SpeechRecognitionInstance {
   onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript?: string }> & { isFinal?: boolean }> }) => void) | null;
   onerror: ((ev: { error?: string }) => void) | null;
   onend: (() => void) | null;
+  onspeechend?: (() => void) | null;
+  onnomatch?: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -91,6 +93,116 @@ export function hasSpeechRecognition(): boolean {
   return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
 }
 
+const BIBLE_BOOK_NAMES = [
+  'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
+  '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles',
+  'Ezra', 'Nehemiah', 'Esther', 'Job', 'Psalms', 'Psalm', 'Proverbs', 'Ecclesiastes',
+  'Song of Solomon', 'Song of Songs', 'Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel',
+  'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah',
+  'Haggai', 'Zechariah', 'Malachi',
+  'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans',
+  '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians',
+  '1 Thessalonians', '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon',
+  'Hebrews', 'James', '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation',
+];
+
+const BIBLE_BOOK_PATTERN = BIBLE_BOOK_NAMES
+  .slice()
+  .sort((a, b) => b.length - a.length)
+  .map(name => name.replace(/\s+/g, '\\s+'))
+  .join('|');
+
+const SCRIPTURE_REGEX = new RegExp(
+  `\\b(${BIBLE_BOOK_PATTERN})\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[–-]\\s*(\\d{1,3}))?\\b`,
+  'gi'
+);
+
+function ordinalWord(numStr: string): string {
+  if (numStr === '1') return 'First';
+  if (numStr === '2') return 'Second';
+  if (numStr === '3') return 'Third';
+  return numStr;
+}
+
+/**
+ * Normalizes written text for calm, natural spoken TTS output without altering on-screen text.
+ */
+export function normalizeForSpeech(text: string): string {
+  let out = text;
+
+  // 1. Written acronym W.E.D.N.E.S.D.A.Y. (and spaced/period variants or all-caps WEDNESDAY) -> "Wednesday"
+  out = out.replace(/\bW\s*\.?\s*E\s*\.?\s*D\s*\.?\s*N\s*\.?\s*E\s*\.?\s*S\s*\.?\s*D\s*\.?\s*A\s*\.?\s*Y\.?/g, 'Wednesday');
+  out = out.replace(/\bw\.e\.d\.n\.e\.s\.d\.a\.y\.?/gi, 'Wednesday');
+
+  // 2. Citations like [Book Title, p. 42], [Book Title, pp. 42-45], [Note: Title], (p. 42)
+  out = out.replace(/\[Note:\s*([^\]]+)\]/gi, 'from note $1');
+  out = out.replace(/\[([^[\]]+?),\s*pp?\.\s*(\d+)(?:\s*[–-]\s*(\d+))?\]/gi, (_m, title: string, p1: string, p2?: string) =>
+    p2 ? `from ${title.trim()}, pages ${p1} to ${p2}` : `from ${title.trim()}, page ${p1}`
+  );
+  out = out.replace(/\(\s*pp?\.\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*\)/gi, (_m, p1: string, p2?: string) =>
+    p2 ? `pages ${p1} to ${p2}` : `page ${p1}`
+  );
+
+  // 3. Scripture references (e.g. Psalm 139:14 -> "Psalm 139, verse 14", 1 John 4:19 -> "First John chapter 4, verse 19")
+  out = out.replace(SCRIPTURE_REGEX, (_m, bookRaw: string, chap: string, v1: string, v2?: string) => {
+    const cleanBook = bookRaw.replace(/\s+/g, ' ').trim();
+    const versePhrase = v2 ? `verses ${v1} to ${v2}` : `verse ${v1}`;
+    const numbered = cleanBook.match(/^([123])\s+(.+)$/);
+    if (numbered) {
+      return `${ordinalWord(numbered[1])} ${numbered[2]} chapter ${chap}, ${versePhrase}`;
+    }
+    if (/^psalms?$/i.test(cleanBook)) {
+      return `Psalm ${chap}, ${versePhrase}`;
+    }
+    return `${cleanBook} chapter ${chap}, ${versePhrase}`;
+  });
+
+  // 4. Version tags like v3.4 or v1.3.1 -> "version 3 point 4" / "version 1 point 3 point 1"
+  out = out.replace(/\bv(\d+(?:\.\d+)+)\b/gi, (_m, ver: string) => `version ${ver.split('.').join(' point ')}`);
+
+  // 5. Strip raw markdown & bullet symbols
+  out = out
+    .replace(/[*#`_~]/g, '')
+    .replace(/[•▪◦]/g, ', ')
+    .replace(/\s*—\s*/g, ', ')
+    .replace(/\s*\n+\s*/g, '. ')
+    .replace(/\.\s*\./g, '.')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return out;
+}
+
+let speechUnlocked = false;
+
+/**
+ * Unlocks iOS Safari / WebKit speech synthesis cleanly on the first user gesture.
+ */
+export function unlockSpeechOnGesture(): void {
+  if (speechUnlocked || !hasSpeechSynthesisSupport()) return;
+  try {
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    const silent = new SpeechSynthesisUtterance('');
+    silent.volume = 0;
+    window.speechSynthesis.speak(silent);
+    speechUnlocked = true;
+  } catch {}
+}
+
+if (typeof window !== 'undefined') {
+  const gestureUnlock = () => unlockSpeechOnGesture();
+  window.addEventListener('pointerdown', gestureUnlock, { once: true, passive: true });
+  window.addEventListener('touchstart', gestureUnlock, { once: true, passive: true });
+  if (hasSpeechSynthesisSupport()) {
+    try {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+        window.speechSynthesis.getVoices();
+      });
+    } catch {}
+  }
+}
+
 function normalizeLang(lang: string): string {
   return (lang || 'en-US').replace(/_/g, '-').trim();
 }
@@ -106,19 +218,26 @@ function pickWebVoice(bcp47: string, preferMale = false): SpeechSynthesisVoice |
 
   if (preferMale) {
     const maleHints = [
-      'daniel', 'guy', 'andrew', 'brian', 'christopher', 'eric', 'ryan',
-      'liam', 'george', 'arthur', 'oliver', 'david', 'mark', 'matthew',
-      'alex', 'aaron', 'fred', 'tom', 'james', 'male', 'iom', 'tpd', 'gbd',
+      // Apple / iOS Safari WebKit male voices prioritized alongside Android/Chrome voices
+      'daniel', 'aaron', 'arthur', 'reed', 'evan', 'alex', 'fred',
+      'guy', 'andrew', 'brian', 'christopher', 'eric', 'ryan',
+      'liam', 'george', 'oliver', 'david', 'mark', 'matthew',
+      'tom', 'james', 'eddy', 'rocko', 'grandpa', 'jacques', 'thomas',
+      'jorge', 'juan', 'diego', 'paul', 'henri', 'male', 'iom', 'tpd', 'gbd',
     ];
-    const femaleHints = ['female', 'samantha', 'victoria', 'karen', 'zira', 'jenny', 'aria', 'ava', 'susan', 'libby', 'sonia', 'hazel'];
+    const femaleHints = [
+      'female', 'samantha', 'victoria', 'karen', 'zira', 'jenny', 'aria',
+      'ava', 'susan', 'libby', 'sonia', 'hazel', 'nicky', 'shelley',
+      'sandy', 'flo', 'kathy', 'moira', 'tessa', 'amelie', 'amélie', 'paulina', 'monica', 'mónica',
+    ];
     const scored = [...pool].sort((a, b) => {
       const score = (v: SpeechSynthesisVoice) => {
         const n = v.name.toLowerCase();
         let s = 0;
         if (normalizeLang(v.lang).toLowerCase() === target) s += 3;
-        if (maleHints.some(h => n.includes(h))) s += 10;
-        if (femaleHints.some(h => n.includes(h))) s -= 10;
-        if (n.includes('natural') || n.includes('neural') || n.includes('online')) s += 2;
+        if (maleHints.some(h => n.includes(h))) s += 12;
+        if (femaleHints.some(h => n.includes(h))) s -= 14;
+        if (n.includes('enhanced') || n.includes('premium') || n.includes('natural') || n.includes('neural') || n.includes('online')) s += 2;
         return s;
       };
       return score(b) - score(a);
@@ -159,7 +278,12 @@ export function speakUtterance(options: {
   onEnd?: () => void;
   onError?: (msg: string) => void;
 }): boolean {
-  const clean = options.text.trim();
+  const rawClean = options.text.trim();
+  if (!rawClean) {
+    options.onEnd?.();
+    return false;
+  }
+  const clean = normalizeForSpeech(rawClean);
   if (!clean) {
     options.onEnd?.();
     return false;
@@ -171,6 +295,7 @@ export function speakUtterance(options: {
   const source = options.source || 'app';
 
   stopSpeaking();
+  unlockSpeechOnGesture();
   const gen = ++speechGen;
   updateSnapshot({ state: 'speaking', source, error: '' });
 
@@ -200,6 +325,9 @@ export function speakUtterance(options: {
 
   if (hasSpeechSynthesisSupport()) {
     try {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = bcp47;
       utter.rate = rate;
@@ -284,14 +412,38 @@ export async function startListening(lang: AppLang = 'en'): Promise<{ ok: boolea
         rec.continuous = false;
         let finalText = '';
         let resolved = false;
+        let hardTimer: number | null = null;
+        let endGraceTimer: number | null = null;
+
+        const clearTimers = () => {
+          if (hardTimer !== null) {
+            window.clearTimeout(hardTimer);
+            hardTimer = null;
+          }
+          if (endGraceTimer !== null) {
+            window.clearTimeout(endGraceTimer);
+            endGraceTimer = null;
+          }
+        };
 
         const finish = (res: { ok: boolean; transcript?: string; error?: string }) => {
           if (resolved) return;
           resolved = true;
+          clearTimers();
           activeRecognition = null;
           updateSnapshot({ state: 'idle', error: res.error || '' });
           resolve(res);
         };
+
+        // Guard against iOS WebKit speech recognition hanging without firing onend
+        hardTimer = window.setTimeout(() => {
+          try {
+            rec.abort();
+          } catch {}
+          const captured = (finalText || snapshot.transcript).trim();
+          if (captured) finish({ ok: true, transcript: captured });
+          else finish({ ok: false, error: 'Voice listening timed out. Tap the mic or type your command.' });
+        }, 20000);
 
         rec.onresult = ev => {
           let interim = '';
@@ -305,6 +457,25 @@ export async function startListening(lang: AppLang = 'en'): Promise<{ ok: boolea
           updateSnapshot({ transcript: combined });
         };
 
+        rec.onspeechend = () => {
+          if (endGraceTimer !== null) window.clearTimeout(endGraceTimer);
+          endGraceTimer = window.setTimeout(() => {
+            if (resolved) return;
+            try {
+              rec.stop();
+            } catch {}
+            const captured = (finalText || snapshot.transcript).trim();
+            if (captured) finish({ ok: true, transcript: captured });
+            else finish({ ok: false, error: 'I did not catch any speech. Tap the waveform or type your request.' });
+          }, 3500);
+        };
+
+        rec.onnomatch = () => {
+          const captured = (finalText || snapshot.transcript).trim();
+          if (captured) finish({ ok: true, transcript: captured });
+          else finish({ ok: false, error: 'I did not catch that clearly. Please try again or type below.' });
+        };
+
         rec.onerror = ev => {
           const code = ev.error || 'unknown';
           if (code === 'aborted') {
@@ -312,7 +483,7 @@ export async function startListening(lang: AppLang = 'en'): Promise<{ ok: boolea
             return;
           }
           const msg =
-            code === 'not-allowed'
+            code === 'not-allowed' || code === 'service-not-allowed'
               ? 'Microphone permission was declined. You can type a command to Wednesday anytime.'
               : code === 'no-speech'
                 ? 'I did not catch any speech. Tap the waveform or type your request.'

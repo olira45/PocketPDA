@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Mic, Send, Sparkles, Square, X } from 'lucide-react';
+import { Maximize2, Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { getBooks } from '../lib/library-db';
-import { loadPdaStore } from '../lib/pda-db';
+import { getBooks, type Book } from '../lib/library-db';
+import { loadGeminiApiKey, loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
+import { parseTextWithCitations } from '../lib/source-notebook';
+import { getWednesdayBrainState } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import {
   startListening,
@@ -11,9 +13,18 @@ import {
   type VoiceStatusSnapshot,
 } from '../lib/voice-service';
 import {
+  appendDeskTurn,
   dispatchWednesdayAction,
+  executeWednesdayUndo,
+  getActiveDeskSnapshot,
+  getDeskThreadState,
+  markDeskTurnUndone,
   runWednesdayCommand,
   speakWednesdayReply,
+  subscribeActiveDesk,
+  subscribeDeskThread,
+  type ActiveDeskSnapshot,
+  type DeskThreadState,
 } from '../lib/wednesday';
 
 const BUBBLE_POS_KEY = 'pocket-library-bubble-pos-v2';
@@ -65,7 +76,11 @@ export default function FloatingWednesdayBubble() {
   });
   const [panelOpen, setPanelOpen] = useState(false);
   const [cmdInput, setCmdInput] = useState('');
-  const [replyText, setReplyText] = useState('');
+  const [thread, setThread] = useState<DeskThreadState>(getDeskThreadState);
+  const [deskSnap, setDeskSnap] = useState<ActiveDeskSnapshot>(getActiveDeskSnapshot);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [voiceError, setVoiceError] = useState('');
+  const [noteToast, setNoteToast] = useState('');
   const [busy, setBusy] = useState(false);
 
   const dragRef = useRef<{
@@ -78,6 +93,14 @@ export default function FloatingWednesdayBubble() {
   } | null>(null);
 
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
+  useEffect(() => subscribeDeskThread(setThread), []);
+  useEffect(() => subscribeActiveDesk(setDeskSnap), []);
+
+  useEffect(() => {
+    if (panelOpen) {
+      void getBooks().then(setBooks).catch(() => {});
+    }
+  }, [panelOpen]);
 
   useEffect(() => {
     const onResize = () => {
@@ -99,11 +122,32 @@ export default function FloatingWednesdayBubble() {
   async function executePrompt(text: string) {
     const clean = text.trim();
     if (!clean) return;
+    setVoiceError('');
+    setNoteToast('');
     setBusy(true);
     try {
-      const books = await getBooks().catch(() => []);
-      const res = await runWednesdayCommand(clean, { lang, books, store: loadPdaStore() });
-      setReplyText(res.text);
+      const loadedBooks = books.length ? books : await getBooks().catch(() => []);
+      if (loadedBooks.length && books.length === 0) setBooks(loadedBooks);
+      const res = await runWednesdayCommand(clean, {
+        lang,
+        books: loadedBooks,
+        store: loadPdaStore(),
+        deskSnapshot: deskSnap,
+        recentTurns: thread.messages,
+        lastActiveTopic: thread.lastActiveTopic,
+        lastReferencedSource: thread.lastReferencedSource,
+        testMyGraspPending: thread.testMyGraspPending,
+      });
+      appendDeskTurn(clean, {
+        text: res.text,
+        usedAi: res.usedAi,
+        modeLabel: res.usedAi ? 'Hybrid Brain · Gemini 2.5' : 'Wednesday On-Device',
+        topic: res.topic,
+        referencedSource: res.referencedSource,
+        undo: res.undo,
+        testMyGraspPending: res.testMyGraspPending,
+        restReminderShown: res.restReminderShown,
+      });
       if (res.action) dispatchWednesdayAction(res.action);
       speakWednesdayReply(res.spokenText, lang);
     } finally {
@@ -122,7 +166,7 @@ export default function FloatingWednesdayBubble() {
       setCmdInput(res.transcript);
       await executePrompt(res.transcript);
     } else if (res.error) {
-      setReplyText(res.error);
+      setVoiceError(res.error);
     }
   }
 
@@ -156,7 +200,6 @@ export default function FloatingWednesdayBubble() {
       void handleBubbleTap();
       return;
     }
-    // Snap safely to left or right edge
     const midX = window.innerWidth / 2;
     const snapX = coords.x + 24 < midX ? 12 : Math.max(12, window.innerWidth - 60);
     const clamped = clampBubbleCoords(snapX, coords.y);
@@ -179,9 +222,41 @@ export default function FloatingWednesdayBubble() {
     void executePrompt(q);
   }
 
+  function postReplyToNotes(titleHint: string, body: string) {
+    const store = loadPdaStore();
+    const now = Date.now();
+    const item: PdaNote = {
+      id: crypto.randomUUID(),
+      title: `Wednesday: ${(titleHint || 'Desk Reply').slice(0, 44)}`,
+      body,
+      kind: 'note',
+      date: toLocalDateIso(),
+      pinned: false,
+      tags: ['study-helper', 'wednesday'],
+      createdAt: now,
+      updatedAt: now,
+    };
+    savePdaStore({ ...store, notes: [item, ...store.notes] });
+    dispatchWednesdayAction({ type: 'store-updated' });
+    setNoteToast('Posted reply to Notes.');
+  }
+
+  function resolveBookIdByTitle(title: string): string | undefined {
+    const low = title.trim().toLowerCase();
+    return (
+      books.find(b => b.title.toLowerCase() === low)?.id ||
+      books.find(b => b.title.toLowerCase().includes(low) || low.includes(b.title.toLowerCase()))?.id
+    );
+  }
+
   const isActive = voiceSnap.state === 'listening' || voiceSnap.state === 'speaking';
   const openOnLeft = typeof window !== 'undefined' && coords.x > window.innerWidth / 2;
   const openAbove = typeof window !== 'undefined' && coords.y > window.innerHeight / 2;
+  const latestWedIdx = [...thread.messages].map((m, idx) => ({ m, idx })).reverse().find(x => x.m.role === 'wednesday')?.idx ?? -1;
+  const latestWed = latestWedIdx >= 0 ? thread.messages[latestWedIdx] : null;
+  const latestUser = latestWedIdx > 0 ? thread.messages[latestWedIdx - 1] : null;
+  const studyPrefs = loadStudyPrefs();
+  const brain = getWednesdayBrainState(studyPrefs.localOnly, loadGeminiApiKey());
 
   return (
     <>
@@ -190,21 +265,24 @@ export default function FloatingWednesdayBubble() {
           style={{
             left: openOnLeft ? undefined : Math.max(12, coords.x),
             right: openOnLeft ? Math.max(12, window.innerWidth - coords.x - 54) : undefined,
-            top: openAbove ? undefined : Math.min(window.innerHeight - 230, coords.y + 62),
-            bottom: openAbove ? Math.min(window.innerHeight - 230, window.innerHeight - coords.y + 10) : undefined,
+            top: openAbove ? undefined : Math.min(window.innerHeight - 280, coords.y + 62),
+            bottom: openAbove ? Math.min(window.innerHeight - 280, window.innerHeight - coords.y + 10) : undefined,
           }}
-          className={`fixed z-40 w-[min(90vw,330px)] rounded-2xl border p-3 shadow-2xl backdrop-blur-md ${
+          className={`fixed z-40 w-[min(92vw,350px)] rounded-2xl border p-3 shadow-2xl backdrop-blur-md ${
             isDark
               ? 'border-white/15 bg-[#1b2923]/95 text-[#e6e4d8]'
               : 'border-[#dcd7c5] bg-[#fffdf7]/95 text-[#263e37]'
           }`}
         >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#45695a]">
-              <Sparkles size={12} />
-              Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : 'Standby'}
-            </span>
-            <div className="flex items-center gap-1">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#45695a]">
+                <Sparkles size={12} />
+                Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : 'Standby'}
+              </span>
+              <p className="truncate text-[9px] font-semibold uppercase tracking-wide opacity-65">{brain.label}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
               {isActive && (
                 <button
                   type="button"
@@ -216,6 +294,18 @@ export default function FloatingWednesdayBubble() {
               )}
               <button
                 type="button"
+                aria-label="Open full Wednesday Companion"
+                title="Open Full Desk"
+                onClick={() => {
+                  setPanelOpen(false);
+                  dispatchWednesdayAction({ type: 'open-memory' });
+                }}
+                className="rounded-full p-1 hover:bg-black/5"
+              >
+                <Maximize2 size={12} />
+              </button>
+              <button
+                type="button"
                 aria-label="Close Wednesday bar"
                 onClick={() => setPanelOpen(false)}
                 className="rounded-full p-1 hover:bg-black/5"
@@ -225,16 +315,106 @@ export default function FloatingWednesdayBubble() {
             </div>
           </div>
 
+          {deskSnap.readerBook && (
+            <div className="mb-2 flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void executePrompt('Summarize this page')}
+                className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a]"
+              >
+                Summarize p.{deskSnap.readerBook.currentPage}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void executePrompt('Make flashcards from this page')}
+                className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+              >
+                + Cards
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void executePrompt('Define tough words here')}
+                className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+              >
+                Tough words
+              </button>
+            </div>
+          )}
+
           {voiceSnap.state === 'listening' && voiceSnap.transcript && (
             <p className="mb-2 rounded-xl bg-[#45695a]/10 px-2.5 py-1.5 text-xs italic">
               “{voiceSnap.transcript}”
             </p>
           )}
 
-          {replyText && (
-            <p className="mb-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded-xl border border-current/10 px-2.5 py-2 text-xs leading-relaxed">
-              {busy ? 'Working on it…' : replyText}
-            </p>
+          {voiceError && (
+            <p className="mb-2 rounded-xl bg-[#fbede7] px-2.5 py-1.5 text-[11px] text-[#874c3e]">{voiceError}</p>
+          )}
+
+          {noteToast && (
+            <p className="mb-2 rounded-xl bg-[#45695a]/15 px-2.5 py-1 text-[11px] font-semibold text-[#45695a]">{noteToast}</p>
+          )}
+
+          {(busy || latestWed) && (
+            <div className="mb-2 max-h-40 overflow-y-auto rounded-xl border border-current/10 px-2.5 py-2 text-xs leading-relaxed">
+              {busy ? (
+                'Working on it…'
+              ) : latestWed ? (
+                <>
+                  <div className="whitespace-pre-wrap">
+                    {parseTextWithCitations(latestWed.text).map((seg, i) => {
+                      if (seg.type === 'citation' && seg.page && seg.bookTitle) {
+                        const targetId = resolveBookIdByTitle(seg.bookTitle);
+                        if (targetId) {
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                setPanelOpen(false);
+                                dispatchWednesdayAction({ type: 'open-book-page', bookId: targetId, page: seg.page! });
+                              }}
+                              className="mx-0.5 inline-flex items-center rounded bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white"
+                            >
+                              {seg.raw}
+                            </button>
+                          );
+                        }
+                      }
+                      return <span key={i}>{seg.raw}</span>;
+                    })}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {latestWed.undo && (
+                      <button
+                        type="button"
+                        disabled={latestWed.undone}
+                        onClick={() => {
+                          if (latestWed.undo && executeWednesdayUndo(latestWed.undo)) {
+                            markDeskTurnUndone(latestWed.id);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          latestWed.undone ? 'border border-current/15 opacity-55' : 'bg-[#a66854] text-white'
+                        }`}
+                      >
+                        <Undo2 size={10} /> {latestWed.undone ? 'Undone ✓' : 'Undo'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => postReplyToNotes(latestUser?.text || 'Desk Reply', latestWed.text)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-semibold text-white"
+                    >
+                      <Plus size={10} /> + Post Reply to Notes
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </div>
           )}
 
           <form onSubmit={handleSubmit} className="flex gap-1.5">

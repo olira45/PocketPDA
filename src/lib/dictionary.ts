@@ -329,6 +329,21 @@ async function lookupWithGeminiNative(word: string, lang: AppLang, apiKey: strin
   }
 }
 
+export function lookupWordOffline(rawWord: string, lang: AppLang = 'en'): LexicalEntry | null {
+  const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
+  if (!clean) return null;
+  const cacheKey = `${lang}:${clean}`;
+  const cache = loadDictCache();
+  if (cache[cacheKey]) {
+    return { ...cache[cacheKey], source: 'cache' as const };
+  }
+  const bank = WORD_BANK_BY_LANG[lang] || EN_BANK;
+  const curated =
+    bank.find(w => w.word.toLowerCase() === clean) ||
+    bank.find(w => foldAccents(w.word) === foldAccents(clean));
+  return curated ? toCuratedEntry(curated, lang, 'curated') : null;
+}
+
 export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise<LexicalEntry> {
   const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
   if (!clean) throw new Error('Enter a word to look up.');
