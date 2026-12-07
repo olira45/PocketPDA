@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   DIRECT_TO_GOD_PRAYERS,
@@ -221,4 +223,59 @@ test('Soul & Guardrail checks: zero saint invocation, zero trailing questions, z
   assert.ok(!teachBack.replyText.trim().endsWith('?'));
 
   clearDeskThread();
+});
+
+test('Utility-belt integrity v2.3.1: zero React.lazy across src/ and stamped dist/sw.js precache verification', () => {
+  // 1. Zero-Sloth Static Source Scan across src/**/*.ts and src/**/*.tsx
+  const srcRoot = path.resolve('src');
+  const sourceFiles: string[] = [];
+  const walkSrc = (dir: string) => {
+    for (const entry of fs.readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      const st = fs.statSync(full);
+      if (st.isDirectory()) walkSrc(full);
+      else if (/\.(ts|tsx)$/.test(entry)) sourceFiles.push(full);
+    }
+  };
+  walkSrc(srcRoot);
+  assert.ok(sourceFiles.length >= 25, 'Expected full src/ tree scan');
+
+  for (const file of sourceFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.ok(!/\bReact\.lazy\s*\(/.test(content), `Found forbidden React.lazy in ${file}`);
+    assert.ok(!/\blazy\s*\(\s*\(\)\s*=>\s*import\s*\(/.test(content), `Found deferred lazy() import in ${file}`);
+  }
+
+  // 2. Post-Build SW Precache Integrity Verification
+  const distAssetsDir = path.resolve('dist/assets');
+  const distSwPath = path.resolve('dist/sw.js');
+  assert.ok(fs.existsSync(distAssetsDir), 'dist/assets directory must exist after npm run build');
+  assert.ok(fs.existsSync(distSwPath), 'dist/sw.js must exist after npm run build');
+
+  const swContent = fs.readFileSync(distSwPath, 'utf8');
+  assert.match(swContent, /const CACHE_NAME\s*=\s*['"]pocket-pda-mark2-v7['"]/);
+  const precacheMatch = swContent.match(/const PRECACHE_ASSETS\s*=\s*(\[[\s\S]*?\]);/);
+  assert.ok(precacheMatch, 'dist/sw.js must declare stamped PRECACHE_ASSETS array');
+  const precacheAssets = JSON.parse(precacheMatch[1]) as string[];
+
+  const actualAssets = fs.readdirSync(distAssetsDir).filter(f => !f.endsWith('.map'));
+  const indexJs = actualAssets.find(f => /^index-.*\.js$/.test(f));
+  const indexCss = actualAssets.find(f => /^index-.*\.css$/.test(f));
+  const pdfWorker = actualAssets.find(f => /^pdf\.worker.*\.mjs$/.test(f));
+
+  assert.ok(indexJs, 'Expected bundled index-*.js in dist/assets/');
+  assert.ok(indexCss, 'Expected bundled index-*.css in dist/assets/');
+  assert.ok(pdfWorker, 'Expected dedicated off-thread pdf.worker*.mjs in dist/assets/');
+
+  assert.ok(precacheAssets.includes(`/assets/${indexJs}`), `dist/sw.js must precache /assets/${indexJs}`);
+  assert.ok(precacheAssets.includes(`/assets/${indexCss}`), `dist/sw.js must precache /assets/${indexCss}`);
+  assert.ok(precacheAssets.includes(`/assets/${pdfWorker}`), `dist/sw.js must precache /assets/${pdfWorker}`);
+  assert.ok(precacheAssets.includes('/'), 'dist/sw.js must precache /');
+  assert.ok(precacheAssets.includes('/version.json'), 'dist/sw.js must precache /version.json');
+
+  // Double-storage guard: zero /packs/ JSON entries in SW Cache Storage precache list
+  assert.ok(
+    !precacheAssets.some(entry => entry.startsWith('/packs/')),
+    'dist/sw.js PRECACHE_ASSETS must exclude /packs/*.json to prevent iOS double storage'
+  );
 });

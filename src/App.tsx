@@ -1,11 +1,10 @@
-import { Component, Suspense, lazy, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen, RefreshCw } from 'lucide-react';
 import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
+import Library from './pages/Library';
 import Pda from './pages/Pda';
-
-const Library = lazy(() => import('./pages/Library'));
-const Reader = lazy(() => import('./pages/Reader'));
+import Reader from './pages/Reader';
 import { I18nProvider } from './lib/i18n';
 import { scheduleBackgroundVaultUnpack } from './lib/offline-packs';
 import { ThemeProvider } from './lib/theme';
@@ -157,21 +156,13 @@ export default function App() {
               </button>
             </div>
           )}
-          <Suspense
-            fallback={
-              <div className="flex min-h-[100dvh] items-center justify-center p-6 text-xs font-medium opacity-70">
-                Loading Pocket PDA…
-              </div>
-            }
-          >
-            <Switch>
-              <Route path="/" component={Pda} />
-              <Route path="/pda" component={Pda} />
-              <Route path="/library" component={Library} />
-              <Route path="/read/:id" component={Reader} />
-              <Route component={NotFound} />
-            </Switch>
-          </Suspense>
+          <Switch>
+            <Route path="/" component={Pda} />
+            <Route path="/pda" component={Pda} />
+            <Route path="/library" component={Library} />
+            <Route path="/read/:id" component={Reader} />
+            <Route component={NotFound} />
+          </Switch>
           <GlobalCompanionAndTracking />
         </RoutedErrorBoundary>
       </I18nProvider>

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Brain,
   CheckCircle2,
@@ -85,7 +85,7 @@ import {
   type OfflineFlashcardCandidate,
 } from '../lib/wednesday-offline-nlp';
 
-const LazyWednesdayParlor = lazy(() => import('./WednesdayParlor'));
+import WednesdayParlor from './WednesdayParlor';
 
 interface StudyHelperModalProps {
   store: PdaStore;
@@ -1064,17 +1064,7 @@ export default function StudyHelperModal({
             </div>
           )}
 
-          {modalTab === 'games' && (
-            <Suspense
-              fallback={
-                <div className="rounded-2xl border border-current/15 p-6 text-center text-xs opacity-70">
-                  Opening Wednesday’s Thinking Parlor…
-                </div>
-              }
-            >
-              <LazyWednesdayParlor onSaveToNotes={onSaveAsNote} />
-            </Suspense>
-          )}
+          {modalTab === 'games' && <WednesdayParlor onSaveToNotes={onSaveAsNote} />}
         </div>
       </div>
     </div>

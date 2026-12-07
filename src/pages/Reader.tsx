@@ -1,10 +1,8 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
-import type { SharePayload } from '../components/ShareSheetModal';
+import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
 import SourceNotebookPanel from '../components/SourceNotebookPanel';
-
-const ShareSheetModal = lazy(() => import('../components/ShareSheetModal'));
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
@@ -1477,14 +1475,12 @@ export default function Reader() {
       </div>
     )}
 
-    <Suspense fallback={null}>
-      {sharePayload && (
-        <ShareSheetModal
-          payload={sharePayload}
-          onClose={() => setSharePayload(null)}
-        />
-      )}
-    </Suspense>
+    {sharePayload && (
+      <ShareSheetModal
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
+    )}
 
     {showAi && (
       <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowAi(false)}>

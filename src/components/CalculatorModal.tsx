@@ -188,16 +188,26 @@ export default function CalculatorModal({
     return analyzeGraphFeatures(y1, y2, -xRange, xRange, deg);
   }, [mode, y1, y2, xRange, deg]);
 
-  // Render Graphing Canvas
+  // Render Graphing Canvas scaled to devicePixelRatio for razor-sharp retina lines
   useEffect(() => {
-    if (mode !== 'graphing') return;
+    if (mode !== 'graphing' || showTable) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
+    const dpr = typeof window !== 'undefined' ? Math.max(1, window.devicePixelRatio || 1) : 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(280, Math.round(rect.width || 560));
+    const h = Math.max(180, Math.round(rect.height || 250));
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
     const xMin = -xRange;
     const xMax = xRange;
     const yMin = -(xRange * (h / w));
@@ -249,7 +259,7 @@ export default function CalculatorModal({
     ];
     for (const [formula, color] of curves) {
       if (!formula.trim()) continue;
-      const pts = sampleGraphCurve(formula, xMin, xMax, 200, deg);
+      const pts = sampleGraphCurve(formula, xMin, xMax, 420, deg);
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -270,14 +280,42 @@ export default function CalculatorModal({
       ctx.stroke();
     }
 
+    if (graphAnalysis) {
+      for (const rx of graphAnalysis.roots.slice(0, 8)) {
+        const { px, py } = toPx(rx, 0);
+        ctx.fillStyle = '#45695a';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const pt of graphAnalysis.intersections.slice(0, 6)) {
+        const { px, py } = toPx(pt.x, pt.y);
+        ctx.fillStyle = '#2d7ff9';
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     if (tracePt && tracePt.y !== null) {
       const { px, py } = toPx(tracePt.x, tracePt.y);
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(38,62,55,0.28)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, h);
+      ctx.moveTo(0, py);
+      ctx.lineTo(w, py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       ctx.fillStyle = '#c06c4e';
       ctx.beginPath();
       ctx.arc(px, py, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [mode, y1, y2, y3, xRange, deg, isDark, tracePt]);
+  }, [mode, showTable, y1, y2, y3, xRange, deg, isDark, tracePt, graphAnalysis]);
 
   function handleCanvasTrace(clientX: number) {
     const canvas = canvasRef.current;
@@ -671,11 +709,9 @@ export default function CalculatorModal({
               {!showTable ? (
                 <canvas
                   ref={canvasRef}
-                  width={560}
-                  height={250}
                   onPointerDown={e => handleCanvasTrace(e.clientX)}
                   onPointerMove={e => { if (e.buttons === 1) handleCanvasTrace(e.clientX); }}
-                  className="w-full cursor-crosshair rounded-2xl border border-current/15 touch-none"
+                  className="h-[250px] w-full cursor-crosshair rounded-2xl border border-current/15 touch-none"
                 />
               ) : (
                 <div className="max-h-56 overflow-y-auto rounded-2xl border border-current/15 p-2">

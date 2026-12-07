@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import {
   Activity,
@@ -50,23 +50,20 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { AcademicTab } from '../components/AcademicStudioModal';
+import AcademicStudioModal, { type AcademicTab } from '../components/AcademicStudioModal';
 import AudioRecorderBar from '../components/AudioRecorderBar';
+import BackupModal from '../components/BackupModal';
+import BibleModal from '../components/BibleModal';
+import CalculatorModal from '../components/CalculatorModal';
+import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
-import type { SharePayload } from '../components/ShareSheetModal';
-
-const AcademicStudioModal = lazy(() => import('../components/AcademicStudioModal'));
-const BackupModal = lazy(() => import('../components/BackupModal'));
-const BibleModal = lazy(() => import('../components/BibleModal'));
-const CalculatorModal = lazy(() => import('../components/CalculatorModal'));
-const DictionaryModal = lazy(() => import('../components/DictionaryModal'));
-const LearningHubModal = lazy(() => import('../components/LearningHubModal'));
-const SettingsModal = lazy(() => import('../components/SettingsModal'));
-const ShareSheetModal = lazy(() => import('../components/ShareSheetModal'));
-const StudyHelperModal = lazy(() => import('../components/StudyHelperModal'));
-const SystemCheckModal = lazy(() => import('../components/SystemCheckModal'));
-const UniversalSuiteModal = lazy(() => import('../components/UniversalSuiteModal'));
-const UsageInsightsModal = lazy(() => import('../components/UsageInsightsModal'));
+import LearningHubModal from '../components/LearningHubModal';
+import SettingsModal from '../components/SettingsModal';
+import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
+import StudyHelperModal from '../components/StudyHelperModal';
+import SystemCheckModal from '../components/SystemCheckModal';
+import UniversalSuiteModal from '../components/UniversalSuiteModal';
+import UsageInsightsModal from '../components/UsageInsightsModal';
 import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import {
   PRAYER_TEMPLATES,
@@ -123,6 +120,7 @@ import {
   type TaskPriority,
 } from '../lib/pda-db';
 import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
+import { readPdf } from '../lib/pdf-tools';
 import { loadIndexedBookPagesAsync, parseTextWithCitations } from '../lib/source-notebook';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
@@ -636,7 +634,6 @@ export default function Pda() {
           const copy = new Uint8Array(bytes.byteLength);
           copy.set(bytes);
           const file = new File([copy.buffer], payload.name, { type: 'application/pdf' });
-          const { readPdf } = await import('../lib/pdf-tools');
           const parsed = await readPdf(file);
           const bookObj: Book = {
             id: crypto.randomUUID(),
@@ -4481,7 +4478,6 @@ export default function Pda() {
         </div>
       )}
 
-      <Suspense fallback={null}>
       {showStudyHelper && (
         <StudyHelperModal
           store={store}
@@ -4687,8 +4683,7 @@ export default function Pda() {
           }}
           onShare={payload => setSharePayload(payload)}
           onImportPdf={file => {
-            void import('../lib/pdf-tools')
-              .then(({ readPdf }) => readPdf(file))
+            void readPdf(file)
               .then(async parsed => {
                 const bookObj: Book = {
                   id: crypto.randomUUID(),
@@ -4939,7 +4934,6 @@ export default function Pda() {
           }
         />
       )}
-      </Suspense>
 
       {toast && (
         <div

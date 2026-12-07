@@ -1,10 +1,11 @@
 const CACHE_NAME = 'pocket-pda-mark2-v7';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
+const PRECACHE_ASSETS = [...APP_SHELL];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_ASSETS)).then(() => self.skipWaiting())
   );
 });
 
@@ -59,6 +60,9 @@ self.addEventListener('fetch', event => {
   }
 
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Double-storage guard: never duplicate /packs/*.json in SW Cache Storage (unpacked sequentially to IndexedDB).
+  if (url.pathname.startsWith('/packs/')) return;
 
   // Network-first for HTML navigation, index.html, and version.json so updates arrive promptly
   if (

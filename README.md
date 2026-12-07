@@ -1,11 +1,11 @@
-# Pocket PDA — Mark II (`v2.3.0`)
+# Pocket PDA — Mark II (`v2.3.1`)
 
-**Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, 6-mode offline scientific/financial/programmer calculator, 4-game Thinking Parlor, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
+**Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, 6-mode offline scientific/financial/programmer calculator (with HiDPI retina graphing), 4-game Thinking Parlor, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
 
-Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**. Every book, note, highlight, flashcard, memory entry, game match, and backup stays strictly on your device.
+Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**—compiled into a 100% upfront eager utility-belt bundle (`0ms` first-tap module open, zero deferred UI chunks) paired with a dedicated off-main-thread Web Worker for smooth multi-hundred-page PDF rendering and automated exact-hash Service Worker asset precaching (excluding `/packs/*.json` from Cache Storage to prevent IndexedDB duplication).
 
 * **Live Web / PWA App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
-* **Android Package:** `com.olira45.pocketlibrary` (`v2.3.0`, `versionCode 8`)
+* **Android Package:** `com.olira45.pocketlibrary` (`v2.3.1`, `versionCode 9`)
 * **License:** MIT
 
 ---
