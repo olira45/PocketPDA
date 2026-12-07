@@ -1,12 +1,15 @@
 {
+  "id": "/",
   "name": "Pocket PDA",
   "short_name": "Pocket PDA",
-  "description": "Private offline PDA with Library, Tasks, Calendar, Notes, Reminders, and Contacts",
+  "description": "Private offline-ready PDA with Holy Bible, Learning Hub, Wednesday Companion, Library, Tasks, Calendar, Notes, Reminders, Contacts, Sheets, Slides, and ZIP Archiver.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f6f4ec",
   "theme_color": "#45695a",
+  "categories": ["education", "productivity", "books"],
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,6 +22,38 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/?share-target=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": ["*/*", ".pdf", ".xlsx", ".xls", ".csv", ".tsv", ".ods", ".pptx", ".odp", ".zip", ".ics", ".json", ".txt", ".md"]
+        }
+      ]
+    }
+  },
+  "file_handlers": [
+    {
+      "action": "/?open-file=1",
+      "accept": {
+        "application/pdf": [".pdf"],
+        "application/zip": [".zip"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
+        "application/vnd.oasis.opendocument.spreadsheet": [".ods"],
+        "text/csv": [".csv"],
+        "text/calendar": [".ics"],
+        "application/json": [".json"],
+        "text/plain": [".txt", ".md", ".tsv"]
+      }
     }
   ]
 }

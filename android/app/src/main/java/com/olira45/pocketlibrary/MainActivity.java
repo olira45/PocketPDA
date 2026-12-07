@@ -19,8 +19,15 @@ import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.CalendarContract;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -51,6 +58,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -71,17 +80,28 @@ public class MainActivity extends Activity {
     private static final int REQ_LOCATION_PERM = 1006;
     private static final int REQ_PHOTO_PICK = 1007;
     private static final int REQ_CAMERA_CAPTURE = 1008;
+    private static final int REQ_CALENDAR_PERM = 1009;
+    private static final int REQ_AUDIO_PERM = 1010;
 
     private FrameLayout rootContainer;
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private String pendingExportContent;
+    private boolean pendingExportBinary = false;
 
     private String pendingNotifReqId;
     private String pendingContactsReqId;
+    private String pendingCalendarReqId;
     private String pendingPhotoReqId;
     private String pendingLocationReqId;
     private String pendingLocationMode = "coarse";
+    private String pendingVoiceReqId;
+    private String pendingVoiceLang = "en-US";
+    private String pendingIncomingFileJson;
+
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private SpeechRecognizer speechRecognizer;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -222,6 +242,9 @@ public class MainActivity extends Activity {
         } else {
             webView.loadUrl(APP_ORIGIN + "/");
         }
+
+        initTextToSpeech();
+        extractIncomingIntent(getIntent());
     }
 
     @Override
@@ -232,6 +255,25 @@ public class MainActivity extends Activity {
         if (route != null && route.startsWith("/") && webView != null) {
             webView.loadUrl(APP_ORIGIN + route);
         }
+        extractIncomingIntent(intent);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {}
+            tts = null;
+        }
+        if (speechRecognizer != null) {
+            try {
+                speechRecognizer.destroy();
+            } catch (Exception ignored) {}
+            speechRecognizer = null;
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -278,6 +320,28 @@ public class MainActivity extends Activity {
                     fetchLocationNow(reqId, hasFine && "precise".equals(pendingLocationMode));
                 }
             }
+        } else if (requestCode == REQ_CALENDAR_PERM) {
+            String reqId = pendingCalendarReqId;
+            pendingCalendarReqId = null;
+            if (reqId != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                if (granted) {
+                    readDeviceCalendar(reqId);
+                } else {
+                    resolveJs(reqId, jsonDenied("Calendar permission was denied. You can still import .ics calendar files."));
+                }
+            }
+        } else if (requestCode == REQ_AUDIO_PERM) {
+            String reqId = pendingVoiceReqId;
+            pendingVoiceReqId = null;
+            if (reqId != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                if (granted) {
+                    startVoiceRecognitionNow(reqId, pendingVoiceLang);
+                } else {
+                    resolveJs(reqId, jsonDenied("Microphone permission was denied. You can type commands to Wednesday anytime."));
+                }
+            }
         }
     }
 
@@ -308,7 +372,10 @@ public class MainActivity extends Activity {
             if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingExportContent != null) {
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
                     if (out != null) {
-                        out.write(pendingExportContent.getBytes(StandardCharsets.UTF_8));
+                        byte[] bytes = pendingExportBinary
+                                ? Base64.decode(pendingExportContent, Base64.DEFAULT)
+                                : pendingExportContent.getBytes(StandardCharsets.UTF_8);
+                        out.write(bytes);
                         Toast.makeText(this, "File saved", Toast.LENGTH_SHORT).show();
                     }
                 } catch (IOException e) {
@@ -316,6 +383,7 @@ public class MainActivity extends Activity {
                 }
             }
             pendingExportContent = null;
+            pendingExportBinary = false;
         } else if (requestCode == REQ_PHOTO_PICK) {
             String reqId = pendingPhotoReqId;
             pendingPhotoReqId = null;
@@ -583,6 +651,260 @@ public class MainActivity extends Activity {
                 });
     }
 
+    private void initTextToSpeech() {
+        try {
+            tts = new TextToSpeech(getApplicationContext(), status -> {
+                ttsReady = (status == TextToSpeech.SUCCESS);
+                if (ttsReady && tts != null) {
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {
+                            emitTtsEvent(utteranceId, "start");
+                        }
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            emitTtsEvent(utteranceId, "done");
+                        }
+
+                        @Override
+                        public void onError(String utteranceId) {
+                            emitTtsEvent(utteranceId, "error");
+                        }
+                    });
+                }
+            });
+        } catch (Exception ignored) {
+            ttsReady = false;
+        }
+    }
+
+    private void emitTtsEvent(String utteranceId, String status) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String idEsc = JSONObject.quote(utteranceId != null ? utteranceId : "");
+            String stEsc = JSONObject.quote(status);
+            webView.evaluateJavascript("window.__pocketTtsEvent?.(" + idEsc + "," + stEsc + ")", null);
+        });
+    }
+
+    private void startVoiceRecognitionNow(String reqId, String bcp47Lang) {
+        runOnUiThread(() -> {
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                resolveJs(reqId, jsonError("Voice recognition service is unavailable on this device."));
+                return;
+            }
+            try {
+                if (speechRecognizer != null) {
+                    speechRecognizer.destroy();
+                }
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                    private boolean finished = false;
+                    @Override public void onReadyForSpeech(Bundle params) {}
+                    @Override public void onBeginningOfSpeech() {}
+                    @Override public void onRmsChanged(float rmsdB) {}
+                    @Override public void onBufferReceived(byte[] buffer) {}
+                    @Override public void onEndOfSpeech() {}
+                    @Override public void onPartialResults(Bundle partialResults) {}
+                    @Override public void onEvent(int eventType, Bundle params) {}
+
+                    @Override
+                    public void onError(int error) {
+                        if (finished) return;
+                        finished = true;
+                        String msg = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                                ? "I did not catch speech. Tap again or type your request."
+                                : "Voice recognition interrupted (code " + error + ").";
+                        resolveJs(reqId, jsonError(msg));
+                    }
+
+                    @Override
+                    public void onResults(Bundle results) {
+                        if (finished) return;
+                        finished = true;
+                        ArrayList<String> matches = results != null
+                                ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                : null;
+                        String transcript = (matches != null && !matches.isEmpty()) ? matches.get(0) : "";
+                        if (transcript == null || transcript.trim().isEmpty()) {
+                            resolveJs(reqId, jsonError("No speech recognized."));
+                            return;
+                        }
+                        try {
+                            JSONObject obj = new JSONObject();
+                            obj.put("ok", true);
+                            obj.put("transcript", transcript.trim());
+                            resolveJs(reqId, obj.toString());
+                        } catch (JSONException e) {
+                            resolveJs(reqId, jsonError("Could not package transcript."));
+                        }
+                    }
+                });
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, bcp47Lang != null && !bcp47Lang.isEmpty() ? bcp47Lang : "en-US");
+                i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                speechRecognizer.startListening(i);
+            } catch (Exception e) {
+                resolveJs(reqId, jsonError("Could not start voice recognition."));
+            }
+        });
+    }
+
+    private void readDeviceCalendar(String reqId) {
+        new Thread(() -> {
+            try {
+                JSONArray events = new JSONArray();
+                long now = System.currentTimeMillis();
+                long startWindow = now - 7L * 24L * 60L * 60L * 1000L;
+                long endWindow = now + 90L * 24L * 60L * 60L * 1000L;
+                String[] proj = new String[]{
+                        CalendarContract.Events.TITLE,
+                        CalendarContract.Events.DTSTART,
+                        CalendarContract.Events.DTEND,
+                        CalendarContract.Events.EVENT_LOCATION,
+                        CalendarContract.Events.DESCRIPTION
+                };
+                String sel = CalendarContract.Events.DTSTART + " >= ? AND " + CalendarContract.Events.DTSTART + " <= ?";
+                String[] args = new String[]{String.valueOf(startWindow), String.valueOf(endWindow)};
+                try (Cursor c = getContentResolver().query(
+                        CalendarContract.Events.CONTENT_URI,
+                        proj,
+                        sel,
+                        args,
+                        CalendarContract.Events.DTSTART + " ASC"
+                )) {
+                    if (c != null) {
+                        int tIdx = c.getColumnIndex(CalendarContract.Events.TITLE);
+                        int sIdx = c.getColumnIndex(CalendarContract.Events.DTSTART);
+                        int eIdx = c.getColumnIndex(CalendarContract.Events.DTEND);
+                        int lIdx = c.getColumnIndex(CalendarContract.Events.EVENT_LOCATION);
+                        int dIdx = c.getColumnIndex(CalendarContract.Events.DESCRIPTION);
+                        while (c.moveToNext() && events.length() < 100) {
+                            String title = tIdx >= 0 ? c.getString(tIdx) : null;
+                            if (title == null || title.trim().isEmpty()) continue;
+                            long dtStart = sIdx >= 0 ? c.getLong(sIdx) : 0L;
+                            long dtEnd = eIdx >= 0 ? c.getLong(eIdx) : (dtStart + 3600000L);
+                            JSONObject ev = new JSONObject();
+                            ev.put("title", title.trim());
+                            ev.put("dtstart", dtStart);
+                            ev.put("dtend", dtEnd > dtStart ? dtEnd : dtStart + 3600000L);
+                            ev.put("location", lIdx >= 0 && c.getString(lIdx) != null ? c.getString(lIdx).trim() : "");
+                            ev.put("description", dIdx >= 0 && c.getString(dIdx) != null ? c.getString(dIdx).trim() : "");
+                            events.put(ev);
+                        }
+                    }
+                }
+                JSONObject res = new JSONObject();
+                res.put("ok", true);
+                res.put("events", events);
+                resolveJs(reqId, res.toString());
+            } catch (Exception e) {
+                resolveJs(reqId, jsonError("Could not read calendar events from device."));
+            }
+        }).start();
+    }
+
+    private void extractIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (!Intent.ACTION_VIEW.equals(action) && !Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Uri targetUri = null;
+                if (Intent.ACTION_VIEW.equals(action)) {
+                    targetUri = intent.getData();
+                } else if (Intent.ACTION_SEND.equals(action)) {
+                    @SuppressWarnings("deprecation")
+                    Uri stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                    targetUri = stream;
+                    if (targetUri == null) {
+                        String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
+                        if (sharedText != null && !sharedText.trim().isEmpty()) {
+                            JSONObject obj = new JSONObject();
+                            obj.put("name", "shared-note.txt");
+                            obj.put("mimeType", "text/plain");
+                            obj.put("base64", Base64.encodeToString(sharedText.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
+                            deliverIncomingPayload(obj.toString());
+                            return;
+                        }
+                    }
+                } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                    @SuppressWarnings("deprecation")
+                    ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                    if (streams != null && !streams.isEmpty()) targetUri = streams.get(0);
+                }
+
+                if (targetUri == null) return;
+                String name = queryDisplayName(targetUri);
+                String mime = getContentResolver().getType(targetUri);
+                if (mime == null || mime.isEmpty()) mime = guessMime(name);
+
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                try (InputStream is = getContentResolver().openInputStream(targetUri)) {
+                    if (is == null) return;
+                    byte[] buf = new byte[8192];
+                    int read;
+                    int total = 0;
+                    int maxBytes = 24 * 1024 * 1024;
+                    while ((read = is.read(buf)) != -1) {
+                        total += read;
+                        if (total > maxBytes) {
+                            runOnUiThread(() -> Toast.makeText(this, "File exceeds 24 MB inline limit", Toast.LENGTH_SHORT).show());
+                            return;
+                        }
+                        baos.write(buf, 0, read);
+                    }
+                }
+
+                JSONObject obj = new JSONObject();
+                obj.put("name", name);
+                obj.put("mimeType", mime);
+                obj.put("base64", Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP));
+                deliverIncomingPayload(obj.toString());
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
+    private void deliverIncomingPayload(String jsonPayload) {
+        pendingIncomingFileJson = jsonPayload;
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("window.__pocketIncomingFile?.(" + JSONObject.quote(jsonPayload) + ")", null);
+            }
+        });
+    }
+
+    private String queryDisplayName(Uri uri) {
+        String name = null;
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) name = c.getString(idx);
+            }
+        } catch (Exception ignored) {}
+        if (name == null || name.trim().isEmpty()) {
+            String seg = uri.getLastPathSegment();
+            name = (seg != null && !seg.isEmpty()) ? seg : "shared-file";
+        }
+        return name;
+    }
+
+    private File writeCacheSharedFile(String filename, byte[] bytes) throws IOException {
+        File dir = new File(getCacheDir(), "shared");
+        if (!dir.exists()) dir.mkdirs();
+        String safe = (filename != null ? filename : "shared-file").replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (safe.isEmpty()) safe = "shared-file";
+        File out = new File(dir, safe);
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+            fos.write(bytes);
+        }
+        return out;
+    }
+
     private void resolveJs(String reqId, String jsonPayload) {
         runOnUiThread(() -> {
             if (webView == null) return;
@@ -695,6 +1017,7 @@ public class MainActivity extends Activity {
         public void saveExportFile(String filename, String mimeType, String content) {
             runOnUiThread(() -> {
                 pendingExportContent = content;
+                pendingExportBinary = false;
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "application/octet-stream");
@@ -703,9 +1026,70 @@ public class MainActivity extends Activity {
                     startActivityForResult(intent, REQ_EXPORT_FILE);
                 } catch (ActivityNotFoundException e) {
                     pendingExportContent = null;
+                    pendingExportBinary = false;
                     Toast.makeText(MainActivity.this, "No file picker available", Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void saveBinaryFile(String filename, String mimeType, String base64) {
+            runOnUiThread(() -> {
+                pendingExportContent = base64;
+                pendingExportBinary = true;
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "application/octet-stream");
+                intent.putExtra(Intent.EXTRA_TITLE, filename != null ? filename : "export.bin");
+                try {
+                    startActivityForResult(intent, REQ_EXPORT_FILE);
+                } catch (ActivityNotFoundException e) {
+                    pendingExportContent = null;
+                    pendingExportBinary = false;
+                    Toast.makeText(MainActivity.this, "No file picker available", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean shareFileOrText(String title, String text, String filename, String mimeType, String base64Content) {
+            try {
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                if (title != null && !title.isEmpty()) sendIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+                if (text != null && !text.isEmpty()) sendIntent.putExtra(Intent.EXTRA_TEXT, text);
+
+                if (base64Content != null && !base64Content.isEmpty() && filename != null && !filename.isEmpty()) {
+                    byte[] bytes = Base64.decode(base64Content, Base64.DEFAULT);
+                    File file = writeCacheSharedFile(filename, bytes);
+                    Uri uri = LocalFileProvider.getUriForFile(MainActivity.this, file);
+                    sendIntent.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "application/octet-stream");
+                    sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                    sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } else {
+                    sendIntent.setType("text/plain");
+                }
+                startActivity(Intent.createChooser(sendIntent, title != null && !title.isEmpty() ? title : "Share from Pocket PDA"));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean openExternalFile(String filename, String mimeType, String base64Content) {
+            try {
+                if (base64Content == null || filename == null) return false;
+                byte[] bytes = Base64.decode(base64Content, Base64.DEFAULT);
+                File file = writeCacheSharedFile(filename, bytes);
+                Uri uri = LocalFileProvider.getUriForFile(MainActivity.this, file);
+                Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                viewIntent.setDataAndType(uri, mimeType != null && !mimeType.isEmpty() ? mimeType : "*/*");
+                viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(viewIntent, "Open " + filename));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface
@@ -780,6 +1164,89 @@ public class MainActivity extends Activity {
                     requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION_PERM);
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void requestCalendarImport(String reqId) {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
+                    readDeviceCalendar(reqId);
+                    return;
+                }
+                pendingCalendarReqId = reqId;
+                requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, REQ_CALENDAR_PERM);
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isTtsAvailable() {
+            return tts != null;
+        }
+
+        @JavascriptInterface
+        public boolean speakText(String utteranceId, String text, String bcp47Lang, float rate) {
+            if (tts == null || text == null || text.trim().isEmpty()) return false;
+            try {
+                if (bcp47Lang != null && !bcp47Lang.isEmpty()) {
+                    Locale loc = Locale.forLanguageTag(bcp47Lang.replace('_', '-'));
+                    int langStatus = tts.isLanguageAvailable(loc);
+                    if (langStatus >= TextToSpeech.LANG_AVAILABLE) {
+                        tts.setLanguage(loc);
+                    }
+                }
+                tts.setSpeechRate(Math.max(0.5f, Math.min(2.0f, rate)));
+                Bundle params = new Bundle();
+                params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
+                int code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+                return code == TextToSpeech.SUCCESS;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() {
+            if (tts != null) {
+                try {
+                    tts.stop();
+                } catch (Exception ignored) {}
+            }
+        }
+
+        @JavascriptInterface
+        public boolean isSpeechRecognitionAvailable() {
+            return SpeechRecognizer.isRecognitionAvailable(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void startVoiceListen(String reqId, String bcp47Lang) {
+            pendingVoiceLang = bcp47Lang != null && !bcp47Lang.isEmpty() ? bcp47Lang : "en-US";
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    startVoiceRecognitionNow(reqId, pendingVoiceLang);
+                    return;
+                }
+                pendingVoiceReqId = reqId;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO_PERM);
+            });
+        }
+
+        @JavascriptInterface
+        public void stopVoiceListen() {
+            runOnUiThread(() -> {
+                if (speechRecognizer != null) {
+                    try {
+                        speechRecognizer.cancel();
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String consumePendingIncomingFile() {
+            String out = pendingIncomingFileJson;
+            pendingIncomingFileJson = null;
+            return out != null ? out : "";
         }
     }
 }

@@ -1,11 +1,14 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen } from 'lucide-react';
+import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
 import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { I18nProvider } from './lib/i18n';
 import { ThemeProvider } from './lib/theme';
+import { recordFeatureSeconds } from './lib/usage-tracker';
+import type { WednesdayActionType } from './lib/wednesday';
 
 class ErrorBoundary extends Component<
   { children: ReactNode; resetKey: string },
@@ -52,6 +55,54 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+function GlobalCompanionAndTracking() {
+  const [location, setLocation] = useLocation();
+
+  useEffect(() => {
+    const onAction = (ev: Event) => {
+      const action = (ev as CustomEvent<WednesdayActionType>).detail;
+      if (!action) return;
+      if (action.type === 'navigate' && action.target === '/library') {
+        setLocation('/library');
+        return;
+      }
+      if (location !== '/' && location !== '/pda') {
+        if (action.type === 'navigate') {
+          setLocation(`/?tab=${encodeURIComponent(action.target)}`);
+        } else if (action.type !== 'store-updated') {
+          sessionStorage.setItem('pocket-pending-wednesday-action', JSON.stringify(action));
+          setLocation('/');
+        }
+      }
+    };
+    window.addEventListener('pocket-wednesday-action', onAction);
+    return () => window.removeEventListener('pocket-wednesday-action', onAction);
+  }, [location, setLocation]);
+
+  // Track library/reader active usage when outside PDA home
+  useEffect(() => {
+    if (!location.startsWith('/library') && !location.startsWith('/read/')) return;
+    let lastActive = Date.now();
+    const mark = () => { lastActive = Date.now(); };
+    window.addEventListener('pointerdown', mark, { passive: true });
+    window.addEventListener('keydown', mark, { passive: true });
+    window.addEventListener('scroll', mark, { passive: true });
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - lastActive < 60000) {
+        recordFeatureSeconds('library', 5);
+      }
+    }, 5000);
+    return () => {
+      window.removeEventListener('pointerdown', mark);
+      window.removeEventListener('keydown', mark);
+      window.removeEventListener('scroll', mark);
+      window.clearInterval(id);
+    };
+  }, [location]);
+
+  return <FloatingWednesdayBubble />;
+}
+
 function NotFound() {
   return (
     <main className="grid min-h-[100dvh] place-items-center px-6 text-center">
@@ -84,6 +135,7 @@ export default function App() {
             <Route path="/read/:id" component={Reader} />
             <Route component={NotFound} />
           </Switch>
+          <GlobalCompanionAndTracking />
         </RoutedErrorBoundary>
       </I18nProvider>
     </ThemeProvider>

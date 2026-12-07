@@ -1,0 +1,466 @@
+import { useRef, useState } from 'react';
+import {
+  BarChart3,
+  Brain,
+  Cloud,
+  Download,
+  Monitor,
+  Moon,
+  RefreshCw,
+  Settings,
+  Shield,
+  Sparkles,
+  Sun,
+  Upload,
+  X,
+} from 'lucide-react';
+import {
+  buildFullSnapshot,
+  downloadLatestFromGoogleDrive,
+  downloadLatestFromOneDrive,
+  exportSnapshotLocally,
+  loadCloudSyncConfig,
+  restoreFullSnapshot,
+  saveCloudSyncConfig,
+  uploadSnapshotToGoogleDrive,
+  uploadSnapshotToOneDrive,
+  type CloudSyncConfig,
+} from '../lib/cloud-sync';
+import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
+import type { Book } from '../lib/library-db';
+import {
+  APP_VERSION,
+  isRunningInAndroidApp,
+  loadDisplayPrefs,
+  loadGeminiApiKey,
+  loadStudyPrefs,
+  saveDisplayPrefs,
+  saveGeminiApiKey,
+  saveStudyPrefs,
+  type DisplayPrefs,
+  type StudyHelperPrefs,
+} from '../lib/pda-db';
+import { useTheme, type ThemeMode } from '../lib/theme';
+import { loadWednesdayPrefs, saveWednesdayPrefs, type WednesdayPrefs } from '../lib/wednesday-memory';
+
+interface SettingsModalProps {
+  books: Book[];
+  onClose: () => void;
+  onOpenMemoryBank: () => void;
+  onOpenUsageInsights: () => void;
+  onEnablePrayers: () => void;
+  onSnapshotRestored: (msg: string) => void;
+  onDisplayPrefsChange?: (prefs: DisplayPrefs) => void;
+}
+
+export default function SettingsModal({
+  books,
+  onClose,
+  onOpenMemoryBank,
+  onOpenUsageInsights,
+  onEnablePrayers,
+  onSnapshotRestored,
+  onDisplayPrefsChange,
+}: SettingsModalProps) {
+  const { isDark, themeMode, setThemeMode } = useTheme();
+  const { lang, setLang } = useI18n();
+  const [studyPrefs, setStudyPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
+  const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
+  const [dispPrefs, setDispPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
+  const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
+  const [cloudCfg, setCloudCfg] = useState<CloudSyncConfig>(loadCloudSyncConfig);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  function updateStudy(next: StudyHelperPrefs) {
+    setStudyPrefs(next);
+    saveStudyPrefs(next);
+  }
+
+  function updateW(next: WednesdayPrefs) {
+    setWPrefs(next);
+    saveWednesdayPrefs(next);
+  }
+
+  function updateDisp(next: DisplayPrefs) {
+    setDispPrefs(next);
+    saveDisplayPrefs(next);
+    onDisplayPrefsChange?.(next);
+  }
+
+  function updateCloud(next: CloudSyncConfig) {
+    setCloudCfg(next);
+    saveCloudSyncConfig(next);
+  }
+
+  async function handleExportLocal() {
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const snap = await buildFullSnapshot(books);
+      exportSnapshotLocally(snap);
+      setStatusMsg('Full snapshot (PDA + Memory Bank + Library metadata) saved.');
+    } catch (e) {
+      setStatusMsg((e as Error).message || 'Export failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleImportFile(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const msg = await restoreFullSnapshot(await file.text(), books);
+      onSnapshotRestored(msg);
+      setStatusMsg(msg);
+    } catch (e) {
+      setStatusMsg((e as Error).message || 'Import failed.');
+    } finally {
+      setBusy(false);
+      if (importRef.current) importRef.current.value = '';
+    }
+  }
+
+  async function handleCloudUpload(provider: 'google' | 'onedrive') {
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const snap = await buildFullSnapshot(books);
+      const msg =
+        provider === 'google'
+          ? await uploadSnapshotToGoogleDrive(cloudCfg.googleAccessToken, snap)
+          : await uploadSnapshotToOneDrive(cloudCfg.onedriveAccessToken, snap);
+      updateCloud({ ...cloudCfg, lastCloudSyncAt: Date.now(), lastProvider: provider });
+      setStatusMsg(msg);
+    } catch (e) {
+      setStatusMsg((e as Error).message || 'Cloud upload failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCloudRestore(provider: 'google' | 'onedrive') {
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const raw =
+        provider === 'google'
+          ? await downloadLatestFromGoogleDrive(cloudCfg.googleAccessToken)
+          : await downloadLatestFromOneDrive(cloudCfg.onedriveAccessToken);
+      const msg = await restoreFullSnapshot(raw, books);
+      onSnapshotRestored(msg);
+      setStatusMsg(msg);
+    } catch (e) {
+      setStatusMsg((e as Error).message || 'Cloud restore failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCheckAppUpdate() {
+    setStatusMsg('');
+    if (isRunningInAndroidApp()) {
+      setStatusMsg(`Running Pocket PDA Android v${APP_VERSION} (applicationId com.olira45.pocketlibrary). New PocketPDA.apk builds install directly over this app without uninstalling.`);
+      return;
+    }
+    if ('serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            setStatusMsg('Updated PWA bundle downloaded! Reloading…');
+            window.setTimeout(() => window.location.reload(), 900);
+            return;
+          }
+          setStatusMsg(`PWA bundle checked (v${APP_VERSION}) — you are on the latest cached version.`);
+          return;
+        }
+      } catch {}
+    }
+    setStatusMsg(`Web version v${APP_VERSION} active.`);
+  }
+
+  const cardCls = isDark
+    ? 'border-white/15 bg-[#1b2923] text-[#e6e4d8]'
+    : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]';
+  const inputCls = isDark
+    ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
+    : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
+  const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        onClick={e => e.stopPropagation()}
+        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Settings size={18} className="text-[#45695a]" />
+            <div>
+              <h2 className="font-display text-lg">Pocket PDA Settings &amp; Sync</h2>
+              <p className={`text-[10px] ${subText}`}>Theme, Wednesday, Memory Bank, School Drive/OneDrive &amp; Updates</p>
+            </div>
+          </div>
+          <button type="button" aria-label="Close Settings" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
+            <X size={17} />
+          </button>
+        </div>
+
+        {statusMsg && (
+          <div className="mb-3 flex items-start justify-between gap-2 rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-medium text-[#45695a]">
+            <span>{statusMsg}</span>
+            <button type="button" onClick={() => setStatusMsg('')}><X size={13} /></button>
+          </div>
+        )}
+
+        <div className="flex-1 space-y-4 overflow-y-auto pr-0.5 text-xs">
+          {/* Theme & Language */}
+          <div className="grid gap-3 rounded-2xl border border-current/15 p-3.5 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 font-bold">Theme Mode (Automatic Day/Night)</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  ['auto', 'Auto', Monitor],
+                  ['light', 'Light', Sun],
+                  ['dark', 'Dark', Moon],
+                ] as Array<[ThemeMode, string, typeof Sun]>).map(([mode, label, Icon]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setThemeMode(mode)}
+                    className={`inline-flex items-center justify-center gap-1 rounded-xl border py-1.5 text-xs font-semibold ${
+                      themeMode === mode ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20 opacity-80'
+                    }`}
+                  >
+                    <Icon size={12} /> {label}
+                  </button>
+                ))}
+              </div>
+              <p className={`mt-1 text-[10px] ${subText}`}>Auto shifts cleanly with system theme &amp; evening hours (7pm–6am).</p>
+            </div>
+
+            <div>
+              <p className="mb-1.5 font-bold">Universal Language</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['en', 'es', 'fr'] as AppLang[]).map(code => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setLang(code)}
+                    className={`rounded-xl border py-1.5 text-xs font-semibold ${
+                      lang === code ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20 opacity-80'
+                    }`}
+                  >
+                    {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Wednesday & AI */}
+          <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 font-bold"><Sparkles size={14} className="text-[#45695a]" /> Wednesday Companion &amp; AI</p>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenMemoryBank();
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+              >
+                <Brain size={12} /> Open Memory Bank
+              </button>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => updateW({ ...wPrefs, voiceOutputEnabled: !wPrefs.voiceOutputEnabled })}
+                className={`rounded-xl border px-3 py-2 text-left font-semibold ${
+                  wPrefs.voiceOutputEnabled ? 'border-[#45695a] bg-[#45695a]/10 text-[#45695a]' : 'border-current/20 opacity-75'
+                }`}
+              >
+                Wednesday Voice Output: {wPrefs.voiceOutputEnabled ? 'On' : 'Muted'}
+              </button>
+              <button
+                type="button"
+                onClick={() => updateStudy({ ...studyPrefs, localOnly: !studyPrefs.localOnly })}
+                className={`rounded-xl border px-3 py-2 text-left font-semibold ${
+                  studyPrefs.localOnly ? 'border-[#45695a] bg-[#45695a]/10 text-[#45695a]' : 'border-current/20 opacity-75'
+                }`}
+              >
+                <Shield size={12} className="mr-1 inline" />
+                Local-Only Mode: {studyPrefs.localOnly ? 'Active' : 'Off'}
+              </button>
+            </div>
+
+            {!studyPrefs.localOnly && (
+              <div>
+                <label className="mb-1 block font-semibold opacity-80">Gemini API Key (stored locally on device)</label>
+                <input
+                  type="password"
+                  value={apiKey}
+                  onChange={e => {
+                    setApiKey(e.target.value);
+                    saveGeminiApiKey(e.target.value);
+                  }}
+                  placeholder="Paste Gemini API key…"
+                  className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Prayer, Display & Usage Shortcuts */}
+          <div className="grid gap-3 rounded-2xl border border-current/15 p-3.5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <p className="font-bold">Landscape &amp; Display Options</p>
+              <button
+                type="button"
+                onClick={() => updateDisp({ ...dispPrefs, wideLayout: !dispPrefs.wideLayout })}
+                className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold"
+              >
+                <span>Wide / Pixelbook Landscape</span>
+                <span className="text-[#45695a]">{dispPrefs.wideLayout ? 'On' : 'Off'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => updateDisp({ ...dispPrefs, compactLandscape: !dispPrefs.compactLandscape })}
+                className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold"
+              >
+                <span>Compact Landscape Headers</span>
+                <span className="text-[#45695a]">{dispPrefs.compactLandscape ? 'On' : 'Off'}</span>
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-bold">Quick Tools</p>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenUsageInsights();
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold hover:bg-black/5"
+              >
+                <span className="flex items-center gap-1.5"><BarChart3 size={14} className="text-[#45695a]" /> Usage Insights</span>
+                <span className={subText}>View</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onEnablePrayers();
+                  setStatusMsg('Enabled 5-min-prior Christ-centered prayer reminders.');
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold hover:bg-black/5"
+              >
+                <span>Enable 5 Prayer Reminders</span>
+                <span className="text-[#45695a]">Sync</span>
+              </button>
+            </div>
+          </div>
+
+          {/* School Google Drive / OneDrive + Snapshots */}
+          <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="flex items-center gap-1.5 font-bold"><Cloud size={14} className="text-[#45695a]" /> Backup, Google Drive &amp; OneDrive</p>
+                <p className={`text-[11px] ${subText}`}>
+                  Includes PDA, Memory Bank &amp; Library metadata. If school IT blocks third-party OAuth, use Save/Restore File Picker directly into Drive/OneDrive.
+                </p>
+              </div>
+            </div>
+
+            <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void handleImportFile(e.target.files)} />
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleExportLocal()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#45695a] px-3 py-2 font-semibold text-white disabled:opacity-50"
+              >
+                <Download size={14} /> Export Snapshot
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => importRef.current?.click()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 font-semibold"
+              >
+                <Upload size={14} /> Import Snapshot
+              </button>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1.5 rounded-xl border border-current/12 p-2.5">
+                <p className="font-semibold">Google Drive API Hook</p>
+                <input
+                  type="password"
+                  value={cloudCfg.googleAccessToken}
+                  onChange={e => updateCloud({ ...cloudCfg, googleAccessToken: e.target.value })}
+                  placeholder="Optional Google OAuth Access Token…"
+                  className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] outline-none ${inputCls}`}
+                />
+                <div className="flex gap-1.5">
+                  <button type="button" disabled={busy} onClick={() => void handleCloudUpload('google')} className="flex-1 rounded-lg bg-[#45695a] py-1 text-[11px] font-semibold text-white">
+                    Upload
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void handleCloudRestore('google')} className="flex-1 rounded-lg border border-current/20 py-1 text-[11px] font-semibold">
+                    Restore
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 rounded-xl border border-current/12 p-2.5">
+                <p className="font-semibold">Microsoft OneDrive Graph Hook</p>
+                <input
+                  type="password"
+                  value={cloudCfg.onedriveAccessToken}
+                  onChange={e => updateCloud({ ...cloudCfg, onedriveAccessToken: e.target.value })}
+                  placeholder="Optional Graph Access Token…"
+                  className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] outline-none ${inputCls}`}
+                />
+                <div className="flex gap-1.5">
+                  <button type="button" disabled={busy} onClick={() => void handleCloudUpload('onedrive')} className="flex-1 rounded-lg bg-[#45695a] py-1 text-[11px] font-semibold text-white">
+                    Upload
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void handleCloudRestore('onedrive')} className="flex-1 rounded-lg border border-current/20 py-1 text-[11px] font-semibold">
+                    Restore
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* App Version & Friction-Free Update Check */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-3.5">
+            <div>
+              <p className="font-bold">Pocket PDA v{APP_VERSION}</p>
+              <p className={`text-[11px] ${subText}`}>
+                {isRunningInAndroidApp()
+                  ? 'Consistent package ID allows in-place APK upgrades without data loss.'
+                  : 'Service Worker PWA bundle check & offline cache refresh.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCheckAppUpdate()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-1.5 font-semibold hover:bg-black/5"
+            >
+              <RefreshCw size={12} /> Check / Refresh Update
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

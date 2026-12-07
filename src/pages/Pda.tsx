@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearch } from 'wouter';
+import { Link, useLocation, useSearch } from 'wouter';
 import {
+  BarChart3,
   Bell,
   BellRing,
   BookMarked,
@@ -13,12 +14,15 @@ import {
   ChevronRight,
   Clock,
   Download,
+  FileSpreadsheet,
   FileText,
+  GraduationCap,
   Home,
   Image as ImageIcon,
   LocateFixed,
   Mail,
   MapPin,
+  Monitor,
   Moon,
   NotebookPen,
   Pencil,
@@ -28,37 +32,64 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Settings,
+  Share2,
   ShieldCheck,
   Sparkles,
   Square,
   Star,
   Sun,
   Trash2,
+  Upload,
   UserPlus,
   Users,
   Volume2,
   X,
 } from 'lucide-react';
 import BackupModal from '../components/BackupModal';
+import BibleModal from '../components/BibleModal';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
+import LearningHubModal from '../components/LearningHubModal';
+import SettingsModal from '../components/SettingsModal';
+import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
 import StudyHelperModal from '../components/StudyHelperModal';
+import UniversalSuiteModal from '../components/UniversalSuiteModal';
+import UsageInsightsModal from '../components/UsageInsightsModal';
+import {
+  PRAYER_TEMPLATES,
+  buildPrayerReminder,
+  calculatePrayerTimes,
+  fetchAlAdhanPrayerTimes,
+  getDailyVerse,
+  getRecentDailyVerses,
+  loadPrayerLocation,
+  savePrayerLocation,
+  type PrayerKey,
+} from '../lib/bible-prayer';
 import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord } from '../lib/dictionary';
+import { saveVaultFile, type VaultFile } from '../lib/files-vault';
 import { APP_LANG_LABELS, useI18n, type AppLang, type I18nKey } from '../lib/i18n';
+import { importCalendarFromText, importTasksFromText } from '../lib/importers';
+import type { SubjectId } from '../lib/learning-hub';
 import type { Book } from '../lib/library-db';
-import { getBooks } from '../lib/library-db';
+import { getBooks, saveBook } from '../lib/library-db';
 import {
   advanceReminderTime,
+  base64ToBytes,
   callAndroidAsync,
   cancelNativeReminder,
   isRunningInAndroidApp,
+  loadDisplayPrefs,
   loadGeminiApiKey,
   loadPdaStore,
   loadStudyPrefs,
   savePdaStore,
   syncNativeReminder,
   toLocalDateIso,
+  type DisplayPrefs,
   type EventCategory,
+  type IncomingDeviceFile,
   type InkStroke,
   type LocationTag,
   type PdaContact,
@@ -72,8 +103,11 @@ import {
   type ReminderRepeat,
   type TaskPriority,
 } from '../lib/pda-db';
+import { readPdf } from '../lib/pdf-tools';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
+import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
+import type { WednesdayActionType } from '../lib/wednesday';
 
 type PdaTab = 'today' | 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts';
 
@@ -128,8 +162,9 @@ function parseDateTimeToMs(dateIso: string, timeStr: string): number {
 }
 
 export default function Pda() {
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, themeMode, setThemeMode } = useTheme();
   const { lang, setLang, t } = useI18n();
+  const [, setLocation] = useLocation();
   const search = useSearch();
   const initialTab = useMemo<PdaTab>(() => {
     const param = new URLSearchParams(search).get('tab');
@@ -141,11 +176,51 @@ export default function Pda() {
   const [tab, setTab] = useState<PdaTab>(initialTab);
   const [store, setStore] = useState<PdaStore>(loadPdaStore);
   const [books, setBooks] = useState<Book[]>([]);
+  const [displayPrefs, setDisplayPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
   const [showBackup, setShowBackup] = useState(false);
+  const [showBible, setShowBible] = useState(false);
+  const [bibleProgressTick, setBibleProgressTick] = useState(0);
+  const [showVerseThread, setShowVerseThread] = useState(false);
   const [showStudyHelper, setShowStudyHelper] = useState(false);
+  const [wednesdayTab, setWednesdayTab] = useState<'companion' | 'memory' | 'controls'>('companion');
+  const [wednesdayPrompt, setWednesdayPrompt] = useState('');
+  const [showLearningHub, setShowLearningHub] = useState(false);
+  const [learningSubject, setLearningSubject] = useState<SubjectId | undefined>(undefined);
+  const [showOfficeSuite, setShowOfficeSuite] = useState(false);
+  const [officeTab, setOfficeTab] = useState<'sheets' | 'slides' | 'zip' | 'vault'>('sheets');
+  const [incomingVaultFile, setIncomingVaultFile] = useState<VaultFile | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showUsage, setShowUsage] = useState(false);
+  const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [dictWord, setDictWord] = useState<string | null>(null);
+  const [detailReminder, setDetailReminder] = useState<PdaReminder | null>(null);
   const [dueAlert, setDueAlert] = useState<PdaReminder | null>(null);
+  const [prayerLocLabel, setPrayerLocLabel] = useState<string>(() => loadPrayerLocation()?.label || '');
+  const [prayerCityInput, setPrayerCityInput] = useState<string>(() => loadPrayerLocation()?.city || '');
+  const [prayerTimes, setPrayerTimes] = useState<Record<PrayerKey, string>>(() => {
+    const initial = loadPdaStore().reminders;
+    const savedLoc = loadPrayerLocation();
+    const calc =
+      savedLoc && typeof savedLoc.lat === 'number' && typeof savedLoc.lng === 'number'
+        ? calculatePrayerTimes(new Date(), savedLoc.lat, savedLoc.lng)
+        : null;
+    const map: Record<PrayerKey, string> = {
+      fajr: calc?.fajr || '05:30',
+      dhuhr: calc?.dhuhr || '12:15',
+      asr: calc?.asr || '15:30',
+      maghrib: calc?.maghrib || '17:45',
+      isha: calc?.isha || '19:15',
+    };
+    for (const tpl of PRAYER_TEMPLATES) {
+      const existing = initial.find(r => r.id === `prayer-${tpl.key}`);
+      if (existing?.prayerMeta?.prayerTime) map[tpl.key] = existing.prayerMeta.prayerTime;
+    }
+    return map;
+  });
   const [toast, setToast] = useState('');
+  const taskImportRef = useRef<HTMLInputElement>(null);
+  const calImportRef = useRef<HTMLInputElement>(null);
+  const [importingCal, setImportingCal] = useState(false);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
@@ -210,9 +285,226 @@ export default function Pda() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(''), 3000);
+    const t = window.setTimeout(() => setToast(''), 2800);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  // Usage tracker: pauses cleanly when backgrounded or idle (>60s)
+  useEffect(() => {
+    let lastActive = Date.now();
+    const markActive = () => {
+      lastActive = Date.now();
+    };
+    window.addEventListener('pointerdown', markActive, { passive: true });
+    window.addEventListener('keydown', markActive, { passive: true });
+    window.addEventListener('scroll', markActive, { passive: true });
+
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastActive > 60000) return;
+      let activeFeature: TrackedFeature = 'notes';
+      if (showBible) activeFeature = 'bible';
+      else if (showLearningHub) activeFeature = 'learning';
+      else if (showOfficeSuite) activeFeature = 'office';
+      else if (dictWord !== null) activeFeature = 'dictionary';
+      else if (showStudyHelper) activeFeature = 'wednesday';
+      else if (showSettings || showUsage) activeFeature = 'settings';
+      else if (tab === 'tasks' || tab === 'calendar' || tab === 'notes' || tab === 'reminders' || tab === 'contacts') {
+        activeFeature = tab;
+      } else {
+        activeFeature = 'notes';
+      }
+      recordFeatureSeconds(activeFeature, 5);
+    }, 5000);
+
+    return () => {
+      window.removeEventListener('pointerdown', markActive);
+      window.removeEventListener('keydown', markActive);
+      window.removeEventListener('scroll', markActive);
+      window.clearInterval(id);
+    };
+  }, [tab, showBible, showLearningHub, showOfficeSuite, dictWord, showStudyHelper, showSettings, showUsage]);
+
+  // Listen for Wednesday companion actions (from floating bubble or modal)
+  useEffect(() => {
+    const applyAction = (action: WednesdayActionType) => {
+      if (action.type === 'store-updated') {
+        setStore(loadPdaStore());
+        return;
+      }
+      if (action.type === 'open-bible') {
+        setShowBible(true);
+        return;
+      }
+      if (action.type === 'open-dictionary') {
+        setDictWord(action.word || '');
+        return;
+      }
+      if (action.type === 'open-learning') {
+        setLearningSubject((action.subject as SubjectId) || undefined);
+        setShowLearningHub(true);
+        return;
+      }
+      if (action.type === 'open-office') {
+        setOfficeTab('sheets');
+        setShowOfficeSuite(true);
+        return;
+      }
+      if (action.type === 'open-settings') {
+        setShowSettings(true);
+        return;
+      }
+      if (action.type === 'open-usage') {
+        setShowUsage(true);
+        return;
+      }
+      if (action.type === 'open-memory') {
+        setWednesdayTab('memory');
+        setShowStudyHelper(true);
+        return;
+      }
+      if (action.type === 'enable-prayers') {
+        enableAllPrayerReminders();
+        return;
+      }
+      if (action.type === 'navigate') {
+        if (action.target === '/library') {
+          setLocation('/library');
+        } else if (
+          action.target === 'today' ||
+          action.target === 'tasks' ||
+          action.target === 'calendar' ||
+          action.target === 'notes' ||
+          action.target === 'reminders' ||
+          action.target === 'contacts'
+        ) {
+          setTab(action.target);
+        }
+      }
+    };
+
+    try {
+      const pendingRaw = sessionStorage.getItem('pocket-pending-wednesday-action');
+      if (pendingRaw) {
+        sessionStorage.removeItem('pocket-pending-wednesday-action');
+        applyAction(JSON.parse(pendingRaw) as WednesdayActionType);
+      }
+    } catch {}
+
+    const handler = (ev: Event) => {
+      const action = (ev as CustomEvent<WednesdayActionType>).detail;
+      if (action) applyAction(action);
+    };
+    window.addEventListener('pocket-wednesday-action', handler);
+    return () => window.removeEventListener('pocket-wednesday-action', handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setLocation]);
+
+  // Handle files sent/opened via Android VIEW/SEND intents or PWA Share Target
+  useEffect(() => {
+    const processIncoming = async (payload: IncomingDeviceFile) => {
+      if (!payload?.name || !payload?.base64) return;
+      try {
+        const bytes = base64ToBytes(payload.base64);
+        if (payload.name.toLowerCase().endsWith('.pdf')) {
+          const copy = new Uint8Array(bytes.byteLength);
+          copy.set(bytes);
+          const file = new File([copy.buffer], payload.name, { type: 'application/pdf' });
+          const parsed = await readPdf(file);
+          const bookObj: Book = {
+            id: crypto.randomUUID(),
+            ...parsed,
+            genre: 'Imported',
+            tags: ['imported'],
+            pdf: file,
+            currentPage: 1,
+            addedAt: Date.now(),
+            lastReadAt: null,
+          };
+          await saveBook(bookObj);
+          setBooks(await getBooks());
+          setToast(`Added "${parsed.title}" to Pocket Library.`);
+          return;
+        }
+        const saved = await saveVaultFile({
+          name: payload.name,
+          mimeType: payload.mimeType || 'application/octet-stream',
+          data: bytes,
+          source: 'received',
+        });
+        setIncomingVaultFile(saved);
+        setOfficeTab('vault');
+        setShowOfficeSuite(true);
+        setToast(`Opened "${payload.name}" in Universal File Suite.`);
+      } catch {
+        setToast(`Could not open "${payload.name}".`);
+      }
+    };
+
+    window.__pocketIncomingFile = (jsonStr: string) => {
+      try {
+        void processIncoming(JSON.parse(jsonStr) as IncomingDeviceFile);
+      } catch {}
+    };
+
+    if (window.AndroidBridge?.consumePendingIncomingFile) {
+      const pending = window.AndroidBridge.consumePendingIncomingFile();
+      if (pending) {
+        try {
+          void processIncoming(JSON.parse(pending) as IncomingDeviceFile);
+        } catch {}
+      }
+    }
+
+    // PWA Share Target check
+    if (typeof caches !== 'undefined' && new URLSearchParams(window.location.search).has('received-share')) {
+      void (async () => {
+        try {
+          const cache = await caches.open('pocket-pda-share-v1');
+          const fileRes = await cache.match('/__shared_file__');
+          if (fileRes) {
+            const rawName = decodeURIComponent(fileRes.headers.get('X-Filename') || 'shared-file');
+            const mimeType = fileRes.headers.get('Content-Type') || 'application/octet-stream';
+            const buf = new Uint8Array(await fileRes.arrayBuffer());
+            await cache.delete('/__shared_file__');
+            const saved = await saveVaultFile({ name: rawName, mimeType, data: buf, source: 'pwa-share' });
+            setIncomingVaultFile(saved);
+            setOfficeTab('vault');
+            setShowOfficeSuite(true);
+            setToast(`Received "${rawName}" via Share.`);
+          } else {
+            const metaRes = await cache.match('/__shared_meta__');
+            if (metaRes) {
+              const meta = (await metaRes.json()) as { title?: string; text?: string; url?: string };
+              await cache.delete('/__shared_meta__');
+              const combined = [meta.text, meta.url].filter(Boolean).join('\n');
+              if (combined) {
+                const now = Date.now();
+                const item: PdaNote = {
+                  id: crypto.randomUUID(),
+                  title: meta.title || 'Shared Note',
+                  body: combined,
+                  kind: 'note',
+                  date: toLocalDateIso(),
+                  pinned: false,
+                  tags: ['shared'],
+                  createdAt: now,
+                  updatedAt: now,
+                };
+                updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+                setTab('notes');
+                setToast('Saved shared text to Notes.');
+              }
+            }
+          }
+        } catch {}
+      })();
+    }
+
+    return () => {
+      window.__pocketIncomingFile = undefined;
+    };
+  }, []);
 
   useEffect(() => {
     if (timerStartMs === null) return;
@@ -962,6 +1254,211 @@ export default function Pda() {
   );
   const wordOfDay = useMemo(() => getWordOfTheDay(today, lang), [today, lang]);
   const wordHistoryCount = useMemo(() => loadWordHistory().length, [dictWord, today, lang]);
+  const dailyVerse = useMemo(() => {
+    void bibleProgressTick;
+    return getDailyVerse(today);
+  }, [today, bibleProgressTick]);
+  const recentVerseThread = useMemo(() => {
+    void bibleProgressTick;
+    return getRecentDailyVerses(4, today);
+  }, [today, bibleProgressTick]);
+
+  function enableAllPrayerReminders(timesOverride?: Record<PrayerKey, string>) {
+    void ensureAndroidNotifOptIn();
+    const times = timesOverride ?? prayerTimes;
+    const generated = PRAYER_TEMPLATES.map(tpl => buildPrayerReminder(tpl, times[tpl.key]));
+    updateStore(s => {
+      const nonPrayer = s.reminders.filter(r => !r.id.startsWith('prayer-'));
+      return { ...s, reminders: [...generated, ...nonPrayer] };
+    });
+    for (const rem of generated) syncNativeReminder(rem);
+    setToast('Enabled all 5 daily prayer reminders (5 min before prayer time).');
+  }
+
+  function updateSinglePrayerTime(key: PrayerKey, nextHHMM: string) {
+    setPrayerTimes(prev => ({ ...prev, [key]: nextHHMM }));
+    const tpl = PRAYER_TEMPLATES.find(p => p.key === key);
+    if (!tpl) return;
+    const existing = store.reminders.find(r => r.id === `prayer-${key}`);
+    if (existing) {
+      const rebuilt = buildPrayerReminder(tpl, nextHHMM);
+      rebuilt.enabled = existing.enabled;
+      updateStore(s => ({
+        ...s,
+        reminders: s.reminders.map(r => (r.id === rebuilt.id ? rebuilt : r)),
+      }));
+      syncNativeReminder(rebuilt);
+    }
+  }
+
+  async function fetchPrayersByCity() {
+    const raw = prayerCityInput.trim();
+    if (!raw) {
+      setToast('Enter a city (e.g. Riverside, US) to fetch AlAdhan times.');
+      return;
+    }
+    setLocBusy(true);
+    try {
+      const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+      const city = parts[0];
+      const country = parts[1] || 'US';
+      const res = await fetchAlAdhanPrayerTimes({ city, country, label: `${city}${country ? `, ${country}` : ''}` });
+      savePrayerLocation({ city, country, label: res.label, source: 'aladhan-city' });
+      setPrayerLocLabel(`${res.label} (${res.source === 'cache' ? 'AlAdhan cached' : 'AlAdhan'})`);
+      setPrayerTimes(res.times);
+      enableAllPrayerReminders(res.times);
+    } catch (e) {
+      setToast((e as Error).message || 'Could not fetch AlAdhan times for that city.');
+    } finally {
+      setLocBusy(false);
+    }
+  }
+
+  async function calculatePrayersFromLocation() {
+    setLocBusy(true);
+    try {
+      let coords: { lat: number; lng: number; label: string } | null = null;
+      if (isAndroid && window.AndroidBridge?.requestCurrentLocation) {
+        const res = await callAndroidAsync<{
+          ok?: boolean;
+          lat?: number;
+          lng?: number;
+          label?: string;
+          error?: string;
+        }>(reqId => window.AndroidBridge?.requestCurrentLocation?.(reqId, 'coarse'), 25000);
+        if (!res.ok || typeof res.lat !== 'number' || typeof res.lng !== 'number') {
+          setToast(res.error || 'Could not read location for prayer times.');
+          return;
+        }
+        coords = { lat: res.lat, lng: res.lng, label: res.label || `${res.lat.toFixed(2)}, ${res.lng.toFixed(2)}` };
+      } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 10000 })
+        );
+        coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          label: `${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`,
+        };
+      } else {
+        setToast('Location unavailable; enter a city or adjust prayer times manually.');
+        return;
+      }
+      const res = await fetchAlAdhanPrayerTimes({ lat: coords.lat, lng: coords.lng, label: coords.label });
+      savePrayerLocation({
+        lat: coords.lat,
+        lng: coords.lng,
+        label: res.label,
+        source: res.source === 'solar' ? 'solar' : 'aladhan-coords',
+      });
+      setPrayerLocLabel(`${res.label} (${res.source === 'solar' ? 'Offline solar' : 'AlAdhan'})`);
+      setPrayerTimes(res.times);
+      enableAllPrayerReminders(res.times);
+    } catch {
+      setToast('Location permission denied; enter a city or adjust prayer times manually.');
+    } finally {
+      setLocBusy(false);
+    }
+  }
+
+  async function handleTasksImportFile(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    try {
+      const incoming = importTasksFromText(await file.text(), file.name);
+      if (incoming.length === 0) {
+        setToast('No tasks found in that file.');
+        return;
+      }
+      let added = 0;
+      updateStore(s => {
+        const existing = new Set(s.tasks.map(t => `${t.title.toLowerCase()}::${t.dueDate}`));
+        const fresh = incoming.filter(t => !existing.has(`${t.title.toLowerCase()}::${t.dueDate}`));
+        added = fresh.length;
+        return { ...s, tasks: [...fresh, ...s.tasks] };
+      });
+      setToast(added > 0 ? `Imported ${added} task${added === 1 ? '' : 's'}.` : 'All tasks from file are already present.');
+    } catch {
+      setToast('Could not import tasks file.');
+    } finally {
+      if (taskImportRef.current) taskImportRef.current.value = '';
+    }
+  }
+
+  async function handleCalendarImportFile(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    try {
+      const incoming = importCalendarFromText(await file.text());
+      if (incoming.length === 0) {
+        setToast('No calendar events found in that file.');
+        return;
+      }
+      let added = 0;
+      updateStore(s => {
+        const existing = new Set(s.events.map(e => `${e.title.toLowerCase()}::${e.date}::${e.startTime}`));
+        const fresh = incoming.filter(e => !existing.has(`${e.title.toLowerCase()}::${e.date}::${e.startTime}`));
+        added = fresh.length;
+        return { ...s, events: [...s.events, ...fresh] };
+      });
+      setToast(added > 0 ? `Imported ${added} calendar event${added === 1 ? '' : 's'}.` : 'All calendar events are already on your calendar.');
+    } catch {
+      setToast('Could not import calendar file.');
+    } finally {
+      if (calImportRef.current) calImportRef.current.value = '';
+    }
+  }
+
+  async function importPhoneCalendar() {
+    if (!isAndroid || !window.AndroidBridge?.requestCalendarImport) {
+      calImportRef.current?.click();
+      return;
+    }
+    setImportingCal(true);
+    try {
+      const res = await callAndroidAsync<{
+        ok?: boolean;
+        events?: Array<{ title?: string; dtstart?: number; dtend?: number; location?: string; description?: string }>;
+        error?: string;
+      }>(reqId => window.AndroidBridge?.requestCalendarImport?.(reqId), 30000);
+      if (!res.ok || !Array.isArray(res.events)) {
+        setToast(res.error || 'Could not import phone calendar.');
+        return;
+      }
+      let added = 0;
+      updateStore(s => {
+        const existing = new Set(s.events.map(e => `${e.title.toLowerCase()}::${e.date}::${e.startTime}`));
+        const incoming: PdaEvent[] = [];
+        for (const raw of res.events!) {
+          const title = (raw.title || '').trim();
+          if (!title || !raw.dtstart) continue;
+          const start = formatDateTimeLocal(raw.dtstart);
+          const end = formatDateTimeLocal(raw.dtend || raw.dtstart + 3600000);
+          const key = `${title.toLowerCase()}::${start.date}::${start.time}`;
+          if (existing.has(key)) continue;
+          existing.add(key);
+          incoming.push({
+            id: crypto.randomUUID(),
+            title,
+            date: start.date,
+            startTime: start.time,
+            endTime: end.time,
+            category: 'personal',
+            location: (raw.location || '').trim(),
+            notes: (raw.description || 'Imported from Android Calendar').trim(),
+            createdAt: Date.now(),
+          });
+        }
+        added = incoming.length;
+        return { ...s, events: [...s.events, ...incoming] };
+      });
+      setToast(added > 0 ? `Imported ${added} event${added === 1 ? '' : 's'} from Android Calendar.` : 'All recent device events are already imported.');
+    } catch (e) {
+      setToast((e as Error).message || 'Calendar import failed.');
+    } finally {
+      setImportingCal(false);
+    }
+  }
 
   const cardCls = isDark
     ? 'border-white/12 bg-[#1e2d26] text-[#e6e4d8]'
@@ -971,8 +1468,10 @@ export default function Pda() {
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
 
+  const containerWidth = displayPrefs.wideLayout ? 'max-w-6xl' : 'max-w-4xl';
+
   return (
-    <main className="min-h-[100dvh] w-full overflow-x-clip pb-16">
+    <main className="min-h-[100dvh] w-full overflow-x-clip pb-24">
       <div className="app-grain" aria-hidden="true" />
 
       <header
@@ -980,7 +1479,7 @@ export default function Pda() {
           isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'
         }`}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3.5 sm:px-8 sm:py-4">
+        <div className={`mx-auto flex ${containerWidth} items-center justify-between gap-2 px-4 py-3.5 sm:px-8 sm:py-4 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
           <button
             type="button"
             onClick={() => setTab('today')}
@@ -1026,13 +1525,29 @@ export default function Pda() {
             </button>
             <button
               type="button"
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              onClick={toggleTheme}
+              data-testid="button-pda-settings"
+              aria-label="Settings"
+              onClick={() => setShowSettings(true)}
               className={`grid h-9 w-9 place-items-center rounded-full border transition sm:h-10 sm:w-10 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
-              {isDark ? <Sun size={16} /> : <Moon size={16} />}
+              <Settings size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Theme mode: ${themeMode} (tap to cycle)`}
+              title={`Theme: ${themeMode}`}
+              onClick={() => {
+                const next = themeMode === 'auto' ? 'light' : themeMode === 'light' ? 'dark' : 'auto';
+                setThemeMode(next);
+                setToast(`Theme: ${next === 'auto' ? 'Automatic Day/Night' : next === 'dark' ? 'Dark' : 'Light'}`);
+              }}
+              className={`grid h-9 w-9 place-items-center rounded-full border transition sm:h-10 sm:w-10 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              {themeMode === 'auto' ? <Monitor size={15} /> : isDark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
             <div
               className={`hidden items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium md:flex ${
@@ -1121,15 +1636,24 @@ export default function Pda() {
       {dueAlert && (
         <div className="relative z-20 mx-auto mt-4 max-w-6xl px-4 sm:px-8">
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-[#8da078] bg-[#45695a] p-4 text-white shadow-lg">
-            <div className="flex items-start gap-3">
+            <div className="flex min-w-0 items-start gap-3">
               <BellRing size={20} className="mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider opacity-80">Reminder Due</p>
+              <div className="min-w-0 space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">Reminder Due</p>
                 <p className="text-sm font-semibold">{dueAlert.title}</p>
-                {dueAlert.body && <p className="mt-0.5 text-xs opacity-90">{dueAlert.body}</p>}
+                {dueAlert.prayerMeta ? (
+                  <div className="space-y-1 text-xs opacity-95">
+                    <p><strong>1) Title:</strong> {dueAlert.title}</p>
+                    <p><strong>2) English Meaning:</strong> {dueAlert.prayerMeta.translation}</p>
+                    <p><strong>3) Daily Cycle Window ({dueAlert.prayerMeta.prayerTime}):</strong> {dueAlert.prayerMeta.windowMeaning}</p>
+                    <p className="italic"><strong>4) Prayer in Christ:</strong> {dueAlert.prayerMeta.christPrayer}</p>
+                  </div>
+                ) : (
+                  dueAlert.body && <p className="whitespace-pre-wrap text-xs opacity-90">{dueAlert.body}</p>
+                )}
               </div>
             </div>
-            <button type="button" onClick={() => setDueAlert(null)} className="rounded-full p-1 hover:bg-white/15">
+            <button type="button" onClick={() => setDueAlert(null)} className="shrink-0 rounded-full p-1 hover:bg-white/15">
               <X size={16} />
             </button>
           </div>
@@ -1141,7 +1665,104 @@ export default function Pda() {
           <div className="space-y-5">
             <div>
               <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5">
+                {/* Full-Width Top Bible Tile spanning both columns */}
+                <div className={`col-span-2 w-full rounded-2xl border p-4 shadow-sm ${cardCls}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      data-testid="button-open-bible"
+                      onClick={() => setShowBible(true)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
+                        <BookOpen size={20} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                          Holy Bible · {dailyVerse.arcStep}
+                        </p>
+                        <p className="truncate text-sm font-semibold">{dailyVerse.reference} — {dailyVerse.theme}</p>
+                      </div>
+                    </button>
+                    <div className="flex shrink-0 flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        aria-label="Listen to daily verse"
+                        onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 1)}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1.5 text-[11px] font-semibold"
+                      >
+                        <Volume2 size={12} /> {t('listen')}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Listen slowly to daily verse"
+                        onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.7)}
+                        className="rounded-full border border-current/20 px-2 py-1.5 text-[11px] font-semibold"
+                      >
+                        0.7x
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowBible(true)}
+                        className="rounded-full bg-[#45695a] px-3.5 py-1.5 text-[11px] font-semibold text-white"
+                      >
+                        Open Bible
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 rounded-xl border border-current/10 bg-black/[0.02] p-3">
+                    <p className="font-display text-sm leading-relaxed">&ldquo;{dailyVerse.text}&rdquo;</p>
+                    <p className={`mt-1 text-xs ${subText}`}>{dailyVerse.reflection}</p>
+                    <p className={`mt-1 text-[11px] font-medium opacity-80`}>{dailyVerse.arcConnection}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const now = Date.now();
+                          const item: PdaNote = {
+                            id: crypto.randomUUID(),
+                            title: `Scripture (${dailyVerse.arcStep}): ${dailyVerse.reference}`,
+                            body: `"${dailyVerse.text}"\n— ${dailyVerse.reference}\n\n${dailyVerse.reflection}`,
+                            kind: 'journal',
+                            date: today,
+                            pinned: false,
+                            tags: ['bible', 'religion'],
+                            createdAt: now,
+                            updatedAt: now,
+                          };
+                          updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+                          setToast(`Saved ${dailyVerse.reference} to Notes.`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"
+                      >
+                        <Plus size={11} /> Save Verse
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowVerseThread(v => !v)}
+                        className="text-[11px] font-semibold text-[#45695a] underline underline-offset-2"
+                      >
+                        {showVerseThread ? 'Hide Verse Thread' : 'View Daily Verse Thread'}
+                      </button>
+                    </div>
+
+                    {showVerseThread && (
+                      <div className="mt-2.5 space-y-1.5 border-t border-current/10 pt-2.5">
+                        {recentVerseThread.slice(1).map(item => (
+                          <div key={`${item.date}-${item.verse.dayNumber}`} className="text-[11px]">
+                            <span className="font-semibold text-[#45695a]">Day {item.verse.dayNumber} · {item.verse.reference}</span>{' '}
+                            <span className={subText}>({item.date})</span> —{' '}
+                            <span className="italic">&ldquo;{item.verse.text}&rdquo;</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Remaining Apps in 2-column half-width grid underneath */}
                 <Link
                   href="/library"
                   data-testid="app-tile-library"
@@ -1155,6 +1776,38 @@ export default function Pda() {
                     {books.length} {books.length === 1 ? 'book' : 'books'}
                   </span>
                 </Link>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-learning"
+                  onClick={() => {
+                    setLearningSubject(undefined);
+                    setShowLearningHub(true);
+                  }}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#4e6b8a] text-white shadow-sm">
+                    <GraduationCap size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">{t('learningHub')}</span>
+                  <span className={`text-[10px] ${subText}`}>6 Subject Centers</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-office"
+                  onClick={() => {
+                    setOfficeTab('sheets');
+                    setShowOfficeSuite(true);
+                  }}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#2f6f5e] text-white shadow-sm">
+                    <FileSpreadsheet size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">{t('sheetsAndSlides')}</span>
+                  <span className={`text-[10px] ${subText}`}>.xlsx · .pptx · .zip</span>
+                </button>
 
                 <button
                   type="button"
@@ -1219,6 +1872,35 @@ export default function Pda() {
                   </span>
                   <span className="text-xs font-semibold">{t('contacts')}</span>
                   <span className={`text-[10px] ${subText}`}>{store.contacts.length}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-wednesday"
+                  onClick={() => {
+                    setWednesdayTab('companion');
+                    setShowStudyHelper(true);
+                  }}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#54755e] text-white shadow-sm">
+                    <Sparkles size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">{t('wednesday')}</span>
+                  <span className={`text-[10px] ${subText}`}>Companion &amp; Memory</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-usage"
+                  onClick={() => setShowUsage(true)}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#6a6378] text-white shadow-sm">
+                    <BarChart3 size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">{t('usageInsights')}</span>
+                  <span className={`text-[10px] ${subText}`}>Time &amp; Insights</span>
                 </button>
               </div>
             </div>
@@ -1386,10 +2068,18 @@ export default function Pda() {
                     <button
                       type="button"
                       aria-label={t('listen')}
-                      onClick={() => pronounceWord(wordOfDay.word, lang)}
+                      onClick={() => pronounceWord(wordOfDay.word, lang, 1)}
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
                     >
                       <Volume2 size={11} /> {t('listen')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t('listen')} ${t('listenSlow')}`}
+                      onClick={() => pronounceWord(wordOfDay.word, lang, 0.68)}
+                      className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                    >
+                      0.7x
                     </button>
                   </div>
                 </div>
@@ -1561,14 +2251,30 @@ export default function Pda() {
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                data-testid="button-new-task"
-                onClick={() => setTaskModal({ title: '', notes: '', dueDate: today, dueTime: '', priority: 'medium' })}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
-              >
-                <Plus size={15} /> {t('newTask')}
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                <input
+                  ref={taskImportRef}
+                  type="file"
+                  accept=".ics,.csv,.txt,.json,text/csv,text/calendar,text/plain,application/json"
+                  className="hidden"
+                  onChange={e => void handleTasksImportFile(e.target.files)}
+                />
+                <button
+                  type="button"
+                  onClick={() => taskImportRef.current?.click()}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
+                >
+                  <Upload size={14} /> {t('importFile')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="button-new-task"
+                  onClick={() => setTaskModal({ title: '', notes: '', dueDate: today, dueTime: '', priority: 'medium' })}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  <Plus size={15} /> {t('newTask')}
+                </button>
+              </div>
             </div>
 
             {visibleTasks.length === 0 ? (
@@ -1742,25 +2448,51 @@ export default function Pda() {
                     {dayTasks.length === 1 ? '' : 's'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  data-testid="button-new-event"
-                  onClick={() => {
-                    setEventWithReminder(true);
-                    setEventModal({
-                      title: '',
-                      date: selectedDate,
-                      startTime: '09:00',
-                      endTime: '10:00',
-                      category: 'study',
-                      location: '',
-                      notes: '',
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
-                >
-                  <Plus size={14} /> {t('newEvent')}
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    ref={calImportRef}
+                    type="file"
+                    accept=".ics,.json,.txt,text/calendar,application/json,text/plain"
+                    className="hidden"
+                    onChange={e => void handleCalendarImportFile(e.target.files)}
+                  />
+                  {isAndroid && (
+                    <button
+                      type="button"
+                      disabled={importingCal}
+                      onClick={() => void importPhoneCalendar()}
+                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${cardCls}`}
+                    >
+                      <Upload size={13} /> {importingCal ? '…' : 'Device Cal'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => calImportRef.current?.click()}
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
+                  >
+                    <Upload size={13} /> .ics
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-new-event"
+                    onClick={() => {
+                      setEventWithReminder(true);
+                      setEventModal({
+                        title: '',
+                        date: selectedDate,
+                        startTime: '09:00',
+                        endTime: '10:00',
+                        category: 'study',
+                        location: '',
+                        notes: '',
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
+                  >
+                    <Plus size={14} /> {t('newEvent')}
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -1908,6 +2640,21 @@ export default function Pda() {
                           )}
                         </div>
                         <div className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            aria-label="Share note"
+                            onClick={() =>
+                              setSharePayload({
+                                title: n.title || 'Pocket PDA Note',
+                                text: `${n.title}\n\n${n.body || ''}`.trim(),
+                                filename: `${(n.title || 'note').replace(/[^a-z0-9-_ ]/gi, '').trim() || 'note'}.txt`,
+                                mimeType: 'text/plain;charset=utf-8',
+                              })
+                            }
+                            className="rounded-full p-1 opacity-70 hover:opacity-100"
+                          >
+                            <Share2 size={13} />
+                          </button>
                           <button
                             type="button"
                             aria-label={n.pinned ? 'Unpin note' : 'Pin note'}
@@ -2059,11 +2806,74 @@ export default function Pda() {
               </button>
             </div>
 
+            <div className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                    5-Minute-Prior Daily Prayer Reminders · AlAdhan + Offline Solar
+                  </p>
+                  <h2 className="font-display text-lg">Fajr, Dhuhr, Asr, Maghrib &amp; Isha Windows</h2>
+                  {prayerLocLabel && <p className={`text-[11px] ${subText}`}>Source: {prayerLocLabel}</p>}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={locBusy}
+                    onClick={() => void calculatePrayersFromLocation()}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    <LocateFixed size={12} /> {locBusy ? 'Loading…' : 'GPS / AlAdhan'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-enable-prayer-reminders"
+                    onClick={() => enableAllPrayerReminders()}
+                    className="rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Enable All 5 (5m Prior)
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={prayerCityInput}
+                  onChange={e => setPrayerCityInput(e.target.value)}
+                  placeholder="City, Country (e.g. Riverside, US)…"
+                  className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
+                />
+                <button
+                  type="button"
+                  disabled={locBusy}
+                  onClick={() => void fetchPrayersByCity()}
+                  className="shrink-0 rounded-xl border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
+                >
+                  Fetch AlAdhan City Times
+                </button>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {PRAYER_TEMPLATES.map(tpl => (
+                  <label key={tpl.key} className="block rounded-xl border border-current/15 p-2 text-xs">
+                    <span className="block font-semibold">{tpl.name}</span>
+                    <span className={`block text-[10px] ${subText}`}>{tpl.translation}</span>
+                    <input
+                      type="time"
+                      value={prayerTimes[tpl.key]}
+                      onChange={e => updateSinglePrayerTime(tpl.key, e.target.value)}
+                      className={`mt-1 w-full min-w-0 rounded-lg border px-2 py-1 text-xs outline-none ${inputCls}`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
             {store.reminders.length === 0 ? (
               <div className={`rounded-2xl border p-10 text-center ${cardCls}`}>
                 <Bell size={26} className="mx-auto opacity-50" />
                 <p className="mt-2 font-display text-xl">No reminders scheduled</p>
-                <p className={`mt-1 text-xs ${subText}`}>Add a daily reading alarm or custom reminder above.</p>
+                <p className={`mt-1 text-xs ${subText}`}>Add a daily reading alarm, 5-min-prior prayer reminder, or custom reminder above.</p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -2071,8 +2881,12 @@ export default function Pda() {
                   .slice()
                   .sort((a, b) => a.triggerAt - b.triggerAt)
                   .map(r => (
-                    <div key={r.id} className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${cardCls}`}>
-                      <div className="min-w-0 flex-1">
+                    <div key={r.id} className={`flex items-start justify-between gap-3 rounded-2xl border p-3.5 ${cardCls}`}>
+                      <button
+                        type="button"
+                        onClick={() => setDetailReminder(r)}
+                        className="min-w-0 flex-1 text-left"
+                      >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`text-sm font-semibold ${!r.enabled ? 'opacity-50' : ''}`}>{r.title}</span>
                           {r.repeat !== 'none' && (
@@ -2081,8 +2895,26 @@ export default function Pda() {
                             </span>
                           )}
                         </div>
-                        {r.body && <p className={`mt-0.5 text-xs ${subText}`}>{r.body}</p>}
-                        <p className={`mt-1 text-[11px] ${subText}`}>
+                        {r.prayerMeta ? (
+                          <div className="mt-1.5 space-y-1 text-xs">
+                            <p>
+                              <span className="font-semibold">1) Title:</span> {r.title}
+                            </p>
+                            <p>
+                              <span className="font-semibold">2) Meaning:</span> {r.prayerMeta.translation}
+                            </p>
+                            <p className={subText}>
+                              <span className="font-semibold">3) Window ({r.prayerMeta.prayerTime}):</span> {r.prayerMeta.windowMeaning}
+                            </p>
+                            <p className="italic leading-relaxed">
+                              <span className="font-semibold not-italic">4) Prayer in Christ:</span> {r.prayerMeta.christPrayer}
+                            </p>
+                          </div>
+                        ) : (
+                          r.body && <p className={`mt-0.5 whitespace-pre-wrap text-xs ${subText}`}>{r.body}</p>
+                        )}
+                        <p className={`mt-1.5 text-[11px] ${subText}`}>
+                          Next alert:{' '}
                           {new Date(r.triggerAt).toLocaleString(undefined, {
                             month: 'short',
                             day: 'numeric',
@@ -2091,8 +2923,8 @@ export default function Pda() {
                           })}
                           {!r.enabled ? ' · Paused / completed' : ''}
                         </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
+                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => toggleReminder(r.id)}
@@ -2843,7 +3675,12 @@ export default function Pda() {
         <StudyHelperModal
           store={store}
           books={books}
-          onClose={() => setShowStudyHelper(false)}
+          initialTab={wednesdayTab}
+          initialPrompt={wednesdayPrompt}
+          onClose={() => {
+            setShowStudyHelper(false);
+            setWednesdayPrompt('');
+          }}
           onSaveAsNote={(title, body) => {
             const now = Date.now();
             const item: PdaNote = {
@@ -2853,12 +3690,12 @@ export default function Pda() {
               kind: 'note',
               date: today,
               pinned: false,
-              tags: ['study-helper'],
+              tags: ['study-helper', 'wednesday'],
               createdAt: now,
               updatedAt: now,
             };
             updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
-            setToast('Saved Study Helper response to Notes.');
+            setToast('Saved Wednesday response to Notes.');
           }}
         />
       )}
@@ -2916,6 +3753,193 @@ export default function Pda() {
         />
       )}
 
+      {showBible && (
+        <BibleModal
+          onClose={() => setShowBible(false)}
+          onProgressChange={() => setBibleProgressTick(k => k + 1)}
+          onSaveToNotes={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'journal',
+              date: today,
+              pinned: false,
+              tags: ['bible', 'religion'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Notes.`);
+          }}
+        />
+      )}
+
+      {showLearningHub && (
+        <LearningHubModal
+          initialSubject={learningSubject}
+          books={books}
+          notes={store.notes}
+          onClose={() => setShowLearningHub(false)}
+          onSaveToNotes={(title, body, tags) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags,
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Notes.`);
+          }}
+          onAskWednesday={prompt => {
+            setWednesdayTab('companion');
+            setWednesdayPrompt(prompt);
+            setShowStudyHelper(true);
+          }}
+        />
+      )}
+
+      {showOfficeSuite && (
+        <UniversalSuiteModal
+          initialTab={officeTab}
+          incomingVaultFile={incomingVaultFile}
+          onClose={() => {
+            setShowOfficeSuite(false);
+            setIncomingVaultFile(null);
+          }}
+          onSaveToNotes={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags: ['files'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Notes.`);
+          }}
+          onShare={payload => setSharePayload(payload)}
+          onImportPdf={file => {
+            void readPdf(file)
+              .then(async parsed => {
+                const bookObj: Book = {
+                  id: crypto.randomUUID(),
+                  ...parsed,
+                  genre: 'Imported',
+                  tags: ['imported'],
+                  pdf: file,
+                  currentPage: 1,
+                  addedAt: Date.now(),
+                  lastReadAt: null,
+                };
+                await saveBook(bookObj);
+                setBooks(await getBooks());
+                setToast(`Added "${parsed.title}" to Pocket Library.`);
+              })
+              .catch(() => {});
+          }}
+        />
+      )}
+
+      {showSettings && (
+        <SettingsModal
+          books={books}
+          onClose={() => setShowSettings(false)}
+          onOpenMemoryBank={() => {
+            setWednesdayTab('memory');
+            setShowStudyHelper(true);
+          }}
+          onOpenUsageInsights={() => setShowUsage(true)}
+          onEnablePrayers={() => enableAllPrayerReminders()}
+          onSnapshotRestored={msg => {
+            setStore(loadPdaStore());
+            setDisplayPrefs(loadDisplayPrefs());
+            setToast(msg);
+          }}
+          onDisplayPrefsChange={next => setDisplayPrefs(next)}
+        />
+      )}
+
+      {showUsage && (
+        <UsageInsightsModal
+          onClose={() => setShowUsage(false)}
+          onShareSummary={(title, text) =>
+            setSharePayload({
+              title,
+              text,
+              filename: `pocket-pda-usage-${today}.txt`,
+              mimeType: 'text/plain;charset=utf-8',
+            })
+          }
+        />
+      )}
+
+      {sharePayload && (
+        <ShareSheetModal
+          payload={sharePayload}
+          onClose={() => setSharePayload(null)}
+        />
+      )}
+
+      {detailReminder && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setDetailReminder(null)}>
+          <div onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  {detailReminder.prayerMeta ? 'Prayer Reminder · 5 Min Prior' : 'Reminder Details'}
+                </p>
+                <h2 className="font-display text-xl">{detailReminder.title}</h2>
+              </div>
+              <button type="button" onClick={() => setDetailReminder(null)}><X size={17} /></button>
+            </div>
+            {detailReminder.prayerMeta ? (
+              <div className="space-y-3 text-xs">
+                <div className="rounded-xl border border-current/15 p-3">
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>1. Reminder Title</p>
+                  <p className="mt-0.5 text-sm font-semibold">{detailReminder.title}</p>
+                </div>
+                <div className="rounded-xl border border-current/15 p-3">
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>2. English Meaning</p>
+                  <p className="mt-0.5 text-sm font-medium">{detailReminder.prayerMeta.translation}</p>
+                </div>
+                <div className="rounded-xl border border-current/15 p-3">
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                    3. Daily Cycle Window ({detailReminder.prayerMeta.prayerTime})
+                  </p>
+                  <p className="mt-0.5 leading-relaxed">{detailReminder.prayerMeta.windowMeaning}</p>
+                </div>
+                <div className="rounded-xl border border-[#45695a]/35 bg-[#45695a]/10 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
+                    4. Prayer Anchored in Jesus Christ
+                  </p>
+                  <p className="mt-1 italic leading-relaxed">{detailReminder.prayerMeta.christPrayer}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="whitespace-pre-wrap text-xs leading-relaxed">{detailReminder.body || 'No additional details.'}</p>
+            )}
+            <div className="mt-4 flex justify-end">
+              <button type="button" onClick={() => setDetailReminder(null)} className="rounded-full bg-[#45695a] px-5 py-2 text-xs font-semibold text-white">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showBackup && (
         <BackupModal
           books={books}
@@ -2924,12 +3948,35 @@ export default function Pda() {
             setStore(loadPdaStore());
             setToast(msg);
           }}
+          onShareSnapshot={(filename, content) =>
+            setSharePayload({
+              title: 'Pocket PDA Full Snapshot',
+              text: content,
+              filename,
+              mimeType: 'application/json',
+            })
+          }
         />
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#36594d] px-5 py-3 text-xs font-semibold text-white shadow-xl">
-          {toast}
+        <div
+          role="status"
+          onClick={() => setToast('')}
+          className="fixed left-1/2 top-16 z-50 flex max-w-[92vw] -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full bg-[#36594d] px-4 py-2.5 text-xs font-semibold text-white shadow-xl"
+        >
+          <span className="truncate">{toast}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={e => {
+              e.stopPropagation();
+              setToast('');
+            }}
+            className="shrink-0 rounded-full p-0.5 hover:bg-white/15"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
     </main>

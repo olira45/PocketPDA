@@ -1,0 +1,258 @@
+import { useState } from 'react';
+import { Link } from 'wouter';
+import { BookOpen, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles, X } from 'lucide-react';
+import type { Book } from '../lib/library-db';
+import {
+  SUBJECT_CENTERS,
+  assignBookToSubject,
+  loadSubjectBookMap,
+  type SubjectId,
+} from '../lib/learning-hub';
+import type { PdaNote } from '../lib/pda-db';
+import { useTheme } from '../lib/theme';
+
+interface LearningHubModalProps {
+  initialSubject?: SubjectId;
+  books: Book[];
+  notes: PdaNote[];
+  onClose: () => void;
+  onSaveToNotes: (title: string, body: string, tags: string[]) => void;
+  onAskWednesday: (prompt: string) => void;
+}
+
+export default function LearningHubModal({
+  initialSubject,
+  books,
+  notes,
+  onClose,
+  onSaveToNotes,
+  onAskWednesday,
+}: LearningHubModalProps) {
+  const { isDark } = useTheme();
+  const [activeId, setActiveId] = useState<SubjectId>(initialSubject || 'math');
+  const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
+  const [drillNote, setDrillNote] = useState('');
+
+  const active = SUBJECT_CENTERS.find(s => s.id === activeId) ?? SUBJECT_CENTERS[0];
+  const assignedBooks = books.filter(
+    b => bookMap[b.id] === active.id || b.genre.toLowerCase().includes(active.tagSlug) || b.tags.some(t => t.toLowerCase().includes(active.tagSlug))
+  );
+  const subjectNotes = notes.filter(
+    n => n.tags.some(t => t.toLowerCase() === active.tagSlug || t.toLowerCase() === active.id) || n.title.toLowerCase().includes(active.tagSlug)
+  );
+
+  const cardCls = isDark
+    ? 'border-white/15 bg-[#1b2923] text-[#e6e4d8]'
+    : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]';
+  const inputCls = isDark
+    ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
+    : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
+  const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        onClick={e => e.stopPropagation()}
+        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <GraduationCap size={20} className="shrink-0 text-[#45695a]" />
+            <div className="min-w-0">
+              <h2 className="font-display truncate text-lg sm:text-xl">Learning Hub · Six Subject Centers</h2>
+              <p className={`truncate text-[10px] ${subText}`}>
+                Open-access OER texts, study guides, assigned books &amp; Wednesday drills
+              </p>
+            </div>
+          </div>
+          <button type="button" aria-label="Close Learning Hub" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
+            <X size={17} />
+          </button>
+        </div>
+
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {SUBJECT_CENTERS.map(center => (
+            <button
+              key={center.id}
+              type="button"
+              onClick={() => setActiveId(center.id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                activeId === center.id ? 'text-white shadow-sm' : 'border border-current/20 opacity-80'
+              }`}
+              style={activeId === center.id ? { backgroundColor: center.color } : undefined}
+            >
+              {center.shortTitle}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto pr-0.5 text-xs">
+          <div className="rounded-2xl border p-4" style={{ borderColor: `${active.color}55`, backgroundColor: `${active.color}12` }}>
+            <h3 className="font-display text-xl" style={{ color: isDark ? '#e6e4d8' : active.color }}>
+              {active.title}
+            </h3>
+            <p className={`mt-0.5 text-xs ${subText}`}>{active.tagline}</p>
+            <p className="mt-2 leading-relaxed">{active.starterGuide}</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {active.topics.map(topic => (
+                <span key={topic} className="rounded-full border border-current/15 bg-black/[0.04] px-2.5 py-0.5 text-[10px] font-semibold">
+                  {topic}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {/* Open-Access Resources */}
+            <div className="space-y-2 rounded-2xl border border-current/15 p-3.5">
+              <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                Open-Access Repositories (OpenStax, LibreTexts, OER, Archives)
+              </p>
+              <div className="space-y-2">
+                {active.resources.map(res => (
+                  <a
+                    key={res.url}
+                    href={res.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-start justify-between gap-2 rounded-xl border border-current/12 p-2.5 no-underline text-inherit hover:bg-black/5"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold">
+                        {res.title} <span className="ml-1 rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#45695a]">{res.provider}</span>
+                      </p>
+                      <p className={`mt-0.5 text-[11px] ${subText}`}>{res.summary}</p>
+                    </div>
+                    <ExternalLink size={13} className="mt-0.5 shrink-0 opacity-60" />
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* Study Prompts & Quick Note */}
+            <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
+              <div>
+                <p className={`mb-2 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  Wednesday Study Drills &amp; Prompts
+                </p>
+                <div className="space-y-1.5">
+                  {active.prompts.map(p => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => {
+                        onAskWednesday(`[${active.title}] ${p}`);
+                        onClose();
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-left text-xs font-medium hover:bg-black/5"
+                    >
+                      <span>{p}</span>
+                      <Sparkles size={13} className="shrink-0 text-[#45695a]" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-current/10 pt-2.5">
+                <p className={`mb-1.5 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  Quick Subject Note ({active.shortTitle})
+                </p>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={drillNote}
+                    onChange={e => setDrillNote(e.target.value)}
+                    placeholder={`Write a ${active.shortTitle} takeaway or formula…`}
+                    className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
+                  />
+                  <button
+                    type="button"
+                    disabled={!drillNote.trim()}
+                    onClick={() => {
+                      onSaveToNotes(`${active.shortTitle}: ${drillNote.trim().slice(0, 36)}`, drillNote.trim(), [active.tagSlug, 'learning']);
+                      setDrillNote('');
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#45695a] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                  >
+                    <Plus size={13} /> Save
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Assigned Books & Subject Notes */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-2 rounded-2xl border border-current/15 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  Books in {active.shortTitle} ({assignedBooks.length})
+                </p>
+                {books.length > 0 && (
+                  <select
+                    value=""
+                    onChange={e => {
+                      if (!e.target.value) return;
+                      setBookMap(assignBookToSubject(e.target.value, active.id));
+                    }}
+                    className={`max-w-[170px] rounded-full border px-2.5 py-1 text-[10px] font-semibold outline-none ${inputCls}`}
+                  >
+                    <option value="">+ Assign a book…</option>
+                    {books.map(b => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {assignedBooks.length === 0 ? (
+                <p className={`py-3 ${subText}`}>Assign books from your Pocket Library shelf to organize this center.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {assignedBooks.map(b => (
+                    <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2">
+                      <Link href={`/read/${b.id}`} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-2 font-semibold no-underline text-inherit">
+                        <BookOpen size={13} className="shrink-0 text-[#45695a]" />
+                        <span className="truncate">{b.title}</span>
+                      </Link>
+                      {bookMap[b.id] === active.id && (
+                        <button
+                          type="button"
+                          onClick={() => setBookMap(assignBookToSubject(b.id, null))}
+                          className="text-[10px] opacity-60 hover:opacity-100"
+                        >
+                          Unassign
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-current/15 p-3.5">
+              <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                Notes Tagged #{active.tagSlug} ({subjectNotes.length})
+              </p>
+              {subjectNotes.length === 0 ? (
+                <p className={`py-3 ${subText}`}>Save a takeaway above or tag any PDA note with #{active.tagSlug}.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {subjectNotes.slice(0, 6).map(n => (
+                    <div key={n.id} className="rounded-xl border border-current/10 px-3 py-2">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <NotebookPen size={12} className="text-[#45695a]" /> {n.title}
+                      </p>
+                      {n.body && <p className={`mt-0.5 line-clamp-2 ${subText}`}>{n.body}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

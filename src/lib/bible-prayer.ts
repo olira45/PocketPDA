@@ -1,0 +1,526 @@
+import { toLocalDateIso, type PdaReminder, type PrayerReminderMeta } from './pda-db';
+
+export interface DailyVerse {
+  dayNumber: number;
+  arcName: string;
+  arcStep: string;
+  reference: string;
+  text: string;
+  reflection: string;
+  arcConnection: string;
+  theme: string;
+}
+
+export interface BibleThreadProgress {
+  mode: 'calendar' | 'sequential';
+  sequentialDay: number;
+  completedDays: number[];
+}
+
+export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+
+export interface PrayerTemplate {
+  key: PrayerKey;
+  name: string;
+  title: string;
+  translation: string;
+  windowMeaning: string;
+  christPrayer: string;
+  defaultTime: string;
+}
+
+export const PRAYER_TEMPLATES: PrayerTemplate[] = [
+  {
+    key: 'fajr',
+    name: 'Fajr',
+    title: 'Fajr — 5 Min Before Prayer Time',
+    translation: 'Dawn / Daybreak',
+    windowMeaning:
+      'Marks the first true light of dawn before sunrise, transitioning from night into a new day.',
+    christPrayer:
+      'Lord Jesus Christ, my Savior and Redeemer, as dawn breaks I consecrate this new day to You. Wash me in Your grace, guide my steps in Your truth, and let my life honor You as Lord. Amen.',
+    defaultTime: '05:30',
+  },
+  {
+    key: 'dhuhr',
+    name: 'Dhuhr',
+    title: 'Dhuhr — 5 Min Before Prayer Time',
+    translation: 'Noon / Midday',
+    windowMeaning:
+      'Marks the midday window just after the sun passes its zenith (highest point in the sky).',
+    christPrayer:
+      'Lord Jesus Christ, my Savior and Redeemer, in the middle of this day I pause before Your throne of grace. Renew my strength, guard my heart and mind, and keep me faithful to You as Lord. Amen.',
+    defaultTime: '12:15',
+  },
+  {
+    key: 'asr',
+    name: 'Asr',
+    title: 'Asr — 5 Min Before Prayer Time',
+    translation: 'Afternoon / Late Afternoon',
+    windowMeaning:
+      'Marks the late-afternoon window as daylight softens toward the close of the workday.',
+    christPrayer:
+      'Lord Jesus Christ, my Savior and Redeemer, as the afternoon wears on, sustain me by Your Spirit. Grant me patience, diligence, and peace in every task under Your lordship. Amen.',
+    defaultTime: '15:30',
+  },
+  {
+    key: 'maghrib',
+    name: 'Maghrib',
+    title: 'Maghrib — 5 Min Before Prayer Time',
+    translation: 'Sunset / Evening',
+    windowMeaning:
+      'Marks the sunset window just as the sun dips below the horizon and evening begins.',
+    christPrayer:
+      'Lord Jesus Christ, my Savior and Redeemer, at the setting of the sun I thank You for Your mercy throughout this day. Forgive my shortcomings, be my light at dusk, and reign in my home as Lord. Amen.',
+    defaultTime: '17:45',
+  },
+  {
+    key: 'isha',
+    name: 'Isha',
+    title: 'Isha — 5 Min Before Prayer Time',
+    translation: 'Night / Nightfall',
+    windowMeaning:
+      'Marks the nightfall window after evening twilight fades and darkness settles for rest.',
+    christPrayer:
+      'Lord Jesus Christ, my Savior and Redeemer, as night settles I place my rest, my loved ones, and tomorrow into Your hands. Watch over me through the night and keep me safe in Your redeeming love. Amen.',
+    defaultTime: '19:15',
+  },
+];
+
+interface VerseSeed {
+  reference: string;
+  text: string;
+  reflection: string;
+  theme: string;
+  arcIndex: number;
+}
+
+const REDEMPTIVE_ARCS = [
+  { name: 'Creation, Imago Dei & Promise', range: [1, 52] as const },
+  { name: 'Law, Covenant & Living Wisdom', range: [53, 104] as const },
+  { name: 'Prophets Pointing to Christ', range: [105, 156] as const },
+  { name: 'Jesus, the Living Translation', range: [157, 218] as const },
+  { name: 'Cross, Redemption & Grace', range: [219, 268] as const },
+  { name: 'Living Faith, Orthopraxy & Love', range: [269, 318] as const },
+  { name: 'Steadfast Hope & New Creation', range: [319, 365] as const },
+];
+
+export const VERSE_SEEDS: VerseSeed[] = [
+  // Arc 0: Creation, Imago Dei & Promise
+  { arcIndex: 0, reference: 'Genesis 1:27', text: 'So God created man in his own image, in the image of God he created him; male and female he created them.', reflection: 'Every person carries the Imago Dei—sacred dignity breathed by the Creator.', theme: 'Imago Dei' },
+  { arcIndex: 0, reference: 'Genesis 1:31', text: 'And God saw everything that he had made, and behold, it was very good.', reflection: 'Goodness is original and foundational; creation begins in God’s generous order.', theme: 'Original Goodness' },
+  { arcIndex: 0, reference: 'Psalm 8:4–5', text: 'What is man that you are mindful of him, and the son of man that you care for him? Yet you have made him a little lower than the heavenly beings and crowned him with glory and honor.', reflection: 'Human worth rests not in pride, but in God’s attentive love.', theme: 'Divine Care' },
+  { arcIndex: 0, reference: 'Psalm 19:1', text: 'The heavens declare the glory of God, and the sky above proclaims his handiwork.', reflection: 'Every sunrise and night sky silently testifies to God’s faithful craftsmanship.', theme: 'Creation’s Witness' },
+  { arcIndex: 0, reference: 'Psalm 139:14', text: 'I praise you, for I am fearfully and wonderfully made. Wonderful are your works; my soul knows it very well.', reflection: 'Gratitude begins by honoring the life God intentionally entrusted to you.', theme: 'Wonder' },
+  { arcIndex: 0, reference: 'Genesis 12:2–3', text: 'I will bless you and make your name great, so that you will be a blessing... and in you all the families of the earth shall be blessed.', reflection: 'God’s covenant promise always aims outward—blessed to become a blessing.', theme: 'Promise to All Nations' },
+
+  // Arc 1: Law, Covenant & Living Wisdom
+  { arcIndex: 1, reference: 'Deuteronomy 6:4–5', text: 'Hear, O Israel: The LORD our God, the LORD is one. You shall love the LORD your God with all your heart and with all your soul and with all your might.', reflection: 'Whole-hearted devotion unites mind, soul, and daily strength under one Lord.', theme: 'Whole-Hearted Love' },
+  { arcIndex: 1, reference: 'Psalm 119:105', text: 'Your word is a lamp to my feet and a light to my path.', reflection: 'Scripture illumines the very next step before you open your books and tasks today.', theme: 'Guidance' },
+  { arcIndex: 1, reference: 'Proverbs 3:5–6', text: 'Trust in the LORD with all your heart, and do not lean on your own understanding. In all your ways acknowledge him, and he will make straight your paths.', reflection: 'Bring today’s goals and uncertainties to God rather than carrying them alone.', theme: 'Trust' },
+  { arcIndex: 1, reference: 'Psalm 23:1–3', text: 'The LORD is my shepherd; I shall not want. He makes me lie down in green pastures. He leads me beside still waters. He restores my soul.', reflection: 'The Good Shepherd restores weary learners between labor and rest.', theme: 'Shepherd' },
+  { arcIndex: 1, reference: 'Proverbs 4:7', text: 'The beginning of wisdom is this: Get wisdom, and whatever you get, get insight.', reflection: 'True learning seeks understanding that shapes character, not mere noise.', theme: 'Wisdom' },
+  { arcIndex: 1, reference: 'Psalm 46:1', text: 'God is our refuge and strength, a very present help in trouble.', reflection: 'Whatever presses on your schedule today, God is present right now.', theme: 'Refuge' },
+
+  // Arc 2: Prophets Pointing to Christ
+  { arcIndex: 2, reference: 'Isaiah 9:6', text: 'For to us a child is born, to us a son is given; and the government shall be upon his shoulder, and his name shall be called Wonderful Counselor, Mighty God, Everlasting Father, Prince of Peace.', reflection: 'Isaiah’s prophecy unveils the Messiah whose peace anchors history.', theme: 'Prince of Peace' },
+  { arcIndex: 2, reference: 'Isaiah 40:31', text: 'But they who wait for the LORD shall renew their strength; they shall mount up with wings like eagles; they shall run and not be weary; they shall walk and not faint.', reflection: 'Patient trust in the Lord turns midday fatigue into steady endurance.', theme: 'Renewal' },
+  { arcIndex: 2, reference: 'Isaiah 53:5', text: 'But he was pierced for our transgressions; he was crushed for our iniquities; upon him was the chastisement that brought us peace, and with his wounds we are healed.', reflection: 'Centuries before Calvary, Isaiah foretold the suffering Servant who heals us.', theme: 'Suffering Servant' },
+  { arcIndex: 2, reference: 'Jeremiah 29:11', text: 'For I know the plans I have for you, declares the LORD, plans for welfare and not for evil, to give you a future and a hope.', reflection: 'Even in seasons of exile or pressure, Providence holds a purposeful horizon.', theme: 'Providential Hope' },
+  { arcIndex: 2, reference: 'Jeremiah 31:33', text: 'I will put my law within them, and I will write it on their hearts. And I will be their God, and they shall be my people.', reflection: 'Jeremiah points forward to the New Covenant written by the Spirit within the heart.', theme: 'New Covenant' },
+  { arcIndex: 2, reference: 'Micah 6:8', text: 'He has told you, O man, what is good; and what does the LORD require of you but to do justice, and to love kindness, and to walk humbly with your God?', reflection: 'Justice, mercy, and humility define faithful living in every generation.', theme: 'Justice & Mercy' },
+  { arcIndex: 2, reference: 'Daniel 2:20–21', text: 'Blessed be the name of God forever and ever, to whom belong wisdom and might. He changes times and seasons; he removes kings and sets up kings; he gives wisdom to the wise.', reflection: 'Daniel reminds us that all wisdom and historical seasons rest in God’s sovereign hand.', theme: 'Providence in History' },
+  { arcIndex: 2, reference: 'John 1:29', text: 'The next day he saw Jesus coming toward him, and said, "Behold, the Lamb of God, who takes away the sin of the world!"', reflection: 'John the Baptist bridges the prophets and the Gospel—pointing directly to Christ.', theme: 'Prophetic Witness' },
+
+  // Arc 3: Jesus, the Living Translation & Gospels
+  { arcIndex: 3, reference: 'John 1:14', text: 'And the Word became flesh and dwelt among us, and we have seen his glory, glory as of the only Son from the Father, full of grace and truth.', reflection: 'Christ is the Living Translation of God—drawing near in both grace and truth.', theme: 'Living Translation' },
+  { arcIndex: 3, reference: 'Matthew 5:17', text: 'Do not think that I have come to abolish the Law or the Prophets; I have not come to abolish them but to fulfill them.', reflection: 'Jesus honors and fulfills the entire redemptive arc of the Law and the Prophets.', theme: 'Fulfillment' },
+  { arcIndex: 3, reference: 'Matthew 11:28–29', text: 'Come to me, all who labor and are heavy laden, and I will give you rest. Take my yoke upon you, and learn from me, for I am gentle and lowly in heart, and you will find rest for your souls.', reflection: 'Jesus invites tired learners to rest and learn directly from His gentle heart.', theme: 'Rest in Christ' },
+  { arcIndex: 3, reference: 'Matthew 22:37–39', text: 'You shall love the Lord your God with all your heart and with all your soul and with all your mind. This is the great and first commandment. And a second is like it: You shall love your neighbor as yourself.', reflection: 'Love of God and love of neighbor stand inseparably at the center of Christ’s way.', theme: 'Great Commandment' },
+  { arcIndex: 3, reference: 'John 8:12', text: 'Again Jesus spoke to them, saying, "I am the light of the world. Whoever follows me will not walk in darkness, but will have the light of life."', reflection: 'Following Christ turns confusion into clarity and light for daily decisions.', theme: 'Light of the World' },
+  { arcIndex: 3, reference: 'John 14:6', text: 'Jesus said to him, "I am the way, and the truth, and the life. No one comes to the Father except through me."', reflection: 'Anchor your study, conscience, and peace in Christ, the living Truth.', theme: 'Christ as Lord' },
+  { arcIndex: 3, reference: 'Luke 10:27–37', text: 'Which of these three, do you think, proved to be a neighbor to the man who fell among the robbers? He said, "The one who showed him mercy." And Jesus said to him, "You go, and do likewise."', reflection: 'Real neighbor-love crosses boundaries with concrete mercy.', theme: 'Neighbor-Love' },
+
+  // Arc 4: Cross, Redemption & Grace
+  { arcIndex: 4, reference: 'John 3:16', text: 'For God so loved the world, that he gave his only Son, that whoever believes in him should not perish but have eternal life.', reflection: 'Redemption begins in the self-giving love of God in Christ.', theme: 'Redeeming Love' },
+  { arcIndex: 4, reference: 'Romans 5:8', text: 'But God shows his love for us in that while we were still sinners, Christ died for us.', reflection: 'Grace meets us before we earn anything, calling us into grateful transformation.', theme: 'Unmerited Grace' },
+  { arcIndex: 4, reference: 'Romans 8:1', text: 'There is therefore now no condemnation for those who are in Christ Jesus.', reflection: 'Walk today in the assurance and freedom of Christ our Redeemer.', theme: 'No Condemnation' },
+  { arcIndex: 4, reference: 'Romans 8:28', text: 'And we know that for those who love God all things work together for good, for those who are called according to his purpose.', reflection: 'Divine Providence weaves even adversity toward redemptive good.', theme: 'Providence' },
+  { arcIndex: 4, reference: 'Ephesians 2:8–9', text: 'For by grace you have been saved through faith. And this is not your own doing; it is the gift of God, not a result of works, so that no one may boast.', reflection: 'Salvation rests on Christ’s finished grace, freeing us to serve without pride.', theme: 'Saved by Grace' },
+  { arcIndex: 4, reference: '2 Corinthians 12:9', text: 'But he said to me, "My grace is sufficient for you, for my power is made perfect in weakness."', reflection: 'Where our strength runs thin, Christ’s grace supplies steady sufficiency.', theme: 'Strength in Weakness' },
+
+  // Arc 5: Living Faith, Orthopraxy & Love
+  { arcIndex: 5, reference: 'James 1:5', text: 'If any of you lacks wisdom, let him ask God, who gives generously to all without reproach, and it will be given him.', reflection: 'Before complex decisions or study, ask God generously for clarity.', theme: 'Generous Wisdom' },
+  { arcIndex: 5, reference: 'James 2:17', text: 'So also faith by itself, if it does not have works, is dead.', reflection: 'A living faith bears visible fruit in orthopraxy—faithful daily action.', theme: 'Living Faith' },
+  { arcIndex: 5, reference: 'Colossians 3:23', text: 'Whatever you do, work heartily, as for the Lord and not for men.', reflection: 'Ordinary reading, discipline, and service become worship when offered to Christ.', theme: 'Diligence' },
+  { arcIndex: 5, reference: 'Philippians 4:6–7', text: 'Do not be anxious about anything, but in everything by prayer and supplication with thanksgiving let your requests be made known to God. And the peace of God, which surpasses all understanding, will guard your hearts and your minds in Christ Jesus.', reflection: 'Trade anxious hurry for prayerful peace that guards heart and mind.', theme: 'Guarding Peace' },
+  { arcIndex: 5, reference: 'Philippians 4:8', text: 'Finally, brothers, whatever is true, whatever is honorable, whatever is just, whatever is pure, whatever is lovely, whatever is commendable, if there is any excellence, if there is anything worthy of praise, think about these things.', reflection: 'Guard what fills your mind—excellence and truth shape peaceful habits.', theme: 'Guarding Thought' },
+  { arcIndex: 5, reference: '2 Timothy 1:7', text: 'For God gave us a spirit not of fear but of power and love and self-control.', reflection: 'Move forward with courageous love and calm self-control.', theme: 'Self-Control' },
+  { arcIndex: 5, reference: '1 Corinthians 13:13', text: 'So now faith, hope, and love abide, these three; but the greatest of these is love.', reflection: 'Every principle, discipline, and discernment is filtered through the Art of Love.', theme: 'The Ultimate Filter' },
+
+  // Arc 6: Steadfast Hope & New Creation
+  { arcIndex: 6, reference: 'Romans 12:21', text: 'Do not be overcome by evil, but overcome evil with good.', reflection: 'Goodness outlasts evil because good stands in truth while evil only distorts.', theme: 'Overcoming with Good' },
+  { arcIndex: 6, reference: 'Matthew 5:9', text: 'Blessed are the peacemakers, for they shall be called sons of God.', reflection: 'Active peacemaking carries Heaven’s character into everyday life.', theme: 'Art of Peace' },
+  { arcIndex: 6, reference: 'John 16:33', text: 'In the world you will have tribulation. But take heart; I have overcome the world.', reflection: 'Courage in adversity rests on Christ’s victory, not wishful thinking.', theme: 'Take Heart' },
+  { arcIndex: 6, reference: 'Galatians 6:9', text: 'And let us not grow weary of doing good, for in due season we will reap, if we do not give up.', reflection: 'Small, faithful 1% steps compounded over time yield lasting harvest.', theme: 'Perseverance' },
+  { arcIndex: 6, reference: 'Revelation 21:5', text: 'And he who was seated on the throne said, "Behold, I am making all things new."', reflection: 'The redemptive arc ends not in ruin, but in Christ renewing all creation.', theme: 'All Things New' },
+];
+
+export const DAILY_VERSES = VERSE_SEEDS;
+
+const PRAYER_LOC_KEY = 'pocket-library-prayer-loc-v1';
+const ALADHAN_CACHE_KEY = 'pocket-library-aladhan-cache-v1';
+const VERSE_CACHE_KEY = 'pocket-library-bible-cache-v1';
+const BIBLE_THREAD_KEY = 'pocket-library-bible-thread-v1';
+
+export interface SavedPrayerLocation {
+  lat?: number;
+  lng?: number;
+  city?: string;
+  country?: string;
+  label: string;
+  source?: 'aladhan-coords' | 'aladhan-city' | 'solar' | 'manual';
+}
+
+export function loadPrayerLocation(): SavedPrayerLocation | null {
+  try {
+    const raw = localStorage.getItem(PRAYER_LOC_KEY);
+    return raw ? (JSON.parse(raw) as SavedPrayerLocation) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePrayerLocation(loc: SavedPrayerLocation): void {
+  try {
+    localStorage.setItem(PRAYER_LOC_KEY, JSON.stringify(loc));
+  } catch {}
+}
+
+export function getDayOfYear(dateIso = toLocalDateIso()): number {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+  const start = new Date(dt.getFullYear(), 0, 0);
+  const diff = Math.floor((dt.getTime() - start.getTime()) / 86400000);
+  return Math.max(1, Math.min(365, diff));
+}
+
+export function loadBibleProgress(): BibleThreadProgress {
+  try {
+    const raw = localStorage.getItem(BIBLE_THREAD_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<BibleThreadProgress>;
+      return {
+        mode: parsed.mode === 'sequential' ? 'sequential' : 'calendar',
+        sequentialDay: Math.max(1, Math.min(365, Number(parsed.sequentialDay) || 1)),
+        completedDays: Array.isArray(parsed.completedDays) ? parsed.completedDays.filter(n => typeof n === 'number') : [],
+      };
+    }
+  } catch {}
+  return { mode: 'calendar', sequentialDay: 1, completedDays: [] };
+}
+
+export function saveBibleProgress(progress: BibleThreadProgress): void {
+  try {
+    localStorage.setItem(BIBLE_THREAD_KEY, JSON.stringify(progress));
+  } catch {}
+}
+
+export function getVerseForArcDay(dayNumInput: number): DailyVerse {
+  const dayNumber = (((Math.round(dayNumInput) - 1) % 365) + 365) % 365 + 1;
+  const arcIdx = REDEMPTIVE_ARCS.findIndex(a => dayNumber >= a.range[0] && dayNumber <= a.range[1]);
+  const safeArcIdx = arcIdx >= 0 ? arcIdx : 0;
+  const arc = REDEMPTIVE_ARCS[safeArcIdx];
+  const arcSeeds = VERSE_SEEDS.filter(v => v.arcIndex === safeArcIdx);
+  const posInArc = dayNumber - arc.range[0];
+  const seed = arcSeeds[posInArc % arcSeeds.length] ?? VERSE_SEEDS[0];
+  const prevDay = dayNumber > 1 ? dayNumber - 1 : 365;
+  const nextDay = dayNumber < 365 ? dayNumber + 1 : 1;
+
+  return {
+    dayNumber,
+    arcName: arc.name,
+    arcStep: `Day ${dayNumber} of 365 · ${arc.name}`,
+    reference: seed.reference,
+    text: seed.text,
+    reflection: seed.reflection,
+    arcConnection: `Connects Day ${prevDay} → Day ${dayNumber} (${seed.theme}) → Day ${nextDay} in the unified redemptive arc.`,
+    theme: seed.theme,
+  };
+}
+
+export function getDailyVerse(dateIso = toLocalDateIso()): DailyVerse {
+  const progress = loadBibleProgress();
+  if (progress.mode === 'sequential') {
+    return getVerseForArcDay(progress.sequentialDay);
+  }
+  return getVerseForArcDay(getDayOfYear(dateIso));
+}
+
+export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Array<{ date: string; verse: DailyVerse }> {
+  const progress = loadBibleProgress();
+  if (progress.mode === 'sequential') {
+    const out: Array<{ date: string; verse: DailyVerse }> = [];
+    for (let i = 0; i < count; i++) {
+      const d = progress.sequentialDay - i;
+      if (d < 1) break;
+      out.push({ date: `Day ${d}`, verse: getVerseForArcDay(d) });
+    }
+    return out;
+  }
+
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const base = new Date(y || 2026, (m || 1) - 1, d || 1);
+  const out: Array<{ date: string; verse: DailyVerse }> = [];
+  for (let i = 0; i < count; i++) {
+    const dt = new Date(base);
+    dt.setDate(base.getDate() - i);
+    const iso = toLocalDateIso(dt);
+    out.push({ date: iso, verse: getVerseForArcDay(getDayOfYear(iso)) });
+  }
+  return out;
+}
+
+export async function lookupBiblePassage(reference: string): Promise<{ reference: string; text: string; translation: string }> {
+  const clean = reference.trim();
+  if (!clean) throw new Error('Enter a Bible passage (e.g. John 3:16 or Psalm 23).');
+
+  let cache: Record<string, { reference: string; text: string; translation: string }> = {};
+  try {
+    const raw = localStorage.getItem(VERSE_CACHE_KEY);
+    if (raw) cache = JSON.parse(raw) as typeof cache;
+  } catch {}
+
+  const key = clean.toLowerCase();
+  if (cache[key]) return cache[key];
+
+  const curated = VERSE_SEEDS.find(v => v.reference.toLowerCase() === key);
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(`https://bible-api.com/${encodeURIComponent(clean)}`, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`Status ${res.status}`);
+    const data = (await res.json()) as {
+      reference?: string;
+      text?: string;
+      translation_name?: string;
+    };
+    if (!data.text) throw new Error('Passage not found.');
+    const entry = {
+      reference: data.reference || clean,
+      text: data.text.trim(),
+      translation: data.translation_name || 'WEB',
+    };
+    cache[key] = entry;
+    try {
+      localStorage.setItem(VERSE_CACHE_KEY, JSON.stringify(cache));
+    } catch {}
+    return entry;
+  } catch {
+    if (curated) {
+      return { reference: curated.reference, text: curated.text, translation: 'Offline Bank' };
+    }
+    throw new Error(`Could not load "${clean}" offline. Check your connection or pick a verse below.`);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function cleanAlAdhanHHMM(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  const m = raw.match(/(\d{1,2}):(\d{2})/);
+  if (!m) return fallback;
+  return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
+}
+
+function formatAlAdhanDate(date: Date): string {
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
+function loadAlAdhanCache(): Record<string, { times: Record<PrayerKey, string>; label: string; fetchedAt: number }> {
+  try {
+    const raw = localStorage.getItem(ALADHAN_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, { times: Record<PrayerKey, string>; label: string; fetchedAt: number }>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAlAdhanCache(cache: Record<string, { times: Record<PrayerKey, string>; label: string; fetchedAt: number }>): void {
+  try {
+    const keys = Object.keys(cache);
+    if (keys.length > 30) {
+      keys
+        .sort((a, b) => cache[a].fetchedAt - cache[b].fetchedAt)
+        .slice(0, keys.length - 30)
+        .forEach(k => delete cache[k]);
+    }
+    localStorage.setItem(ALADHAN_CACHE_KEY, JSON.stringify(cache));
+  } catch {}
+}
+
+export async function fetchAlAdhanPrayerTimes(params: {
+  lat?: number;
+  lng?: number;
+  city?: string;
+  country?: string;
+  label?: string;
+  date?: Date;
+}): Promise<{ times: Record<PrayerKey, string>; source: 'aladhan' | 'cache' | 'solar'; label: string }> {
+  const dt = params.date ?? new Date();
+  const dateKey = toLocalDateIso(dt);
+  const hasCoords = typeof params.lat === 'number' && typeof params.lng === 'number';
+  const cleanCity = (params.city || '').trim();
+  const cleanCountry = (params.country || '').trim();
+  const queryKey = hasCoords
+    ? `coords:${params.lat!.toFixed(2)},${params.lng!.toFixed(2)}`
+    : `city:${cleanCity.toLowerCase()},${cleanCountry.toLowerCase()}`;
+  const cacheKey = `${dateKey}::${queryKey}`;
+  const cache = loadAlAdhanCache();
+  if (cache[cacheKey]) {
+    return { times: cache[cacheKey].times, source: 'cache', label: cache[cacheKey].label || params.label || cleanCity };
+  }
+
+  const dStr = formatAlAdhanDate(dt);
+  const url = hasCoords
+    ? `https://api.aladhan.com/v1/timings/${dStr}?latitude=${params.lat}&longitude=${params.lng}&method=2`
+    : `https://api.aladhan.com/v1/timingsByCity/${dStr}?city=${encodeURIComponent(cleanCity)}&country=${encodeURIComponent(cleanCountry || 'US')}&method=2`;
+
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`AlAdhan status ${res.status}`);
+    const data = (await res.json()) as {
+      data?: {
+        timings?: Record<string, string>;
+        meta?: { timezone?: string };
+      };
+    };
+    const timings = data.data?.timings;
+    if (!timings) throw new Error('Missing AlAdhan timings');
+    const times: Record<PrayerKey, string> = {
+      fajr: cleanAlAdhanHHMM(timings.Fajr, '05:30'),
+      dhuhr: cleanAlAdhanHHMM(timings.Dhuhr, '12:15'),
+      asr: cleanAlAdhanHHMM(timings.Asr, '15:30'),
+      maghrib: cleanAlAdhanHHMM(timings.Maghrib, '17:45'),
+      isha: cleanAlAdhanHHMM(timings.Isha, '19:15'),
+    };
+    const label = params.label || (cleanCity ? (cleanCountry ? `${cleanCity}, ${cleanCountry}` : cleanCity) : data.data?.meta?.timezone || 'Local');
+    cache[cacheKey] = { times, label, fetchedAt: Date.now() };
+    saveAlAdhanCache(cache);
+    return { times, source: 'aladhan', label };
+  } catch {
+    if (hasCoords) {
+      return {
+        times: calculatePrayerTimes(dt, params.lat!, params.lng!),
+        source: 'solar',
+        label: params.label || `${params.lat!.toFixed(2)}, ${params.lng!.toFixed(2)}`,
+      };
+    }
+    throw new Error('Could not reach AlAdhan prayer API offline. Check connection or adjust prayer times manually.');
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+// Offline solar calculation for Fajr, Dhuhr, Asr, Maghrib, Isha
+export function calculatePrayerTimes(date: Date, lat: number, lng: number): Record<PrayerKey, string> {
+  const rad = Math.PI / 180;
+  const deg = 180 / Math.PI;
+  const start = new Date(date.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 86400000);
+  const tzOffsetHours = -date.getTimezoneOffset() / 60;
+
+  const gamma = ((2 * Math.PI) / 365) * (dayOfYear - 1);
+  const eqTime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(gamma) -
+      0.032077 * Math.sin(gamma) -
+      0.014615 * Math.cos(2 * gamma) -
+      0.040849 * Math.sin(2 * gamma));
+  const decl =
+    0.006918 -
+    0.399912 * Math.cos(gamma) +
+    0.070257 * Math.sin(gamma) -
+    0.006758 * Math.cos(2 * gamma) +
+    0.000907 * Math.sin(2 * gamma) -
+    0.002697 * Math.cos(3 * gamma) +
+    0.00148 * Math.sin(3 * gamma);
+
+  const solarNoonMin = 720 - 4 * lng - eqTime + tzOffsetHours * 60;
+
+  const hourAngleForAltitude = (altDeg: number): number | null => {
+    const cosH =
+      (Math.sin(altDeg * rad) - Math.sin(lat * rad) * Math.sin(decl)) /
+      (Math.cos(lat * rad) * Math.cos(decl));
+    if (cosH < -1 || cosH > 1) return null;
+    return Math.acos(cosH) * deg;
+  };
+
+  const toHHMM = (minutes: number): string => {
+    const wrapped = ((Math.round(minutes) % 1440) + 1440) % 1440;
+    const hh = Math.floor(wrapped / 60);
+    const mm = wrapped % 60;
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  };
+
+  const fajrHa = hourAngleForAltitude(-18);
+  const maghribHa = hourAngleForAltitude(-0.833);
+  const ishaHa = hourAngleForAltitude(-17);
+  const asrAlt = Math.atan(1 / (1 + Math.tan(Math.abs(lat * rad - decl)))) * deg;
+  const asrHa = hourAngleForAltitude(asrAlt);
+
+  return {
+    fajr: fajrHa !== null ? toHHMM(solarNoonMin - fajrHa * 4) : '05:30',
+    dhuhr: toHHMM(solarNoonMin + 2),
+    asr: asrHa !== null ? toHHMM(solarNoonMin + asrHa * 4) : '15:30',
+    maghrib: maghribHa !== null ? toHHMM(solarNoonMin + maghribHa * 4) : '17:45',
+    isha: ishaHa !== null ? toHHMM(solarNoonMin + ishaHa * 4) : '19:15',
+  };
+}
+
+export function formatPrayerReminderBody(meta: PrayerReminderMeta): string {
+  return [
+    `1) Title: ${meta.name} — 5 Min Before Prayer Time (${meta.prayerTime})`,
+    `2) English Meaning: ${meta.translation}`,
+    `3) Daily Cycle Window: ${meta.windowMeaning}`,
+    `4) Christian Prayer (Anchored in Jesus Christ): ${meta.christPrayer}`,
+  ].join('\n');
+}
+
+export function buildPrayerReminder(
+  tpl: PrayerTemplate,
+  prayerTimeHHMM: string,
+  now = new Date()
+): PdaReminder {
+  const [hh, mm] = prayerTimeHHMM.split(':').map(Number);
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 0, mm || 0, 0, 0);
+  let triggerAt = target.getTime() - 5 * 60 * 1000;
+  if (triggerAt <= now.getTime()) {
+    triggerAt += 24 * 60 * 60 * 1000;
+  }
+  const meta: PrayerReminderMeta = {
+    key: tpl.key,
+    name: tpl.name,
+    translation: tpl.translation,
+    windowMeaning: tpl.windowMeaning,
+    christPrayer: tpl.christPrayer,
+    prayerTime: prayerTimeHHMM,
+  };
+  return {
+    id: `prayer-${tpl.key}`,
+    title: tpl.title,
+    body: formatPrayerReminderBody(meta),
+    triggerAt,
+    repeat: 'daily',
+    enabled: true,
+    kind: 'prayer',
+    prayerMeta: meta,
+    createdAt: Date.now(),
+  };
+}

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
-import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play } from 'lucide-react';
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
 import { exportDownloadFile, loadGeminiApiKey, saveGeminiApiKey } from '../lib/pda-db';
 import { callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
+import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
 
 type FontChoice = 'serif' | 'sans' | 'readable';
 type HighlightColor = 'yellow' | 'green' | 'blue';
@@ -17,6 +18,7 @@ interface ReaderPrefs {
   lineHeight: number;
   scrollMode: boolean;
   speechRate: number;
+  autoPageTurn: boolean;
 }
 interface BookHighlight {
   id: string;
@@ -41,7 +43,7 @@ interface BookAnnotations {
 }
 
 const DEFAULT_PREFS: ReaderPrefs = {
-  sepia: false, font: 'serif', fontSize: 18, lineHeight: 1.75, scrollMode: false, speechRate: 1,
+  sepia: false, font: 'serif', fontSize: 18, lineHeight: 1.75, scrollMode: false, speechRate: 1, autoPageTurn: true,
 };
 const EMPTY_NOTES: BookAnnotations = { bookmarks: [], highlights: [], pageNotes: [] };
 const PREFS_KEY = 'pocket-library-reader-prefs';
@@ -285,6 +287,7 @@ export default function Reader() {
   const [scrollPages, setScrollPages] = useState<number[]>([1]);
   const [textLoading, setTextLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [speakingPos, setSpeakingPos] = useState<{ page: number; para: number; sent: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLElement>(null);
@@ -293,6 +296,8 @@ export default function Reader() {
   const pageRef = useRef(1);
   const speechGenRef = useRef(0);
   const isSpeakingRef = useRef(false);
+  const isPausedRef = useRef(false);
+  const autoPageTurnRef = useRef(prefs.autoPageTurn ?? true);
   const speechRateRef = useRef(prefs.speechRate);
   const geminiKeyRef = useRef(geminiKey);
   const activeTransLangRef = useRef('');
@@ -304,6 +309,7 @@ export default function Reader() {
 
   function updatePrefs(patch: Partial<ReaderPrefs>) {
     if (patch.speechRate !== undefined) speechRateRef.current = patch.speechRate;
+    if (patch.autoPageTurn !== undefined) autoPageTurnRef.current = patch.autoPageTurn;
     setPrefs(prev => {
       const next = { ...prev, ...patch };
       try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch {}
@@ -505,10 +511,12 @@ export default function Reader() {
   const stopSpeech = useCallback(() => {
     speechGenRef.current += 1;
     isSpeakingRef.current = false;
+    isPausedRef.current = false;
     lastSpokenPageRef.current = null;
     setIsSpeaking(false);
+    setIsPaused(false);
     setSpeakingPos(null);
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopUnifiedSpeech();
   }, []);
 
   const getActiveParas = useCallback((pNum: number): string[] => {
@@ -521,17 +529,16 @@ export default function Reader() {
   }, [id]);
 
   const speakSentence = useCallback((paras: string[], pIdx: number, sIdx: number, currentPage: number, totalPages: number) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setSaveError('Read-along voice is not supported in this browser.');
+    if (!hasSpeechEngine()) {
+      setSaveError('Read-along speech engine is unavailable on this device or browser.');
       stopSpeech();
       return;
     }
     const gen = ++speechGenRef.current;
     lastSpokenPageRef.current = currentPage;
-    window.speechSynthesis.cancel();
 
     if (pIdx >= paras.length) {
-      if (isSpeakingRef.current && currentPage < totalPages) {
+      if (isSpeakingRef.current && autoPageTurnRef.current && currentPage < totalPages) {
         setSpeakingPos(null);
         movePage(currentPage + 1, !prefs.scrollMode);
       } else {
@@ -548,32 +555,45 @@ export default function Reader() {
     setSpeakingPos({ page: currentPage, para: pIdx, sent: sIdx });
     sentRefs.current[`${currentPage}-${pIdx}-${sIdx}`]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = speechRateRef.current;
-    const allVoices = window.speechSynthesis.getVoices();
     const targetLang = activeTransLangRef.current || 'English';
+    const langCfg = LANG_VOICE_PREFS[targetLang] ?? LANG_VOICE_PREFS.English;
+    const allVoices = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : [];
     const picked = pickVoiceForLanguage(allVoices, targetLang);
-    if (picked.voice) utter.voice = picked.voice;
-    utter.lang = picked.bcp47;
-    utter.onend = () => { if (speechGenRef.current === gen && isSpeakingRef.current) speakSentence(paras, pIdx, sIdx + 1, currentPage, totalPages); };
-    utter.onerror = (ev) => {
-      if (speechGenRef.current !== gen || ev.error === 'interrupted' || ev.error === 'canceled') return;
+
+    const started = speakUtterance({
+      text,
+      bcp47: picked.bcp47 || langCfg.bcp47,
+      rate: speechRateRef.current,
+      source: 'reader',
+      onEnd: () => {
+        if (speechGenRef.current === gen && isSpeakingRef.current && !isPausedRef.current) {
+          speakSentence(paras, pIdx, sIdx + 1, currentPage, totalPages);
+        }
+      },
+      onError: msg => {
+        if (speechGenRef.current !== gen) return;
+        setSaveError(msg);
+        stopSpeech();
+      },
+    });
+    if (!started) {
+      setSaveError('Read-along speech engine could not start on this device.');
       stopSpeech();
-    };
-    window.speechSynthesis.speak(utter);
+    }
   }, [movePage, prefs.scrollMode, stopSpeech]);
 
   async function toggleSpeech() {
     if (!book) return;
     if (isSpeakingRef.current) { stopSpeech(); return; }
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setSaveError('Read-along voice is not supported in this browser.');
+    setSaveError('');
+    if (!hasSpeechEngine()) {
+      setSaveError('Read-along speech engine is unavailable on this device or browser.');
       return;
     }
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
     isSpeakingRef.current = true;
+    isPausedRef.current = false;
     setIsSpeaking(true);
+    setIsPaused(false);
 
     let paras = getActiveParas(page);
     if (!paras.length) {
@@ -582,10 +602,35 @@ export default function Reader() {
           ? await translatePageToLang(page, activeTransLangRef.current)
           : await ensurePageParas(page);
         if (!isSpeakingRef.current) return;
-      } catch { stopSpeech(); return; }
+      } catch {
+        setSaveError('Could not extract text from this page.');
+        stopSpeech();
+        return;
+      }
     }
-    if (!paras.length) { setSaveError('No readable text found on this page.'); stopSpeech(); return; }
+    if (!paras.length) {
+      setSaveError('This page appears to be a scanned image or has no extractable text to read aloud.');
+      stopSpeech();
+      return;
+    }
     speakSentence(paras, 0, 0, page, book.totalPages);
+  }
+
+  function togglePauseSpeech() {
+    if (!book || !isSpeakingRef.current) return;
+    if (isPausedRef.current) {
+      isPausedRef.current = false;
+      setIsPaused(false);
+      const paras = getActiveParas(page);
+      if (paras.length) {
+        speakSentence(paras, speakingPos?.para ?? 0, speakingPos?.sent ?? 0, page, book.totalPages);
+      }
+    } else {
+      isPausedRef.current = true;
+      setIsPaused(true);
+      speechGenRef.current += 1;
+      stopUnifiedSpeech();
+    }
   }
 
   function cycleRate() {
@@ -689,10 +734,13 @@ export default function Reader() {
           if (cancelled) return;
           setTextLoading(false);
           const curParas = getActiveParas(page);
-          if (isSpeakingRef.current && lastSpokenPageRef.current !== page) {
+          if (isSpeakingRef.current && !isPausedRef.current && lastSpokenPageRef.current !== page) {
             if (curParas.length > 0) speakSentence(curParas, 0, 0, page, book.totalPages);
-            else if (page < book.totalPages) movePage(page + 1, !prefs.scrollMode);
-            else stopSpeech();
+            else if (autoPageTurnRef.current && page < book.totalPages) movePage(page + 1, !prefs.scrollMode);
+            else {
+              setSaveError('Reached an image or empty page with no extractable text.');
+              stopSpeech();
+            }
           }
           if (viewMode === 'text') return;
         }
@@ -790,7 +838,17 @@ export default function Reader() {
       <div className="min-w-0 flex-1 text-center"><h1 data-testid="text-reader-title" className="truncate font-display text-[17px] sm:text-xl">{book?.title || 'Opening your book'}</h1><p className={`truncate text-[10px] ${night?'text-[#aab5aa]':'text-[#7a877e]'}`}>{book?.author}</p></div>
       <div className="flex shrink-0 items-center gap-1">
         <span data-testid="status-reader-save" className="hidden text-[10px] text-[#8c9a8e] md:block">{saveState}</span>
-        {isSpeaking && <button type="button" onClick={cycleRate} aria-label="Change reading speed" className={`rounded-full px-2 py-1 text-[11px] font-bold ${night?'bg-white/10 text-[#d8e6d5]':'bg-[#e6ebd9] text-[#36594d]'}`}>{prefs.speechRate}x</button>}
+        {isSpeaking && (
+          <>
+            <button type="button" onClick={togglePauseSpeech} aria-label={isPaused ? 'Resume read-along' : 'Pause read-along'} className={`grid h-8 w-8 place-items-center rounded-full ${night ? 'bg-white/10 text-[#d8e6d5]' : 'bg-[#e6ebd9] text-[#36594d]'}`}>
+              {isPaused ? <Play size={13} fill="currentColor" /> : <Pause size={13} />}
+            </button>
+            <button type="button" onClick={() => updatePrefs({ autoPageTurn: !prefs.autoPageTurn })} aria-label="Toggle auto page turn" className={`hidden rounded-full px-2 py-1 text-[10px] font-bold sm:inline-block ${prefs.autoPageTurn ? 'bg-[#45695a] text-white' : night ? 'bg-white/10 text-[#a4b2a9]' : 'bg-black/5 text-[#52685d]'}`}>
+              {prefs.autoPageTurn ? 'Auto-Turn On' : 'Stay'}
+            </button>
+            <button type="button" onClick={cycleRate} aria-label="Change reading speed" className={`rounded-full px-2 py-1 text-[11px] font-bold ${night?'bg-white/10 text-[#d8e6d5]':'bg-[#e6ebd9] text-[#36594d]'}`}>{prefs.speechRate}x</button>
+          </>
+        )}
         <button type="button" data-testid="button-read-aloud" aria-label={isSpeaking?'Stop read-along':'Start read-along'} aria-pressed={isSpeaking} onClick={()=>void toggleSpeech()} className={`grid h-9 w-9 place-items-center rounded-full transition ${isSpeaking?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>{isSpeaking?<Square size={14} fill="currentColor"/>:<Volume2 size={18}/>}</button>
         <button type="button" data-testid="button-ai-study" aria-label="AI Study and Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
         <button type="button" data-testid="button-aa-menu" aria-label="Reading settings" aria-expanded={showAa} onClick={()=>setShowAa(s=>!s)} className={`h-9 rounded-full px-2.5 text-sm font-bold transition ${showAa?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>Aa</button>
@@ -811,6 +869,12 @@ export default function Reader() {
           <button type="button" onClick={()=>updatePrefs({scrollMode:false})} className={`rounded-xl border py-1.5 text-xs font-semibold ${!prefs.scrollMode?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>Paged</button>
           <button type="button" onClick={()=>{ updatePrefs({scrollMode:true}); if(book) setScrollPages(page<book.totalPages?[page,page+1]:[page]); }} className={`rounded-xl border py-1.5 text-xs font-semibold ${prefs.scrollMode?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>Scroll</button>
         </div></div>
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-current/10 px-2.5 py-2">
+          <span className="text-[11px] font-semibold">Auto-Turn Page (Read-Along)</span>
+          <button type="button" onClick={() => updatePrefs({ autoPageTurn: !prefs.autoPageTurn })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${prefs.autoPageTurn ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'}`}>
+            {prefs.autoPageTurn ? 'On' : 'Off'}
+          </button>
+        </div>
         <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Font (Text Mode)</p><div className="grid grid-cols-3 gap-1.5">
           {(['serif','sans','readable'] as FontChoice[]).map(f=><button key={f} type="button" onClick={()=>updatePrefs({font:f})} className={`rounded-xl border py-1.5 text-xs font-semibold capitalize ${prefs.font===f?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>{f}</button>)}
         </div></div>
@@ -1056,7 +1120,12 @@ export default function Reader() {
           <span className="shrink-0 text-xs text-[#849087]">{progress}%</span>
         </div>
       </div>
-      {saveError && <p role="alert" data-testid="status-progress-error" className="mx-auto mt-2 max-w-4xl text-xs text-[#e1a18c]">{saveError}</p>}
+      {saveError && (
+        <div role="alert" data-testid="status-progress-error" className="mx-auto mt-2 flex max-w-4xl items-center justify-between gap-2 rounded-xl bg-[#fbede7] px-3 py-1.5 text-xs text-[#874c3e]">
+          <span>{saveError}</span>
+          <button type="button" aria-label="Dismiss notice" onClick={() => setSaveError('')} className="rounded-full p-0.5 hover:bg-black/5"><X size={13} /></button>
+        </div>
+      )}
     </footer>
     {!visible && <button data-testid="button-toggle-reader-toolbar" aria-label="Show reader toolbar" onClick={()=>setVisible(true)} className="fixed bottom-0 left-0 right-0 z-20 h-16 bg-transparent"/>}
   </main>;

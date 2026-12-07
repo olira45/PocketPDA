@@ -1,7 +1,16 @@
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type EventCategory = 'reading' | 'study' | 'personal' | 'work';
 export type ReminderRepeat = 'none' | 'daily' | 'weekly';
-export type ReminderKind = 'reading' | 'task' | 'event' | 'custom';
+export type ReminderKind = 'reading' | 'task' | 'event' | 'custom' | 'prayer';
+
+export interface PrayerReminderMeta {
+  key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  name: string;
+  translation: string;
+  windowMeaning: string;
+  christPrayer: string;
+  prayerTime: string;
+}
 
 export interface InkPoint {
   x: number;
@@ -75,6 +84,7 @@ export interface PdaReminder {
   repeat: ReminderRepeat;
   enabled: boolean;
   kind: ReminderKind;
+  prayerMeta?: PrayerReminderMeta;
   lastFiredAt?: number | null;
   createdAt: number;
 }
@@ -132,23 +142,51 @@ export interface AndroidBridgeApi {
   scheduleReminder?: (id: string, title: string, body: string, triggerAtMs: number, repeat: string) => void;
   cancelReminder?: (id: string) => void;
   saveExportFile?: (filename: string, mimeType: string, content: string) => void;
+  saveBinaryFile?: (filename: string, mimeType: string, base64: string) => void;
+  shareFileOrText?: (title: string, text: string, filename: string, mimeType: string, base64Content: string) => boolean;
+  openExternalFile?: (filename: string, mimeType: string, base64Content: string) => boolean;
   recognizeInk?: (reqId: string, strokesJson: string) => void;
   requestContactsImport?: (reqId: string) => void;
+  requestCalendarImport?: (reqId: string) => void;
   pickOrCapturePhoto?: (reqId: string, source: 'camera' | 'gallery') => void;
   requestCurrentLocation?: (reqId: string, mode: 'coarse' | 'precise') => void;
   requestNotificationPermission?: (reqId: string) => void;
+  isTtsAvailable?: () => boolean;
+  speakText?: (utteranceId: string, text: string, bcp47Lang: string, rate: number) => boolean;
+  stopSpeaking?: () => void;
+  isSpeechRecognitionAvailable?: () => boolean;
+  startVoiceListen?: (reqId: string, bcp47Lang: string) => void;
+  stopVoiceListen?: () => void;
+  consumePendingIncomingFile?: () => string;
+}
+
+export interface IncomingDeviceFile {
+  name: string;
+  mimeType: string;
+  base64: string;
+  textPreview?: string;
+}
+
+export interface DisplayPrefs {
+  compactLandscape: boolean;
+  wideLayout: boolean;
+  largeText: boolean;
 }
 
 declare global {
   interface Window {
     AndroidBridge?: AndroidBridgeApi;
     __pocketAndroidResolve?: (reqId: string, payloadJson: string) => void;
+    __pocketTtsEvent?: (utteranceId: string, status: 'start' | 'done' | 'error') => void;
+    __pocketIncomingFile?: (payloadJson: string) => void;
   }
 }
 
 export const PDA_STORAGE_KEY = 'pocket-library-pda-v1';
 export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
+export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
+export const APP_VERSION = '1.2.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -323,6 +361,60 @@ export function exportDownloadFile(filename: string, mimeType: string, content: 
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+export function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export function exportBinaryFile(filename: string, mimeType: string, bytes: Uint8Array): void {
+  if (window.AndroidBridge?.saveBinaryFile) {
+    window.AndroidBridge.saveBinaryFile(filename, mimeType, bytesToBase64(bytes));
+    return;
+  }
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy.buffer], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {
+  compactLandscape: true,
+  wideLayout: true,
+  largeText: false,
+};
+
+export function loadDisplayPrefs(): DisplayPrefs {
+  try {
+    const raw = localStorage.getItem(DISPLAY_PREFS_KEY);
+    if (!raw) return DEFAULT_DISPLAY_PREFS;
+    return { ...DEFAULT_DISPLAY_PREFS, ...(JSON.parse(raw) as Partial<DisplayPrefs>) };
+  } catch {
+    return DEFAULT_DISPLAY_PREFS;
+  }
+}
+
+export function saveDisplayPrefs(prefs: DisplayPrefs): void {
+  try {
+    localStorage.setItem(DISPLAY_PREFS_KEY, JSON.stringify(prefs));
+  } catch {}
 }
 
 export function advanceReminderTime(rem: PdaReminder, now = Date.now()): PdaReminder {

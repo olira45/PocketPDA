@@ -1,6 +1,7 @@
 import { APP_LANG_LABELS, type AppLang } from './i18n';
-import { toLocalDateIso } from './pda-db';
+import { loadGeminiApiKey, loadStudyPrefs, toLocalDateIso } from './pda-db';
 import { callStudyGemini } from './study-helper';
+import { speakWord } from './voice-service';
 
 export interface LexicalDefinition {
   definition: string;
@@ -196,24 +197,35 @@ export function getWordOfTheDay(dateIso = toLocalDateIso(), lang: AppLang = 'en'
   return entry;
 }
 
-export function pronounceWord(word: string, lang: AppLang): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(word);
-    const bcp47 = APP_LANG_LABELS[lang].bcp47;
-    utter.lang = bcp47;
-    const voices = window.speechSynthesis.getVoices();
-    const match =
-      voices.find(v => v.lang.replace(/_/g, '-').toLowerCase() === bcp47.toLowerCase()) ||
-      voices.find(v => v.lang.toLowerCase().startsWith(lang));
-    if (match) utter.voice = match;
-    window.speechSynthesis.speak(utter);
-    return true;
-  } catch {
-    return false;
-  }
+export function pronounceWord(word: string, lang: AppLang, rate = 1): boolean {
+  return speakWord(word, lang, rate);
 }
+
+function foldAccents(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function stripHtmlTags(raw: string): string {
+  return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const CROSS_EQUIVALENTS: Record<string, { es?: string; fr?: string }> = {
+  paradigm: { es: 'paradigma', fr: 'paradigme' },
+  synthesis: { es: 'síntesis', fr: 'synthèse' },
+  lucid: { es: 'lúcido', fr: 'lucide' },
+  erudite: { es: 'erudito', fr: 'érudit' },
+  corroborate: { es: 'corroborar', fr: 'corroborer' },
+  nuance: { es: 'matiz', fr: 'nuance' },
+  pragmatic: { es: 'pragmático', fr: 'pragmatique' },
+  tenacious: { es: 'tenaz', fr: 'tenace' },
+  eloquent: { es: 'elocuente', fr: 'éloquent' },
+  concise: { es: 'conciso', fr: 'concis' },
+  empirical: { es: 'empírico', fr: 'empirique' },
+  equanimity: { es: 'ecuanimidad', fr: 'sérénité' },
+  verisimilitude: { es: 'verosímil', fr: 'vraisemblable' },
+  prolific: { es: 'prolífico', fr: 'prolifique' },
+  elucidate: { es: 'dilucidar', fr: 'élucider' },
+};
 
 async function fetchJsonWithTimeout<T>(url: string, ms = 8000): Promise<T> {
   const ctrl = new AbortController();
@@ -224,6 +236,96 @@ async function fetchJsonWithTimeout<T>(url: string, ms = 8000): Promise<T> {
     return (await res.json()) as T;
   } finally {
     window.clearTimeout(timer);
+  }
+}
+
+async function lookupWiktionaryNative(clean: string, lang: 'es' | 'fr'): Promise<LexicalEntry | null> {
+  try {
+    const url = `https://${lang}.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(clean)}`;
+    const data = await fetchJsonWithTimeout<
+      Record<
+        string,
+        Array<{
+          partOfSpeech?: string;
+          language?: string;
+          definitions?: Array<{ definition?: string; examples?: string[] }>;
+        }>
+      >
+    >(url, 7000);
+    const sections = data[lang] || Object.values(data).find(arr => Array.isArray(arr) && arr[0]?.language?.toLowerCase().startsWith(lang === 'es' ? 'esp' : 'fran'));
+    if (!Array.isArray(sections) || sections.length === 0) return null;
+    const meanings: LexicalMeaning[] = sections
+      .map(sec => ({
+        partOfSpeech: sec.partOfSpeech || (lang === 'es' ? 'término' : 'mot'),
+        definitions: (sec.definitions || [])
+          .map(d => ({
+            definition: stripHtmlTags(d.definition || ''),
+            example: d.examples?.[0] ? stripHtmlTags(d.examples[0]) : undefined,
+          }))
+          .filter(d => d.definition)
+          .slice(0, 4),
+        synonyms: [],
+        antonyms: [],
+      }))
+      .filter(m => m.definitions.length > 0);
+    if (meanings.length === 0) return null;
+    return {
+      word: clean,
+      lang,
+      meanings,
+      relatedWords: [],
+      source: 'live',
+      fetchedAt: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function lookupWithGeminiNative(word: string, lang: AppLang, apiKey: string, isTranslateMode = false): Promise<LexicalEntry | null> {
+  const langName = APP_LANG_LABELS[lang].name;
+  const prompt = isTranslateMode
+    ? `Translate or find the exact ${langName} equivalent for "${word}". Return ONLY valid JSON (no markdown fences) in this shape:
+{"word":"<equivalent word in ${langName}>","phonetic":"<IPA or brief guide>","partOfSpeech":"<part of speech in ${langName}>","definition":"<clear definition in ${langName} plus English gloss if helpful>","example":"<natural practice sentence in ${langName}>","synonyms":["<syn1>","<syn2>","<syn3>","<syn4>"],"antonyms":["<ant1>","<ant2>"],"note":"<1-sentence usage or translation note>"}`
+    : `Provide a native ${langName} dictionary & thesaurus entry for "${word}" ONLY if it is a valid word in ${langName} (or if it is an English word, return {"notNative":true,"equivalent":"<${langName} equivalent>"}). Return ONLY valid JSON (no markdown fences) in this shape:
+{"word":"<headword in ${langName}>","phonetic":"<IPA>","partOfSpeech":"<in ${langName}>","definition":"<definition in ${langName}>","example":"<example sentence in ${langName}>","synonyms":["<syn1>","<syn2>","<syn3>","<syn4>"],"antonyms":["<ant1>","<ant2>"]}`;
+
+  try {
+    const raw = await callStudyGemini(apiKey, prompt);
+    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleaned) as {
+      notNative?: boolean;
+      equivalent?: string;
+      word?: string;
+      phonetic?: string;
+      partOfSpeech?: string;
+      definition?: string;
+      example?: string;
+      synonyms?: string[];
+      antonyms?: string[];
+      note?: string;
+    };
+    if (parsed.notNative) return null;
+    if (!parsed.word || !parsed.definition) return null;
+    return {
+      word: parsed.word,
+      lang,
+      phonetic: parsed.phonetic,
+      meanings: [
+        {
+          partOfSpeech: parsed.partOfSpeech || 'word',
+          definitions: [{ definition: parsed.definition, example: parsed.example }],
+          synonyms: Array.isArray(parsed.synonyms) ? parsed.synonyms.slice(0, 8) : [],
+          antonyms: Array.isArray(parsed.antonyms) ? parsed.antonyms.slice(0, 6) : [],
+        },
+      ],
+      relatedWords: Array.isArray(parsed.synonyms) ? parsed.synonyms.slice(0, 12) : [],
+      source: 'live',
+      geminiNote: parsed.note,
+      fetchedAt: Date.now(),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -240,15 +342,21 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
   }
 
   const bank = WORD_BANK_BY_LANG[lang] || EN_BANK;
-  const curated = bank.find(w => w.word.toLowerCase() === clean);
+  const curated =
+    bank.find(w => w.word.toLowerCase() === clean) ||
+    bank.find(w => foldAccents(w.word) === foldAccents(clean));
+
+  const studyPrefs = loadStudyPrefs();
+  const apiKey = loadGeminiApiKey();
+  const canUseGemini = !studyPrefs.localOnly && Boolean(apiKey.trim());
 
   try {
-    const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/${lang}/${encodeURIComponent(clean)}`;
+    const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/${lang}/${encodeURIComponent(curated?.word || clean)}`;
     const synUrl =
       lang === 'en'
         ? `https://api.datamuse.com/words?rel_syn=${encodeURIComponent(clean)}&max=14`
         : lang === 'es'
-          ? `https://api.datamuse.com/words?v=es&ml=${encodeURIComponent(clean)}&max=12`
+          ? `https://api.datamuse.com/words?v=es&ml=${encodeURIComponent(curated?.word || clean)}&max=12`
           : '';
 
     const [dictRes, synRes] = await Promise.allSettled([
@@ -312,6 +420,19 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
       return entry;
     }
 
+    if ((lang === 'es' || lang === 'fr') && !curated) {
+      const wikt = await lookupWiktionaryNative(clean, lang);
+      if (wikt) {
+        if (datamuseSyns.length > 0) {
+          wikt.relatedWords = datamuseSyns.slice(0, 14);
+        }
+        cache[cacheKey] = wikt;
+        saveDictCache(cache);
+        recordWordHistory(wikt);
+        return wikt;
+      }
+    }
+
     if (datamuseSyns.length > 0 && curated) {
       const base = toCuratedEntry(curated, lang, 'live');
       base.relatedWords = Array.from(new Set([...base.relatedWords, ...datamuseSyns])).slice(0, 16);
@@ -330,8 +451,84 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
     return entry;
   }
 
+  if (canUseGemini && (lang === 'es' || lang === 'fr')) {
+    const gemEntry = await lookupWithGeminiNative(clean, lang, apiKey, false);
+    if (gemEntry) {
+      cache[cacheKey] = gemEntry;
+      saveDictCache(cache);
+      recordWordHistory(gemEntry);
+      return gemEntry;
+    }
+  }
+
   const langName = APP_LANG_LABELS[lang].name;
-  throw new Error(`Could not find "${clean}" (${langName}) offline or online.`);
+  throw new Error(
+    lang === 'en'
+      ? `Could not find "${clean}" (${langName}) offline or online.`
+      : `No native ${langName} entry found for "${clean}". Use "Translate / Equivalent" below to find its ${langName} equivalent.`
+  );
+}
+
+export async function findLanguageEquivalent(rawWord: string, targetLang: AppLang): Promise<LexicalEntry> {
+  const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
+  if (!clean) throw new Error('Enter a word to translate.');
+
+  const eqMap = CROSS_EQUIVALENTS[clean] || CROSS_EQUIVALENTS[foldAccents(clean)];
+  const mappedWord = targetLang === 'es' ? eqMap?.es : targetLang === 'fr' ? eqMap?.fr : undefined;
+  if (mappedWord) {
+    return lookupWord(mappedWord, targetLang);
+  }
+
+  const studyPrefs = loadStudyPrefs();
+  const apiKey = loadGeminiApiKey();
+  if (!studyPrefs.localOnly && apiKey.trim()) {
+    const gem = await lookupWithGeminiNative(clean, targetLang, apiKey, true);
+    if (gem) {
+      const cache = loadDictCache();
+      cache[`${targetLang}:${gem.word.toLowerCase()}`] = gem;
+      saveDictCache(cache);
+      recordWordHistory(gem);
+      return gem;
+    }
+  }
+
+  // Free MyMemory fallback when online without Gemini key
+  if (targetLang !== 'en') {
+    try {
+      const data = await fetchJsonWithTimeout<{ responseData?: { translatedText?: string } }>(
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=en|${targetLang}`,
+        7000
+      );
+      const translated = (data.responseData?.translatedText || '').trim().toLowerCase();
+      if (translated && translated !== clean) {
+        try {
+          const native = await lookupWord(translated.split(/\s+/)[0], targetLang);
+          return {
+            ...native,
+            geminiNote: `Equivalent for "${clean}" in ${APP_LANG_LABELS[targetLang].name}: ${translated}`,
+          };
+        } catch {
+          return {
+            word: translated,
+            lang: targetLang,
+            meanings: [
+              {
+                partOfSpeech: targetLang === 'es' ? 'equivalente' : 'équivalent',
+                definitions: [{ definition: `${APP_LANG_LABELS[targetLang].name} equivalent for "${clean}".` }],
+                synonyms: [],
+                antonyms: [],
+              },
+            ],
+            relatedWords: [],
+            source: 'live',
+            fetchedAt: Date.now(),
+          };
+        }
+      }
+    } catch {}
+  }
+
+  throw new Error(`Could not find a ${APP_LANG_LABELS[targetLang].name} equivalent for "${clean}" offline. Connect online or add a Gemini key for full translation.`);
 }
 
 export async function enrichEntryWithGemini(entry: LexicalEntry, apiKey: string): Promise<LexicalEntry> {

@@ -52,11 +52,18 @@ public class ReminderReceiver extends BroadcastReceiver {
                     ? new Notification.Builder(context, CHANNEL_ID)
                     : new Notification.Builder(context);
 
+            Notification.BigTextStyle bigStyle = new Notification.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(body);
+            if (id.startsWith("prayer-")) {
+                bigStyle.setSummaryText("5 Min Prior · Meaning · Window · Prayer in Christ");
+            }
+
             Notification notification = builder
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(title)
                     .setContentText(body)
-                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setStyle(bigStyle)
                     .setAutoCancel(true)
                     .setContentIntent(contentPi)
                     .build();

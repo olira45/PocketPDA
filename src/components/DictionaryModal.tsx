@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookMarked, CheckSquare, History, Plus, Search, Sparkles, Volume2, X } from 'lucide-react';
+import { BookMarked, CheckSquare, History, Languages, Plus, Search, Sparkles, Volume2, X } from 'lucide-react';
 import {
   enrichEntryWithGemini,
+  findLanguageEquivalent,
   formatLexicalNoteBody,
   getWordOfTheDay,
   loadWordHistory,
@@ -94,6 +95,25 @@ export default function DictionaryModal({
     void runLookup(query, dictLang);
   }
 
+  async function runTranslateEquivalent(wordToFind: string = query || entry?.word || '') {
+    const clean = wordToFind.trim();
+    if (!clean) return;
+    setView('lookup');
+    setBusy(true);
+    setError('');
+    setSavedNotice('');
+    try {
+      const res = await findLanguageEquivalent(clean, dictLang);
+      setEntry(res);
+      setQuery(res.word);
+      setHistory(loadWordHistory());
+    } catch (e) {
+      setError((e as Error).message || 'Could not find equivalent.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleEnrich() {
     if (!entry || !canUseGemini) return;
     setEnrichBusy(true);
@@ -168,6 +188,18 @@ export default function DictionaryModal({
           >
             {busy ? '…' : t('lookUp')}
           </button>
+          {dictLang !== 'en' && (
+            <button
+              type="button"
+              disabled={busy || !query.trim()}
+              onClick={() => void runTranslateEquivalent(query)}
+              title={`Find ${APP_LANG_LABELS[dictLang].name} equivalent`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#45695a]/40 px-3 py-2 text-[11px] font-semibold text-[#45695a] disabled:opacity-45"
+            >
+              <Languages size={13} />
+              <span className="hidden sm:inline">Equivalent</span>
+            </button>
+          )}
         </form>
 
         <div className="mb-3 flex flex-wrap gap-1.5">
@@ -192,7 +224,20 @@ export default function DictionaryModal({
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto pr-0.5 text-xs">
-          {error && <p className="rounded-xl bg-[#fbede7] px-3 py-2 text-xs text-[#874c3e]">{error}</p>}
+          {error && (
+            <div className="space-y-2 rounded-xl bg-[#fbede7] px-3 py-2.5 text-xs text-[#874c3e]">
+              <p>{error}</p>
+              {dictLang !== 'en' && query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => void runTranslateEquivalent(query)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+                >
+                  <Languages size={12} /> Translate / Equivalent in {APP_LANG_LABELS[dictLang].name}
+                </button>
+              )}
+            </div>
+          )}
           {savedNotice && <p className="rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-semibold text-[#45695a]">{savedNotice}</p>}
 
           {view === 'history' ? (
@@ -236,10 +281,18 @@ export default function DictionaryModal({
                     <button
                       type="button"
                       aria-label={t('listen')}
-                      onClick={() => pronounceWord(entry.word, entry.lang)}
+                      onClick={() => pronounceWord(entry.word, entry.lang, 1)}
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
                     >
                       <Volume2 size={11} /> {t('listen')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t('listen')} ${t('listenSlow')}`}
+                      onClick={() => pronounceWord(entry.word, entry.lang, 0.68)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                    >
+                      0.7x
                     </button>
                   </div>
                 </div>
