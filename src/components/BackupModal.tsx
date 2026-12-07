@@ -89,6 +89,7 @@ export default function BackupModal({ onClose, onSuccess, books }: BackupModalPr
           notes: Array.isArray(parsed.pda.notes) ? parsed.pda.notes : [],
           reminders: Array.isArray(parsed.pda.reminders) ? parsed.pda.reminders : [],
           contacts: Array.isArray(parsed.pda.contacts) ? parsed.pda.contacts : [],
+          sessions: Array.isArray(parsed.pda.sessions) ? parsed.pda.sessions : [],
         };
         savePdaStore(restoredPda);
         syncAllNativeReminders(restoredPda.reminders);

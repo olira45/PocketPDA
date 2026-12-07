@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearch } from 'wouter';
 import {
   Bell,
   BellRing,
   BookOpen,
   Calendar as CalendarIcon,
+  Camera,
   Check,
   CheckSquare,
   ChevronLeft,
@@ -13,6 +14,8 @@ import {
   Download,
   FileText,
   Home,
+  Image as ImageIcon,
+  LocateFixed,
   Mail,
   MapPin,
   Moon,
@@ -20,9 +23,13 @@ import {
   Pencil,
   Phone,
   Pin,
+  Play,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
+  Sparkles,
+  Square,
   Star,
   Sun,
   Trash2,
@@ -31,27 +38,36 @@ import {
   X,
 } from 'lucide-react';
 import BackupModal from '../components/BackupModal';
+import InkPad from '../components/InkPad';
+import StudyHelperModal from '../components/StudyHelperModal';
 import type { Book } from '../lib/library-db';
 import { getBooks } from '../lib/library-db';
 import {
   advanceReminderTime,
+  callAndroidAsync,
   cancelNativeReminder,
   isRunningInAndroidApp,
+  loadGeminiApiKey,
   loadPdaStore,
+  loadStudyPrefs,
   savePdaStore,
   syncNativeReminder,
   toLocalDateIso,
   type EventCategory,
+  type InkStroke,
+  type LocationTag,
   type PdaContact,
   type PdaEvent,
   type PdaNote,
   type PdaReminder,
   type PdaStore,
+  type PdaStudySession,
   type PdaTask,
   type ReminderKind,
   type ReminderRepeat,
   type TaskPriority,
 } from '../lib/pda-db';
+import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 
 type PdaTab = 'today' | 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts';
@@ -77,6 +93,14 @@ const CATEGORY_BADGE: Record<EventCategory, { light: string; dark: string; label
   personal: { light: 'bg-[#fef3c7] text-[#8a5b08]', dark: 'bg-[#4a3812] text-[#fde68a]', label: 'Personal' },
   work: { light: 'bg-[#ede9fe] text-[#5b21b6]', dark: 'bg-[#35265c] text-[#ddd6fe]', label: 'Work' },
 };
+
+const CONTACT_ROLES = ['Professor', 'Study Partner', 'Tutor', 'Classmate', 'Advisor', 'Personal'] as const;
+
+function formatElapsed(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
 
 function formatShortDate(iso: string): string {
   if (!iso) return '';
@@ -112,6 +136,7 @@ export default function Pda() {
   const [store, setStore] = useState<PdaStore>(loadPdaStore);
   const [books, setBooks] = useState<Book[]>([]);
   const [showBackup, setShowBackup] = useState(false);
+  const [showStudyHelper, setShowStudyHelper] = useState(false);
   const [dueAlert, setDueAlert] = useState<PdaReminder | null>(null);
   const [toast, setToast] = useState('');
   const [notifPerm, setNotifPerm] = useState<NotificationPermission>(() =>
@@ -119,6 +144,12 @@ export default function Pda() {
   );
   const isAndroid = useMemo(() => isRunningInAndroidApp(), []);
   const today = toLocalDateIso();
+
+  // Study timer / session state
+  const [timerBookId, setTimerBookId] = useState('');
+  const [timerStartMs, setTimerStartMs] = useState<number | null>(null);
+  const [timerElapsedSec, setTimerElapsedSec] = useState(0);
+  const [sessionModal, setSessionModal] = useState<Partial<PdaStudySession> | null>(null);
 
   // Task state
   const [taskFilter, setTaskFilter] = useState<'active' | 'all' | 'done' | 'high'>('active');
@@ -133,11 +164,16 @@ export default function Pda() {
   const [selectedDate, setSelectedDate] = useState(today);
   const [eventModal, setEventModal] = useState<Partial<PdaEvent> | null>(null);
   const [eventWithReminder, setEventWithReminder] = useState(true);
+  const [locBusy, setLocBusy] = useState(false);
 
   // Notes / Journal state
   const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal'>('all');
   const [noteQuery, setNoteQuery] = useState('');
   const [noteModal, setNoteModal] = useState<Partial<PdaNote> | null>(null);
+  const [noteFormatBusy, setNoteFormatBusy] = useState(false);
+  const [showInkPad, setShowInkPad] = useState(true);
+  const photoGalleryRef = useRef<HTMLInputElement>(null);
+  const photoCameraRef = useRef<HTMLInputElement>(null);
 
   // Reminders state
   const [remModal, setRemModal] = useState<{
@@ -153,7 +189,9 @@ export default function Pda() {
   // Contacts state
   const [contactQuery, setContactQuery] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [roleFilter, setRoleFilter] = useState('All');
   const [contactModal, setContactModal] = useState<Partial<PdaContact> | null>(null);
+  const [importingContacts, setImportingContacts] = useState(false);
 
   useEffect(() => {
     setTab(initialTab);
@@ -168,6 +206,14 @@ export default function Pda() {
     const t = window.setTimeout(() => setToast(''), 3000);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    if (timerStartMs === null) return;
+    const id = window.setInterval(() => {
+      setTimerElapsedSec(Math.max(0, Math.floor((Date.now() - timerStartMs) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerStartMs]);
 
   function updateStore(updater: (prev: PdaStore) => PdaStore) {
     setStore(prev => {
@@ -215,6 +261,16 @@ export default function Pda() {
   }, [isAndroid]);
 
   async function requestNotifications() {
+    if (isAndroid && window.AndroidBridge?.requestNotificationPermission) {
+      try {
+        const res = await callAndroidAsync<{ ok?: boolean; error?: string }>(
+          reqId => window.AndroidBridge?.requestNotificationPermission?.(reqId),
+          20000
+        );
+        setToast(res.ok ? 'Pixel notifications enabled.' : res.error || 'Notification permission denied.');
+      } catch {}
+      return;
+    }
     if (typeof Notification === 'undefined') {
       setToast('Browser notifications are not supported here.');
       return;
@@ -224,6 +280,17 @@ export default function Pda() {
       setNotifPerm(perm);
       setToast(perm === 'granted' ? 'Notifications enabled.' : 'Notification permission not granted.');
     } catch {}
+  }
+
+  async function ensureAndroidNotifOptIn() {
+    if (isAndroid && window.AndroidBridge?.requestNotificationPermission) {
+      try {
+        await callAndroidAsync<{ ok?: boolean }>(
+          reqId => window.AndroidBridge?.requestNotificationPermission?.(reqId),
+          20000
+        );
+      } catch {}
+    }
   }
 
   // Derived data
@@ -363,16 +430,30 @@ export default function Pda() {
     if (!noteModal) return;
     const body = (noteModal.body || '').trim();
     const title = (noteModal.title || '').trim();
-    if (!body && !title) return;
+    const hasInk = Boolean(noteModal.inkStrokes?.length || noteModal.inkImage);
+    if (!body && !title && !hasInk && !noteModal.photoAttachment) return;
     const now = Date.now();
     const item: PdaNote = {
       id: noteModal.id || crypto.randomUUID(),
-      title: title || (noteModal.kind === 'journal' ? `Journal · ${formatShortDate(noteModal.date || today)}` : 'Quick Note'),
+      title:
+        title ||
+        (noteModal.kind === 'journal'
+          ? `Journal · ${formatShortDate(noteModal.date || today)}`
+          : hasInk
+            ? `Handwritten Note · ${formatShortDate(noteModal.date || today)}`
+            : 'Quick Note'),
       body,
       kind: noteModal.kind || 'note',
       date: noteModal.date || today,
       pinned: Boolean(noteModal.pinned),
       tags: Array.isArray(noteModal.tags) ? noteModal.tags : [],
+      inkStrokes: noteModal.inkStrokes,
+      inkImage: noteModal.inkImage,
+      displayMode: noteModal.displayMode || 'both',
+      originalText: noteModal.originalText,
+      photoAttachment: noteModal.photoAttachment,
+      locationTag: noteModal.locationTag,
+      bookId: noteModal.bookId || undefined,
       createdAt: noteModal.createdAt || now,
       updatedAt: now,
     };
@@ -382,6 +463,175 @@ export default function Pda() {
     }));
     setNoteModal(null);
     setToast('Note saved.');
+  }
+
+  async function applyNoteFormatting(mode: NoteFormatMode) {
+    if (!noteModal) return;
+    const sourceText = (noteModal.body || noteModal.originalText || '').trim();
+    if (!sourceText) {
+      setToast('Convert handwriting or type some text first.');
+      return;
+    }
+    setNoteFormatBusy(true);
+    try {
+      const prefs = loadStudyPrefs();
+      const apiKey = loadGeminiApiKey();
+      const res = await formatNoteWithHelper(sourceText, mode, {
+        localOnly: prefs.localOnly,
+        apiKey,
+      });
+      setNoteModal(prev =>
+        prev
+          ? {
+              ...prev,
+              originalText: prev.originalText ?? sourceText,
+              body: res.text,
+              displayMode: prev.displayMode === 'ink' ? 'both' : prev.displayMode || 'both',
+            }
+          : prev
+      );
+      setToast(res.usedAi ? 'Formatted with Gemini (original preserved).' : 'Formatted locally (original preserved).');
+    } finally {
+      setNoteFormatBusy(false);
+    }
+  }
+
+  function sendChecklistToTasks() {
+    if (!noteModal?.body) return;
+    const lines = noteModal.body
+      .split(/\r?\n/)
+      .map(l => l.replace(/^(\[\s*\]|\[x\]|[-*•]|\d+[.)])\s*/i, '').trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+    const created: PdaTask[] = lines.slice(0, 15).map(title => ({
+      id: crypto.randomUUID(),
+      title,
+      notes: `From note: ${noteModal.title || 'Untitled'}`,
+      dueDate: today,
+      dueTime: '',
+      priority: 'medium',
+      completed: false,
+      bookId: noteModal.bookId,
+      createdAt: Date.now(),
+    }));
+    updateStore(s => ({ ...s, tasks: [...created, ...s.tasks] }));
+    setToast(`Added ${created.length} task${created.length === 1 ? '' : 's'} from note.`);
+  }
+
+  async function handleAttachPhoto(source: 'gallery' | 'camera') {
+    if (isAndroid && window.AndroidBridge?.pickOrCapturePhoto) {
+      try {
+        const res = await callAndroidAsync<{ ok?: boolean; dataUrl?: string; error?: string }>(
+          reqId => window.AndroidBridge?.pickOrCapturePhoto?.(reqId, source),
+          45000
+        );
+        if (res.ok && res.dataUrl) {
+          setNoteModal(prev => (prev ? { ...prev, photoAttachment: res.dataUrl } : prev));
+          setToast('Photo attached.');
+        } else if (res.error && !res.error.includes('cancelled') && !res.error.includes('No photo')) {
+          setToast(res.error);
+        }
+      } catch (err) {
+        setToast((err as Error).message || 'Could not attach photo.');
+      }
+      return;
+    }
+    if (source === 'camera') photoCameraRef.current?.click();
+    else photoGalleryRef.current?.click();
+  }
+
+  function handleWebPhotoFile(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 960;
+        const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * ratio));
+        canvas.height = Math.max(1, Math.round(img.height * ratio));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        setNoteModal(prev => (prev ? { ...prev, photoAttachment: dataUrl } : prev));
+        setToast('Photo attached.');
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+    if (photoGalleryRef.current) photoGalleryRef.current.value = '';
+    if (photoCameraRef.current) photoCameraRef.current.value = '';
+  }
+
+  async function handleTagLocation(target: 'note' | 'event', mode: 'coarse' | 'precise') {
+    setLocBusy(true);
+    try {
+      let tag: LocationTag | null = null;
+      if (isAndroid && window.AndroidBridge?.requestCurrentLocation) {
+        const res = await callAndroidAsync<{
+          ok?: boolean;
+          lat?: number;
+          lng?: number;
+          accuracy?: 'coarse' | 'precise';
+          label?: string;
+          error?: string;
+        }>(reqId => window.AndroidBridge?.requestCurrentLocation?.(reqId, mode), 25000);
+        if (!res.ok || typeof res.lat !== 'number' || typeof res.lng !== 'number') {
+          setToast(res.error || 'Could not get location.');
+          return;
+        }
+        tag = {
+          lat: res.lat,
+          lng: res.lng,
+          accuracy: res.accuracy === 'precise' ? 'precise' : 'coarse',
+          label: res.label || `${res.lat.toFixed(4)}, ${res.lng.toFixed(4)}`,
+        };
+      } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: mode === 'precise',
+            timeout: 12000,
+            maximumAge: 60000,
+          })
+        );
+        tag = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: mode,
+          label: `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`,
+        };
+      } else {
+        setToast('Location is unavailable in this browser.');
+        return;
+      }
+
+      if (target === 'note') {
+        setNoteModal(prev => (prev ? { ...prev, locationTag: tag } : prev));
+      } else {
+        setEventModal(prev =>
+          prev
+            ? {
+                ...prev,
+                locationTag: tag,
+                location: prev.location?.trim() ? prev.location : tag.label,
+              }
+            : prev
+        );
+      }
+      setToast(`Tagged ${tag.accuracy} location: ${tag.label}`);
+    } catch (err) {
+      const code = (err as GeolocationPositionError)?.code;
+      setToast(
+        code === 1
+          ? 'Location permission was denied.'
+          : (err as Error).message || 'Could not determine location.'
+      );
+    } finally {
+      setLocBusy(false);
+    }
   }
 
   function togglePinNote(id: string) {
@@ -401,6 +651,7 @@ export default function Pda() {
     if (!remModal) return;
     const title = remModal.title.trim();
     if (!title) return;
+    void ensureAndroidNotifOptIn();
     let triggerAt = parseDateTimeToMs(remModal.date || today, remModal.time || '20:00');
     if (triggerAt <= Date.now() && remModal.repeat !== 'none') {
       const step = remModal.repeat === 'daily' ? 86400000 : 7 * 86400000;
@@ -425,12 +676,15 @@ export default function Pda() {
     setToast('Reminder scheduled.');
   }
 
-  function addPresetReminder(preset: 'daily-reading' | 'focus-break') {
+  function addPresetReminder(preset: 'daily-reading' | 'gentle-nudge' | 'focus-break' | 'hydrate-break') {
+    void ensureAndroidNotifOptIn();
+    let item: PdaReminder;
+    let msg: string;
     if (preset === 'daily-reading') {
       const target = new Date();
       target.setHours(20, 0, 0, 0);
       if (target.getTime() <= Date.now()) target.setDate(target.getDate() + 1);
-      const item: PdaReminder = {
+      item = {
         id: crypto.randomUUID(),
         title: 'Daily Reading Time',
         body: recentBook ? `Continue "${recentBook.title}" (Page ${recentBook.currentPage})` : 'Time for a quiet reading session.',
@@ -440,24 +694,47 @@ export default function Pda() {
         kind: 'reading',
         createdAt: Date.now(),
       };
-      updateStore(s => ({ ...s, reminders: [item, ...s.reminders] }));
-      syncNativeReminder(item);
-      setToast('Daily reading reminder set for 8:00 PM.');
+      msg = 'Daily reading reminder set for 8:00 PM.';
+    } else if (preset === 'gentle-nudge') {
+      item = {
+        id: crypto.randomUUID(),
+        title: 'Gentle Reading Nudge',
+        body: recentBook ? `Just a few pages of "${recentBook.title}" keeps momentum going.` : 'Ready for a calm 10-minute reading check-in?',
+        triggerAt: Date.now() + 15 * 60 * 1000,
+        repeat: 'none',
+        enabled: true,
+        kind: 'reading',
+        createdAt: Date.now(),
+      };
+      msg = 'Gentle 15-minute reading nudge set.';
+    } else if (preset === 'hydrate-break') {
+      item = {
+        id: crypto.randomUUID(),
+        title: 'Study Stretch & Hydrate',
+        body: 'Pause for 5 minutes, rest your eyes, and stretch.',
+        triggerAt: Date.now() + 45 * 60 * 1000,
+        repeat: 'none',
+        enabled: true,
+        kind: 'reading',
+        createdAt: Date.now(),
+      };
+      msg = '45-minute break nudge scheduled.';
     } else {
-      const item: PdaReminder = {
+      item = {
         id: crypto.randomUUID(),
         title: 'Study Focus Check-In',
-        body: '25 minutes complete — review your highlights or take a break.',
+        body: '25 minutes complete — review your highlights or take a short break.',
         triggerAt: Date.now() + 25 * 60 * 1000,
         repeat: 'none',
         enabled: true,
         kind: 'reading',
         createdAt: Date.now(),
       };
-      updateStore(s => ({ ...s, reminders: [item, ...s.reminders] }));
-      syncNativeReminder(item);
-      setToast('25-minute study timer reminder set.');
+      msg = '25-minute study timer reminder set.';
     }
+    updateStore(s => ({ ...s, reminders: [item, ...s.reminders] }));
+    syncNativeReminder(item);
+    setToast(msg);
   }
 
   function toggleReminder(id: string) {
@@ -490,6 +767,7 @@ export default function Pda() {
       phone: (contactModal.phone || '').trim(),
       email: (contactModal.email || '').trim(),
       org: (contactModal.org || '').trim(),
+      roleTag: (contactModal.roleTag || '').trim() || undefined,
       notes: (contactModal.notes || '').trim(),
       favorite: Boolean(contactModal.favorite),
       createdAt: contactModal.createdAt || Date.now(),
@@ -500,6 +778,93 @@ export default function Pda() {
     }));
     setContactModal(null);
     setToast('Contact saved.');
+  }
+
+  async function importPhoneContacts() {
+    if (!isAndroid || !window.AndroidBridge?.requestContactsImport) {
+      setToast('Phone contact import runs inside the Pocket PDA Pixel APK.');
+      return;
+    }
+    setImportingContacts(true);
+    try {
+      const res = await callAndroidAsync<{
+        ok?: boolean;
+        contacts?: Array<{ name?: string; phone?: string; email?: string }>;
+        error?: string;
+      }>(reqId => window.AndroidBridge?.requestContactsImport?.(reqId), 30000);
+      if (!res.ok || !Array.isArray(res.contacts)) {
+        setToast(res.error || 'Could not import phone contacts.');
+        return;
+      }
+      let added = 0;
+      updateStore(s => {
+        const existing = new Set(s.contacts.map(c => `${c.name.toLowerCase()}::${c.phone}`));
+        const incoming: PdaContact[] = [];
+        for (const raw of res.contacts!) {
+          const name = (raw.name || '').trim();
+          const phone = (raw.phone || '').trim();
+          const email = (raw.email || '').trim();
+          if (!name) continue;
+          const key = `${name.toLowerCase()}::${phone}`;
+          if (existing.has(key)) continue;
+          existing.add(key);
+          incoming.push({
+            id: crypto.randomUUID(),
+            name,
+            phone,
+            email,
+            org: '',
+            roleTag: 'Personal',
+            notes: 'Imported from Pixel Contacts',
+            favorite: false,
+            createdAt: Date.now(),
+          });
+        }
+        added = incoming.length;
+        return { ...s, contacts: [...incoming, ...s.contacts] };
+      });
+      setToast(added > 0 ? `Imported ${added} contact${added === 1 ? '' : 's'}.` : 'All phone contacts are already on your list.');
+    } catch (err) {
+      setToast((err as Error).message || 'Contact import failed.');
+    } finally {
+      setImportingContacts(false);
+    }
+  }
+
+  function saveStudySessionModal(e: FormEvent) {
+    e.preventDefault();
+    if (!sessionModal) return;
+    const chosenBook = books.find(b => b.id === sessionModal.bookId);
+    const bookTitle = (sessionModal.bookTitle || chosenBook?.title || 'General Study').trim();
+    const item: PdaStudySession = {
+      id: sessionModal.id || crypto.randomUUID(),
+      bookId: sessionModal.bookId || undefined,
+      bookTitle,
+      minutes: Math.max(1, Number(sessionModal.minutes) || 15),
+      pagesRead: Math.max(0, Number(sessionModal.pagesRead) || 0),
+      notes: (sessionModal.notes || '').trim(),
+      date: sessionModal.date || today,
+      createdAt: Date.now(),
+    };
+    updateStore(s => ({ ...s, sessions: [item, ...s.sessions] }));
+    setSessionModal(null);
+    setToast(`Logged ${item.minutes} min study session.`);
+  }
+
+  function stopAndLogTimer() {
+    if (timerStartMs === null) return;
+    const mins = Math.max(1, Math.round((Date.now() - timerStartMs) / 60000));
+    const chosen = books.find(b => b.id === timerBookId) || recentBook;
+    setTimerStartMs(null);
+    setTimerElapsedSec(0);
+    setSessionModal({
+      bookId: chosen?.id,
+      bookTitle: chosen?.title || 'General Study',
+      minutes: mins,
+      pagesRead: 0,
+      notes: '',
+      date: today,
+    });
   }
 
   function deleteContact(id: string) {
@@ -561,19 +926,33 @@ export default function Pda() {
       });
   }, [store.notes, noteFilter, noteQuery]);
 
+  const contactRoles = useMemo(() => {
+    const set = new Set<string>(CONTACT_ROLES);
+    store.contacts.forEach(c => {
+      if (c.roleTag) set.add(c.roleTag);
+    });
+    return ['All', ...Array.from(set)];
+  }, [store.contacts]);
+
   const visibleContacts = useMemo(() => {
     const q = contactQuery.trim().toLowerCase();
     return store.contacts
       .filter(c => {
         if (favoritesOnly && !c.favorite) return false;
+        if (roleFilter !== 'All' && (c.roleTag || '') !== roleFilter) return false;
         if (!q) return true;
-        return [c.name, c.phone, c.email, c.org, c.notes].some(v => v.toLowerCase().includes(q));
+        return [c.name, c.phone, c.email, c.org, c.roleTag || '', c.notes].some(v => v.toLowerCase().includes(q));
       })
       .sort((a, b) => {
         if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
         return a.name.localeCompare(b.name);
       });
-  }, [store.contacts, contactQuery, favoritesOnly]);
+  }, [store.contacts, contactQuery, favoritesOnly, roleFilter]);
+
+  const todayStudyMinutes = useMemo(
+    () => store.sessions.filter(s => s.date === today).reduce((acc, s) => acc + s.minutes, 0),
+    [store.sessions, today]
+  );
 
   const cardCls = isDark
     ? 'border-white/12 bg-[#1e2d26] text-[#e6e4d8]'
@@ -858,6 +1237,103 @@ export default function Pda() {
                 </Link>
               </div>
             )}
+
+            <div className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Study Companion</p>
+                  <h2 className="font-display text-lg">Study Helper &amp; Reading Tracker</h2>
+                  <p className={`text-xs ${subText}`}>{todayStudyMinutes} min logged today · {store.sessions.length} total session{store.sessions.length === 1 ? '' : 's'}</p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="button-open-study-helper"
+                  onClick={() => setShowStudyHelper(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white shadow-sm"
+                >
+                  <Sparkles size={14} /> Study Helper
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-current/10 pt-3">
+                {books.length > 0 && (
+                  <select
+                    value={timerBookId || recentBook?.id || ''}
+                    onChange={e => setTimerBookId(e.target.value)}
+                    disabled={timerStartMs !== null}
+                    className={`min-w-0 flex-1 basis-[180px] rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                  >
+                    <option value="">General Study (no book)</option>
+                    {books.map(b => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {timerStartMs === null ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!timerBookId && recentBook) setTimerBookId(recentBook.id);
+                      setTimerStartMs(Date.now());
+                      setTimerElapsedSec(0);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
+                  >
+                    <Play size={13} /> Start Timer
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopAndLogTimer}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#b24b3a] px-3.5 py-2 text-xs font-semibold text-white"
+                  >
+                    <Square size={12} fill="currentColor" /> Stop ({formatElapsed(timerElapsedSec)})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosen = books.find(b => b.id === (timerBookId || recentBook?.id)) || recentBook;
+                    setSessionModal({
+                      bookId: chosen?.id,
+                      bookTitle: chosen?.title || 'General Study',
+                      minutes: 25,
+                      pagesRead: 0,
+                      notes: '',
+                      date: today,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-2 text-xs font-semibold"
+                >
+                  <Plus size={13} /> Log Session
+                </button>
+              </div>
+
+              {store.sessions.length > 0 && (
+                <div className="mt-3 space-y-1.5">
+                  {store.sessions.slice(0, 3).map(sess => (
+                    <div key={sess.id} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{sess.bookTitle}</p>
+                        <p className={`text-[11px] ${subText}`}>
+                          {formatShortDate(sess.date)} · {sess.minutes} min{sess.pagesRead > 0 ? ` · ${sess.pagesRead} pages` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Delete session"
+                        onClick={() => updateStore(s => ({ ...s, sessions: s.sessions.filter(x => x.id !== sess.id) }))}
+                        className="shrink-0 rounded-full p-1 text-[#b24b3a] opacity-70 hover:opacity-100"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
@@ -1249,7 +1725,10 @@ export default function Pda() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setNoteModal({ title: `Journal · ${formatShortDate(today)}`, body: '', kind: 'journal', date: today, pinned: false })}
+                  onClick={() => {
+                    setShowInkPad(true);
+                    setNoteModal({ title: `Journal · ${formatShortDate(today)}`, body: '', kind: 'journal', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+                  }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
                 >
                   <FileText size={14} /> Daily Journal
@@ -1257,7 +1736,10 @@ export default function Pda() {
                 <button
                   type="button"
                   data-testid="button-new-note"
-                  onClick={() => setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false })}
+                  onClick={() => {
+                    setShowInkPad(true);
+                    setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
                 >
                   <Plus size={15} /> Quick Note
@@ -1269,18 +1751,25 @@ export default function Pda() {
               <div className={`rounded-2xl border p-10 text-center ${cardCls}`}>
                 <NotebookPen size={26} className="mx-auto opacity-50" />
                 <p className="mt-2 font-display text-xl">No notes yet</p>
-                <p className={`mt-1 text-xs ${subText}`}>Capture quick thoughts or start today&apos;s journal entry.</p>
+                <p className={`mt-1 text-xs ${subText}`}>Write with a stylus or finger, attach photos, or start today&apos;s journal entry.</p>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleNotes.map(n => (
-                  <article key={n.id} className={`flex flex-col justify-between rounded-2xl border p-4 ${cardCls}`}>
+                  <article key={n.id} className={`flex min-w-0 flex-col justify-between rounded-2xl border p-4 ${cardCls}`}>
                     <div>
                       <div className="mb-1.5 flex items-start justify-between gap-2">
-                        <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#45695a]">
-                          {n.kind === 'journal' ? `Journal · ${formatShortDate(n.date)}` : 'Note'}
-                        </span>
-                        <div className="flex gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#45695a]">
+                            {n.kind === 'journal' ? `Journal · ${formatShortDate(n.date)}` : 'Note'}
+                          </span>
+                          {n.inkImage && (
+                            <span className="rounded-full bg-[#8c6d46]/15 px-2 py-0.5 text-[10px] font-semibold text-[#8c6d46]">
+                              {n.displayMode === 'ink' ? 'Ink only' : 'Ink'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 gap-1">
                           <button
                             type="button"
                             aria-label={n.pinned ? 'Unpin note' : 'Pin note'}
@@ -1289,7 +1778,14 @@ export default function Pda() {
                           >
                             <Pin size={13} />
                           </button>
-                          <button type="button" onClick={() => setNoteModal(n)} className="rounded-full p-1 opacity-70 hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowInkPad(Boolean(n.inkStrokes?.length || n.inkImage));
+                              setNoteModal(n);
+                            }}
+                            className="rounded-full p-1 opacity-70 hover:opacity-100"
+                          >
                             <Pencil size={13} />
                           </button>
                           <button type="button" onClick={() => deleteNote(n.id)} className="rounded-full p-1 text-[#b24b3a] opacity-75 hover:opacity-100">
@@ -1298,7 +1794,37 @@ export default function Pda() {
                         </div>
                       </div>
                       <h3 className="text-sm font-semibold">{n.title}</h3>
-                      <p className={`mt-1.5 whitespace-pre-wrap text-xs leading-relaxed ${subText}`}>{n.body}</p>
+                      {n.inkImage && n.displayMode !== 'text' && (
+                        <img
+                          src={n.inkImage}
+                          alt="Handwritten note"
+                          className="mt-2 max-h-36 w-full rounded-xl border border-current/10 bg-[#fffdf8] object-contain"
+                        />
+                      )}
+                      {n.photoAttachment && (
+                        <img
+                          src={n.photoAttachment}
+                          alt="Attached photo"
+                          className="mt-2 max-h-36 w-full rounded-xl border border-current/10 object-cover"
+                        />
+                      )}
+                      {n.body && n.displayMode !== 'ink' && (
+                        <p className={`mt-1.5 whitespace-pre-wrap text-xs leading-relaxed ${subText}`}>{n.body}</p>
+                      )}
+                      {(n.locationTag || (n.bookId && bookTitleMap.get(n.bookId))) && (
+                        <div className={`mt-2 flex flex-wrap gap-2 text-[10px] ${subText}`}>
+                          {n.locationTag && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-current/15 px-2 py-0.5">
+                              <MapPin size={10} /> {n.locationTag.label} ({n.locationTag.accuracy})
+                            </span>
+                          )}
+                          {n.bookId && bookTitleMap.get(n.bookId) && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-current/15 px-2 py-0.5">
+                              <BookOpen size={10} /> {bookTitleMap.get(n.bookId)}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <p className={`mt-3 text-[10px] ${subText}`}>
                       Updated {new Date(n.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
@@ -1323,14 +1849,24 @@ export default function Pda() {
                     : 'Enable browser notifications for background alerts while Pocket Library is open.'}
                 </p>
               </div>
-              {!isAndroid && notifPerm !== 'granted' && (
+              {isAndroid ? (
                 <button
                   type="button"
                   onClick={() => void requestNotifications()}
-                  className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
                 >
-                  Enable Notifications
+                  Check Notification Permission
                 </button>
+              ) : (
+                notifPerm !== 'granted' && (
+                  <button
+                    type="button"
+                    onClick={() => void requestNotifications()}
+                    className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Enable Notifications
+                  </button>
+                )
               )}
             </div>
 
@@ -1339,16 +1875,30 @@ export default function Pda() {
                 <button
                   type="button"
                   onClick={() => addPresetReminder('daily-reading')}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
                 >
                   <BookOpen size={14} /> + Daily Reading (8 PM)
                 </button>
                 <button
                   type="button"
-                  onClick={() => addPresetReminder('focus-break')}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
+                  onClick={() => addPresetReminder('gentle-nudge')}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
                 >
-                  <Clock size={14} /> + 25-min Study Timer
+                  <Bell size={14} /> + 15m Gentle Nudge
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addPresetReminder('focus-break')}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
+                >
+                  <Clock size={14} /> + 25m Focus Timer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addPresetReminder('hydrate-break')}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
+                >
+                  <Clock size={14} /> + 45m Break Nudge
                 </button>
               </div>
               <button
@@ -1453,14 +2003,39 @@ export default function Pda() {
                   <Star size={13} /> Favorites
                 </button>
               </div>
-              <button
-                type="button"
-                data-testid="button-new-contact"
-                onClick={() => setContactModal({ name: '', phone: '', email: '', org: '', notes: '', favorite: false })}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
-              >
-                <UserPlus size={15} /> Add Contact
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={importingContacts}
+                  onClick={() => void importPhoneContacts()}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${cardCls}`}
+                >
+                  <Users size={14} /> {importingContacts ? 'Importing…' : 'Import from Phone'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="button-new-contact"
+                  onClick={() => setContactModal({ name: '', phone: '', email: '', org: '', roleTag: 'Study Partner', notes: '', favorite: false })}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  <UserPlus size={15} /> Add Contact
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {contactRoles.map(role => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => setRoleFilter(role)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                    roleFilter === role ? 'bg-[#45695a] text-white' : `border ${cardCls}`
+                  }`}
+                >
+                  {role}
+                </button>
+              ))}
             </div>
 
             {visibleContacts.length === 0 ? (
@@ -1472,11 +2047,18 @@ export default function Pda() {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleContacts.map(c => (
-                  <article key={c.id} className={`rounded-2xl border p-4 ${cardCls}`}>
+                  <article key={c.id} className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-semibold">{c.name}</h3>
-                        {c.org && <p className={`text-xs ${subText}`}>{c.org}</p>}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="truncate text-sm font-semibold">{c.name}</h3>
+                          {c.roleTag && (
+                            <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#45695a]">
+                              {c.roleTag}
+                            </span>
+                          )}
+                        </div>
+                        {c.org && <p className={`truncate text-xs ${subText}`}>{c.org}</p>}
                       </div>
                       <div className="flex gap-1">
                         <button
@@ -1651,6 +2233,27 @@ export default function Pda() {
                 onChange={e => setEventModal({ ...eventModal, location: e.target.value })}
                 className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
               />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={locBusy}
+                  onClick={() => void handleTagLocation('event', 'coarse')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <LocateFixed size={11} /> Approx Location
+                </button>
+                <button
+                  type="button"
+                  disabled={locBusy}
+                  onClick={() => void handleTagLocation('event', 'precise')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <MapPin size={11} /> Precise GPS
+                </button>
+                {eventModal.locationTag && (
+                  <span className="text-[10px] opacity-70">({eventModal.locationTag.accuracy})</span>
+                )}
+              </div>
               <textarea
                 rows={2}
                 placeholder="Notes (optional)"
@@ -1676,7 +2279,7 @@ export default function Pda() {
       {/* Note Modal */}
       {noteModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setNoteModal(null)}>
-          <form onSubmit={saveNoteModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+          <form onSubmit={saveNoteModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">{noteModal.kind === 'journal' ? 'Daily Journal' : 'Quick Note'}</h2>
               <button type="button" onClick={() => setNoteModal(null)}><X size={17} /></button>
@@ -1703,14 +2306,183 @@ export default function Pda() {
                 onChange={e => setNoteModal({ ...noteModal, title: e.target.value })}
                 className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none ${inputCls}`}
               />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowInkPad(s => !s)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                    showInkPad ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'
+                  }`}
+                >
+                  <Pencil size={12} /> {showInkPad ? 'Hide Ink Pad' : 'Open Handwriting Pad'}
+                </button>
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    ['both', 'Ink + Text'],
+                    ['ink', 'Keep as Written'],
+                    ['text', 'Text Only'],
+                  ] as const).map(([m, label]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setNoteModal({ ...noteModal, displayMode: m })}
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                        (noteModal.displayMode || 'both') === m ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {showInkPad && (
+                <InkPad
+                  strokes={noteModal.inkStrokes || []}
+                  isDark={isDark}
+                  onChange={(nextStrokes: InkStroke[], pngDataUrl: string) =>
+                    setNoteModal(prev => (prev ? { ...prev, inkStrokes: nextStrokes, inkImage: pngDataUrl || undefined } : prev))
+                  }
+                  onRecognizedText={recognized =>
+                    setNoteModal(prev => {
+                      if (!prev) return prev;
+                      const merged = prev.body?.trim() ? `${prev.body.trim()}\n${recognized}` : recognized;
+                      return {
+                        ...prev,
+                        body: merged,
+                        originalText: prev.originalText ?? merged,
+                        displayMode: prev.displayMode === 'ink' ? 'both' : prev.displayMode || 'both',
+                      };
+                    })
+                  }
+                />
+              )}
+
               <textarea
-                rows={5}
-                required
-                placeholder="Write your note or daily reflection…"
+                rows={4}
+                placeholder="Type or edit converted text here…"
                 value={noteModal.body || ''}
                 onChange={e => setNoteModal({ ...noteModal, body: e.target.value })}
                 className={`w-full rounded-xl border px-3 py-2.5 text-xs leading-relaxed outline-none ${inputCls}`}
               />
+
+              <div className="space-y-1.5 rounded-xl border border-current/15 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">One-Tap Formatting</span>
+                  {noteModal.originalText && noteModal.originalText !== noteModal.body && (
+                    <button
+                      type="button"
+                      onClick={() => setNoteModal({ ...noteModal, body: noteModal.originalText })}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a] underline"
+                    >
+                      <RotateCcw size={11} /> Restore Original
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    ['summary', 'Clean Summary'],
+                    ['bullets', 'Bullet Points'],
+                    ['questions', 'Study Questions'],
+                    ['checklist', 'To-Do Checklist'],
+                  ] as Array<[NoteFormatMode, string]>).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={noteFormatBusy}
+                      onClick={() => void applyNoteFormatting(mode)}
+                      className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  {noteModal.body && /\[\s*\]/.test(noteModal.body) && (
+                    <button
+                      type="button"
+                      onClick={sendChecklistToTasks}
+                      className="rounded-full bg-[#45695a]/15 px-2.5 py-1 text-[11px] font-semibold text-[#45695a]"
+                    >
+                      + Send to Tasks
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <input ref={photoGalleryRef} type="file" accept="image/*" className="hidden" onChange={e => handleWebPhotoFile(e.target.files)} />
+              <input ref={photoCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => handleWebPhotoFile(e.target.files)} />
+
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleAttachPhoto('gallery')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  <ImageIcon size={12} /> Attach Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAttachPhoto('camera')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  <Camera size={12} /> Take Photo
+                </button>
+                <button
+                  type="button"
+                  disabled={locBusy}
+                  onClick={() => void handleTagLocation('note', 'coarse')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <LocateFixed size={12} /> Approx Location
+                </button>
+                <button
+                  type="button"
+                  disabled={locBusy}
+                  onClick={() => void handleTagLocation('note', 'precise')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <MapPin size={12} /> Precise GPS
+                </button>
+              </div>
+
+              {noteModal.photoAttachment && (
+                <div className="relative">
+                  <img src={noteModal.photoAttachment} alt="Attachment preview" className="max-h-36 w-full rounded-xl border border-current/15 object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setNoteModal({ ...noteModal, photoAttachment: undefined })}
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+
+              {noteModal.locationTag && (
+                <div className="flex items-center justify-between rounded-xl border border-current/15 px-3 py-1.5 text-[11px]">
+                  <span className="flex items-center gap-1 truncate">
+                    <MapPin size={12} /> {noteModal.locationTag.label} ({noteModal.locationTag.accuracy})
+                  </span>
+                  <button type="button" onClick={() => setNoteModal({ ...noteModal, locationTag: undefined })}>
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+
+              {books.length > 0 && (
+                <select
+                  value={noteModal.bookId || ''}
+                  onChange={e => setNoteModal({ ...noteModal, bookId: e.target.value || undefined })}
+                  className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                >
+                  <option value="">Link to a book (optional)</option>
+                  {books.map(b => (
+                    <option key={b.id} value={b.id}>
+                      {b.title}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setNoteModal(null)} className="rounded-full px-4 py-2 text-xs font-semibold opacity-75">Cancel</button>
@@ -1814,11 +2586,28 @@ export default function Pda() {
               />
               <input
                 type="text"
-                placeholder="Organization / Role"
+                placeholder="Organization / Institution"
                 value={contactModal.org || ''}
                 onChange={e => setContactModal({ ...contactModal, org: e.target.value })}
                 className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
               />
+              <div>
+                <p className="mb-1 text-[11px] font-semibold opacity-70">Role Tag</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CONTACT_ROLES.map(role => (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setContactModal({ ...contactModal, roleTag: contactModal.roleTag === role ? '' : role })}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        contactModal.roleTag === role ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                      }`}
+                    >
+                      {role}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <textarea
                 rows={2}
                 placeholder="Notes"
@@ -1833,6 +2622,100 @@ export default function Pda() {
             </div>
           </form>
         </div>
+      )}
+
+      {/* Study Session Modal */}
+      {sessionModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setSessionModal(null)}>
+          <form onSubmit={saveStudySessionModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-xl">Log Study Session</h2>
+              <button type="button" onClick={() => setSessionModal(null)}><X size={17} /></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              {books.length > 0 && (
+                <select
+                  value={sessionModal.bookId || ''}
+                  onChange={e => {
+                    const b = books.find(x => x.id === e.target.value);
+                    setSessionModal({ ...sessionModal, bookId: e.target.value || undefined, bookTitle: b?.title || sessionModal.bookTitle });
+                  }}
+                  className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                >
+                  <option value="">General Study (no book)</option>
+                  {books.map(b => (
+                    <option key={b.id} value={b.id}>{b.title}</option>
+                  ))}
+                </select>
+              )}
+              <input
+                type="text"
+                required
+                placeholder="Topic or book title"
+                value={sessionModal.bookTitle || ''}
+                onChange={e => setSessionModal({ ...sessionModal, bookTitle: e.target.value })}
+                className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none ${inputCls}`}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="mb-1 block opacity-75">Minutes</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={sessionModal.minutes ?? 25}
+                    onChange={e => setSessionModal({ ...sessionModal, minutes: Number(e.target.value) })}
+                    className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block opacity-75">Pages read</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={sessionModal.pagesRead ?? 0}
+                    onChange={e => setSessionModal({ ...sessionModal, pagesRead: Number(e.target.value) })}
+                    className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  />
+                </label>
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Session notes / key takeaway (optional)"
+                value={sessionModal.notes || ''}
+                onChange={e => setSessionModal({ ...sessionModal, notes: e.target.value })}
+                className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+              />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setSessionModal(null)} className="rounded-full px-4 py-2 text-xs font-semibold opacity-75">Cancel</button>
+              <button type="submit" className="rounded-full bg-[#45695a] px-5 py-2 text-xs font-semibold text-white">Save Session</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showStudyHelper && (
+        <StudyHelperModal
+          store={store}
+          books={books}
+          onClose={() => setShowStudyHelper(false)}
+          onSaveAsNote={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags: ['study-helper'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast('Saved Study Helper response to Notes.');
+          }}
+        />
       )}
 
       {showBackup && (

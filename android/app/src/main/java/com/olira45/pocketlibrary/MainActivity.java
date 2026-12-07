@@ -7,11 +7,21 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -27,34 +37,56 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.common.model.RemoteModelManager;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognition;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModel;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModelIdentifier;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognizer;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognizerOptions;
+import com.google.mlkit.vision.digitalink.Ink;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String APP_ORIGIN = "https://pocket-library.local";
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_EXPORT_FILE = 1002;
     private static final int REQ_NOTIF_PERM = 1003;
+    private static final int REQ_CONTACTS_PERM = 1004;
+    private static final int REQ_CAMERA_PERM = 1005;
+    private static final int REQ_LOCATION_PERM = 1006;
+    private static final int REQ_PHOTO_PICK = 1007;
+    private static final int REQ_CAMERA_CAPTURE = 1008;
 
     private FrameLayout rootContainer;
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private String pendingExportContent;
 
+    private String pendingNotifReqId;
+    private String pendingContactsReqId;
+    private String pendingPhotoReqId;
+    private String pendingLocationReqId;
+    private String pendingLocationMode = "coarse";
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF_PERM);
-            }
-        }
 
         rootContainer = new FrameLayout(this);
         webView = new WebView(this);
@@ -203,6 +235,53 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIF_PERM) {
+            String reqId = pendingNotifReqId;
+            pendingNotifReqId = null;
+            if (reqId != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                resolveJs(reqId, jsonBool(granted, granted ? null : "Notification permission was denied."));
+            }
+        } else if (requestCode == REQ_CONTACTS_PERM) {
+            String reqId = pendingContactsReqId;
+            pendingContactsReqId = null;
+            if (reqId != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                if (granted) {
+                    readDeviceContacts(reqId);
+                } else {
+                    resolveJs(reqId, jsonDenied("Contacts permission was denied. You can still add contacts manually or enable Contacts permission in Pixel settings."));
+                }
+            }
+        } else if (requestCode == REQ_CAMERA_PERM) {
+            String reqId = pendingPhotoReqId;
+            if (reqId != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                if (granted) {
+                    launchCameraCapture();
+                } else {
+                    pendingPhotoReqId = null;
+                    resolveJs(reqId, jsonDenied("Camera permission was denied. You can attach an existing image from Gallery instead."));
+                }
+            }
+        } else if (requestCode == REQ_LOCATION_PERM) {
+            String reqId = pendingLocationReqId;
+            pendingLocationReqId = null;
+            if (reqId != null) {
+                boolean hasFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                if (!hasFine && !hasCoarse) {
+                    resolveJs(reqId, jsonDenied("Location permission was denied. You can enter a location label manually."));
+                } else {
+                    fetchLocationNow(reqId, hasFine && "precise".equals(pendingLocationMode));
+                }
+            }
+        }
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_FILE_CHOOSER) {
@@ -237,6 +316,305 @@ public class MainActivity extends Activity {
                 }
             }
             pendingExportContent = null;
+        } else if (requestCode == REQ_PHOTO_PICK) {
+            String reqId = pendingPhotoReqId;
+            pendingPhotoReqId = null;
+            if (reqId == null) return;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri uri = data.getData();
+                new Thread(() -> {
+                    try (InputStream is = getContentResolver().openInputStream(uri)) {
+                        Bitmap bmp = BitmapFactory.decodeStream(is);
+                        if (bmp == null) {
+                            resolveJs(reqId, jsonError("Could not read selected image."));
+                            return;
+                        }
+                        String dataUrl = bitmapToDataUrl(bmp, 960);
+                        JSONObject obj = new JSONObject();
+                        obj.put("ok", true);
+                        obj.put("dataUrl", dataUrl);
+                        resolveJs(reqId, obj.toString());
+                    } catch (Exception e) {
+                        resolveJs(reqId, jsonError("Failed to attach photo."));
+                    }
+                }).start();
+            } else {
+                resolveJs(reqId, jsonError("No photo selected."));
+            }
+        } else if (requestCode == REQ_CAMERA_CAPTURE) {
+            String reqId = pendingPhotoReqId;
+            pendingPhotoReqId = null;
+            if (reqId == null) return;
+            if (resultCode == RESULT_OK && data != null && data.getExtras() != null) {
+                Object raw = data.getExtras().get("data");
+                if (raw instanceof Bitmap) {
+                    try {
+                        String dataUrl = bitmapToDataUrl((Bitmap) raw, 960);
+                        JSONObject obj = new JSONObject();
+                        obj.put("ok", true);
+                        obj.put("dataUrl", dataUrl);
+                        resolveJs(reqId, obj.toString());
+                        return;
+                    } catch (Exception ignored) {}
+                }
+            }
+            resolveJs(reqId, jsonError("Photo capture cancelled."));
+        }
+    }
+
+    private void launchCameraCapture() {
+        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        try {
+            startActivityForResult(cam, REQ_CAMERA_CAPTURE);
+        } catch (ActivityNotFoundException e) {
+            String reqId = pendingPhotoReqId;
+            pendingPhotoReqId = null;
+            if (reqId != null) resolveJs(reqId, jsonError("No camera app available."));
+        }
+    }
+
+    private static String bitmapToDataUrl(Bitmap src, int maxDim) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        Bitmap scaled = src;
+        if (w > maxDim || h > maxDim) {
+            float ratio = Math.min((float) maxDim / w, (float) maxDim / h);
+            scaled = Bitmap.createScaledBitmap(src, Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)), true);
+        }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        scaled.compress(Bitmap.CompressFormat.JPEG, 78, baos);
+        return "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private void readDeviceContacts(String reqId) {
+        new Thread(() -> {
+            try {
+                Map<String, JSONObject> map = new LinkedHashMap<>();
+                try (Cursor c = getContentResolver().query(
+                        ContactsContract.Contacts.CONTENT_URI,
+                        new String[]{ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY},
+                        null, null,
+                        ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC"
+                )) {
+                    if (c != null) {
+                        int idIdx = c.getColumnIndex(ContactsContract.Contacts._ID);
+                        int nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY);
+                        while (c.moveToNext() && map.size() < 80) {
+                            String cid = c.getString(idIdx);
+                            String name = c.getString(nameIdx);
+                            if (name == null || name.trim().isEmpty()) continue;
+                            JSONObject item = new JSONObject();
+                            item.put("name", name.trim());
+                            item.put("phone", "");
+                            item.put("email", "");
+                            map.put(cid, item);
+                        }
+                    }
+                }
+
+                try (Cursor p = getContentResolver().query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        new String[]{ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                        null, null, null
+                )) {
+                    if (p != null) {
+                        int cidIdx = p.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID);
+                        int numIdx = p.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER);
+                        while (p.moveToNext()) {
+                            JSONObject item = map.get(p.getString(cidIdx));
+                            if (item != null && item.optString("phone").isEmpty()) {
+                                String num = p.getString(numIdx);
+                                if (num != null) item.put("phone", num.trim());
+                            }
+                        }
+                    }
+                }
+
+                try (Cursor em = getContentResolver().query(
+                        ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                        new String[]{ContactsContract.CommonDataKinds.Email.CONTACT_ID, ContactsContract.CommonDataKinds.Email.ADDRESS},
+                        null, null, null
+                )) {
+                    if (em != null) {
+                        int cidIdx = em.getColumnIndex(ContactsContract.CommonDataKinds.Email.CONTACT_ID);
+                        int addrIdx = em.getColumnIndex(ContactsContract.CommonDataKinds.Email.ADDRESS);
+                        while (em.moveToNext()) {
+                            JSONObject item = map.get(em.getString(cidIdx));
+                            if (item != null && item.optString("email").isEmpty()) {
+                                String addr = em.getString(addrIdx);
+                                if (addr != null) item.put("email", addr.trim());
+                            }
+                        }
+                    }
+                }
+
+                JSONArray arr = new JSONArray(map.values());
+                JSONObject res = new JSONObject();
+                res.put("ok", true);
+                res.put("contacts", arr);
+                resolveJs(reqId, res.toString());
+            } catch (Exception e) {
+                resolveJs(reqId, jsonError("Could not read contacts from device."));
+            }
+        }).start();
+    }
+
+    @SuppressLint("MissingPermission")
+    private void fetchLocationNow(String reqId, boolean usePrecise) {
+        new Thread(() -> {
+            try {
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                if (lm == null) {
+                    resolveJs(reqId, jsonError("Location service unavailable."));
+                    return;
+                }
+                Location best = null;
+                List<String> providers = new ArrayList<>();
+                if (usePrecise) providers.add(LocationManager.GPS_PROVIDER);
+                providers.add(LocationManager.NETWORK_PROVIDER);
+                providers.add(LocationManager.PASSIVE_PROVIDER);
+
+                for (String prov : providers) {
+                    try {
+                        if (!lm.isProviderEnabled(prov)) continue;
+                        Location loc = lm.getLastKnownLocation(prov);
+                        if (loc != null && (best == null || loc.getTime() > best.getTime())) {
+                            best = loc;
+                        }
+                    } catch (SecurityException ignored) {}
+                }
+
+                if (best == null) {
+                    resolveJs(reqId, jsonError("No recent location fix available yet. Make sure Pixel Location is turned on."));
+                    return;
+                }
+
+                double lat = best.getLatitude();
+                double lng = best.getLongitude();
+                String label = String.format(Locale.US, "%.4f, %.4f", lat, lng);
+                try {
+                    Geocoder geocoder = new Geocoder(this, Locale.getDefault());
+                    @SuppressWarnings("deprecation")
+                    List<Address> addrs = geocoder.getFromLocation(lat, lng, 1);
+                    if (addrs != null && !addrs.isEmpty()) {
+                        Address a = addrs.get(0);
+                        String locality = a.getLocality() != null ? a.getLocality() : a.getSubAdminArea();
+                        String area = a.getAdminArea();
+                        if (usePrecise && a.getThoroughfare() != null) {
+                            label = a.getThoroughfare() + (locality != null ? ", " + locality : "");
+                        } else if (locality != null) {
+                            label = locality + (area != null ? ", " + area : "");
+                        }
+                    }
+                } catch (Exception ignored) {}
+
+                JSONObject res = new JSONObject();
+                res.put("ok", true);
+                res.put("lat", lat);
+                res.put("lng", lng);
+                res.put("accuracy", usePrecise ? "precise" : "coarse");
+                res.put("label", label);
+                resolveJs(reqId, res.toString());
+            } catch (Exception e) {
+                resolveJs(reqId, jsonError("Could not read location."));
+            }
+        }).start();
+    }
+
+    private void runInkRecognition(String reqId, String strokesJson) {
+        try {
+            Ink.Builder inkBuilder = Ink.builder();
+            JSONArray arr = new JSONArray(strokesJson);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject strokeObj = arr.getJSONObject(i);
+                JSONArray pts = strokeObj.getJSONArray("points");
+                Ink.Stroke.Builder sb = Ink.Stroke.builder();
+                for (int j = 0; j < pts.length(); j++) {
+                    JSONObject pt = pts.getJSONObject(j);
+                    sb.addPoint(Ink.Point.create(
+                            (float) pt.getDouble("x"),
+                            (float) pt.getDouble("y"),
+                            pt.optLong("t", System.currentTimeMillis())
+                    ));
+                }
+                inkBuilder.addStroke(sb.build());
+            }
+            Ink ink = inkBuilder.build();
+            DigitalInkRecognitionModelIdentifier modelId = DigitalInkRecognitionModelIdentifier.EN_US;
+            DigitalInkRecognitionModel model = DigitalInkRecognitionModel.builder(modelId).build();
+            RemoteModelManager manager = RemoteModelManager.getInstance();
+            manager.isModelDownloaded(model)
+                    .addOnSuccessListener(downloaded -> {
+                        if (downloaded) {
+                            recognizeWithModel(reqId, model, ink);
+                        } else {
+                            manager.download(model, new DownloadConditions.Builder().build())
+                                    .addOnSuccessListener(unused -> recognizeWithModel(reqId, model, ink))
+                                    .addOnFailureListener(e -> resolveJs(
+                                            reqId,
+                                            jsonError("English handwriting model needs a one-time download while online. Your handwritten strokes are preserved.")
+                                    ));
+                        }
+                    })
+                    .addOnFailureListener(e -> resolveJs(reqId, jsonError("Handwriting recognition unavailable on this device.")));
+        } catch (Exception e) {
+            resolveJs(reqId, jsonError("Could not prepare ink strokes for recognition."));
+        }
+    }
+
+    private void recognizeWithModel(String reqId, DigitalInkRecognitionModel model, Ink ink) {
+        DigitalInkRecognizer recognizer = DigitalInkRecognition.getClient(
+                DigitalInkRecognizerOptions.builder(model).build()
+        );
+        recognizer.recognize(ink)
+                .addOnSuccessListener(result -> {
+                    String text = result.getCandidates().isEmpty() ? "" : result.getCandidates().get(0).getText();
+                    try {
+                        JSONObject res = new JSONObject();
+                        res.put("ok", true);
+                        res.put("text", text != null ? text : "");
+                        resolveJs(reqId, res.toString());
+                    } catch (JSONException ignored) {}
+                    recognizer.close();
+                })
+                .addOnFailureListener(e -> {
+                    resolveJs(reqId, jsonError("Could not recognize handwriting—your original ink is kept."));
+                    recognizer.close();
+                });
+    }
+
+    private void resolveJs(String reqId, String jsonPayload) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String escapedReq = JSONObject.quote(reqId);
+            String escapedJson = JSONObject.quote(jsonPayload);
+            webView.evaluateJavascript("window.__pocketAndroidResolve?.(" + escapedReq + "," + escapedJson + ")", null);
+        });
+    }
+
+    private static String jsonError(String msg) {
+        try {
+            return new JSONObject().put("ok", false).put("error", msg).toString();
+        } catch (JSONException e) {
+            return "{\"ok\":false}";
+        }
+    }
+
+    private static String jsonDenied(String msg) {
+        try {
+            return new JSONObject().put("ok", false).put("denied", true).put("error", msg).toString();
+        } catch (JSONException e) {
+            return "{\"ok\":false,\"denied\":true}";
+        }
+    }
+
+    private static String jsonBool(boolean ok, String err) {
+        try {
+            JSONObject obj = new JSONObject().put("ok", ok);
+            if (err != null) obj.put("error", err);
+            return obj.toString();
+        } catch (JSONException e) {
+            return "{\"ok\":false}";
         }
     }
 
@@ -326,6 +704,80 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException e) {
                     pendingExportContent = null;
                     Toast.makeText(MainActivity.this, "No file picker available", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void recognizeInk(String reqId, String strokesJson) {
+            runInkRecognition(reqId, strokesJson);
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission(String reqId) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    resolveJs(reqId, jsonBool(true, null));
+                    return;
+                }
+                pendingNotifReqId = reqId;
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF_PERM);
+            });
+        }
+
+        @JavascriptInterface
+        public void requestContactsImport(String reqId) {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                    readDeviceContacts(reqId);
+                    return;
+                }
+                pendingContactsReqId = reqId;
+                requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQ_CONTACTS_PERM);
+            });
+        }
+
+        @JavascriptInterface
+        public void pickOrCapturePhoto(String reqId, String source) {
+            runOnUiThread(() -> {
+                pendingPhotoReqId = reqId;
+                if ("camera".equals(source)) {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        launchCameraCapture();
+                    } else {
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERM);
+                    }
+                } else {
+                    Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType("image/*");
+                    try {
+                        startActivityForResult(pick, REQ_PHOTO_PICK);
+                    } catch (ActivityNotFoundException e) {
+                        pendingPhotoReqId = null;
+                        resolveJs(reqId, jsonError("No photo picker available."));
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void requestCurrentLocation(String reqId, String mode) {
+            runOnUiThread(() -> {
+                boolean wantPrecise = "precise".equals(mode);
+                pendingLocationMode = wantPrecise ? "precise" : "coarse";
+                boolean hasFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+
+                if ((wantPrecise && hasFine) || (!wantPrecise && (hasCoarse || hasFine))) {
+                    fetchLocationNow(reqId, wantPrecise && hasFine);
+                    return;
+                }
+                pendingLocationReqId = reqId;
+                if (wantPrecise) {
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, REQ_LOCATION_PERM);
+                } else {
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION_PERM);
                 }
             });
         }
