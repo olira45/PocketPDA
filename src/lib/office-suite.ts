@@ -491,6 +491,14 @@ export async function buildPptxBytes(slides: SlideItem[]): Promise<Uint8Array> {
           `<a:p><a:r><a:rPr lang="en-US" sz="2000"/><a:t>${escapeXml(b)}</a:t></a:r></a:p>`
       )
       .join('');
+    const footerText = (slide.notes || '').trim();
+    const footerShape = footerText
+      ? `<p:sp>
+        <p:nvSpPr><p:cNvPr id="4" name="CitationFooter"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="685800" y="6180000"/><a:ext cx="7772400" cy="480000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1200" i="1"/><a:t>${escapeXml(footerText.slice(0, 220))}</a:t></a:r></a:p></p:txBody>
+      </p:sp>`
+      : '';
     const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:cSld>
@@ -507,6 +515,7 @@ export async function buildPptxBytes(slides: SlideItem[]): Promise<Uint8Array> {
         <p:spPr><a:xfrm><a:off x="685800" y="1752600"/><a:ext cx="7772400" cy="4343400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
         <p:txBody><a:bodyPr/><a:lstStyle/>${bulletXml}</p:txBody>
       </p:sp>
+      ${footerShape}
     </p:spTree>
   </p:cSld>
 </p:sld>`;

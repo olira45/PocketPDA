@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { BookOpen, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles, X } from 'lucide-react';
 import type { Book } from '../lib/library-db';
 import {
@@ -10,28 +10,36 @@ import {
 } from '../lib/learning-hub';
 import type { PdaNote } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
+import type { SharePayload } from './ShareSheetModal';
+import SourceNotebookPanel from './SourceNotebookPanel';
 
 interface LearningHubModalProps {
   initialSubject?: SubjectId;
+  initialView?: 'guide' | 'notebook';
   books: Book[];
   notes: PdaNote[];
   onClose: () => void;
   onSaveToNotes: (title: string, body: string, tags: string[]) => void;
   onAskWednesday: (prompt: string) => void;
+  onShare?: (payload: SharePayload) => void;
   onOpenAcademicStudio?: () => void;
 }
 
 export default function LearningHubModal({
   initialSubject,
+  initialView = 'guide',
   books,
   notes,
   onClose,
   onSaveToNotes,
   onAskWednesday,
+  onShare,
   onOpenAcademicStudio,
 }: LearningHubModalProps) {
   const { isDark } = useTheme();
+  const [, setLocation] = useLocation();
   const [activeId, setActiveId] = useState<SubjectId>(initialSubject || 'math');
+  const [centerView, setCenterView] = useState<'guide' | 'notebook'>(initialView);
   const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
   const [drillNote, setDrillNote] = useState('');
 
@@ -86,22 +94,64 @@ export default function LearningHubModal({
           </div>
         </div>
 
-        <div className="mb-3 flex flex-wrap gap-1.5">
-          {SUBJECT_CENTERS.map(center => (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {SUBJECT_CENTERS.map(center => (
+              <button
+                key={center.id}
+                type="button"
+                onClick={() => setActiveId(center.id)}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  activeId === center.id ? 'text-white shadow-sm' : 'border border-current/20 opacity-80'
+                }`}
+                style={activeId === center.id ? { backgroundColor: center.color } : undefined}
+              >
+                {center.shortTitle}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1 rounded-full border border-current/15 p-0.5 text-[11px]">
             <button
-              key={center.id}
               type="button"
-              onClick={() => setActiveId(center.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                activeId === center.id ? 'text-white shadow-sm' : 'border border-current/20 opacity-80'
-              }`}
-              style={activeId === center.id ? { backgroundColor: center.color } : undefined}
+              onClick={() => setCenterView('guide')}
+              className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'guide' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
             >
-              {center.shortTitle}
+              Guide &amp; OER
             </button>
-          ))}
+            <button
+              type="button"
+              data-testid="button-hub-source-notebook"
+              onClick={() => setCenterView('notebook')}
+              className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'notebook' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
+            >
+              Source Notebook
+            </button>
+          </div>
         </div>
 
+        {centerView === 'notebook' ? (
+          <div className="flex-1 overflow-y-auto pr-0.5">
+            <SourceNotebookPanel
+              key={active.id}
+              books={books}
+              defaultSelectedBookIds={assignedBooks.map(b => b.id)}
+              notes={subjectNotes.length ? subjectNotes : notes.slice(0, 12)}
+              titleHint={`${active.shortTitle} — Source Notebook`}
+              isDark={isDark}
+              onJumpToBookPage={(bookId, p) => {
+                try {
+                  sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: bookId, page: p }));
+                } catch {}
+                onClose();
+                setLocation(`/read/${bookId}`);
+              }}
+              onShare={payload => {
+                if (onShare) onShare(payload);
+              }}
+              onSaveToNotes={(title, body) => onSaveToNotes(title, body, [active.tagSlug, 'source-notebook'])}
+            />
+          </div>
+        ) : (
         <div className="flex-1 space-y-4 overflow-y-auto pr-0.5 text-xs">
           <div className="rounded-2xl border p-4" style={{ borderColor: `${active.color}55`, backgroundColor: `${active.color}12` }}>
             <h3 className="font-display text-xl" style={{ color: isDark ? '#e6e4d8' : active.color }}>
@@ -268,6 +318,7 @@ export default function LearningHubModal({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

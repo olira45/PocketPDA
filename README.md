@@ -30,7 +30,8 @@
   - **Syllabus-to-Semester Auto-Planner:** Upload `.pdf`, `.txt`, `.csv`, or `.ics` syllabi to extract exams and due dates (offline parser or Gemini AI) directly into Calendar & Tasks.
   - **Exam Countdown & Reading Pace:** Links exams to Library books for live `pages/day` pace tracking.
   - **Professor Class Packs (`.pocketpack.zip`):** Bundles `.pptx` slides, `.xlsx` rubrics/gradebooks, `.ics` schedules, and study guides into one archive.
-- **Six-Center Learning Hub:** Subject centers for Math, English, History, Science, Philosophy, and Religion linking open-access OER textbooks (OpenStax, CK-12, LibreTexts), Wednesday study drills, and assigned books.
+- **Six-Center Learning Hub & Scoped Source Notebook (Mini-RAG):** Subject centers for Math, English, History, Science, Philosophy, and Religion linking open-access OER textbooks (OpenStax, CK-12, LibreTexts), Wednesday study drills, and a scoped **Source Notebook** that retrieves matching passages across pinned PDFs and notes with clickable `[Book Title, p. X]` citations (and explicitly states when a topic is not covered in the selected sources).
+- **Three-Format Document Forge (`.pptx`, `.docx`, `.pdf`):** Export any grounded Source Notebook brief, Reader chapter highlights, or study notes into a real slide deck (`.pptx` with citations in slide footers), a genuine OpenXML Word document (`.docx`), or a formatted printable Study PDF (`.pdf`)—directly to Download, Universal File Vault, or Pocket PDA's Multi-Target Share Sheet (Google Drive, OneDrive, Email, Quick Share).
 - **Universal Dictionary & Thesaurus (`EN · ES · FR`):** Native-language definitions, synonyms, Word of the Day, and accent-matched spoken pronunciation.
 
 ### 5. Notes, InkPad, Office Suite, QR Sharing & Diagnostics

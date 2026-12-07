@@ -81,7 +81,7 @@ export const LEARNER_POSITIONING: LearnerAudienceSection[] = [
       'Native Android / browser Read-Along with 0.7x–1.5x speeds and auto page turn reads chapters aloud while highlighting sentences.',
       'Six Subject Centers (Math, English, History, Science, Philosophy, Religion) link free OpenStax, CK-12, and LibreTexts texts.',
       'EN / ES / FR Universal Dictionary & Thesaurus supports ESL/bilingual families with Word of the Day and spoken pronunciation.',
-      'Daily verse tracker, gentle priority tasks, stylus InkPad notes, and exam pace counters build steady 1% daily habits.',
+      'Daily verse tracker, gentle priority tasks, stylus InkPad notes, grounded Source Notebook briefs, and exam pace counters build steady 1% daily habits.',
     ],
   },
   {
@@ -93,7 +93,7 @@ export const LEARNER_POSITIONING: LearnerAudienceSection[] = [
       'SM-2 Spaced-Repetition Flashcards + Wednesday Voice Quiz turn highlights and vocabulary into scheduled active recall.',
       'Citation & Bibliography Studio formats MLA, APA, Chicago, and BibTeX with publisher, edition, year, ISBN/DOI, and page numbers.',
       'On-Device ML Kit Page OCR + Bilingual Side-by-Side Reader unlock scanned course packets and parallel language texts.',
-      'Professor Mode packages .pptx slides, .xlsx gradebooks/rubrics, .ics schedules, and study guides into shareable .pocketpack.zip bundles.',
+      'Professor Mode packages .pptx slides, .xlsx gradebooks/rubrics, .ics schedules, and study guides into .pocketpack.zip; Source Notebook & Document Forge generate cited .pptx/.docx/.pdf briefs from pinned PDFs.',
     ],
   },
   {
@@ -105,7 +105,7 @@ export const LEARNER_POSITIONING: LearnerAudienceSection[] = [
       'Field Notes pair stylus/touch diagrams on the InkPad with Lecture Audio Recording and clickable stroke timestamps.',
       'PDF Page Zoom + On-Device OCR extract specs from scanned schematics, safety manuals, and code handbooks.',
       'Offline QR Code sharing sends work instructions, inspection notes, or schedules device-to-device without cellular service.',
-      'Sheets, Slides & ZIP File Suite edits CSV/XLSX logs offline, backed up via local snapshots or user-controlled Drive/OneDrive.',
+      'Sheets, Slides & ZIP File Suite edits CSV/XLSX logs offline, while Document Forge exports shop checklists and cited briefs as .pptx, .docx, or .pdf.',
     ],
   },
 ];
@@ -420,6 +420,14 @@ export function collectSystemCheckSnapshot(input: {
       'Math, English, History, Science, Philosophy & Religion study centers linked with OpenStax, CK-12 & LibreTexts.',
       'ready',
       'Offline study guides + instant Wednesday drills ready.'
+    ),
+    mk(
+      'source-notebook-forge',
+      'Reading & Study',
+      'Source Notebook & 3-Format Document Forge (.pptx/.docx/.pdf)',
+      'Scoped Mini-RAG passage retrieval with clickable [Book, p. X] citations and genuine .pptx, OpenXML .docx & multi-page .pdf exports.',
+      'ready',
+      'Grounded passage retrieval + offline PPTX/DOCX/PDF exporters ready.'
     ),
     mk(
       'wednesday-ai',

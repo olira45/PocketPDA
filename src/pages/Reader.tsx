@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
+import type { SharePayload } from '../components/ShareSheetModal';
+import SourceNotebookPanel from '../components/SourceNotebookPanel';
+
+const ShareSheetModal = lazy(() => import('../components/ShareSheetModal'));
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
@@ -349,6 +353,8 @@ export default function Reader() {
   const [visible, setVisible] = useState(true);
   const [showAa, setShowAa] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [notesPanelMode, setNotesPanelMode] = useState<'notes' | 'brief'>('notes');
+  const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [showAi, setShowAi] = useState(false);
   const [notesTab, setNotesTab] = useState<'all' | 'highlights' | 'bookmarks'>('all');
   const [highlightMode, setHighlightMode] = useState(false);
@@ -856,6 +862,10 @@ export default function Reader() {
       if (!found) { setError('This book isn’t on your shelf. It may have been removed from this device.'); setBusy(false); return; }
       let startPage = found.currentPage || 1;
       try {
+        const urlPage = Number(new URLSearchParams(window.location.search).get('page'));
+        if (urlPage >= 1 && urlPage <= found.totalPages) {
+          startPage = urlPage;
+        }
         const jumpRaw = sessionStorage.getItem('pocket-jump-page');
         if (jumpRaw) {
           const jump = JSON.parse(jumpRaw) as { id?: string; page?: number };
@@ -1297,7 +1307,7 @@ export default function Reader() {
       <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowNotes(false)}>
         <div onClick={e=>e.stopPropagation()} className={`flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl ${night?'border-white/15 bg-[#1f2f29] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <div><h2 className="font-display text-lg">Study Guide &amp; Notes</h2><p className="text-[11px] opacity-65">{totalNotes} saved item{totalNotes===1?'':'s'}</p></div>
+            <div><h2 className="font-display text-lg">Study Guide &amp; Source Brief</h2><p className="text-[11px] opacity-65">{totalNotes} saved item{totalNotes===1?'':'s'}</p></div>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={()=>void copyStudyGuide()} className="inline-flex items-center gap-1 rounded-full border border-current/15 px-3 py-1.5 text-xs font-semibold"><Copy size={13}/>{copiedGuide?'Copied!':'Copy'}</button>
               <button type="button" onClick={downloadStudyGuide} className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-xs font-semibold text-white"><Download size={13}/>.txt</button>
@@ -1305,29 +1315,50 @@ export default function Reader() {
             </div>
           </div>
 
-          <div className="mb-3 rounded-2xl border border-current/10 p-2.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider opacity-65">Cite p.{page}:</span>
-                {(['mla', 'apa', 'chicago', 'bibtex'] as CitationStyle[]).map(style => (
-                  <button
-                    key={style}
-                    type="button"
-                    onClick={() => setCitStyle(style)}
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${citStyle === style ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-75'}`}
-                  >
-                    {style}
-                  </button>
-                ))}
-              </div>
-              <button type="button" onClick={() => void copyBookCitation()} className="inline-flex items-center gap-1 rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#36594d] dark:text-[#b7d6c6]">
-                <Copy size={11} />
-                {citCopied ? 'Cited!' : 'Copy Citation'}
-              </button>
-            </div>
-            {book && <p className="mt-1.5 line-clamp-2 font-mono text-[10px] opacity-75">{formatCitation(book, citStyle, page)}</p>}
+          <div className="mb-3 flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setNotesPanelMode('notes')}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${notesPanelMode === 'notes' ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-75'}`}
+            >
+              Notes &amp; Citations
+            </button>
+            <button
+              type="button"
+              data-testid="button-reader-source-brief"
+              onClick={() => setNotesPanelMode('brief')}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${notesPanelMode === 'brief' ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-75'}`}
+            >
+              Source Brief &amp; Export
+            </button>
           </div>
 
+          {notesPanelMode === 'brief' && book ? (
+            <div className="flex-1 overflow-y-auto pr-1">
+              <SourceNotebookPanel
+                compact
+                books={[book]}
+                defaultSelectedBookIds={[book.id]}
+                notes={annotations.pageNotes.map(n => ({ id: n.id, title: `Page ${n.page} Note`, body: n.note, bookId: id }))}
+                highlightsByBook={{ [book.id]: annotations.highlights.map(h => ({ page: h.page, text: h.text, note: h.note })) }}
+                preloadedPagesByBook={{ [book.id]: textMap }}
+                titleHint={book.title}
+                isDark={night}
+                onJumpToBookPage={(_bId, targetPage) => {
+                  movePage(targetPage);
+                  setShowNotes(false);
+                }}
+                onShare={payload => setSharePayload(payload)}
+                onSaveToNotes={(_title, body) => {
+                  updateAnnotations(prev => ({
+                    ...prev,
+                    pageNotes: [{ id: crypto.randomUUID(), page, note: `[Source Brief] ${body}`, createdAt: Date.now() }, ...prev.pageNotes],
+                  }));
+                }}
+              />
+            </div>
+          ) : (
+          <>
           <div className="mb-3 flex gap-1.5">
             <input type="text" value={newPageNote} onChange={e=>setNewPageNote(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') addPageNote();}} placeholder={`Add a note for Page ${page}…`} className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${night?'border-white/15 bg-black/20':'border-black/15 bg-white'}`}/>
             <button type="button" onClick={addPageNote} className="inline-flex items-center gap-1 rounded-xl bg-[#45695a] px-3 py-2 text-xs font-semibold text-white"><Plus size={14}/>Add</button>
@@ -1409,9 +1440,20 @@ export default function Reader() {
 
             {totalNotes === 0 && <p className="py-8 text-center text-xs opacity-60">No bookmarks, highlights, or notes yet. Tap the Bookmark icon or switch to Text Mode and tap Highlight!</p>}
           </div>
+          </>
+          )}
         </div>
       </div>
     )}
+
+    <Suspense fallback={null}>
+      {sharePayload && (
+        <ShareSheetModal
+          payload={sharePayload}
+          onClose={() => setSharePayload(null)}
+        />
+      )}
+    </Suspense>
 
     {showAi && (
       <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowAi(false)}>

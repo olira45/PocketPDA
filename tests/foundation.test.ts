@@ -14,9 +14,16 @@ import {
 } from '../src/lib/academic-db';
 import { BIBLE_BOOKS_66, BIBLE_CANONS } from '../src/lib/bible-prayer';
 import { importCalendarFromText, importTasksFromText } from '../src/lib/importers';
+import { generateForgeDocxBytes, generateForgePdfBytes, generateForgePptxBytes } from '../src/lib/document-forge';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText } from '../src/lib/office-suite';
 import { APP_RELEASE_LABEL, EMPTY_PDA_STORE } from '../src/lib/pda-db';
 import { generateQrMatrix, generateQrSvg } from '../src/lib/qr-code';
+import {
+  buildDocumentFromPassages,
+  parseTextWithCitations,
+  retrieveGroundedPassages,
+  runSourceNotebookQuery,
+} from '../src/lib/source-notebook';
 import {
   LEARNER_POSITIONING,
   clearTestedFeatureMap,
@@ -224,7 +231,8 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
     online: false,
   });
 
-  assert.equal(snap.features.length, 18);
+  assert.equal(snap.features.length, 19);
+  assert.ok(snap.features.some(f => f.id === 'source-notebook-forge'));
   assert.equal(snap.capabilities.counts.activeTasks, 1);
   assert.ok(snap.capabilities.counts.memoryEntries >= 1);
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
@@ -240,4 +248,77 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
 
   const wedReply = await runWednesdayCommand('run system check', [], { lang: 'en' });
   assert.deepEqual(wedReply.action, { type: 'open-system-check' });
+
+  const notebookWed = await runWednesdayCommand('make a slide deck from this chapter', [], { lang: 'en' });
+  assert.deepEqual(notebookWed.action, { type: 'open-learning', subject: undefined, view: 'notebook' });
+});
+
+test('Source Notebook Mini-RAG retrieval, citations, covered check & .pptx/.docx/.pdf Document Forge', async () => {
+  const sampleSources = [
+    {
+      book: { id: 'b1', title: 'Ethics & Peace', author: 'O. Lira', totalPages: 40, currentPage: 12 },
+      pages: [
+        { page: 12, text: 'Orthopraxy translates moral conviction into daily habits of justice and mercy.' },
+        { page: 18, text: 'Photosynthesis occurs inside chloroplasts using light energy.' },
+      ],
+      highlights: [
+        { page: 12, text: 'Daily habits embody orthopraxy.', note: 'Key exam definition' },
+      ],
+    },
+  ];
+
+  const passages = retrieveGroundedPassages('Explain orthopraxy and daily habits', sampleSources, [], 4);
+  assert.ok(passages.length >= 1);
+  assert.equal(passages[0].citation, '[Ethics & Peace, p. 12]');
+
+  const uncovered = await runSourceNotebookQuery({
+    query: 'Quantum superconductivity algorithms',
+    sources: sampleSources,
+    localOnly: true,
+  });
+  assert.equal(uncovered.covered, false);
+  assert.match(uncovered.answer, /Not covered in the selected sources/);
+
+  const grounded = await runSourceNotebookQuery({
+    query: 'Explain orthopraxy',
+    sources: sampleSources,
+    localOnly: true,
+    titleHint: 'Ethics Brief',
+  });
+  assert.equal(grounded.covered, true);
+  assert.ok(grounded.sources.includes('[Ethics & Peace, p. 12]'));
+
+  const segments = parseTextWithCitations('See [Ethics & Peace, p. 12] for the definition.');
+  const citSeg = segments.find(s => s.type === 'citation');
+  assert.equal(citSeg?.bookTitle, 'Ethics & Peace');
+  assert.equal(citSeg?.page, 12);
+
+  const dec = new TextDecoder();
+  const docInput = buildDocumentFromPassages('Ethics Study Brief', grounded.answer, grounded.passages);
+
+  const pptxBytes = await generateForgePptxBytes(docInput);
+  const pptxEntries = await readZipArchive(pptxBytes);
+  const slide2 = pptxEntries.find(e => e.name === 'ppt/slides/slide2.xml');
+  assert.ok(slide2);
+  assert.match(dec.decode(slide2.bytes), /Ethics &amp; Peace, p\. 12|Ethics/);
+
+  const docxBytes = await generateForgeDocxBytes(docInput);
+  const docxEntries = await readZipArchive(docxBytes);
+  assert.ok(docxEntries.some(e => e.name === '[Content_Types].xml'));
+  const wordDoc = docxEntries.find(e => e.name === 'word/document.xml');
+  assert.ok(wordDoc);
+  const wordXml = dec.decode(wordDoc.bytes);
+  assert.match(wordXml, /Cited Sources/);
+  assert.match(wordXml, /Orthopraxy/i);
+
+  const longSection = Array.from({ length: 24 }, (_, idx) => `Point ${idx + 1}: Orthopraxy links conviction to service across daily life and study habits.`);
+  const pdfBytes = generateForgePdfBytes({
+    ...docInput,
+    sections: [{ heading: 'Extended Section', bullets: longSection, citations: ['[Ethics & Peace, p. 12]'] }],
+  });
+  const pdfText = new TextDecoder('latin1').decode(pdfBytes);
+  assert.match(pdfText, /^%PDF-1\.4/);
+  assert.match(pdfText, /xref/);
+  assert.match(pdfText, /Page 2 of 2/);
+  assert.match(pdfText, /%%EOF\s*$/);
 });

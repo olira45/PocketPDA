@@ -27,7 +27,7 @@ export type WednesdayActionType =
   | { type: 'navigate'; target: string }
   | { type: 'open-bible' }
   | { type: 'open-dictionary'; word?: string }
-  | { type: 'open-learning'; subject?: string }
+  | { type: 'open-learning'; subject?: string; view?: 'guide' | 'notebook' }
   | { type: 'open-academic'; tab?: 'flashcards' | 'syllabus' | 'exams' | 'citations' }
   | { type: 'open-office' }
   | { type: 'open-settings' }
@@ -162,7 +162,28 @@ export async function runWednesdayCommand(
   }
 
   // 1. Direct Command Mode — Navigation & App Opening
-  if (/^(run|check|open|go to|show|launch|switch to|abre|ir a|ouvre|aller à)\b/i.test(lower) || /\b(system check|self check|self-check|diagnostic)\b/i.test(lower)) {
+  if (/^(make|create|generate|build|export|run|check|open|go to|show|launch|switch to|abre|ir a|ouvre|aller à)\b/i.test(lower) || /\b(system check|self check|self-check|diagnostic|source notebook|slide deck)\b/i.test(lower)) {
+    if (/(source notebook|grounded brief|slide deck from|word doc from|study pdf from)/.test(lower)) {
+      const subject = /math/.test(lower)
+        ? 'math'
+        : /english|literature/.test(lower)
+          ? 'english'
+          : /history|political/.test(lower)
+            ? 'history'
+            : /science|bio|chem|phys/.test(lower)
+              ? 'science'
+              : /philo/.test(lower)
+                ? 'philosophy'
+                : /relig|theol|faith/.test(lower)
+                  ? 'religion'
+                  : undefined;
+      return {
+        text: 'Opening your grounded Source Notebook & Document Forge (.pptx / .docx / .pdf) inside Learning Hub.',
+        spokenText: 'Opening the Source Notebook and Document Forge now.',
+        action: { type: 'open-learning', subject, view: 'notebook' },
+        usedAi: false,
+      };
+    }
     if (/(system check|self check|self-check|diagnostic|feature check|status check)/.test(lower)) {
       return {
         text: 'Running Pocket PDA live System Check and feature diagnostic now.',

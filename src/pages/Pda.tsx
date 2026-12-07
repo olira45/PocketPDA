@@ -199,6 +199,7 @@ export default function Pda() {
   const [wednesdayPrompt, setWednesdayPrompt] = useState('');
   const [showLearningHub, setShowLearningHub] = useState(false);
   const [learningSubject, setLearningSubject] = useState<SubjectId | undefined>(undefined);
+  const [learningView, setLearningView] = useState<'guide' | 'notebook'>('guide');
   const [showAcademicStudio, setShowAcademicStudio] = useState(false);
   const [academicTab, setAcademicTab] = useState<AcademicTab>('flashcards');
   const [showOfficeSuite, setShowOfficeSuite] = useState(false);
@@ -359,6 +360,7 @@ export default function Pda() {
       }
       if (action.type === 'open-learning') {
         setLearningSubject((action.subject as SubjectId) || undefined);
+        setLearningView(action.view || 'guide');
         setShowLearningHub(true);
         return;
       }
@@ -1892,6 +1894,7 @@ export default function Pda() {
                   data-testid="app-tile-learning"
                   onClick={() => {
                     setLearningSubject(undefined);
+                    setLearningView('guide');
                     setShowLearningHub(true);
                   }}
                   className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
@@ -3951,9 +3954,11 @@ export default function Pda() {
       {showLearningHub && (
         <LearningHubModal
           initialSubject={learningSubject}
+          initialView={learningView}
           books={books}
           notes={store.notes}
           onClose={() => setShowLearningHub(false)}
+          onShare={payload => setSharePayload(payload)}
           onSaveToNotes={(title, body, tags) => {
             const now = Date.now();
             const item: PdaNote = {

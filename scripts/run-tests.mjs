@@ -11,6 +11,20 @@ if (!existsSync(entry)) {
   process.exit(1);
 }
 
+const viteAssetStubPlugin = {
+  name: 'vite-url-stub',
+  setup(buildApi) {
+    buildApi.onResolve({ filter: /(\?url$|pdfjs-dist)/ }, args => ({
+      path: args.path,
+      namespace: 'vite-url-stub',
+    }));
+    buildApi.onLoad({ filter: /.*/, namespace: 'vite-url-stub' }, () => ({
+      contents: 'export default ""; export const GlobalWorkerOptions = {}; export const getDocument = () => { throw new Error("pdfjs mocked in Node test"); };',
+      loader: 'js',
+    }));
+  },
+};
+
 await build({
   entryPoints: [entry],
   outfile: outFile,
@@ -18,6 +32,7 @@ await build({
   platform: 'node',
   format: 'esm',
   target: ['node22'],
+  plugins: [viteAssetStubPlugin],
   banner: {
     js: `if (typeof globalThis.localStorage === 'undefined') {
   const store = new Map();
