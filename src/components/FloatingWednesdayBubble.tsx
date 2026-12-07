@@ -3,7 +3,7 @@ import { Maximize2, Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-r
 import { useI18n } from '../lib/i18n';
 import { getBooks, type Book } from '../lib/library-db';
 import { loadGeminiApiKey, loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
-import { parseTextWithCitations } from '../lib/source-notebook';
+import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import { getWednesdayBrainState } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import {
@@ -241,14 +241,6 @@ export default function FloatingWednesdayBubble() {
     setNoteToast('Posted reply to Notes.');
   }
 
-  function resolveBookIdByTitle(title: string): string | undefined {
-    const low = title.trim().toLowerCase();
-    return (
-      books.find(b => b.title.toLowerCase() === low)?.id ||
-      books.find(b => b.title.toLowerCase().includes(low) || low.includes(b.title.toLowerCase()))?.id
-    );
-  }
-
   const isActive = voiceSnap.state === 'listening' || voiceSnap.state === 'speaking';
   const openOnLeft = typeof window !== 'undefined' && coords.x > window.innerWidth / 2;
   const openAbove = typeof window !== 'undefined' && coords.y > window.innerHeight / 2;
@@ -280,7 +272,7 @@ export default function FloatingWednesdayBubble() {
                 <Sparkles size={12} />
                 Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : 'Standby'}
               </span>
-              <p className="truncate text-[9px] font-semibold uppercase tracking-wide opacity-65">{brain.label}</p>
+              <p className="whitespace-normal break-words text-[9px] font-semibold uppercase tracking-wide opacity-65">{brain.label}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {isActive && (
@@ -365,27 +357,11 @@ export default function FloatingWednesdayBubble() {
               ) : latestWed ? (
                 <>
                   <div className="whitespace-pre-wrap">
-                    {parseTextWithCitations(latestWed.text).map((seg, i) => {
-                      if (seg.type === 'citation' && seg.page && seg.bookTitle) {
-                        const targetId = resolveBookIdByTitle(seg.bookTitle);
-                        if (targetId) {
-                          return (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => {
-                                setPanelOpen(false);
-                                dispatchWednesdayAction({ type: 'open-book-page', bookId: targetId, page: seg.page! });
-                              }}
-                              className="mx-0.5 inline-flex items-center rounded bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white"
-                            >
-                              {seg.raw}
-                            </button>
-                          );
-                        }
-                      }
-                      return <span key={i}>{seg.raw}</span>;
-                    })}
+                    <WednesdayRichText
+                      text={latestWed.text}
+                      books={books}
+                      onNavigate={() => setPanelOpen(false)}
+                    />
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {latestWed.undo && (
@@ -406,10 +382,10 @@ export default function FloatingWednesdayBubble() {
                     )}
                     <button
                       type="button"
-                      onClick={() => postReplyToNotes(latestUser?.text || 'Desk Reply', latestWed.text)}
+                      onClick={() => postReplyToNotes(latestUser?.text || 'Desk Reply', stripMarkdownSyntax(latestWed.text))}
                       className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-semibold text-white"
                     >
-                      <Plus size={10} /> + Post Reply to Notes
+                      <Plus size={10} /> Post Reply to Notes
                     </button>
                   </div>
                 </>

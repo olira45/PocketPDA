@@ -188,6 +188,103 @@ export function resetLivingFaithDefaults(): MemoryEntry[] {
   return next;
 }
 
+export type MemoryTemplateId = 'living-faith' | 'college-seminar' | 'blank';
+
+export const COLLEGE_SEMINAR_PRELOADS: MemoryEntry[] = [
+  {
+    id: 'sem-dialectic',
+    category: 'study-context',
+    title: 'Primary-Source Dialectical Inquiry',
+    content:
+      'Engage primary texts charitably (steelmanning the strongest version of each argument) before testing claims for hidden assumptions, historical context, and textual evidence.',
+    enabled: true,
+    pinned: true,
+    source: 'preloaded',
+    updatedAt: 10,
+  },
+  {
+    id: 'sem-citation-rigor',
+    category: 'study-context',
+    title: 'Precision & Citation Discipline',
+    content:
+      'Keep claims anchored to exact book titles, chapter/section headings, page numbers, and clearly distinguish direct textual quotes from personal interpretation.',
+    enabled: true,
+    pinned: true,
+    source: 'preloaded',
+    updatedAt: 11,
+  },
+  {
+    id: 'sem-spaced-mastery',
+    category: 'preference',
+    title: 'Spaced Retrieval & Concept Synthesis',
+    content:
+      'Turn dense readings into active recall prompts (SM-2 flashcards) and crisp 3-sentence abstracts connecting lecture notes to seminar themes.',
+    enabled: true,
+    pinned: false,
+    source: 'preloaded',
+    updatedAt: 12,
+  },
+];
+
+export const MEMORY_TEMPLATES: Array<{
+  id: MemoryTemplateId;
+  name: string;
+  subtitle: string;
+}> = [
+  {
+    id: 'living-faith',
+    name: 'Living Faith & Peace',
+    subtitle: 'Faith, Christ-centered discernment, orthopraxy (1% better daily), and Entry #63 peacebuilding',
+  },
+  {
+    id: 'college-seminar',
+    name: 'College Seminar',
+    subtitle: 'Primary-source close reading, dialectical critique, citation rigor, and SM-2 mastery',
+  },
+  {
+    id: 'blank',
+    name: 'Blank Custom Slate',
+    subtitle: 'Clears preloaded pillars so you can steer Wednesday strictly from your own notes and goals',
+  },
+];
+
+export function applyMemoryTemplate(templateId: MemoryTemplateId): MemoryEntry[] {
+  const custom = loadWednesdayMemory().filter(e => e.source !== 'preloaded');
+  let next: MemoryEntry[];
+  if (templateId === 'living-faith') {
+    next = [...LIVING_FAITH_PRELOADS, ...custom];
+  } else if (templateId === 'college-seminar') {
+    next = [...COLLEGE_SEMINAR_PRELOADS, ...custom];
+  } else {
+    next = [...custom];
+  }
+  saveWednesdayMemory(next);
+  return next;
+}
+
+export function describeActiveMemoryFocus(entries?: MemoryEntry[]): string {
+  const active = (entries ?? loadWednesdayMemory()).filter(e => e.enabled);
+  if (active.length === 0) return 'Custom Slate (add memories below to guide tone and focus)';
+  const hasFaith = active.some(e => e.id.startsWith('lf-') || e.category === 'living-faith');
+  const hasSeminar = active.some(e => e.id.startsWith('sem-'));
+  const customTitles = active
+    .filter(e => e.source !== 'preloaded')
+    .slice(0, 2)
+    .map(e => e.title);
+  if (hasFaith && customTitles.length > 0) {
+    return `A Living Faith (v3.4) & personal notes (${customTitles.join(', ')})`;
+  }
+  if (hasFaith) return 'Scripture & A Living Faith (v3.4)';
+  if (hasSeminar && customTitles.length > 0) {
+    return `College Seminar rigor & ${customTitles.join(', ')}`;
+  }
+  if (hasSeminar) return 'College Seminar Dialectics & Primary-Source Study';
+  return `Custom Memory Focus: ${active
+    .slice(0, 2)
+    .map(e => e.title)
+    .join(' · ')}`;
+}
+
 export function buildMemoryContextBlock(): string {
   const prefs = loadWednesdayPrefs();
   if (!prefs.allowReadMemory) return '';

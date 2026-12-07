@@ -26,6 +26,26 @@ export interface WednesdayUndoPayload {
   label: string;
 }
 
+export interface WednesdayActionChip {
+  label: string;
+  actionType?: {
+    type: string;
+    [key: string]: unknown;
+  };
+  prompt?: string;
+}
+
+export interface WednesdayFlashcardCandidate {
+  id: string;
+  front: string;
+  back: string;
+  deck: string;
+  sourceBookId?: string;
+  sourcePage?: number;
+  citation?: string;
+  selected: boolean;
+}
+
 export interface DeskTurnMessage {
   id: string;
   role: 'user' | 'wednesday';
@@ -35,6 +55,8 @@ export interface DeskTurnMessage {
   modeLabel?: string;
   undo?: WednesdayUndoPayload;
   undone?: boolean;
+  actionChips?: WednesdayActionChip[];
+  flashcardCandidates?: WednesdayFlashcardCandidate[];
 }
 
 export interface DeskThreadState {
@@ -192,6 +214,8 @@ export function appendDeskTurn(
     undo?: WednesdayUndoPayload;
     testMyGraspPending?: boolean;
     restReminderShown?: boolean;
+    actionChips?: WednesdayActionChip[];
+    flashcardCandidates?: WednesdayFlashcardCandidate[];
   }
 ): DeskThreadState {
   const now = Date.now();
@@ -210,6 +234,8 @@ export function appendDeskTurn(
     modeLabel: reply.modeLabel,
     undo: reply.undo,
     undone: false,
+    actionChips: reply.actionChips,
+    flashcardCandidates: reply.flashcardCandidates,
   };
 
   const nextMessages = [...threadState.messages, userMsg, wedMsg].slice(-MAX_THREAD_MESSAGES);

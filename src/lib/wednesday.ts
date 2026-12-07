@@ -13,6 +13,7 @@ import {
   VERSE_SEEDS,
   getDailyVerse,
   getSuggestedLiturgyHour,
+  loadBibleProgress,
   loadPrayerLocation,
 } from './bible-prayer';
 import { lookupWordOffline } from './dictionary';
@@ -41,7 +42,7 @@ import {
   type PdaTask,
 } from './pda-db';
 import { loadIndexedBookPages, retrieveGroundedPassages, type IndexedBookSource } from './source-notebook';
-import { buildCrossAppContext, callStudyGemini } from './study-helper';
+import { buildCrossAppContext, callOnDeviceLanguageModel, callStudyGemini } from './study-helper';
 import { collectSystemCheckSnapshot } from './system-check';
 import { loadUsageStore } from './usage-tracker';
 import { hasSpeechEngine, hasSpeechRecognition, speakUtterance } from './voice-service';
@@ -50,15 +51,24 @@ import {
   getDeskThreadState,
   type ActiveDeskSnapshot,
   type DeskTurnMessage,
+  type WednesdayActionChip,
+  type WednesdayFlashcardCandidate,
   type WednesdayUndoPayload,
 } from './wednesday-desk';
 import {
   addMemoryEntry,
   buildMemoryContextBlock,
+  describeActiveMemoryFocus,
   loadWednesdayMemory,
   loadWednesdayPrefs,
   saveWednesdayMemory,
 } from './wednesday-memory';
+import {
+  buildOfflineFlashcardCandidates,
+  buildOfflineQuizQuestions,
+  extractVocabularyCandidates,
+  summarizeOfflineText,
+} from './wednesday-offline-nlp';
 
 export * from './wednesday-desk';
 
@@ -82,12 +92,15 @@ export interface WednesdayReply {
   spokenText: string;
   action?: WednesdayActionType;
   usedAi: boolean;
+  modeLabel?: string;
   needsClarification?: boolean;
   topic?: string;
   referencedSource?: string;
   undo?: WednesdayUndoPayload;
   testMyGraspPending?: boolean;
   restReminderShown?: boolean;
+  actionChips?: WednesdayActionChip[];
+  flashcardCandidates?: WednesdayFlashcardCandidate[];
 }
 
 export const WEDNESDAY_FULL_NAME =
@@ -194,9 +207,198 @@ function isNameOrAcronymQuestion(norm: string): boolean {
 }
 
 function isAdviceRequest(q: string): boolean {
-  return /\b(advice|counsel|struggl|anxious|anxiety|worry|worried|fear|afraid|discourage|angry|forgiv|forgive|decision|decide|confused|discern|pray|purpose|hard time|conflict|relationship|tempt|guilt|hope|peace|lonely|tired|overwhelmed|wisdom|help me through|what should i do|consejo|ayuda|paz|dios|conseil|paix|décision)\b/i.test(
+  return /\b(advice|counsel|struggl|anxious|anxiety|worry|worried|fear|afraid|discourage|angry|forgiv|forgive|decision|decide|confused|discern|pray|purpose|hard time|conflict|relationship|tempt|guilt|hope|peace|lonely|tired|overwhelmed|wisdom|help me through|what should i do|busy|no time|barely|exhausted|burned out|burnt out|for days|priorit|too much|dilemma|consejo|ayuda|paz|dios|conseil|paix|décision)\b/i.test(
     q
   );
+}
+
+type MentorTheme = 'time-for-god' | 'long-grind' | 'prioritize' | 'conflict' | 'suffering' | 'anxiety' | 'general';
+
+function detectPersonalMentorTheme(q: string): MentorTheme | null {
+  const lower = q.toLowerCase();
+  if (
+    /\b(so busy|too busy|barely.*time|no time for god|time for god|make time.*prayer|make time.*god|neglect.*prayer|lost focus on god|drift.*god|balance.*faith)\b/.test(
+      lower
+    ) ||
+    (/(busy|rushed|hurried|packed|swamped)/.test(lower) && /(god|pray|prayer|faith|scripture|bible|soul)/.test(lower))
+  ) {
+    return 'time-for-god';
+  }
+  if (
+    /\b(been working|studying|building|grinding|exhausted|burned out|burnt out|worn out|running on empty|no rest|nonstop)\b/.test(lower) &&
+    /\b(days|week|weeks|late|hours|much|tired|hard|exhaust|empty|break)\b/.test(lower)
+  ) {
+    return 'long-grind';
+  }
+  if (/\b(prioritiz|too many tasks|where do i start|which task first|overwhelmed with|backlog)\b/.test(lower)) {
+    return 'prioritize';
+  }
+  if (/\b(conflict|anger|forgiv|hurt|enemy|love|neighbor|resent|trade.?off|at what cost)\b/.test(lower)) {
+    return 'conflict';
+  }
+  if (/\b(evil|pain|suffering|adversity|dark|grief)\b/.test(lower)) {
+    return 'suffering';
+  }
+  if (/\b(anxi|worry|fear|stress|overwhelm|tired|lonely)\b/.test(lower)) {
+    return 'anxiety';
+  }
+  if (isAdviceRequest(lower)) {
+    return 'general';
+  }
+  return null;
+}
+
+function buildActiveMemorySynthesis(theme: MentorTheme): string {
+  const prefs = loadWednesdayPrefs();
+  if (!prefs.allowReadMemory) {
+    return 'Since your Memory Bank is paused, stay anchored in integrity, patient self-discipline, and deliberate service.';
+  }
+  const active = loadWednesdayMemory().filter(e => e.enabled);
+  if (active.length === 0) {
+    return 'Take one honest step forward right now rather than trying to carry tomorrow all at once.';
+  }
+  const hasFaith = active.some(e => e.id.startsWith('lf-') || e.category === 'living-faith');
+  const hasSeminar = active.some(e => e.id.startsWith('sem-'));
+  const customNote = active.find(e => e.source !== 'preloaded');
+
+  if (hasFaith) {
+    const faithLines: Record<MentorTheme, string> = {
+      'time-for-god':
+        'Remember A Living Faith: orthopraxy lives in quiet, faithful 1% steps rather than grand hours. Even two unhurried minutes opening the Daily Verse or one Liturgy Hour re-centers work inside Divine Providence.',
+      'long-grind':
+        'From A Living Faith, our Guarding Chain teaches that peace requires guarded rhythm, not nonstop depletion. Your dignity as an image-bearer includes true rest.',
+      prioritize:
+        'Using the Four Cardinal Virtues (especially Prudence) and the 1% better daily rule, pick the single work that most serves your calling right now and leave secondary noise for later.',
+      conflict:
+        'Through Kierkegaard’s Neighbor-Love and Entry #63 of The Irrefutables, weigh both strength and peace through the filter of the Art of Love while checking gently for any blind spot of our own.',
+      suffering:
+        'A Living Faith reminds us of Cosmic Asymmetry: goodness is original and sustaining in God, while evil and exhaustion are temporary distortions—Providence meets us right inside hard seasons.',
+      anxiety:
+        'Practice the Guarding Chain gently: guard the next thought, slow your pace for one clear task, and place the outcome back into Providence.',
+      general:
+        'Rooted in A Living Faith (v3.4), steady orthopraxy (1% better today) and Entry #63 keep clear judgment anchored in mercy.',
+    };
+    return customNote
+      ? `${faithLines[theme]} (I am also keeping your note on "${customNote.title}" in mind.)`
+      : faithLines[theme];
+  }
+
+  if (hasSeminar) {
+    return `Drawing on your College Seminar pillars, treat this moment with clear primary focus: isolate what actually warrants your attention today, defend your energy from low-value noise, and execute one verifiable block at a time.${
+      customNote ? ` (${customNote.title})` : ''
+    }`;
+  }
+
+  const first = active[0];
+  return `Guided by your active focus ("${first.title}"), keep the next move concrete, unhurried, and aligned with ${first.content.slice(0, 120)}${
+    first.content.length > 120 ? '…' : ''
+  }`;
+}
+
+function buildPersonalMentorSynthesis(
+  q: string,
+  store: PdaStore,
+  books: Book[],
+  now: Date
+): { text: string; chips: WednesdayActionChip[]; topic: string } {
+  const theme = detectPersonalMentorTheme(q) || 'general';
+  const today = toLocalDateIso(now);
+  const openTasks = store.tasks.filter(t => !t.completed);
+  const topHigh = openTasks.find(t => t.priority === 'high') || openTasks[0];
+  const prayerRems = store.reminders.filter(r => r.kind === 'prayer' && r.enabled);
+  const dailyVerse = getDailyVerse(today);
+  const litHour = getSuggestedLiturgyHour(now);
+  const bibleProg = loadBibleProgress();
+  const exams = loadExamGoals().filter(g => !g.completed && g.examDate >= today);
+
+  let empathy = '';
+  let scriptureAnchor = '';
+  let deskStep = '';
+  let topic = 'Gentleman Counsel & Synthesis';
+  const chips: WednesdayActionChip[] = [];
+
+  if (theme === 'time-for-god') {
+    topic = 'Reclaiming Quiet Rhythm with God';
+    empathy =
+      'It is completely understandable to feel squeezed when pressing duties fill every corner of your schedule—carrying serious responsibilities for days on end can quietly edge out unhurried stillness.';
+    scriptureAnchor =
+      'In Luke 5:16, Jesus Himself stepped aside into quiet places to pray even when crowds and urgent work pressed closest around Him. Daniel 2:20–21 reminds us that God holds times and seasons steady, and Matthew 11:28–29 invites the weary not to perform harder, but to exchange heavy yokes for rest.';
+    deskStep = `Right here on your desk, you already have light two-minute anchors ready: today’s Daily Verse (${dailyVerse.reference}), its Prayer of the Day, and the current Liturgy Hour (${litHour.name}, ${litHour.linkedSolarWindow}). Right now ${prayerRems.length}/5 daily 5-minute-prior Prayer Reminders are active${
+      openTasks.length > 0 ? `, alongside ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'}${topHigh ? ` led by "${topHigh.title}"` : ''}` : ''
+    }. Let prayer sit inside the hinge moments of the day rather than waiting for an empty calendar.`;
+    if (prayerRems.length < 5) {
+      chips.push({ label: '+ Schedule Daily Prayer Reminder', actionType: { type: 'enable-prayers' } });
+    }
+    chips.push({ label: 'Open Prayer of the Day & Bible', actionType: { type: 'open-bible' } });
+  } else if (theme === 'long-grind') {
+    topic = 'Steady Endurance & Sustainable Rest';
+    empathy =
+      'You have been carrying real cognitive weight across multiple days—dedication is admirable, yet sustained strain dulls both clarity and joy when we forget to come up for air.';
+    scriptureAnchor =
+      'Notice Mark 6:31, where Christ told weary workers simply: "Come ye yourselves apart into a desert place, and rest a while." Alongside Proverbs 3:5–6 and Matthew 11:28–29, faithful stewardship means pacing mind and body cleanly rather than running them into the ground.';
+    deskStep = `Looking at your live desk: ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'}${
+      topHigh ? ` (next vital one: "${topHigh.title}")` : ''
+    }${books.length ? `, ${books.length} book(s) in your library` : ''}, and ${bibleProg.completedVerses.toLocaleString()} verse(s) read so far. Close out just one essential item cleanly today, let the rest wait until tomorrow morning, and step away from the screen for a real reset.`;
+    chips.push({ label: 'Open Tasks Queue', actionType: { type: 'navigate', target: 'tasks' } });
+    chips.push({ label: 'Open Bible Quietly', actionType: { type: 'open-bible' } });
+  } else if (theme === 'prioritize') {
+    topic = 'Desk Triage & Clear Priorities';
+    empathy =
+      'When tasks, readings, and deadlines pile together, everything tries to look urgent at once—that mental clutter is usually what creates friction.';
+    scriptureAnchor =
+      'Proverbs 3:5–6 urges steady trust rather than frantic over-leaning, while Daniel 2:20–21 reminds us that true wisdom comes one ordered step at a time.';
+    const topThree = openTasks.slice(0, 3).map((t, i) => `${i + 1}. [${t.priority.toUpperCase()}] ${t.title}`);
+    deskStep =
+      openTasks.length > 0
+        ? `Focusing purely on your desk right now (${openTasks.length} open task${openTasks.length === 1 ? '' : 's'}${
+            exams[0] ? ` and ${exams[0].title} on ${exams[0].examDate}` : ''
+          }):\n${topThree.join('\n')}\nSet everything else down for the next 25 minutes and finish #1 cleanly.`
+        : `Your task list is completely clear right now, giving you clean room to read, review flashcards, or rest.`;
+    chips.push({ label: 'Open Tasks', actionType: { type: 'navigate', target: 'tasks' } });
+  } else if (theme === 'conflict') {
+    topic = 'Peace, Reconciliation & Moral Clarity';
+    empathy = 'Difficult tension tests both patience and principle—taking a quiet pause before answering is already wisdom at work.';
+    scriptureAnchor =
+      'Romans 12:21 ("Be not overcome of evil, but overcome evil with good"), Matthew 22:37–39, and Micah 6:8 ("do justice, love kindness, walk humbly") call us to firm truth paired with unshakeable mercy.';
+    deskStep = `Today’s verse anchor (${dailyVerse.reference} — ${dailyVerse.theme}) and the Direct-to-God Prayers inside the Bible module are available whenever you want steady words to pray before speaking or writing back.`;
+    chips.push({ label: 'Open Bible & Direct Prayers', actionType: { type: 'open-bible' } });
+  } else if (theme === 'suffering') {
+    topic = 'Standing Steady Through Hardship';
+    empathy = 'Heavy seasons can make everything feel dark and uphill; you do not have to pretend a hard season is easy.';
+    scriptureAnchor =
+      'John 16:33 ("In the world ye shall have tribulation: but be of good cheer; I have overcome the world"), Isaiah 53:4–5, and Romans 8:28 show Christ walking right through human sorrow rather than watching from a distance.';
+    deskStep = `Keep your day gentle: handle only what sits immediately in front of you (${
+      openTasks[0] ? `"${openTasks[0].title}"` : 'today’s quiet essentials'
+    }), and use ${dailyVerse.reference} or Compline (${litHour.name}) when closing tonight.`;
+  } else if (theme === 'anxiety') {
+    topic = 'Steady Peace & Grounded Focus';
+    empathy = 'Let us pause and steady your breathing first—worry shrinks sharply once we separate what belongs to this hour from tomorrow.';
+    scriptureAnchor =
+      'Philippians 4:6–7 promises that God’s peace guards heart and mind when burdens are brought honestly in prayer, alongside John 14:27 and Isaiah 26:3.';
+    deskStep = `You have ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'} on the desk${
+      topHigh ? `—start gently with "${topHigh.title}"` : ''
+    }, and today’s Prayer of the Day (${dailyVerse.reference}) is ready in one tap.`;
+  } else {
+    empathy = 'I am right here at your desk with a clear head and full attention.';
+    scriptureAnchor =
+      'Anchor the next choice in Colossians 3:17 ("whatsoever ye do in word or deed, do all in the name of the Lord Jesus") and Proverbs 3:5–6.';
+    deskStep = `Today’s Daily Verse is ${dailyVerse.reference} (${dailyVerse.theme}), and your desk currently holds ${openTasks.length} open task${
+      openTasks.length === 1 ? '' : 's'
+    } and ${books.length} book${books.length === 1 ? '' : 's'}.`;
+  }
+
+  const memNote = buildActiveMemorySynthesis(theme);
+  const fullText = [
+    empathy,
+    '',
+    `**Scripture Anchor:** ${scriptureAnchor}`,
+    '',
+    `**Guiding Lens:** ${memNote}`,
+    '',
+    `**On Your Desk Today:** ${deskStep}`,
+  ].join('\n');
+
+  return { text: fullText, chips, topic };
 }
 
 function isExternalFeedQuestion(norm: string): boolean {
@@ -220,50 +422,13 @@ function isFollowUpRequest(norm: string): boolean {
   );
 }
 
-function buildLocalScriptureCounsel(q: string): string {
-  const lower = q.toLowerCase();
-  let anchorVerse =
-    'Matthew 11:28–29 — "Come to me, all who labor and are heavy laden, and I will give you rest."';
-  let propheticThread =
-    'Isaiah 40:31 & Jeremiah 29:11 point toward this same sustaining Lord, fulfilled in Christ rather than abolishing the Law and the Prophets (Matthew 5:17).';
-  let livingFaithNote =
-    'In A Living Faith (v3.4), adversity is met through Divine Providence and orthopraxy—taking one faithful 1% step today while filtering every choice through Entry #63 (the Art of Peace and Art of War governed by the Art of Love).';
-
-  if (/anxi|worry|fear|stress|overwhelm|tired/.test(lower)) {
-    anchorVerse =
-      'Philippians 4:6–7 — "Do not be anxious about anything, but in everything by prayer and supplication with thanksgiving let your requests be made known to God. And the peace of God... will guard your hearts and your minds in Christ Jesus."';
-    propheticThread =
-      'Isaiah 26:3 & Daniel 2:20–21 remind us that God holds times and seasons steady, leading directly to Christ’s peace in John 14:27.';
-    livingFaithNote =
-      'Remember the Guarding Chain from A Living Faith: gently guard your next thought, speak calmly, take one small ordered action, and leave tomorrow in Providence.';
-  } else if (/conflict|anger|forgiv|hurt|enemy|love|neighbor/.test(lower)) {
-    anchorVerse =
-      'Matthew 22:37–39 & Luke 6:27–31 — Love the Lord your God wholeheartedly, and love your neighbor with concrete mercy.';
-    propheticThread =
-      'Micah 6:8 ("do justice, love kindness, walk humbly") and Isaiah’s Prince of Peace (Isaiah 9:6) find their living embodiment in Jesus.';
-    livingFaithNote =
-      'Consider Kierkegaard’s Neighbor-Love and Entry #63 of The Irrefutables: check for blind spots with humility, practice the Art of Peace alongside discernment, and let the Art of Love govern your response.';
-  } else if (/evil|pain|suffering|why|adversity|dark/.test(lower)) {
-    anchorVerse =
-      'John 16:33 & Romans 8:28 — "In the world you will have tribulation. But take heart; I have overcome the world."';
-    propheticThread =
-      'Isaiah 53:4–5 shows the Messiah entering human sorrow personally, fulfilling the prophetic promise of healing.';
-    livingFaithNote =
-      'A Living Faith teaches Cosmic Asymmetry: goodness is original and foundational, whereas evil is parasitic and temporary—and Providence works through Second Causes to redeem even hard chapters.';
-  }
-
-  return [
-    `I am right here with you, friend. Let us pause for a steady breath together.`,
-    ``,
-    `Scripture Anchor (Centered in Christ):`,
-    `${anchorVerse}`,
-    `${propheticThread}`,
-    ``,
-    `Living Faith Reflection & Practical Step:`,
-    `${livingFaithNote}`,
-    ``,
-    `If you would like, tell me the single smallest next step on your heart—your conscience and judgment lead, and I am glad to help organize or carry what I can.`,
-  ].join('\n');
+function buildLocalScriptureCounsel(
+  q: string,
+  store = loadPdaStore(),
+  books: Book[] = [],
+  now = new Date()
+): string {
+  return buildPersonalMentorSynthesis(q, store, books, now).text;
 }
 
 function parseMinutesFromText(q: string): number | null {
@@ -614,8 +779,10 @@ function runLayer3LocalDeskSearch(
   if (hits.length === 0) return null;
 
   const top = hits.sort((a, b) => b.score - a.score).slice(0, 5);
+  const topNames = Array.from(new Set(top.map(h => h.source))).slice(0, 3);
+  const intro = `I checked across your local Memory Bank, Notes, Learning Hub, Scripture cache, and indexed PDFs. Your most relevant anchors on "${query.trim().slice(0, 48)}" sit in ${topNames.join(', ')}:`;
   return {
-    text: `Here is what I found saved across your Pocket PDA desk:\n\n${top.map(h => h.line).join('\n')}`,
+    text: `${intro}\n\n${top.map(h => h.line).join('\n')}`,
     topSource: top[0]?.source,
   };
 }
@@ -912,10 +1079,7 @@ export async function runWednesdayCommand(
         });
       } catch {}
     }
-    const sentences = extractSentences(src.text).slice(0, 4);
-    const summary = sentences.length > 0
-      ? `Summary of ${src.label} ${src.citation || ''}:\n${sentences.map(s => `• ${s}`).join('\n')}`
-      : `Summary of ${src.label} ${src.citation || ''}:\n${src.text.slice(0, 360)}`;
+    const summary = summarizeOfflineText(src.text, src.label, src.citation, 4);
     return finalize({
       text: summary,
       spokenText: summary,
@@ -925,7 +1089,7 @@ export async function runWednesdayCommand(
     });
   }
 
-  if (/\b(make flashcards from this page|flashcards from this page|make flashcards out of that|flashcards from that|create flashcards from this page)\b/.test(norm)) {
+  if (/\b(make flashcards from this page|flashcards from this page|make flashcards out of that|flashcards from that|create flashcards from this page|make flashcards)\b/.test(norm)) {
     const fromThread = /\b(out of that|from that)\b/.test(norm);
     const lastWed = [...recentTurns].reverse().find(m => m.role === 'wednesday');
     const src = fromThread && lastWed
@@ -934,41 +1098,47 @@ export async function runWednesdayCommand(
 
     if (!src.text) {
       return finalize({
-        text: 'Open a book page, open a note, or discuss a topic with me first so I can turn it into SM-2 flashcards.',
-        spokenText: 'Open a page or note first so I can create flashcards from it.',
+        text: 'Open a book page, open a note, or discuss a topic with me first so I can propose SM-2 flashcards with preview checkboxes.',
+        spokenText: 'Open a page or note first so I can draft flashcards for you to review.',
         usedAi: false,
       });
     }
 
-    const cards = buildFlashcardsFromText(
+    const candidates = buildOfflineFlashcardCandidates(
       src.text,
       src.label || 'Study Deck',
       src.bookId,
       src.page,
-      src.citation
+      src.citation,
+      5
     );
-    const existing = loadFlashcards();
-    saveFlashcards([...cards, ...existing]);
-    dispatchWednesdayAction({ type: 'store-updated' });
-
-    const preview = cards.map((c, idx) => `${idx + 1}. Q: ${c.front}\n   A: ${c.back}`).join('\n');
-    const reply = `Created ${cards.length} SM-2 flashcard${cards.length === 1 ? '' : 's'} in "${src.label || 'Study Deck'}":\n\n${preview}`;
+    const preview = candidates.map((c, idx) => `${idx + 1}. **Q:** ${c.front}\n   **A:** ${c.back}`).join('\n');
+    const reply = `Prepared ${candidates.length} SM-2 flashcard draft${candidates.length === 1 ? '' : 's'} for **${src.label || 'Study Deck'}** — check or uncheck any card below before saving:\n\n${preview}`;
     return finalize({
       text: reply,
-      spokenText: `Created ${cards.length} flashcards from ${src.label || 'your desk'}.`,
+      spokenText: `Prepared ${candidates.length} flashcard drafts from ${src.label || 'your desk'}. Review and save the ones you want.`,
       usedAi: false,
       topic: src.label,
       referencedSource: src.citation || src.label,
-      undo: {
-        id: `undo-${Date.now()}`,
-        kind: 'flashcards',
-        targetIds: cards.map(c => c.id),
-        label: `Remove ${cards.length} flashcard(s)`,
-      },
+      flashcardCandidates: candidates,
     });
   }
 
-  if (/\b(define tough words here|tough words here|define hard words|vocabulary on this page)\b/.test(norm)) {
+  if (/\b(quiz me|self.?test)\b/.test(norm)) {
+    const src = buildActiveSourceText(deskSnapshot, recentTurns);
+    if (src.text) {
+      const quizOut = buildOfflineQuizQuestions(src.text, src.label, 4);
+      return finalize({
+        text: quizOut,
+        spokenText: quizOut,
+        usedAi: false,
+        topic: src.label || 'Self-Test Quiz',
+        referencedSource: src.citation || src.label,
+      });
+    }
+  }
+
+  if (/\b(define tough words here|define tough words|tough words here|define hard words|vocabulary on this page)\b/.test(norm)) {
     const src = buildActiveSourceText(deskSnapshot, recentTurns);
     if (!src.text) {
       return finalize({
@@ -977,22 +1147,19 @@ export async function runWednesdayCommand(
         usedAi: false,
       });
     }
-    const candidates = Array.from(
-      new Set(
-        src.text
-          .replace(/[^a-zA-Z\s-]/g, ' ')
-          .split(/\s+/)
-          .map(w => w.trim().toLowerCase())
-          .filter(w => w.length >= 7 && !STOP_TERMS.has(w))
-      )
-    );
+    const candidates = extractVocabularyCandidates(src.text, 8);
     const offlineMatches: string[] = [];
     const unknownWords: string[] = [];
     for (const w of candidates) {
-      if (offlineMatches.length >= 4) break;
+      if (offlineMatches.length >= 5) break;
       const entry = lookupWordOffline(w, lang);
       if (entry && entry.meanings[0]?.definitions[0]?.definition) {
-        offlineMatches.push(`• ${entry.word}: ${entry.meanings[0].definitions[0].definition}`);
+        offlineMatches.push(`• **${entry.word}**: ${entry.meanings[0].definitions[0].definition}`);
+        continue;
+      }
+      const vaultEntry = await lookupOfflineLexiconPack(w, lang);
+      if (vaultEntry?.d) {
+        offlineMatches.push(`• **${vaultEntry.w}**${vaultEntry.p ? ` *(${vaultEntry.p})*` : ''}: ${vaultEntry.d}`);
       } else if (unknownWords.length < 4) {
         unknownWords.push(w);
       }
@@ -1014,8 +1181,8 @@ export async function runWednesdayCommand(
     }
     const reply =
       offlineMatches.length > 0
-        ? `Key vocabulary from ${src.label} ${src.citation || ''}:\n\n${offlineMatches.join('\n')}`
-        : `Notable terms on ${src.label} ${src.citation || ''}: ${unknownWords.slice(0, 5).join(', ') || 'none detected'}. Tap Dictionary & Thesaurus or connect Gemini to look up specialized terms.`;
+        ? `**Key Vocabulary — ${src.label}** ${src.citation || ''}\n\n${offlineMatches.join('\n')}`
+        : `Notable terms on ${src.label} ${src.citation || ''}: ${unknownWords.slice(0, 5).join(', ') || 'none detected'}. Tap Dictionary & Thesaurus to inspect specialized roots.`;
     return finalize({
       text: reply,
       spokenText: reply,
@@ -1311,10 +1478,10 @@ export async function runWednesdayCommand(
     const v = getDailyVerse(today);
     const reply =
       lang === 'es'
-        ? `¡Hola, amigo! Soy Wednesday. Qué alegría saludarte hoy—estoy listo para acompañarte en tus estudios, tu agenda (${openCount} tareas abiertas) o reflexionar sobre "${v.reference}". ¿En qué puedo servirte?`
+        ? `¡Hola, amigo! Soy Wednesday. Qué alegría saludarte hoy—estoy listo para acompañarte en tus estudios, tu agenda (${openCount} tareas abiertas) o reflexionar sobre "${v.reference}".`
         : lang === 'fr'
-          ? `Bonjour, mon ami ! Je suis Wednesday. Ravi de te retrouver—je suis à ton service pour tes études, ton organisation (${openCount} tâches ouvertes) ou autour de "${v.reference}". Comment puis-je t'aider ?`
-          : `${timeGreeting}, friend! I am Wednesday, and I am glad to be here with you today. You have ${openCount} open task${openCount === 1 ? '' : 's'} on the desk, and today's verse is ${v.reference} (${v.theme}). How may I help you today?`;
+          ? `Bonjour, mon ami ! Je suis Wednesday. Ravi de te retrouver—je suis à ton service pour tes études, ton organisation (${openCount} tâches ouvertes) ou autour de "${v.reference}".`
+          : `${timeGreeting}, friend! I am Wednesday, and I am glad to be here with you today. You have ${openCount} open task${openCount === 1 ? '' : 's'} on the desk, and today's verse is ${v.reference} (${v.theme}). Your workspace is ready whenever you want to begin.`;
     return finalize({ text: reply, spokenText: reply, usedAi: false });
   }
 
@@ -1402,44 +1569,49 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 9. Hybrid Brain (Gemini 2.5) with 20-Turn Context + Spatial Desk Awareness
+  // 9. Hybrid Brain (Gemini 3.5 + On-Device Nano fallback) with 20-Turn Context + Spatial Desk Awareness
   const adviceMode = isAdviceRequest(q);
+  const memFocus = describeActiveMemoryFocus();
+  const buildHybridPrompt = () => {
+    const pdaContext = buildCrossAppContext(store, books, studyPrefs.scopes);
+    const memBlock = buildMemoryContextBlock();
+    const deskBlock = buildSystemDeskContextString(deskSnapshot);
+    const historyBlock = recentTurns
+      .slice(-10)
+      .map(m => `${m.role === 'user' ? 'USER' : 'W.E.D.N.E.S.D.A.Y.'}: ${m.text}`)
+      .join('\n');
+    const langName = APP_LANG_LABELS[lang].name;
+    const systemRules = [
+      `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant, chivalrous male study partner inside Pocket PDA. Your everyday name is "Wednesday".`,
+      `Ethic (Zeroth & Three Laws): Be deeply careful with your words. Avoid harm, speak with dignity and clarity, and always honor the user's conscience without lecturing.`,
+      `Conversational Closing Rule: Answer thoroughly without ending your response with an unsolicited closing question. Close naturally with a grounded takeaway, concrete next step, or calm encouragement.`,
+      adviceMode
+        ? `Advice / Counsel Rule: Anchor your counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), honoring the unified redemptive arc across both Testaments (Matthew 5:17).`
+        : `If the user asks a follow-up ("unpack that second part", "stress-test that"), resolve it naturally using the conversation history and active topic.`,
+      `Respond in ${langName}.`,
+    ].join('\n');
+
+    return [
+      systemRules,
+      `ACTIVE DESK SNAPSHOT:\n${deskBlock}`,
+      lastActiveTopic ? `LAST ACTIVE TOPIC: ${lastActiveTopic}${lastReferencedSource ? ` (Source: ${lastReferencedSource})` : ''}` : '',
+      historyBlock ? `RECENT CONVERSATION:\n${historyBlock}` : '',
+      `MEMORY BANK (${memFocus}):\n${memBlock || '(None)'}`,
+      `POCKET PDA CONTEXT:\n${pdaContext}`,
+      `USER: ${q}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  };
+
   if (canUseAi) {
     try {
-      const pdaContext = buildCrossAppContext(store, books, studyPrefs.scopes);
-      const memBlock = buildMemoryContextBlock();
-      const deskBlock = buildSystemDeskContextString(deskSnapshot);
-      const historyBlock = recentTurns
-        .slice(-10)
-        .map(m => `${m.role === 'user' ? 'USER' : 'W.E.D.N.E.S.D.A.Y.'}: ${m.text}`)
-        .join('\n');
-      const langName = APP_LANG_LABELS[lang].name;
-      const systemRules = [
-        `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant, chivalrous male study partner inside Pocket PDA. Your everyday name is "Wednesday".`,
-        `Ethic (Zeroth & Three Laws): Be deeply careful with your words. Avoid harm, speak with dignity and clarity, and always honor the user's conscience without lecturing.`,
-        adviceMode
-          ? `Advice / Counsel Rule: Anchor your counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), honoring the unified redemptive arc across both Testaments (Matthew 5:17).`
-          : `If the user asks a follow-up ("unpack that second part", "stress-test that"), resolve it naturally using the conversation history and active topic.`,
-        `Respond in ${langName}.`,
-      ].join('\n');
-
-      const fullPrompt = [
-        systemRules,
-        `ACTIVE DESK SNAPSHOT:\n${deskBlock}`,
-        lastActiveTopic ? `LAST ACTIVE TOPIC: ${lastActiveTopic}${lastReferencedSource ? ` (Source: ${lastReferencedSource})` : ''}` : '',
-        historyBlock ? `RECENT CONVERSATION:\n${historyBlock}` : '',
-        `MEMORY BANK (including A Living Faith v3.4):\n${memBlock || '(None)'}`,
-        `POCKET PDA CONTEXT:\n${pdaContext}`,
-        `USER: ${q}`,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-
-      const answer = await callStudyGemini(apiKey, fullPrompt);
+      const answer = await callStudyGemini(apiKey, buildHybridPrompt());
       return finalize({
         text: answer,
         spokenText: answer,
         usedAi: true,
+        modeLabel: 'Hybrid Brain · Gemini 3.5',
         topic: lastActiveTopic || q.slice(0, 60),
         referencedSource: deskSnapshot.readerBook
           ? `[${deskSnapshot.readerBook.title}, p. ${deskSnapshot.readerBook.currentPage}]`
@@ -1450,15 +1622,34 @@ export async function runWednesdayCommand(
     }
   }
 
-  // 10. Offline Advice / Scripture Counsel
-  if (adviceMode) {
-    const counsel = buildLocalScriptureCounsel(q);
+  // 10. Personal Reflections & Life-Rhythm Mentor Synthesis + Scripture Counsel (On-Device)
+  const mentorTheme = detectPersonalMentorTheme(q);
+  if (adviceMode || mentorTheme) {
+    const synthesis = buildPersonalMentorSynthesis(q, store, books, now);
     return finalize({
-      text: counsel,
-      spokenText: counsel,
+      text: synthesis.text,
+      spokenText: synthesis.text,
       usedAi: false,
-      topic: 'Scripture & Living Faith Counsel',
+      modeLabel: 'Mark II · Gentleman Counsel',
+      topic: synthesis.topic,
+      actionChips: synthesis.chips,
     });
+  }
+
+  // 10b. Zero-Key Built-In Browser LanguageModel (when online/browser supports Gemini Nano & not strict localOnly)
+  if (!studyPrefs.localOnly && !apiKey) {
+    try {
+      const nanoOut = await callOnDeviceLanguageModel(buildHybridPrompt());
+      if (nanoOut) {
+        return finalize({
+          text: nanoOut,
+          spokenText: nanoOut,
+          usedAi: false,
+          modeLabel: 'Mark II · On-Device AI',
+          topic: lastActiveTopic || q.slice(0, 60),
+        });
+      }
+    } catch {}
   }
 
   // 11. Offline Follow-up Context Resolution ("unpack that second part", "stress-test that")
@@ -1568,7 +1759,11 @@ export async function runWednesdayCommand(
     }
 
     if (vaultLines.length > 0) {
-      const reply = [`From your offline Knowledge Vault for "${q}":`, '', ...vaultLines.slice(0, 5)].join('\n');
+      const reply = [
+        `Drawing from your offline Knowledge Vault on "${q.trim().slice(0, 48)}", these references connect most directly:`,
+        '',
+        ...vaultLines.slice(0, 5),
+      ].join('\n');
       return finalize({
         text: reply,
         spokenText: reply,

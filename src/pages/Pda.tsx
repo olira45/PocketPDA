@@ -1632,7 +1632,7 @@ export default function Pda() {
           isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'
         }`}
       >
-        <div className={`mx-auto flex ${containerWidth} items-center justify-between gap-2 px-3.5 py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
+        <div className={`mx-auto flex ${containerWidth} items-center justify-between gap-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
           <button
             type="button"
             onClick={() => setTab('today')}
@@ -1727,7 +1727,7 @@ export default function Pda() {
         </div>
       </header>
 
-      <nav aria-label="PDA sections" className={`relative z-20 mx-auto mt-3 ${containerWidth} px-3.5 sm:mt-4 sm:px-8`}>
+      <nav aria-label="PDA sections" className={`relative z-20 mx-auto mt-3 ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-4 sm:px-8`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -1841,14 +1841,14 @@ export default function Pda() {
         </div>
       )}
 
-      <section className={`relative z-10 mx-auto mt-4 ${containerWidth} px-3.5 sm:mt-5 sm:px-8`}>
+      <section className={`relative z-10 mx-auto mt-4 min-w-0 overflow-x-hidden ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
           <div className="space-y-5">
             <div>
               <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {/* Full-Width Top Bible Tile spanning both columns */}
-                <div className={`col-span-2 w-full rounded-2xl border p-4 shadow-sm ${cardCls}`}>
+                <div className={`col-span-2 w-full min-w-0 overflow-hidden rounded-2xl border p-4 shadow-sm ${cardCls}`}>
                   <button
                     type="button"
                     data-testid="button-open-bible"

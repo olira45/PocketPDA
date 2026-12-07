@@ -1,5 +1,9 @@
 import type { Book } from './library-db';
 import { toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db';
+import {
+  buildOfflineQuizQuestions,
+  summarizeOfflineText,
+} from './wednesday-offline-nlp';
 
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
@@ -24,7 +28,7 @@ export function getWednesdayBrainState(
   if (!hasKey) {
     return {
       mode: 'offline-no-key',
-      label: 'OFFLINE BRAIN (NO API KEY ADDED — ON-DEVICE READY)',
+      label: 'MARK II ON-DEVICE BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)',
       isLocalOnly: false,
       hasKey: false,
     };
@@ -35,6 +39,77 @@ export function getWednesdayBrainState(
     isLocalOnly: false,
     hasKey: true,
   };
+}
+
+/**
+ * Detects Chrome / Android built-in zero-key LanguageModel (Gemini Nano) when available.
+ */
+export async function hasOnDeviceLanguageModel(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const w = window as unknown as {
+    LanguageModel?: { availability?: () => Promise<string> };
+    ai?: { languageModel?: { capabilities?: () => Promise<{ available?: string }> } };
+  };
+  try {
+    if (w.LanguageModel?.availability) {
+      const av = await w.LanguageModel.availability();
+      return av === 'readily' || av === 'available' || av === 'after-download';
+    }
+    if (w.ai?.languageModel?.capabilities) {
+      const cap = await w.ai.languageModel.capabilities();
+      return cap?.available === 'readily' || cap?.available === 'after-download';
+    }
+  } catch {}
+  return false;
+}
+
+export async function callOnDeviceLanguageModel(prompt: string): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    LanguageModel?: {
+      availability?: () => Promise<string>;
+      create?: (opts?: { systemPrompt?: string }) => Promise<{
+        prompt: (p: string) => Promise<string>;
+        destroy?: () => void;
+      }>;
+    };
+    ai?: {
+      languageModel?: {
+        capabilities?: () => Promise<{ available?: string }>;
+        create?: (opts?: { systemPrompt?: string }) => Promise<{
+          prompt: (p: string) => Promise<string>;
+          destroy?: () => void;
+        }>;
+      };
+    };
+  };
+  try {
+    if (w.LanguageModel?.create && w.LanguageModel.availability) {
+      const av = await w.LanguageModel.availability();
+      if (av === 'readily' || av === 'available') {
+        const session = await w.LanguageModel.create();
+        try {
+          const out = await session.prompt(prompt);
+          return out?.trim() || null;
+        } finally {
+          session.destroy?.();
+        }
+      }
+    }
+    if (w.ai?.languageModel?.create && w.ai.languageModel.capabilities) {
+      const cap = await w.ai.languageModel.capabilities();
+      if (cap?.available === 'readily') {
+        const session = await w.ai.languageModel.create();
+        try {
+          const out = await session.prompt(prompt);
+          return out?.trim() || null;
+        } finally {
+          session.destroy?.();
+        }
+      }
+    }
+  } catch {}
+  return null;
 }
 
 function isInvalidKeyError(status: number, message: string): boolean {
@@ -230,8 +305,8 @@ export function formatNoteLocally(rawText: string, mode: NoteFormatMode): string
   const pieces = splitCleanLines(clean);
 
   if (mode === 'summary') {
-    const top = pieces.slice(0, 3).join(' ');
-    return `Summary: ${top}${pieces.length > 3 ? ` (+${pieces.length - 3} more points)` : ''}`;
+    const out = summarizeOfflineText(clean, undefined, undefined, 4);
+    return out.replace(/\*\*/g, '');
   }
   if (mode === 'bullets') {
     return pieces.map(p => `• ${p}`).join('\n');
@@ -345,15 +420,17 @@ export function runLocalStudyAssistant(
   }
 
   if (action === 'quiz') {
+    const combinedNotes = scopes.notes
+      ? store.notes
+          .slice(0, 4)
+          .map(n => `${n.title}. ${n.body}`)
+          .join('\n')
+      : '';
+    if (combinedNotes.trim().length > 40) {
+      return buildOfflineQuizQuestions(combinedNotes, 'Recent Notes & Desk', 4);
+    }
     lines.push('LOCAL STUDY CHECK-IN');
     let count = 0;
-    if (scopes.notes) {
-      for (const n of store.notes.slice(0, 4)) {
-        if (!n.body.trim()) continue;
-        count++;
-        lines.push(`${count}. Explain the main idea from your note "${n.title}" (${n.date}).`);
-      }
-    }
     if (scopes.books) {
       for (const b of books.slice(0, 3)) {
         count++;

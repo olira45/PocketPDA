@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Book } from '../lib/library-db';
+import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import {
   loadGeminiApiKey,
@@ -27,7 +28,7 @@ import {
   type StudyContextScopes,
   type StudyHelperPrefs,
 } from '../lib/pda-db';
-import { parseTextWithCitations } from '../lib/source-notebook';
+import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import {
   buildCrossAppContext,
   callStudyGemini,
@@ -57,10 +58,14 @@ import {
   subscribeDeskThread,
   type ActiveDeskSnapshot,
   type DeskThreadState,
+  type WednesdayActionType,
 } from '../lib/wednesday';
 import {
+  MEMORY_TEMPLATES,
   addMemoryEntry,
+  applyMemoryTemplate,
   deleteMemoryEntry,
+  describeActiveMemoryFocus,
   loadWednesdayMemory,
   loadWednesdayPrefs,
   resetLivingFaithDefaults,
@@ -68,8 +73,13 @@ import {
   updateMemoryEntry,
   type MemoryCategory,
   type MemoryEntry,
+  type MemoryTemplateId,
   type WednesdayPrefs,
 } from '../lib/wednesday-memory';
+import {
+  materializeSelectedFlashcards,
+  type OfflineFlashcardCandidate,
+} from '../lib/wednesday-offline-nlp';
 
 interface StudyHelperModalProps {
   store: PdaStore;
@@ -129,6 +139,8 @@ export default function StudyHelperModal({
   const [memTitle, setMemTitle] = useState('');
   const [memContent, setMemContent] = useState('');
   const [editingMemId, setEditingMemId] = useState<string | null>(null);
+  const [cardChecks, setCardChecks] = useState<Record<string, Record<string, boolean>>>({});
+  const [savedCardMsgIds, setSavedCardMsgIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
   useEffect(() => subscribeDeskThread(setThread), []);
@@ -172,36 +184,31 @@ export default function StudyHelperModal({
     }
   }
 
-  function resolveBookIdByTitle(title: string): string | undefined {
-    const low = title.trim().toLowerCase();
-    return (
-      books.find(b => b.title.toLowerCase() === low)?.id ||
-      books.find(b => b.title.toLowerCase().includes(low) || low.includes(b.title.toLowerCase()))?.id
-    );
+  function isCandidateChecked(msgId: string, cand: OfflineFlashcardCandidate): boolean {
+    const map = cardChecks[msgId];
+    if (map && typeof map[cand.id] === 'boolean') return map[cand.id];
+    return cand.selected;
   }
 
-  function renderTextWithCitations(text: string) {
-    return parseTextWithCitations(text).map((seg, i) => {
-      if (seg.type === 'citation' && seg.page && seg.bookTitle) {
-        const targetId = resolveBookIdByTitle(seg.bookTitle);
-        if (targetId) {
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => {
-                dispatchWednesdayAction({ type: 'open-book-page', bookId: targetId, page: seg.page! });
-                onClose();
-              }}
-              className="mx-0.5 inline-flex items-center rounded-md bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[#36594d]"
-            >
-              {seg.raw}
-            </button>
-          );
-        }
-      }
-      return <span key={i}>{seg.raw}</span>;
-    });
+  function toggleCandidateCheck(msgId: string, cand: OfflineFlashcardCandidate) {
+    const curr = isCandidateChecked(msgId, cand);
+    setCardChecks(prev => ({
+      ...prev,
+      [msgId]: { ...(prev[msgId] || {}), [cand.id]: !curr },
+    }));
+  }
+
+  function saveMessageFlashcardCandidates(msgId: string, candidates: OfflineFlashcardCandidate[]) {
+    const picked = candidates.map(c => ({ ...c, selected: isCandidateChecked(msgId, c) }));
+    const created = materializeSelectedFlashcards(picked);
+    if (created.length === 0) {
+      setNotice('Select at least one flashcard checkbox before saving.');
+      return;
+    }
+    saveFlashcards([...created, ...loadFlashcards()]);
+    dispatchWednesdayAction({ type: 'store-updated' });
+    setSavedCardMsgIds(prev => ({ ...prev, [msgId]: true }));
+    setNotice(`Saved ${created.length} SM-2 flashcard${created.length === 1 ? '' : 's'} into Academic Studio.`);
   }
 
   async function runAction(kind: StudyActionKind, customText = question) {
@@ -225,12 +232,14 @@ export default function StudyHelperModal({
         appendDeskTurn(promptText, {
           text: res.text,
           usedAi: res.usedAi,
-          modeLabel: res.usedAi ? 'Hybrid Brain · Gemini 3.5' : 'Wednesday On-Device',
+          modeLabel: res.modeLabel || (res.usedAi ? 'Hybrid Brain · Gemini 3.5' : 'Mark II · On-Device'),
           topic: res.topic,
           referencedSource: res.referencedSource,
           undo: res.undo,
           testMyGraspPending: res.testMyGraspPending,
           restReminderShown: res.restReminderShown,
+          actionChips: res.actionChips,
+          flashcardCandidates: res.flashcardCandidates,
         });
         setQuestion('');
         if (res.action) dispatchWednesdayAction(res.action);
@@ -354,12 +363,12 @@ export default function StudyHelperModal({
               <h2 className="font-display truncate text-lg">W.E.D.N.E.S.D.A.Y. Companion</h2>
               <p
                 data-testid="wednesday-brain-banner"
-                className={`flex items-center gap-1 truncate text-[10px] font-bold uppercase tracking-wider ${
+                className={`flex items-start gap-1 whitespace-normal break-words text-[10px] font-bold uppercase leading-snug tracking-wider ${
                   brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-75'
                 }`}
               >
-                {brain.mode === 'hybrid-gemini' ? <Wifi size={10} /> : <Lock size={10} />}
-                {brain.label}
+                <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={10} /> : <Lock size={10} />}</span>
+                <span>{brain.label}</span>
               </p>
             </div>
           </div>
@@ -405,7 +414,7 @@ export default function StudyHelperModal({
                 <p className="font-semibold text-[#45695a]">At your service! I am Wednesday.</p>
                 <p className="mt-0.5 text-[11px] font-medium leading-relaxed">{WEDNESDAY_IDENTITY_LINE}</p>
                 <p className={`mt-1 text-[10px] leading-relaxed ${subText}`}>
-                  Grounded in care, clarity, Scripture, and <em>A Living Faith (v3.4)</em>. Device: {getDeviceCapabilitiesSummary()}.
+                  Guided by {describeActiveMemoryFocus(memories)}. Device: {getDeviceCapabilitiesSummary()}.
                   {deskSnap.readerBook
                     ? ` · Active Reader: ${deskSnap.readerBook.title} (p. ${deskSnap.readerBook.currentPage})`
                     : deskSnap.activeNote
@@ -541,7 +550,7 @@ export default function StudyHelperModal({
                           }}
                           className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-0.5 text-[10px] font-semibold text-white"
                         >
-                          <FilePlus2 size={10} /> + Post Full Thread to Notes
+                          <FilePlus2 size={10} /> Post Full Thread to Notes
                         </button>
                         <button
                           type="button"
@@ -610,19 +619,78 @@ export default function StudyHelperModal({
                                 onClick={() => {
                                   const prevUser = idx > 0 ? thread.messages[idx - 1]?.text : '';
                                   const noteTitle = `Wednesday: ${(prevUser || 'Study Reply').slice(0, 46)}`;
-                                  onSaveAsNote(noteTitle, msg.text);
+                                  onSaveAsNote(noteTitle, stripMarkdownSyntax(msg.text));
                                   setNotice('Posted complete reply to Notes & Journal.');
                                 }}
                                 className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-semibold text-white"
                               >
-                                <Plus size={10} /> + Post Reply to Notes
+                                <Plus size={10} /> Post Reply to Notes
                               </button>
                             </div>
                           )}
                         </div>
                         <div className="whitespace-pre-wrap">
-                          {msg.role === 'wednesday' ? renderTextWithCitations(msg.text) : msg.text}
+                          {msg.role === 'wednesday' ? (
+                            <WednesdayRichText text={msg.text} books={books} onNavigate={onClose} />
+                          ) : (
+                            msg.text
+                          )}
                         </div>
+
+                        {msg.role === 'wednesday' && msg.actionChips && msg.actionChips.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-current/10 pt-2">
+                            {msg.actionChips.map((chip, ci) => (
+                              <button
+                                key={`${msg.id}-chip-${ci}`}
+                                type="button"
+                                onClick={() => {
+                                  if (chip.actionType) {
+                                    dispatchWednesdayAction(chip.actionType as WednesdayActionType);
+                                    setNotice(`Applied: ${chip.label}`);
+                                  } else if (chip.prompt) {
+                                    void runAction('custom', chip.prompt);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#36594d] hover:bg-[#45695a]/20 dark:text-[#b7d6c6]"
+                              >
+                                {chip.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {msg.role === 'wednesday' && msg.flashcardCandidates && msg.flashcardCandidates.length > 0 && (
+                          <div className="mt-2.5 space-y-1.5 rounded-xl border border-[#45695a]/25 bg-white/60 p-2.5 dark:bg-black/20">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
+                              Flashcard Preview Checklist ({msg.flashcardCandidates.filter(c => isCandidateChecked(msg.id, c)).length} selected)
+                            </p>
+                            {msg.flashcardCandidates.map(cand => {
+                              const checked = isCandidateChecked(msg.id, cand);
+                              return (
+                                <label key={cand.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-current/10 p-1.5 text-[11px]">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleCandidateCheck(msg.id, cand)}
+                                    className="mt-0.5 accent-[#45695a]"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-semibold">{cand.front}</p>
+                                    <p className="text-[10px] opacity-75">{cand.back}</p>
+                                  </div>
+                                </label>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              disabled={Boolean(savedCardMsgIds[msg.id])}
+                              onClick={() => saveMessageFlashcardCandidates(msg.id, msg.flashcardCandidates!)}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[10px] font-semibold text-white disabled:opacity-55"
+                            >
+                              {savedCardMsgIds[msg.id] ? 'Saved to Academic Studio ✓' : 'Save Selected Flashcards'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                     {busy && <p className="py-2 text-center text-xs opacity-65">Thinking thoughtfully…</p>}
@@ -635,6 +703,28 @@ export default function StudyHelperModal({
 
           {modalTab === 'memory' && (
             <div className="space-y-3">
+              <div className="rounded-2xl border border-current/15 p-3">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                  Starter Focus Templates
+                </p>
+                <div className="grid gap-1.5 sm:grid-cols-3">
+                  {MEMORY_TEMPLATES.map((tpl: { id: MemoryTemplateId; name: string; subtitle: string }) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        setMemories(applyMemoryTemplate(tpl.id));
+                        setNotice(`Loaded "${tpl.name}" template into Memory Bank.`);
+                      }}
+                      className="rounded-xl border border-current/15 p-2 text-left hover:border-[#45695a]"
+                    >
+                      <p className="text-[11px] font-bold text-[#45695a]">{tpl.name}</p>
+                      <p className={`mt-0.5 text-[10px] leading-snug ${subText}`}>{tpl.subtitle}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid gap-2 rounded-2xl border border-current/15 p-3 sm:grid-cols-2">
                 <button
                   type="button"
