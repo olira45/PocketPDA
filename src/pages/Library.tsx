@@ -304,7 +304,7 @@ export default function Library() {
   async function removeBook(book: Book) { await deleteBook(book.id); await refresh(); setToast('Book removed from this device.'); }
 
   const indexedCount = books.filter(b => indexedIds.has(b.id)).length;
-  return <main className="min-h-[100dvh] w-full overflow-x-clip pb-12">
+  return <main className="min-h-[100dvh] w-full overflow-x-clip pb-28">
     <div className="app-grain" aria-hidden="true"/>
     <header className={`relative z-20 border-b backdrop-blur-sm ${isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'}`}>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 sm:px-9 sm:py-4">

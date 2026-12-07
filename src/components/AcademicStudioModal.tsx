@@ -43,6 +43,8 @@ import {
 import { importCalendarFromText } from '../lib/importers';
 import type { SheetData, SlideItem } from '../lib/office-suite';
 import { exportBinaryFile, exportDownloadFile, loadGeminiApiKey, type PdaEvent, type PdaTask } from '../lib/pda-db';
+import { parseTextWithCitations } from '../lib/source-notebook';
+import { dispatchWednesdayAction } from '../lib/wednesday';
 import { extractPdfTextFromFile } from '../lib/pdf-tools';
 import { useTheme } from '../lib/theme';
 import { speakUtterance, startListening, stopListening, stopSpeaking } from '../lib/voice-service';
@@ -462,10 +464,29 @@ export default function AcademicStudioModal({
 
               {activeCard ? (
                 <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/[0.06] p-4">
-                  <div className="mb-2 flex items-center justify-between text-[11px] opacity-75">
-                    <span>
-                      Deck: <strong>{activeCard.deck}</strong>
-                      {activeCard.page ? ` • p.${activeCard.page}` : ''}
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-85">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span>
+                        Deck: <strong>{activeCard.deck}</strong>
+                      </span>
+                      {activeCard.sourceBookId && activeCard.page && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopSpeaking();
+                            stopListening();
+                            onClose();
+                            dispatchWednesdayAction({
+                              type: 'open-book-page',
+                              bookId: activeCard.sourceBookId!,
+                              page: activeCard.page!,
+                            });
+                          }}
+                          className="inline-flex items-center rounded-md bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[#36594d]"
+                        >
+                          [{books.find(b => b.id === activeCard.sourceBookId)?.title || activeCard.deck}, p. {activeCard.page}]
+                        </button>
+                      )}
                     </span>
                     <span>
                       Interval: {activeCard.intervalDays}d • EF {activeCard.easeFactor}
@@ -490,7 +511,38 @@ export default function AcademicStudioModal({
                     </div>
                   ) : (
                     <div className="space-y-3 border-t border-current/15 pt-3">
-                      <p className="text-center text-sm leading-relaxed">{activeCard.back}</p>
+                      <p className="text-center text-sm leading-relaxed">
+                        {parseTextWithCitations(activeCard.back).map((seg, idx) => {
+                          if (seg.type === 'citation' && seg.page && seg.bookTitle) {
+                            const matchBook =
+                              books.find(b => b.id === activeCard.sourceBookId) ||
+                              books.find(b => b.title.toLowerCase() === seg.bookTitle!.toLowerCase()) ||
+                              books.find(b => b.title.toLowerCase().includes(seg.bookTitle!.toLowerCase()));
+                            if (matchBook) {
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => {
+                                    stopSpeaking();
+                                    stopListening();
+                                    onClose();
+                                    dispatchWednesdayAction({
+                                      type: 'open-book-page',
+                                      bookId: matchBook.id,
+                                      page: seg.page!,
+                                    });
+                                  }}
+                                  className="mx-0.5 inline-flex items-center rounded-md bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[#36594d]"
+                                >
+                                  {seg.raw}
+                                </button>
+                              );
+                            }
+                          }
+                          return <span key={idx}>{seg.raw}</span>;
+                        })}
+                      </p>
                       <div className="grid grid-cols-4 gap-2">
                         {([
                           [0, 'Again', 'bg-rose-600 text-white'],

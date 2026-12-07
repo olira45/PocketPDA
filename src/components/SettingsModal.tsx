@@ -20,6 +20,7 @@ import {
   downloadLatestFromGoogleDrive,
   downloadLatestFromOneDrive,
   exportSnapshotLocally,
+  exportSnapshotWithNativePicker,
   loadCloudSyncConfig,
   restoreFullSnapshot,
   saveCloudSyncConfig,
@@ -107,9 +108,23 @@ export default function SettingsModal({
     try {
       const snap = await buildFullSnapshot(books);
       exportSnapshotLocally(snap);
-      setStatusMsg('Full snapshot (PDA + Memory Bank + Library metadata) saved.');
+      setStatusMsg('Full snapshot (PDA, Flashcards, Exams, Learning Hub, Bible Progress, Liturgy & Memory Bank) saved.');
     } catch (e) {
       setStatusMsg((e as Error).message || 'Export failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExportNativePicker() {
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const snap = await buildFullSnapshot(books);
+      const msg = await exportSnapshotWithNativePicker(snap);
+      setStatusMsg(msg);
+    } catch (e) {
+      setStatusMsg((e as Error).message || 'Native Drive / iCloud save failed.');
     } finally {
       setBusy(false);
     }
@@ -418,15 +433,15 @@ export default function SettingsModal({
           <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="flex items-center gap-1.5 font-bold"><Cloud size={14} className="text-[#45695a]" /> Backup, Google Drive &amp; OneDrive</p>
+                <p className="flex items-center gap-1.5 font-bold"><Cloud size={14} className="text-[#45695a]" /> Backup, Google Drive, OneDrive &amp; iCloud Drive</p>
                 <p className={`text-[11px] ${subText}`}>
-                  Includes PDA, Memory Bank &amp; Library metadata. If school IT blocks third-party OAuth, use Save/Restore File Picker directly into Drive/OneDrive.
+                  Complete snapshot: PDA, SM-2 Flashcards, Exam Goals, Learning Hub Book Assignments, Bible Progress, Liturgy &amp; Memory Bank. Token-free native saving works directly into Google Drive, OneDrive, and iCloud Drive folders.
                 </p>
               </div>
             </div>
 
             <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={e => void handleImportFile(e.target.files)} />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 disabled={busy}
@@ -434,6 +449,14 @@ export default function SettingsModal({
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#45695a] px-3 py-2 font-semibold text-white disabled:opacity-50"
               >
                 <Download size={14} /> Export Snapshot
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleExportNativePicker()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#45695a] px-3 py-2 font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
+              >
+                <Cloud size={14} /> Save to Drive / iCloud
               </button>
               <button
                 type="button"
@@ -484,6 +507,16 @@ export default function SettingsModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* iPhone Install & E-Reader Export Tip */}
+          <div className="rounded-2xl border border-current/15 p-3.5">
+            <p className="font-bold">Install on iPhone &amp; E-Reader Export</p>
+            <p className={`mt-1 text-[11px] leading-relaxed ${subText}`}>
+              <strong>iPhone / iPad PWA:</strong> Open Pocket PDA in Safari &rarr; tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> for offline standalone launch, safe-area layout, and Files/iCloud Drive snapshot saving.
+              <br />
+              <strong>E-Reader / Desktop Export:</strong> Export study briefs, flashcards, or full snapshots as <code>.pdf</code>, <code>.docx</code>, <code>.pptx</code>, <code>.txt</code>, or <code>.json</code> into your device Files or Drive folder for any e-reader.
+            </p>
           </div>
 
           {/* App Version & Friction-Free Update Check */}

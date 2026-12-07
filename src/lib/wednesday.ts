@@ -6,7 +6,15 @@ import {
   saveFlashcards,
   type Flashcard,
 } from './academic-db';
-import { BIBLE_BOOKS_66, VERSE_SEEDS, getDailyVerse, loadPrayerLocation } from './bible-prayer';
+import {
+  BIBLE_BOOKS_66,
+  DIRECT_TO_GOD_PRAYERS,
+  LITURGY_OF_THE_HOURS,
+  VERSE_SEEDS,
+  getDailyVerse,
+  getSuggestedLiturgyHour,
+  loadPrayerLocation,
+} from './bible-prayer';
 import { lookupWordOffline } from './dictionary';
 import { APP_LANG_LABELS, type AppLang } from './i18n';
 import { SUBJECT_CENTERS } from './learning-hub';
@@ -540,6 +548,28 @@ function runLayer3LocalDeskSearch(
         score: 2,
         line: `• [Bible Canon: ${b.name}] ${b.testament === 'OT' ? 'Old Testament' : 'New Testament'} · ${b.chapters} chapters · ${b.verses} verses.`,
         source: b.name,
+      });
+    }
+  }
+
+  // 4b. Direct-to-God Prayers & Liturgy of the Hours
+  for (const p of DIRECT_TO_GOD_PRAYERS) {
+    const s = scoreText(`${p.title} ${p.category} ${p.scriptureAnchor} ${p.prayerText} michael protection defense`);
+    if (s > 0) {
+      hits.push({
+        score: s + 0.5,
+        line: `• [Direct Prayer: ${p.title}] (${p.scriptureAnchor})\n  ${p.prayerText}`,
+        source: p.title,
+      });
+    }
+  }
+  for (const h of LITURGY_OF_THE_HOURS) {
+    const s = scoreText(`${h.name} ${h.subtitle} ${h.linkedSolarWindow} ${h.prayerText} liturgy hours`);
+    if (s > 0) {
+      hits.push({
+        score: s + 0.3,
+        line: `• [Liturgy of the Hours: ${h.name}] (${h.linkedSolarWindow}) — ${h.prayerText}`,
+        source: h.name,
       });
     }
   }
@@ -1227,13 +1257,29 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 8. Daily summary / verse readouts
+  // 8. Daily summary / verse readouts / Liturgy of the Hours
+  if (/\b(liturgy of the hours|liturgy hour|prayer of the day|spiritual defense|protection prayer|st\.?\s*michael|saint michael)\b/i.test(lower)) {
+    const suggested = getSuggestedLiturgyHour(now);
+    const defense = DIRECT_TO_GOD_PRAYERS[0];
+    const v = getDailyVerse(today);
+    if (/defense|protection|michael/.test(lower)) {
+      const reply = `${defense.title} (${defense.scriptureAnchor}):\n\n${defense.prayerText}`;
+      return finalize({ text: reply, spokenText: reply, usedAi: false, topic: defense.title });
+    }
+    if (/liturgy/.test(lower)) {
+      const reply = `Current Liturgy Hour — ${suggested.name} (${suggested.linkedSolarWindow}):\n${suggested.prayerText}\n\nDaily cadence: Morning (Lauds), Midday, Evening (Vespers), and Night (Compline)—all addressed directly to God.`;
+      return finalize({ text: reply, spokenText: reply, usedAi: false, topic: suggested.name });
+    }
+    const reply = `Prayer of the Day (${v.reference} — ${v.theme}):\n${v.prayerOfTheDay}`;
+    return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Prayer of the Day' });
+  }
+
   if (/today'?s verse|daily verse|verse of the day|read.*verse/.test(lower)) {
     const v = getDailyVerse(today);
-    const reply = `${v.arcStep}: ${v.reference} — "${v.text}"\n${v.reflection}`;
+    const reply = `${v.arcStep}: ${v.reference} — "${v.text}"\n${v.reflection}\n\nPrayer of the Day: ${v.prayerOfTheDay}`;
     return finalize({
       text: reply,
-      spokenText: `${v.reference}. ${v.text}. ${v.reflection}`,
+      spokenText: `${v.reference}. ${v.text}. ${v.reflection}. ${v.prayerOfTheDay}`,
       usedAi: false,
       topic: v.reference,
       referencedSource: v.reference,

@@ -97,7 +97,7 @@ export default function SourceNotebookPanel({
       for (const b of targetBooks) {
         const pre = preloadedPagesByBook[b.id];
         const pages = await ensureBookPagesIndexed(b, {
-          maxPages: compact ? 35 : 50,
+          maxPages: compact ? 35 : Math.max(120, b.totalPages || 600),
           pageRange: compact && b.currentPage ? [Math.max(1, b.currentPage - 12), b.currentPage + 12] : undefined,
           preloadedMap: pre,
         });

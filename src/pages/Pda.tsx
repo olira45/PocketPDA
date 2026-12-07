@@ -117,6 +117,8 @@ import {
   type TaskPriority,
 } from '../lib/pda-db';
 import { readPdf } from '../lib/pdf-tools';
+import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
+import { loadIndexedBookPagesAsync, parseTextWithCitations } from '../lib/source-notebook';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
@@ -176,6 +178,12 @@ function parseDateTimeToMs(dateIso: string, timeStr: string): number {
   const [y, m, d] = dateIso.split('-').map(Number);
   const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
   return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0).getTime();
+}
+
+function NotePhotoPreview({ src, alt, className }: { src?: string; alt: string; className: string }) {
+  const resolved = useResolvedMediaUrl(src);
+  if (!resolved) return null;
+  return <img src={resolved} alt={alt} className={className} />;
 }
 
 export default function Pda() {
@@ -302,7 +310,14 @@ export default function Pda() {
   }, [initialTab]);
 
   useEffect(() => {
-    void getBooks().then(setBooks).catch(() => {});
+    void getBooks()
+      .then(list => {
+        setBooks(list);
+        list.forEach(b => {
+          void loadIndexedBookPagesAsync(b.id);
+        });
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -942,7 +957,8 @@ export default function Pda() {
           45000
         );
         if (res.ok && res.dataUrl) {
-          setNoteModal(prev => (prev ? { ...prev, photoAttachment: res.dataUrl } : prev));
+          const mediaRef = await saveNoteMediaBlob('photo', res.dataUrl).catch(() => res.dataUrl!);
+          setNoteModal(prev => (prev ? { ...prev, photoAttachment: mediaRef } : prev));
           setToast('Photo attached.');
         } else if (res.error && !res.error.includes('cancelled') && !res.error.includes('No photo')) {
           setToast(res.error);
@@ -972,8 +988,12 @@ export default function Pda() {
         if (!ctx) return;
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-        setNoteModal(prev => (prev ? { ...prev, photoAttachment: dataUrl } : prev));
-        setToast('Photo attached.');
+        void saveNoteMediaBlob('photo', dataUrl)
+          .catch(() => dataUrl)
+          .then(mediaRef => {
+            setNoteModal(prev => (prev ? { ...prev, photoAttachment: mediaRef } : prev));
+            setToast('Photo attached.');
+          });
       };
       img.src = String(reader.result || '');
     };
@@ -1843,6 +1863,9 @@ export default function Pda() {
                         {dailyVerse.reference} — {dailyVerse.theme}
                       </p>
                       <p className={`text-[11px] ${subText}`}>{dailyVerse.bookLocation}</p>
+                      {dailyVerse.canonBookmarkLabel && (
+                        <p className={`text-[10px] font-semibold opacity-75 ${subText}`}>{dailyVerse.canonBookmarkLabel}</p>
+                      )}
                     </div>
                   </button>
 
@@ -1882,6 +1905,21 @@ export default function Pda() {
                     <p className="font-display text-sm leading-relaxed">&ldquo;{dailyVerse.text}&rdquo;</p>
                     <p className={`mt-1 text-xs ${subText}`}>{dailyVerse.reflection}</p>
                     <p className={`mt-1 text-[11px] font-medium ${subText}`}>{dailyVerse.arcConnection}</p>
+                    <div className="mt-2 rounded-lg border border-[#45695a]/20 bg-white/50 p-2 dark:bg-black/20">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#36594d] dark:text-[#b7d6c6]">
+                          Prayer of the Day (Direct to God)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => pronounceWord(dailyVerse.prayerOfTheDay, 'en', 1)}
+                          className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                        >
+                          <Volume2 size={10} /> {t('listen')}
+                        </button>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed">{dailyVerse.prayerOfTheDay}</p>
+                    </div>
                     <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
@@ -1890,7 +1928,7 @@ export default function Pda() {
                           const item: PdaNote = {
                             id: crypto.randomUUID(),
                             title: `Scripture (${dailyVerse.arcStep}): ${dailyVerse.reference}`,
-                            body: `"${dailyVerse.text}"\n— ${dailyVerse.reference}\n\n${dailyVerse.reflection}`,
+                            body: `"${dailyVerse.text}"\n— ${dailyVerse.reference}\n\n${dailyVerse.reflection}\n\nPrayer of the Day:\n${dailyVerse.prayerOfTheDay}`,
                             kind: 'journal',
                             date: today,
                             pinned: false,
@@ -2892,14 +2930,44 @@ export default function Pda() {
                         />
                       )}
                       {n.photoAttachment && (
-                        <img
+                        <NotePhotoPreview
                           src={n.photoAttachment}
                           alt="Attached photo"
                           className="mt-2 max-h-36 w-full rounded-xl border border-current/10 object-cover"
                         />
                       )}
                       {n.body && n.displayMode !== 'ink' && (
-                        <p className={`mt-1.5 whitespace-pre-wrap text-xs leading-relaxed ${subText}`}>{n.body}</p>
+                        <div className={`mt-1.5 whitespace-pre-wrap text-xs leading-relaxed ${subText}`}>
+                          {parseTextWithCitations(n.body).map((seg, idx) => {
+                            if (seg.type === 'citation' && seg.page && seg.bookTitle) {
+                              const matchBook =
+                                (n.bookId ? books.find(b => b.id === n.bookId) : undefined) ||
+                                books.find(b => b.title.toLowerCase() === seg.bookTitle!.toLowerCase()) ||
+                                books.find(b => b.title.toLowerCase().includes(seg.bookTitle!.toLowerCase()));
+                              if (matchBook) {
+                                return (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => {
+                                      try {
+                                        sessionStorage.setItem(
+                                          'pocket-jump-page',
+                                          JSON.stringify({ id: matchBook.id, page: seg.page! })
+                                        );
+                                      } catch {}
+                                      setLocation(`/read/${matchBook.id}`);
+                                    }}
+                                    className="mx-0.5 inline-flex items-center rounded-md bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[#36594d]"
+                                  >
+                                    {seg.raw}
+                                  </button>
+                                );
+                              }
+                            }
+                            return <span key={idx}>{seg.raw}</span>;
+                          })}
+                        </div>
                       )}
                       {(n.locationTag || (n.bookId && bookTitleMap.get(n.bookId))) && (
                         <div className={`mt-2 flex flex-wrap gap-2 text-[10px] ${subText}`}>
@@ -3656,7 +3724,7 @@ export default function Pda() {
 
               {noteModal.photoAttachment && (
                 <div className="relative">
-                  <img src={noteModal.photoAttachment} alt="Attachment preview" className="max-h-36 w-full rounded-xl border border-current/15 object-cover" />
+                  <NotePhotoPreview src={noteModal.photoAttachment} alt="Attachment preview" className="max-h-36 w-full rounded-xl border border-current/15 object-cover" />
                   <button
                     type="button"
                     onClick={() => setNoteModal({ ...noteModal, photoAttachment: undefined })}
@@ -4164,6 +4232,52 @@ export default function Pda() {
             };
             updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
             setToast(`Saved "${title}" to Notes.`);
+          }}
+          onOpenFeature={featureId => {
+            if (featureId === 'bible-tracker') setShowBible(true);
+            else if (featureId === 'prayer-reminders') setTab('reminders');
+            else if (featureId === 'core-pda-data') setTab('tasks');
+            else if (featureId === 'inkpad-mlkit' || featureId === 'audio-ink-sync') {
+              setTab('notes');
+              setShowInkPad(true);
+              setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+            } else if (
+              featureId === 'library-reader' ||
+              featureId === 'reader-tts' ||
+              featureId === 'scanned-ocr' ||
+              featureId === 'accessibility-bilingual'
+            ) {
+              if (books[0]) setLocation(`/read/${books[0].id}`);
+              else setLocation('/library');
+            } else if (featureId === 'flashcards-sm2') {
+              setAcademicTab('flashcards');
+              setShowAcademicStudio(true);
+            } else if (featureId === 'syllabus-planner') {
+              setAcademicTab('syllabus');
+              setShowAcademicStudio(true);
+            } else if (featureId === 'citations-exam-pace') {
+              setAcademicTab('exams');
+              setShowAcademicStudio(true);
+            } else if (featureId === 'professor-class-pack') {
+              setAcademicTab('citations');
+              setShowAcademicStudio(true);
+            } else if (featureId === 'learning-hub') {
+              setLearningView('guide');
+              setShowLearningHub(true);
+            } else if (featureId === 'source-notebook-forge') {
+              setLearningView('notebook');
+              setShowLearningHub(true);
+            } else if (featureId === 'wednesday-ai') {
+              setWednesdayTab('companion');
+              setShowStudyHelper(true);
+            } else if (featureId === 'dictionary-multilang') {
+              setDictWord('');
+            } else if (featureId === 'office-vault') {
+              setOfficeTab('vault');
+              setShowOfficeSuite(true);
+            } else if (featureId === 'qr-share-backup') {
+              setShowSettings(true);
+            }
           }}
           onClose={() => setShowSystemCheck(false)}
         />

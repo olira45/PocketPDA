@@ -49,25 +49,95 @@ const STOP_WORDS = new Set([
   'give', 'summarize', 'explain', 'please', 'book', 'chapter', 'page', 'notes', 'study',
 ]);
 
+const SRC_INDEX_DB_NAME = 'pocket-source-index-db';
+const SRC_INDEX_STORE = 'book-pages';
+const memoryBookIndexCache = new Map<string, IndexedBookPage[]>();
+
+function openSourceIndexDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open(SRC_INDEX_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(SRC_INDEX_STORE)) {
+          req.result.createObjectStore(SRC_INDEX_STORE, { keyPath: 'bookId' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 export function loadIndexedBookPages(bookId: string): IndexedBookPage[] | null {
   if (!bookId) return null;
+  const cached = memoryBookIndexCache.get(bookId);
+  if (cached) return cached;
   try {
     const raw = localStorage.getItem(`pocket-library-srcidx-${bookId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as IndexedBookPage[];
-    return Array.isArray(parsed) ? parsed.filter(p => typeof p?.page === 'number' && typeof p?.text === 'string') : null;
+    if (!Array.isArray(parsed)) return null;
+    const clean = parsed.filter(p => typeof p?.page === 'number' && typeof p?.text === 'string');
+    memoryBookIndexCache.set(bookId, clean);
+    return clean;
   } catch {
     return null;
   }
 }
 
+export async function loadIndexedBookPagesAsync(bookId: string): Promise<IndexedBookPage[] | null> {
+  if (!bookId) return null;
+  const cached = memoryBookIndexCache.get(bookId);
+  if (cached) return cached;
+  const db = await openSourceIndexDb();
+  if (db) {
+    try {
+      const rec = await new Promise<{ bookId: string; pages: IndexedBookPage[] } | undefined>(resolve => {
+        const tx = db.transaction(SRC_INDEX_STORE, 'readonly');
+        const req = tx.objectStore(SRC_INDEX_STORE).get(bookId);
+        req.onsuccess = () => resolve(req.result as { bookId: string; pages: IndexedBookPage[] } | undefined);
+        req.onerror = () => resolve(undefined);
+      });
+      if (rec && Array.isArray(rec.pages)) {
+        memoryBookIndexCache.set(bookId, rec.pages);
+        return rec.pages;
+      }
+    } catch {}
+  }
+  const legacy = loadIndexedBookPages(bookId);
+  if (legacy && db) {
+    saveIndexedBookPages(bookId, legacy);
+  }
+  return legacy;
+}
+
 export function saveIndexedBookPages(bookId: string, pages: IndexedBookPage[]): void {
   if (!bookId) return;
+  const compact = pages
+    .filter(p => p.text.trim().length > 0)
+    .map(p => ({ page: p.page, text: p.text.replace(/\s+/g, ' ').trim().slice(0, 2600) }));
+  memoryBookIndexCache.set(bookId, compact);
+
+  if (typeof indexedDB !== 'undefined') {
+    void openSourceIndexDb().then(db => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(SRC_INDEX_STORE, 'readwrite');
+        tx.objectStore(SRC_INDEX_STORE).put({ bookId, pages: compact });
+        tx.oncomplete = () => {
+          try {
+            localStorage.removeItem(`pocket-library-srcidx-${bookId}`);
+          } catch {}
+        };
+      } catch {}
+    });
+    return;
+  }
+
   try {
-    const compact = pages
-      .filter(p => p.text.trim().length > 0)
-      .slice(0, 120)
-      .map(p => ({ page: p.page, text: p.text.replace(/\s+/g, ' ').trim().slice(0, 2600) }));
     localStorage.setItem(`pocket-library-srcidx-${bookId}`, JSON.stringify(compact));
   } catch {}
 }
@@ -80,7 +150,7 @@ export async function ensureBookPagesIndexed(
     preloadedMap?: Record<number, string[]>;
   }
 ): Promise<IndexedBookPage[]> {
-  const existing = loadIndexedBookPages(book.id) || [];
+  const existing = (await loadIndexedBookPagesAsync(book.id)) || [];
   const pageMap = new Map<number, string>();
   for (const item of existing) pageMap.set(item.page, item.text);
 
@@ -93,9 +163,9 @@ export async function ensureBookPagesIndexed(
     }
   }
 
-  // Pull any cached OCR text stored for scanned pages
+  // Pull any cached OCR text stored for scanned pages across the entire book
   const total = Math.max(1, book.totalPages || 1);
-  for (let p = 1; p <= Math.min(total, 150); p++) {
+  for (let p = 1; p <= total; p++) {
     if (pageMap.has(p)) continue;
     try {
       const rawOcr = localStorage.getItem(`pocket-library-ocr-${book.id}-${p}`);
@@ -109,7 +179,7 @@ export async function ensureBookPagesIndexed(
   }
 
   const startPage = Math.max(1, options?.pageRange?.[0] ?? 1);
-  const maxPages = options?.maxPages ?? 60;
+  const maxPages = options?.maxPages ?? total;
   const endPage = Math.min(total, options?.pageRange?.[1] ?? Math.min(total, startPage + maxPages - 1));
 
   let missingAny = false;

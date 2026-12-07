@@ -1,3 +1,23 @@
+import {
+  loadExamGoals,
+  loadFlashcards,
+  saveExamGoals,
+  saveFlashcards,
+  type ExamGoal,
+  type Flashcard,
+} from './academic-db';
+import {
+  loadBibleProgress,
+  loadLiturgyPrefs,
+  loadPrayerLocation,
+  saveBibleProgress,
+  saveLiturgyPrefs,
+  savePrayerLocation,
+  type BibleThreadProgress,
+  type LiturgyPrefs,
+  type SavedPrayerLocation,
+} from './bible-prayer';
+import { loadSubjectBookMap, saveSubjectBookMap, type SubjectId } from './learning-hub';
 import type { Book } from './library-db';
 import { getBooks, saveBook } from './library-db';
 import {
@@ -33,7 +53,7 @@ export interface CloudSyncConfig {
 }
 
 export interface FullPocketSnapshot {
-  version: 2;
+  version: 2 | 3;
   exportedAt: string;
   readerPrefs?: string | null;
   books: Array<{
@@ -53,6 +73,12 @@ export interface FullPocketSnapshot {
   studyPrefs: StudyHelperPrefs;
   displayPrefs: DisplayPrefs;
   usage?: UsageStore;
+  flashcards?: Flashcard[];
+  examGoals?: ExamGoal[];
+  subjectBookMap?: Record<string, SubjectId>;
+  bibleProgress?: BibleThreadProgress;
+  prayerLocation?: SavedPrayerLocation | null;
+  liturgyPrefs?: LiturgyPrefs;
 }
 
 const CLOUD_CONFIG_KEY = 'pocket-library-cloud-sync-v1';
@@ -87,7 +113,7 @@ export function saveCloudSyncConfig(cfg: CloudSyncConfig): void {
 export async function buildFullSnapshot(booksOverride?: Book[]): Promise<FullPocketSnapshot> {
   const shelf = booksOverride ?? (await getBooks());
   return {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     readerPrefs: localStorage.getItem('pocket-library-reader-prefs'),
     books: shelf.map(b => ({
@@ -107,6 +133,12 @@ export async function buildFullSnapshot(booksOverride?: Book[]): Promise<FullPoc
     studyPrefs: loadStudyPrefs(),
     displayPrefs: loadDisplayPrefs(),
     usage: loadUsageStore(),
+    flashcards: loadFlashcards(),
+    examGoals: loadExamGoals(),
+    subjectBookMap: loadSubjectBookMap(),
+    bibleProgress: loadBibleProgress(),
+    prayerLocation: loadPrayerLocation(),
+    liturgyPrefs: loadLiturgyPrefs(),
   };
 }
 
@@ -144,6 +176,14 @@ export async function restoreFullSnapshot(rawJson: string, booksOverride?: Book[
   if (parsed.studyPrefs) saveStudyPrefs(parsed.studyPrefs);
   if (parsed.displayPrefs) saveDisplayPrefs(parsed.displayPrefs);
   if (parsed.usage) saveUsageStore(parsed.usage);
+  if (Array.isArray(parsed.flashcards)) saveFlashcards(parsed.flashcards);
+  if (Array.isArray(parsed.examGoals)) saveExamGoals(parsed.examGoals);
+  if (parsed.subjectBookMap && typeof parsed.subjectBookMap === 'object') {
+    saveSubjectBookMap(parsed.subjectBookMap);
+  }
+  if (parsed.bibleProgress) saveBibleProgress(parsed.bibleProgress);
+  if (parsed.prayerLocation) savePrayerLocation(parsed.prayerLocation);
+  if (parsed.liturgyPrefs) saveLiturgyPrefs(parsed.liturgyPrefs);
 
   let restoredBooks = 0;
   if (Array.isArray(parsed.books)) {
@@ -177,6 +217,10 @@ export async function restoreFullSnapshot(rawJson: string, booksOverride?: Book[
 
   const parts: string[] = [];
   if (pdaRestored) parts.push('PDA data');
+  if (Array.isArray(parsed.flashcards)) parts.push(`${parsed.flashcards.length} flashcard(s)`);
+  if (Array.isArray(parsed.examGoals)) parts.push(`${parsed.examGoals.length} exam goal(s)`);
+  if (parsed.subjectBookMap) parts.push('Learning Hub assignments');
+  if (parsed.bibleProgress) parts.push('Bible progress');
   if (Array.isArray(parsed.wednesdayMemory)) parts.push('Wednesday Memory Bank');
   if (restoredBooks > 0) parts.push(`${restoredBooks} book${restoredBooks === 1 ? '' : 's'}`);
   return parts.length > 0 ? `Restored ${parts.join(' + ')}.` : 'Snapshot imported.';
@@ -272,4 +316,45 @@ export function exportSnapshotLocally(snapshot: FullPocketSnapshot): void {
     'application/json',
     JSON.stringify(snapshot, null, 2)
   );
+}
+
+export async function exportSnapshotWithNativePicker(snapshot: FullPocketSnapshot): Promise<string> {
+  const filename = `pocket-pda-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+  const json = JSON.stringify(snapshot, null, 2);
+  const w = typeof window !== 'undefined' ? (window as unknown as {
+    showSaveFilePicker?: (opts: unknown) => Promise<{
+      createWritable: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
+    }>;
+  }) : undefined;
+
+  if (w?.showSaveFilePicker) {
+    try {
+      const handle = await w.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'Pocket PDA Snapshot JSON', accept: { 'application/json': ['.json'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(json);
+      await writable.close();
+      return `Saved ${filename} directly to your chosen Drive / OneDrive / iCloud folder.`;
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return 'Save cancelled.';
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && 'share' in navigator && typeof File !== 'undefined') {
+    try {
+      const file = new File([json], filename, { type: 'application/json' });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (!nav.canShare || nav.canShare({ files: [file] })) {
+        await navigator.share({ title: 'Pocket PDA Full Snapshot', files: [file] });
+        return `Shared ${filename} via native Drive / OneDrive / iCloud sheet.`;
+      }
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return 'Share cancelled.';
+    }
+  }
+
+  exportSnapshotLocally(snapshot);
+  return `Downloaded ${filename} (save it into Google Drive, OneDrive, or iCloud Drive).`;
 }

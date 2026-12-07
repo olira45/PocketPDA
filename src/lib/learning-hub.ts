@@ -166,12 +166,16 @@ export function loadSubjectBookMap(): Record<string, SubjectId> {
   }
 }
 
+export function saveSubjectBookMap(map: Record<string, SubjectId>): void {
+  try {
+    localStorage.setItem(SUBJECT_BOOK_MAP_KEY, JSON.stringify(map));
+  } catch {}
+}
+
 export function assignBookToSubject(bookId: string, subject: SubjectId | null): Record<string, SubjectId> {
   const map = loadSubjectBookMap();
   if (subject) map[bookId] = subject;
   else delete map[bookId];
-  try {
-    localStorage.setItem(SUBJECT_BOOK_MAP_KEY, JSON.stringify(map));
-  } catch {}
+  saveSubjectBookMap(map);
   return { ...map };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Pause, Play, Square, Trash2 } from 'lucide-react';
+import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
 
 interface AudioRecorderBarProps {
   audioDataUrl?: string;
@@ -28,6 +29,7 @@ export default function AudioRecorderBar({
   const [playing, setPlaying] = useState(false);
   const [playMs, setPlayMs] = useState(0);
   const [status, setStatus] = useState('');
+  const resolvedAudioUrl = useResolvedMediaUrl(audioDataUrl);
 
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -75,13 +77,19 @@ export default function AudioRecorderBar({
         stream.getTracks().forEach(t => t.stop());
         streamRef.current = null;
         const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'audio/webm' });
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            onAudioChange(reader.result);
-          }
-        };
-        reader.readAsDataURL(blob);
+        void saveNoteMediaBlob('audio', blob)
+          .then(ref => {
+            if (ref) onAudioChange(ref);
+          })
+          .catch(() => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') {
+                onAudioChange(reader.result);
+              }
+            };
+            reader.readAsDataURL(blob);
+          });
         setRecording(false);
         onRecordingTick?.(false, 0);
       };
@@ -197,10 +205,10 @@ export default function AudioRecorderBar({
         </div>
       </div>
 
-      {audioDataUrl && (
+      {resolvedAudioUrl && (
         <audio
           ref={audioElRef}
-          src={audioDataUrl}
+          src={resolvedAudioUrl}
           onTimeUpdate={e => setPlayMs(Math.round(e.currentTarget.currentTime * 1000))}
           onEnded={() => setPlaying(false)}
           className="hidden"

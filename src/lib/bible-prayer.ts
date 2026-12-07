@@ -10,6 +10,30 @@ export interface DailyVerse {
   reflection: string;
   arcConnection: string;
   theme: string;
+  prayerOfTheDay: string;
+  canonBookmarkLabel?: string;
+}
+
+export interface DirectPrayerItem {
+  id: string;
+  title: string;
+  category: 'defense' | 'courage' | 'wisdom' | 'peace';
+  scriptureAnchor: string;
+  prayerText: string;
+}
+
+export interface LiturgyHourItem {
+  id: 'lauds' | 'midday' | 'vespers' | 'compline';
+  name: string;
+  subtitle: string;
+  linkedSolarWindow: string;
+  scriptureAnchor: string;
+  prayerText: string;
+}
+
+export interface LiturgyPrefs {
+  preferredHourId: LiturgyHourItem['id'];
+  includePrayerOfTheDayInHome: boolean;
 }
 
 export type BibleCanonId = 'protestant' | 'catholic' | 'orthodox' | 'custom';
@@ -286,6 +310,123 @@ const PRAYER_LOC_KEY = 'pocket-library-prayer-loc-v1';
 const ALADHAN_CACHE_KEY = 'pocket-library-aladhan-cache-v1';
 const VERSE_CACHE_KEY = 'pocket-library-bible-cache-v1';
 const BIBLE_THREAD_KEY = 'pocket-library-bible-thread-v1';
+const LITURGY_PREFS_KEY = 'pocket-library-liturgy-prefs-v1';
+
+export const DIRECT_TO_GOD_PRAYERS: DirectPrayerItem[] = [
+  {
+    id: 'spiritual-defense',
+    title: 'Prayer for Spiritual Defense & Protection (Direct to Almighty God)',
+    category: 'defense',
+    scriptureAnchor: 'Psalm 91:1–2 · Ephesians 6:10–18 · Colossians 2:15',
+    prayerText:
+      'Almighty God, Father of our Lord Jesus Christ, You alone are our shield, strong tower, and defender in every spiritual battle. Stand guard over our hearts, minds, and homes against every snare and evil assault. Clothe us in the full armor of Christ—truth, righteousness, peace, faith, salvation, and Your living Word—and drive back every darkness by the triumphant power of Jesus Christ, our Lord and King. Amen.',
+  },
+  {
+    id: 'courage-steadiness',
+    title: 'Prayer for Courage & Steadfastness',
+    category: 'courage',
+    scriptureAnchor: 'Joshua 1:9 · 2 Timothy 1:7',
+    prayerText:
+      'Heavenly Father, You have not given us a spirit of fear, but of power, love, and a sound mind. Where tasks feel heavy or uncertain, steady our hands, strengthen our resolve, and remind us that Christ goes before us every step of the way. Amen.',
+  },
+  {
+    id: 'wisdom-study',
+    title: 'Prayer for Wisdom, Clarity & Integrity in Study',
+    category: 'wisdom',
+    scriptureAnchor: 'James 1:5 · Proverbs 2:6',
+    prayerText:
+      'Lord Jesus Christ, Living Wisdom of God, illumine our reading, memory, and discernment today. Teach us to seek truth with humility, honor every neighbor, and use all knowledge in faithful service to You. Amen.',
+  },
+  {
+    id: 'peace-adversity',
+    title: 'Prayer for Peace in Adversity & Providence',
+    category: 'peace',
+    scriptureAnchor: 'Philippians 4:6–7 · John 16:33',
+    prayerText:
+      'Sovereign Lord, You hold every storm and season in Your wise Providence. Quiet anxious thoughts within us, guard our hearts and minds in Christ Jesus, and teach us to overcome evil with steadfast good. Amen.',
+  },
+  {
+    id: 'neighbor-love',
+    title: 'Prayer for Humility & Neighbor-Love',
+    category: 'peace',
+    scriptureAnchor: 'Matthew 22:37–39 · Micah 6:8',
+    prayerText:
+      'Gracious God, search our blind spots with mercy, soften our speech, and fill us with concrete love for the neighbor right before us today—doing justice, loving kindness, and walking humbly with You. Amen.',
+  },
+];
+
+export const LITURGY_OF_THE_HOURS: LiturgyHourItem[] = [
+  {
+    id: 'lauds',
+    name: 'Morning (Lauds) — Praise',
+    subtitle: 'First light consecration & gratitude',
+    linkedSolarWindow: 'Dawn / Fajr window',
+    scriptureAnchor: 'Psalm 5:3 · Lamentations 3:22–23',
+    prayerText:
+      'Almighty God and Lord Jesus Christ, Your mercies are new this morning. I praise You for breath, light, and life. Consecrate my thoughts, studies, and speech today so all I build brings honor to Your name. Amen.',
+  },
+  {
+    id: 'midday',
+    name: 'Midday — Wisdom & Steadiness',
+    subtitle: 'Noon & afternoon renewal amid work',
+    linkedSolarWindow: 'Midday & Afternoon / Dhuhr–Asr windows',
+    scriptureAnchor: 'Psalm 119:105 · Isaiah 40:31',
+    prayerText:
+      'Lord Jesus Christ, in the middle of today’s labor I turn my heart directly to You. Renew my strength, clear away mental fog, guard my patience with others, and keep my footsteps aligned with truth and love. Amen.',
+  },
+  {
+    id: 'vespers',
+    name: 'Evening (Vespers) — Thanksgiving',
+    subtitle: 'Sunset reflection & grateful release',
+    linkedSolarWindow: 'Sunset / Maghrib window',
+    scriptureAnchor: 'Psalm 141:2 · 1 Thessalonians 5:18',
+    prayerText:
+      'Heavenly Father, as daylight fades I give You thanks for every grace, lesson, and quiet mercy of this day. Forgive where I fell short, bless the work of my hands, and let evening peace rest over this home through Jesus Christ. Amen.',
+  },
+  {
+    id: 'compline',
+    name: 'Night (Compline) — Peace & Rest',
+    subtitle: 'Nightfall surrender & protective rest',
+    linkedSolarWindow: 'Nightfall / Isha window',
+    scriptureAnchor: 'Psalm 4:8 · Matthew 11:28',
+    prayerText:
+      'Lord God Almighty, into Your faithful hands I entrust tonight’s rest, my loved ones, and tomorrow’s path. Keep watch over us through the night and let us wake refreshed in the peace of Christ Jesus our Lord. Amen.',
+  },
+];
+
+export function getSuggestedLiturgyHour(date = new Date()): LiturgyHourItem {
+  const hr = date.getHours();
+  if (hr >= 4 && hr < 11) return LITURGY_OF_THE_HOURS[0];
+  if (hr >= 11 && hr < 17) return LITURGY_OF_THE_HOURS[1];
+  if (hr >= 17 && hr < 21) return LITURGY_OF_THE_HOURS[2];
+  return LITURGY_OF_THE_HOURS[3];
+}
+
+export function loadLiturgyPrefs(): LiturgyPrefs {
+  try {
+    const raw = localStorage.getItem(LITURGY_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<LiturgyPrefs>;
+      const validId = LITURGY_OF_THE_HOURS.some(h => h.id === parsed.preferredHourId)
+        ? (parsed.preferredHourId as LiturgyHourItem['id'])
+        : getSuggestedLiturgyHour().id;
+      return {
+        preferredHourId: validId,
+        includePrayerOfTheDayInHome: parsed.includePrayerOfTheDayInHome !== false,
+      };
+    }
+  } catch {}
+  return {
+    preferredHourId: getSuggestedLiturgyHour().id,
+    includePrayerOfTheDayInHome: true,
+  };
+}
+
+export function saveLiturgyPrefs(prefs: LiturgyPrefs): void {
+  try {
+    localStorage.setItem(LITURGY_PREFS_KEY, JSON.stringify(prefs));
+  } catch {}
+}
 
 export interface SavedPrayerLocation {
   lat?: number;
@@ -391,6 +532,53 @@ export function getDayOfYear(dateIso = toLocalDateIso()): number {
   return Math.max(1, diff);
 }
 
+export function parseBibleReferenceMeta(reference: string): {
+  book: BibleBookMeta;
+  chapter: number;
+  versePart: string;
+  bookLocation: string;
+} {
+  const m = reference.trim().match(/^([123]?\s*[A-Za-z\s]+?)\s+(\d+)(?::([\d–-]+))?$/);
+  const rawBook = (m?.[1] || 'Genesis').replace(/\s+/g, ' ').trim();
+  const normBook = rawBook.toLowerCase() === 'psalm' ? 'Psalms' : rawBook;
+  const book =
+    BIBLE_BOOKS_66.find(b => b.name.toLowerCase() === normBook.toLowerCase()) ??
+    BIBLE_BOOKS_66.find(b => b.name.toLowerCase().startsWith(normBook.toLowerCase())) ??
+    BIBLE_BOOKS_66[0];
+  const chapter = Math.max(1, Math.min(book.chapters, Number(m?.[2]) || 1));
+  const versePart = m?.[3] || '1';
+  return {
+    book,
+    chapter,
+    versePart,
+    bookLocation: `${book.name} (${book.testament} · Chapter ${chapter} of ${book.chapters} · v. ${versePart})`,
+  };
+}
+
+export function buildPrayerOfTheDay(seed: Pick<VerseSeed, 'reference' | 'theme'>): string {
+  return `Lord God and Savior Jesus Christ, thank You for ${seed.reference} (${seed.theme}). Write this truth upon my heart today—give me wisdom, courage, and love to live faithfully before You. Amen.`;
+}
+
+export function getSequentialCanonBookmark(progress = loadBibleProgress()): {
+  verseNumber: number;
+  completedVerses: number;
+  totalVerses: number;
+  book: BibleBookMeta;
+  verseInBook: number;
+  label: string;
+} {
+  const totalVerses = getCanonTotalVerses(progress);
+  const bookInfo = getBookForVerseNumber(((progress.currentVerse - 1) % 31102) + 1);
+  return {
+    verseNumber: progress.currentVerse,
+    completedVerses: progress.completedVerses,
+    totalVerses,
+    book: bookInfo.book,
+    verseInBook: bookInfo.verseInBook,
+    label: `Canon Bookmark: ${progress.completedVerses.toLocaleString()} / ${totalVerses.toLocaleString()} · ${bookInfo.book.name} v. ${bookInfo.verseInBook}/${bookInfo.book.verses}`,
+  };
+}
+
 export function getVerseForArcPosition(verseNumInput: number, totalVerses = 31102): DailyVerse {
   const verseNumber = Math.max(1, Math.min(totalVerses, Math.round(verseNumInput)));
   const scaledPos = Math.max(
@@ -401,32 +589,49 @@ export function getVerseForArcPosition(verseNumInput: number, totalVerses = 3110
   const safeArcIdx = arcIdx >= 0 ? arcIdx : 0;
   const arc = REDEMPTIVE_ARCS[safeArcIdx];
   const arcSeeds = VERSE_SEEDS.filter(v => v.arcIndex === safeArcIdx);
-  const seed = arcSeeds[(verseNumber - 1) % arcSeeds.length] ?? VERSE_SEEDS[0];
-  const bookInfo = getBookForVerseNumber(((verseNumber - 1) % 31102) + 1);
-  const prevVerse = verseNumber > 1 ? verseNumber - 1 : totalVerses;
-  const nextVerse = verseNumber < totalVerses ? verseNumber + 1 : 1;
+  const seedPos = (verseNumber - 1) % arcSeeds.length;
+  const seed = arcSeeds[seedPos] ?? VERSE_SEEDS[0];
+  const prevSeed = arcSeeds[(seedPos - 1 + arcSeeds.length) % arcSeeds.length];
+  const nextSeed = arcSeeds[(seedPos + 1) % arcSeeds.length];
+  const refMeta = parseBibleReferenceMeta(seed.reference);
 
   return {
     verseNumber,
     arcName: arc.name,
-    arcStep: `Verse ${verseNumber.toLocaleString()} / ${totalVerses.toLocaleString()} · ${arc.name}`,
-    bookLocation: `${bookInfo.book.name} (${bookInfo.book.testament} · verse ${bookInfo.verseInBook}/${bookInfo.book.verses})`,
+    arcStep: `Day ${verseNumber.toLocaleString()} · ${arc.name}`,
+    bookLocation: refMeta.bookLocation,
     reference: seed.reference,
     text: seed.text,
     reflection: seed.reflection,
-    arcConnection: `Connects Verse ${prevVerse.toLocaleString()} → Verse ${verseNumber.toLocaleString()} (${seed.theme}) → Verse ${nextVerse.toLocaleString()} across ${bookInfo.book.name}.`,
+    arcConnection: `${refMeta.book.name} context: ${prevSeed.reference} (${prevSeed.theme}) → ${seed.reference} (${seed.theme}) → ${nextSeed.reference} (${nextSeed.theme}).`,
     theme: seed.theme,
+    prayerOfTheDay: buildPrayerOfTheDay(seed),
+  };
+}
+
+export function getDailyDevotionalVerse(dateIso = toLocalDateIso()): DailyVerse {
+  const dayNum = getDayOfYear(dateIso);
+  const progress = loadBibleProgress();
+  const bookmark = getSequentialCanonBookmark(progress);
+  const verse = getVerseForArcPosition(dayNum, 365);
+  return {
+    ...verse,
+    canonBookmarkLabel: bookmark.label,
   };
 }
 
 export function getDailyVerse(dateIso = toLocalDateIso()): DailyVerse {
   const progress = loadBibleProgress();
-  const total = getCanonTotalVerses(progress);
+  const bookmark = getSequentialCanonBookmark(progress);
   if (progress.mode === 'sequential') {
-    return getVerseForArcPosition(progress.currentVerse, total);
+    const seqVerse = getVerseForArcPosition(progress.currentVerse, bookmark.totalVerses);
+    return {
+      ...seqVerse,
+      arcStep: `Verse ${progress.currentVerse.toLocaleString()} / ${bookmark.totalVerses.toLocaleString()} · ${seqVerse.arcName}`,
+      canonBookmarkLabel: bookmark.label,
+    };
   }
-  const dayNum = getDayOfYear(dateIso);
-  return getVerseForArcPosition(dayNum, total);
+  return getDailyDevotionalVerse(dateIso);
 }
 
 export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Array<{ date: string; verse: DailyVerse }> {
@@ -449,7 +654,7 @@ export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Arr
     const dt = new Date(base);
     dt.setDate(base.getDate() - i);
     const iso = toLocalDateIso(dt);
-    out.push({ date: iso, verse: getVerseForArcPosition(getDayOfYear(iso), total) });
+    out.push({ date: iso, verse: getDailyDevotionalVerse(iso) });
   }
   return out;
 }

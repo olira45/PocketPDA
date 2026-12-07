@@ -42,6 +42,7 @@ interface SystemCheckModalProps {
   books: Book[];
   onSaveToNotes?: (title: string, body: string) => void;
   onOpenSettings?: () => void;
+  onOpenFeature?: (featureId: string) => void;
   onClose: () => void;
 }
 
@@ -52,6 +53,7 @@ export default function SystemCheckModal({
   books,
   onSaveToNotes,
   onOpenSettings,
+  onOpenFeature,
   onClose,
 }: SystemCheckModalProps) {
   const { isDark } = useTheme();
@@ -215,39 +217,44 @@ export default function SystemCheckModal({
         className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
       >
         {/* Header */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <ShieldCheck size={20} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg leading-tight">System Check &amp; Diagnostic</h2>
-              <p className={`truncate text-[11px] ${subText}`}>
-                {capabilities.releaseLabel} · v{capabilities.appVersion} · {capabilities.runtimeMode} · {testedCount}/{features.length} tested
-              </p>
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <ShieldCheck size={20} className="shrink-0 text-[#45695a]" />
+              <div className="min-w-0">
+                <h2 className="font-display truncate text-lg leading-tight">System Check &amp; Diagnostic</h2>
+                <p className={`truncate text-[11px] ${subText}`}>
+                  {capabilities.releaseLabel} · v{capabilities.appVersion} · {capabilities.runtimeMode} · {testedCount}/{features.length} tested
+                </p>
+              </div>
             </div>
+            <button type="button" aria-label="Close System Check" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5 sm:hidden">
+              <X size={17} />
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setTick(t => t + 1)}
-              className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
             >
               <RefreshCw size={11} /> Rescan
             </button>
             <button
               type="button"
               onClick={handleCopyReport}
-              className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
             >
               <Copy size={11} /> Copy
             </button>
             <button
               type="button"
               onClick={handleDownloadReport}
-              className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-1 text-[11px] font-semibold text-white"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
             >
-              <Download size={11} /> .txt
+              <Download size={11} /> Save .txt
             </button>
-            <button type="button" aria-label="Close System Check" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
+            <button type="button" aria-label="Close System Check" onClick={onClose} className="hidden shrink-0 rounded-full p-1.5 hover:bg-black/5 sm:inline-flex">
               <X size={17} />
             </button>
           </div>
@@ -422,7 +429,15 @@ export default function SystemCheckModal({
                 {filteredFeatures.map((item: FeatureDiagnosticItem) => (
                   <div
                     key={item.id}
-                    className={`flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5 sm:flex-row sm:items-center ${
+                    onClick={() => {
+                      if (onOpenFeature) {
+                        onClose();
+                        onOpenFeature(item.id);
+                      }
+                    }}
+                    className={`flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5 transition sm:flex-row sm:items-center ${
+                      onOpenFeature ? 'cursor-pointer hover:border-[#45695a]/50' : ''
+                    } ${
                       item.tested
                         ? 'border-emerald-600/35 bg-emerald-500/[0.05]'
                         : 'border-current/15'
@@ -446,10 +461,26 @@ export default function SystemCheckModal({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
+                      {onOpenFeature && (
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            onClose();
+                            onOpenFeature(item.id);
+                          }}
+                          className="rounded-full border border-current/20 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-black/5"
+                        >
+                          Open
+                        </button>
+                      )}
                       <button
                         type="button"
                         data-testid={`toggle-tested-${item.id}`}
-                        onClick={() => setTestedMap(toggleFeatureTested(item.id))}
+                        onClick={e => {
+                          e.stopPropagation();
+                          setTestedMap(toggleFeatureTested(item.id));
+                        }}
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
                           item.tested
                             ? 'bg-emerald-700 text-white'

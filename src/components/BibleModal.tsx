@@ -2,14 +2,20 @@ import { useState, type FormEvent } from 'react';
 import { Award, BookOpen, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
 import {
   BIBLE_CANONS,
+  DIRECT_TO_GOD_PRAYERS,
+  LITURGY_OF_THE_HOURS,
   getCanonTotalVerses,
   getDailyVerse,
   getDayOfYear,
   getRecentDailyVerses,
+  getSequentialCanonBookmark,
+  getSuggestedLiturgyHour,
   getVerseForArcPosition,
   loadBibleProgress,
+  loadLiturgyPrefs,
   lookupBiblePassage,
   saveBibleProgress,
+  saveLiturgyPrefs,
   type BibleCanonId,
   type BibleThreadProgress,
 } from '../lib/bible-prayer';
@@ -47,7 +53,10 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
       : getDailyVerse(today);
   const recentThread = getRecentDailyVerses(6, today);
 
-  const [tab, setTab] = useState<'thread' | 'lookup'>('thread');
+  const [tab, setTab] = useState<'thread' | 'lookup' | 'prayers'>('thread');
+  const [liturgyPrefs, setLiturgyPrefs] = useState(loadLiturgyPrefs);
+  const suggestedHour = getSuggestedLiturgyHour();
+  const canonBookmark = getSequentialCanonBookmark(progress);
   const [refQuery, setRefQuery] = useState('');
   const [passage, setPassage] = useState<{ reference: string; text: string; translation: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -193,6 +202,15 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
               }`}
             >
               Passage Reader
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('prayers')}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                tab === 'prayers' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+              }`}
+            >
+              Direct Prayers &amp; Liturgy
             </button>
           </div>
           {tab === 'thread' && (
@@ -358,6 +376,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                   </div>
                 </div>
                 <p className={`mt-0.5 text-[11px] font-medium ${subText}`}>{dailyVerse.bookLocation}</p>
+                <p className={`mt-0.5 text-[10px] font-semibold opacity-75`}>{canonBookmark.label}</p>
                 <p className="mt-1.5 font-display text-base leading-relaxed">&ldquo;{dailyVerse.text}&rdquo;</p>
                 <p className="mt-1 text-xs font-bold text-[#2f5d4b] dark:text-[#9ad4b5]">— {dailyVerse.reference}</p>
                 <p className={`mt-1.5 ${subText}`}>{dailyVerse.reflection}</p>
@@ -365,13 +384,29 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                   {dailyVerse.arcConnection}
                 </p>
 
+                <div className="mt-2.5 rounded-xl border border-[#45695a]/25 bg-white/60 p-2.5 dark:bg-black/20">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
+                      Prayer of the Day (Direct to God)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => speakWord(dailyVerse.prayerOfTheDay, 'en', 1)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                    >
+                      <Volume2 size={10} /> {t('listen')}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed">{dailyVerse.prayerOfTheDay}</p>
+                </div>
+
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       onSaveToNotes(
                         `Scripture (${dailyVerse.arcStep}): ${dailyVerse.reference}`,
-                        `"${dailyVerse.text}"\n— ${dailyVerse.reference}\n\nReflection: ${dailyVerse.reflection}\nArc: ${dailyVerse.arcConnection}`
+                        `"${dailyVerse.text}"\n— ${dailyVerse.reference}\n\nReflection: ${dailyVerse.reflection}\nArc: ${dailyVerse.arcConnection}\n\nPrayer of the Day:\n${dailyVerse.prayerOfTheDay}`
                       );
                       setNotice(`Saved ${dailyVerse.reference} to Notes.`);
                     }}
@@ -435,6 +470,112 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                 </div>
               </div>
             </>
+          ) : tab === 'prayers' ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
+                  Liturgy of the Hours · Daily Cadence (Direct to God)
+                </p>
+                <p className={`mt-0.5 text-[11px] ${subText}`}>
+                  Morning Praise, Midday Wisdom, Evening Thanksgiving, and Night Peace linked with your solar prayer reminder windows.
+                </p>
+                <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                  {LITURGY_OF_THE_HOURS.map(hour => {
+                    const isCurrent = hour.id === suggestedHour.id;
+                    const isPreferred = hour.id === liturgyPrefs.preferredHourId;
+                    return (
+                      <div
+                        key={hour.id}
+                        className={`rounded-xl border p-3 ${
+                          isCurrent ? 'border-[#45695a] bg-white/75 dark:bg-black/25' : 'border-current/15'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-bold">{hour.name}</span>
+                          {isCurrent && (
+                            <span className="rounded-full bg-[#45695a] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
+                              Current Hour
+                            </span>
+                          )}
+                        </div>
+                        <p className={`text-[10px] font-semibold ${subText}`}>
+                          {hour.linkedSolarWindow} · {hour.scriptureAnchor}
+                        </p>
+                        <p className="mt-1.5 text-[11px] leading-relaxed">{hour.prayerText}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => speakWord(hour.prayerText, 'en', 1)}
+                            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
+                          >
+                            <Volume2 size={10} /> {t('listen')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSaveToNotes(`Liturgy: ${hour.name}`, `${hour.scriptureAnchor}\n\n${hour.prayerText}`);
+                              setNotice(`Saved ${hour.name} to Notes.`);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                          >
+                            <Plus size={10} /> Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = { ...liturgyPrefs, preferredHourId: hour.id };
+                              setLiturgyPrefs(next);
+                              saveLiturgyPrefs(next);
+                            }}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              isPreferred ? 'border-[#45695a] text-[#45695a]' : 'border-current/20 opacity-75'
+                            }`}
+                          >
+                            {isPreferred ? 'Preferred ✓' : 'Pin Hour'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  Direct-to-God Prayers (Spiritual Defense, Courage &amp; Wisdom)
+                </p>
+                {DIRECT_TO_GOD_PRAYERS.map(prayer => (
+                  <div key={prayer.id} className="rounded-2xl border border-current/15 p-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">{prayer.title}</p>
+                        <p className={`text-[10px] font-semibold ${subText}`}>{prayer.scriptureAnchor}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => speakWord(prayer.prayerText, 'en', 1)}
+                          className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
+                        >
+                          <Volume2 size={10} /> {t('listen')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSaveToNotes(prayer.title, `${prayer.scriptureAnchor}\n\n${prayer.prayerText}`);
+                            setNotice(`Saved "${prayer.title}" to Notes.`);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                        >
+                          <Plus size={10} /> Save
+                        </button>
+                      </div>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed">{prayer.prayerText}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap gap-1.5">
