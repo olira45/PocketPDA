@@ -1,7 +1,6 @@
 import type { ForgeDocumentInput } from './document-forge';
 import type { Book } from './library-db';
 import type { PdaNote } from './pda-db';
-import { openPdf } from './pdf-tools';
 import { callStudyGemini } from './study-helper';
 
 export interface IndexedBookPage {
@@ -192,6 +191,7 @@ export async function ensureBookPagesIndexed(
 
   if (missingAny && book.pdf) {
     try {
+      const { openPdf } = await import('./pdf-tools');
       const pdf = await openPdf(book);
       for (let p = startPage; p <= endPage; p++) {
         if (pageMap.has(p)) continue;

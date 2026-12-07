@@ -352,7 +352,7 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
   };
 
   const chessBoardRows = useMemo(() => {
-    const ranks = chessBundle.playerColor === 'w' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const ranks = chessBundle.playerColor === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
     const files = chessBundle.playerColor === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
     return ranks.map(r => files.map(f => r * 8 + f));
   }, [chessBundle.playerColor]);
@@ -854,7 +854,7 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
             {chessBoardRows.flat().map(sq => {
               const rank = Math.floor(sq / 8);
               const file = sq % 8;
-              const isLight = (rank + file) % 2 === 1;
+              const isLight = (rank + file) % 2 === 0;
               const piece = g.board[sq];
               const isSelected = selectedSq === sq;
               const isLast = g.lastMove && (g.lastMove.from === sq || g.lastMove.to === sq);
@@ -872,7 +872,7 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
                   key={sq}
                   type="button"
                   onClick={() => handleSquareTap(sq)}
-                  aria-label={`Square ${'abcdefgh'[file]}${rank + 1}`}
+                  aria-label={`Square ${'abcdefgh'[file]}${8 - rank}`}
                   className={`relative flex aspect-square items-center justify-center select-none ${bgClass} transition-colors`}
                 >
                   {piece && (

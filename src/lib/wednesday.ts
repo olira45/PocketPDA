@@ -317,7 +317,9 @@ function buildActiveMemorySynthesis(theme: MentorTheme): string {
 }
 
 function splitCompoundIntent(q: string): [string, string] | null {
-  const parts = q.split(/\s*[;\n]+\s*|\.\s+(?=[A-Z])|,\s+(?=I['’\s]|lately\b|also\b|honestly\b|plus\b)/i);
+  const parts = q.split(
+    /\s*[;\n]+\s*|\.\s+(?=[A-Z])|,\s+(?=I['’\s]|lately\b|also\b|honestly\b|plus\b|then\b)|\s+(?:then\s+also|and\s+also|and\s+then)\s+/i
+  );
   if (parts.length < 2) return null;
   const first = parts[0].trim();
   const rest = parts.slice(1).join('. ').trim();

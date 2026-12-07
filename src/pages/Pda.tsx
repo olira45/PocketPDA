@@ -122,7 +122,6 @@ import {
   type ReminderRepeat,
   type TaskPriority,
 } from '../lib/pda-db';
-import { readPdf } from '../lib/pdf-tools';
 import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
 import { loadIndexedBookPagesAsync, parseTextWithCitations } from '../lib/source-notebook';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
@@ -637,6 +636,7 @@ export default function Pda() {
           const copy = new Uint8Array(bytes.byteLength);
           copy.set(bytes);
           const file = new File([copy.buffer], payload.name, { type: 'application/pdf' });
+          const { readPdf } = await import('../lib/pdf-tools');
           const parsed = await readPdf(file);
           const bookObj: Book = {
             id: crypto.randomUUID(),
@@ -4687,7 +4687,8 @@ export default function Pda() {
           }}
           onShare={payload => setSharePayload(payload)}
           onImportPdf={file => {
-            void readPdf(file)
+            void import('../lib/pdf-tools')
+              .then(({ readPdf }) => readPdf(file))
               .then(async parsed => {
                 const bookObj: Book = {
                   id: crypto.randomUUID(),

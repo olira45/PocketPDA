@@ -45,7 +45,6 @@ import type { SheetData, SlideItem } from '../lib/office-suite';
 import { exportBinaryFile, exportDownloadFile, loadGeminiApiKey, type PdaEvent, type PdaTask } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
 import { dispatchWednesdayAction } from '../lib/wednesday';
-import { extractPdfTextFromFile } from '../lib/pdf-tools';
 import { useTheme } from '../lib/theme';
 import { speakUtterance, startListening, stopListening, stopSpeaking } from '../lib/voice-service';
 
@@ -188,6 +187,7 @@ export default function AcademicStudioModal({
     try {
       let text = '';
       if (/\.pdf$/i.test(file.name)) {
+        const { extractPdfTextFromFile } = await import('../lib/pdf-tools');
         text = await extractPdfTextFromFile(file);
       } else {
         text = await file.text();

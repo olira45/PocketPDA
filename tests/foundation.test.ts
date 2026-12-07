@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import './mark2-guardrails.test';
 import {
   buildClassPackZip,
   calculateReadingPace,
@@ -291,9 +292,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark II');
-  assert.equal(APP_VERSION, '2.1.0');
+  assert.equal(APP_VERSION, '2.3.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark II \(v2\.1\.0\)/);
+  assert.match(report, /Pocket PDA — Mark II \(v2\.3\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -683,10 +684,10 @@ test('Mark II markdown parser strips raw asterisks, .ics builder formats valid V
   assert.match(restoredMsg, /Restored PDA data/i);
   assert.equal(loadPdaStore().notes[0].title, 'Recovery Check Note');
 
-  assert.equal(compareSemver('2.1.0', '2.0.0'), 1);
-  assert.equal(isNewerBuildAvailable({ version: '2.1.1' }, '2.1.0', null), true);
-  assert.equal(isNewerBuildAvailable({ version: '2.1.0', builtAt: '2026-12-07T19:30:00Z' }, '2.1.0', '2026-12-07T18:00:00Z'), true);
-  assert.match(formatUpdateBannerText('2.1.0', 'Mark II'), /Pocket PDA — Mark II \(v2\.1\.0\)/);
+  assert.equal(compareSemver('2.3.0', '2.1.0'), 1);
+  assert.equal(isNewerBuildAvailable({ version: '2.3.1' }, '2.3.0', null), true);
+  assert.equal(isNewerBuildAvailable({ version: '2.3.0', builtAt: '2026-12-07T19:30:00Z' }, '2.3.0', '2026-12-07T18:00:00Z'), true);
+  assert.match(formatUpdateBannerText('2.3.0', 'Mark II'), /Pocket PDA — Mark II \(v2\.3\.0\)/);
 });
 
 test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogies, honors Direct-to-God posture, and answers formation & acronym cleanly', async () => {

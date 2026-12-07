@@ -1,11 +1,11 @@
-# Pocket PDA — Mark II (`v2.1.0`)
+# Pocket PDA — Mark II (`v2.3.0`)
 
-**Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
+**Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, 6-mode offline scientific/financial/programmer calculator, 4-game Thinking Parlor, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
 
-Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**. Every book, note, highlight, flashcard, memory entry, and backup stays strictly on your device.
+Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**. Every book, note, highlight, flashcard, memory entry, game match, and backup stays strictly on your device.
 
 * **Live Web / PWA App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
-* **Android Package:** `com.olira45.pocketlibrary` (`v2.1.0`, `versionCode 7`)
+* **Android Package:** `com.olira45.pocketlibrary` (`v2.3.0`, `versionCode 8`)
 * **License:** MIT
 
 ---
@@ -20,13 +20,22 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 ## Home Screen & Visual System
 
-* **Compact, Zero-Overflow Layout:** Full-width **Holy Bible** banner across both top columns, followed by a balanced 2-column grid of 12 tiles (**Pocket Library**, **Learning**, **Sheets & Slides**, **Tasks**, **Calendar**, **Notes & Journal**, **Reminders**, **Contacts**, **Wednesday**, **Usage**, **Academic Studio**, and **Settings & Sync**), plus Quick Add Task, Continue Reading, Study Session Timer, Word of the Day, and Today previews.
+* **Compact, Zero-Overflow Layout:** Full-width **Holy Bible** banner across both top columns, followed by a symmetrical 2-column grid featuring **Pocket Library**, **Learning**, **Sheets & Slides**, **Tasks**, **Calendar**, **Notes & Journal**, **Reminders**, **Contacts**, centered **W.E.D.N.E.S.D.A.Y.** (*Companion · Study · Games*), **Usage**, **Academic Studio**, **Calculator**, and the full-width **Settings & Sync** footer bookend, plus Quick Add Task, Continue Reading, Study Session Timer, Word of the Day, and Today previews.
 * **Global Controls:** Instant **EN · English / ES · Español / FR · Français** language switcher, **Auto / Light / Dark** theme cycling (Auto follows both OS preference and local evening hours from 7:00 PM to 6:00 AM), **System Check** diagnostic launcher, **Backup**, and **Settings**.
 * **Portrait & Landscape Support:** Safe-area padding, compact landscape modal rules, and display toggles (`Wide Layout`, `Compact Landscape`, `Large Text`) for phones, tablets, and Chromebooks.
 
 ---
 
-## All 19 Integrated Modules
+## All 20 Integrated Modules + Thinking Parlor (4 Games)
+
+### 20. 6-Mode Offline Graphing, Financial, Engineering & Programmer Calculator
+* Full-expression PEMDAS evaluator with `0.1 + 0.2 = 0.3` precision rounding, **mixed-fraction conversion** (`2 1/2`), DEG/RAD switching, 50×36°–scale SVG function plotter, complex rectangular/polar arithmetic, 2×2 & 3×3 determinant/inverse linear solvers, Ohm’s Law & RLC resonance electrical formulas, temperature/length/mass/volume/energy/pressure/time converters, TVM financial solver (`PV`, `FV`, `PMT`), margin vs. markup, break-even, and 8/16/32-bit `HEX`/`DEC`/`OCT`/`BIN` programmer logic.
+
+### 21. Wednesday’s Offline Thinking Parlor (`Games (4)` Tab)
+* **Chess vs. Wednesday:** Full legal chess (en passant pin-safety, castling through check, 3-fold repetition & 50-move draw, promotion, turn-pair Undo, Steady Brother & Sharp Tactician async time-sliced search).
+* **7-Letter Word Rack:** Balanced wooden tile racks checked against the offline lexicon with tap-to-define vocabulary cards and gentleman AI pacing.
+* **Poetry Parlor:** 24 public-domain classics anchored by John Donne’s *“Death, be not proud”* with iOS-safe stanza-by-stanza spoken recitation by Wednesday and interactive **Spot the Turn** rounds.
+* **The Palm Folio:** Seven sequential classical cipher chapters (Caesar-3, Atbash Mirror, A1Z26) paired with an interactive Brass Decoder Wheel helper and grounded Christian reflections.
 
 ### 1. Holy Bible, Direct-to-God Prayers & Liturgy of the Hours
 * **Full-Bible Progress & Accurate Card Metadata:** Separates the **Daily Devotional Verse** (displaying exact Testament/chapter/verse metadata and neighboring book context) from the **Sequential Canon Bookmark** tracking across the **31,102-verse** 66-book Protestant canon (`23,145` OT + `7,957` NT) by default, with selectable **73-book (`35,660`)**, **Expanded (`39,500`)**, and **Custom** canon counts.
