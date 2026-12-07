@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, CalendarCheck2 } from 'lucide-react';
+import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, ArrowLeft } from 'lucide-react';
 import type { Book } from '../lib/library-db';
 import { deleteBook, getBooks, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf, readPdf } from '../lib/pdf-tools';
-import { exportDownloadFile, loadPdaStore, savePdaStore, syncAllNativeReminders, type PdaStore } from '../lib/pda-db';
+import BackupModal from '../components/BackupModal';
 import BookEditor from '../components/BookEditor';
 import { useTheme } from '../lib/theme';
 
@@ -17,14 +17,6 @@ const SEARCH_DB = 'pocket-library-search-index';
 const SEARCH_STORE = 'bookText';
 interface IndexedBookText { id: string; pages: string[]; }
 interface SearchHit { bookId: string; title: string; author: string; page: number; snippet: string; }
-interface BackupBookMeta {
-  title: string; author: string; genre: string; tags: string[];
-  totalPages: number; currentPage: number; addedAt: number; lastReadAt: number | null;
-  notesRaw?: string | null;
-}
-interface LibraryBackup {
-  version: 1; exportedAt: string; readerPrefs?: string | null; books: BackupBookMeta[]; pda?: PdaStore;
-}
 
 function openSearchDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -100,7 +92,6 @@ export default function Library() {
   const [importError, setImportError] = useState('');
   const [showFullSearch, setShowFullSearch] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
-  const [backupError, setBackupError] = useState('');
   const [fullQuery, setFullQuery] = useState('');
   const [indexedIds, setIndexedIds] = useState<Set<string>>(new Set());
   const [indexing, setIndexing] = useState(false);
@@ -110,7 +101,6 @@ export default function Library() {
   const cancelIndexRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
-  const backupRef = useRef<HTMLInputElement>(null);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
@@ -209,85 +199,6 @@ export default function Library() {
     try { sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: bookId, page: pageNum })); } catch {}
     setShowFullSearch(false);
     setLocation(`/read/${bookId}`);
-  }
-
-  function exportBackup() {
-    setBackupError('');
-    try {
-      const payload: LibraryBackup = {
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        readerPrefs: localStorage.getItem('pocket-library-reader-prefs'),
-        books: books.map(b => ({
-          title: b.title, author: b.author, genre: b.genre, tags: b.tags,
-          totalPages: b.totalPages, currentPage: b.currentPage, addedAt: b.addedAt, lastReadAt: b.lastReadAt,
-          notesRaw: localStorage.getItem(`pocket-library-notes-${b.id}`),
-        })),
-        pda: loadPdaStore(),
-      };
-      exportDownloadFile(
-        `pocket-library-backup-${new Date().toISOString().slice(0, 10)}.json`,
-        'application/json',
-        JSON.stringify(payload, null, 2)
-      );
-      setToast('Backup file saved.');
-    } catch {
-      setBackupError('Could not create backup file.');
-    }
-  }
-
-  async function restoreBackup(files: FileList | null) {
-    const file = files?.[0];
-    if (!file) return;
-    setBackupError('');
-    try {
-      const parsed = JSON.parse(await file.text()) as Partial<LibraryBackup>;
-      if (!Array.isArray(parsed.books)) throw new Error('Invalid backup file.');
-      if (parsed.readerPrefs) {
-        try { localStorage.setItem('pocket-library-reader-prefs', parsed.readerPrefs); } catch {}
-      }
-      if (parsed.pda) {
-        const restoredPda: PdaStore = {
-          tasks: Array.isArray(parsed.pda.tasks) ? parsed.pda.tasks : [],
-          events: Array.isArray(parsed.pda.events) ? parsed.pda.events : [],
-          notes: Array.isArray(parsed.pda.notes) ? parsed.pda.notes : [],
-          reminders: Array.isArray(parsed.pda.reminders) ? parsed.pda.reminders : [],
-          contacts: Array.isArray(parsed.pda.contacts) ? parsed.pda.contacts : [],
-        };
-        savePdaStore(restoredPda);
-        syncAllNativeReminders(restoredPda.reminders);
-      }
-      const byKey = new Map<string, BackupBookMeta>();
-      const byTitle = new Map<string, BackupBookMeta>();
-      for (const item of parsed.books) {
-        if (!item?.title) continue;
-        byKey.set(`${item.title.toLowerCase()}::${item.totalPages}`, item);
-        byTitle.set(item.title.toLowerCase(), item);
-      }
-      let restored = 0;
-      for (const b of books) {
-        const match = byKey.get(`${b.title.toLowerCase()}::${b.totalPages}`) || byTitle.get(b.title.toLowerCase());
-        if (!match) continue;
-        await saveBook({
-          ...b,
-          author: match.author || b.author,
-          genre: match.genre || b.genre,
-          tags: Array.isArray(match.tags) && match.tags.length > 0 ? match.tags : b.tags,
-          currentPage: Math.min(b.totalPages, Math.max(1, match.currentPage || b.currentPage)),
-          lastReadAt: match.lastReadAt ?? b.lastReadAt,
-        });
-        if (match.notesRaw) {
-          try { localStorage.setItem(`pocket-library-notes-${b.id}`, match.notesRaw); } catch {}
-        }
-        restored++;
-      }
-      await refresh();
-      setShowBackup(false);
-      setToast(restored > 0 ? `Restored details & notes for ${restored} book${restored === 1 ? '' : 's'}.` : 'No matching books on shelf to restore.');
-    } catch {
-      setBackupError('Please choose a valid Pocket Library backup (.json) file.');
-    }
-    if (backupRef.current) backupRef.current.value = '';
   }
 
   const authors = useMemo(() => ['All authors', ...Array.from(new Set(books.map(b => b.author).filter(Boolean))).sort((a,b)=>a.localeCompare(b))], [books]);
@@ -394,15 +305,17 @@ export default function Library() {
   return <main className="min-h-[100dvh] overflow-hidden pb-12">
     <div className="app-grain" aria-hidden="true"/>
     <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between px-5 pt-6 sm:px-9 sm:pt-8">
-      <Link href="/" className="flex items-center gap-3 text-inherit no-underline" data-testid="link-library-home">
-        <span className="grid h-11 w-11 place-items-center rounded-[15px] bg-[#45695a] text-[#f5f3ec] shadow-sm"><BookOpen size={22}/></span>
-        <span><span className="font-display block text-[22px] leading-none">Pocket Library</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[.2em] text-[#71817a]">Your own little reading nook</span></span>
-      </Link>
-      <div className="flex items-center gap-2">
-        <Link href="/pda" data-testid="link-open-pda" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 text-xs font-semibold text-white no-underline shadow-sm transition hover:-translate-y-0.5 hover:bg-[#36594d]">
-          <CalendarCheck2 size={15}/><span>PDA</span>
+      <div className="flex items-center gap-3">
+        <Link href="/" data-testid="link-back-to-pda" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3.5 text-xs font-semibold text-[#557567] no-underline transition hover:-translate-y-0.5">
+          <ArrowLeft size={15}/><span>PDA</span>
         </Link>
-        <button type="button" data-testid="button-backup-menu" aria-label="Backup and restore" onClick={() => { setBackupError(''); setShowBackup(true); }} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] transition hover:-translate-y-0.5">
+        <Link href="/library" className="flex items-center gap-3 text-inherit no-underline" data-testid="link-library-home">
+          <span className="grid h-11 w-11 place-items-center rounded-[15px] bg-[#45695a] text-[#f5f3ec] shadow-sm"><BookOpen size={22}/></span>
+          <span><span className="font-display block text-[22px] leading-none">Pocket Library</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[.2em] text-[#71817a]">Your own little reading nook</span></span>
+        </Link>
+      </div>
+      <div className="flex items-center gap-2">
+        <button type="button" data-testid="button-backup-menu" aria-label="Backup and restore" onClick={() => setShowBackup(true)} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] transition hover:-translate-y-0.5">
           <Download size={15}/><span className="hidden sm:inline">Backup</span>
         </button>
         <button type="button" data-testid="button-theme-toggle" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={isDark} onClick={toggleTheme} className="grid h-10 w-10 place-items-center rounded-full border border-[#e2e2d7] bg-[#fbfaf4] text-[#557567] transition hover:-translate-y-0.5">
@@ -524,18 +437,14 @@ export default function Library() {
     )}
 
     {showBackup && (
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowBackup(false)}>
-        <div onClick={e=>e.stopPropagation()} className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${isDark?'border-white/15 bg-[#1b2923] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-xl">Backup &amp; Restore</h2><button type="button" aria-label="Close backup" onClick={()=>setShowBackup(false)} className="rounded-full p-1.5 hover:bg-black/5"><X size={17}/></button></div>
-          <p className="mb-4 text-xs leading-5 opacity-75">Save all your genres, authors, folders, reading positions, bookmarks, highlights, and notes into one small file—or restore them after re-importing your PDFs on a new phone or site.</p>
-          {backupError && <p className="mb-3 rounded-xl bg-[#fbede7] px-3 py-2 text-xs text-[#874c3e]">{backupError}</p>}
-          <input ref={backupRef} type="file" accept="application/json,.json" className="hidden" onChange={e=>void restoreBackup(e.target.files)}/>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={exportBackup} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#45695a] px-4 py-3 text-xs font-semibold text-white"><Download size={15}/>Save Backup</button>
-            <button type="button" onClick={()=>backupRef.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-current/20 px-4 py-3 text-xs font-semibold"><Upload size={15}/>Restore Backup</button>
-          </div>
-        </div>
-      </div>
+      <BackupModal
+        books={books}
+        onClose={() => setShowBackup(false)}
+        onSuccess={msg => {
+          void refresh();
+          setToast(msg);
+        }}
+      />
     )}
   </main>;
 }

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import {
-  ArrowLeft,
   Bell,
   BellRing,
   BookOpen,
@@ -11,7 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   FileText,
+  Home,
   Mail,
   MapPin,
   Moon,
@@ -21,7 +22,7 @@ import {
   Pin,
   Plus,
   Search,
-  Sparkles,
+  ShieldCheck,
   Star,
   Sun,
   Trash2,
@@ -29,6 +30,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import BackupModal from '../components/BackupModal';
 import type { Book } from '../lib/library-db';
 import { getBooks } from '../lib/library-db';
 import {
@@ -55,7 +57,7 @@ import { useTheme } from '../lib/theme';
 type PdaTab = 'today' | 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts';
 
 const TABS: Array<{ id: PdaTab; label: string; icon: typeof CheckSquare }> = [
-  { id: 'today', label: 'Today', icon: Sparkles },
+  { id: 'today', label: 'Home', icon: Home },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
   { id: 'notes', label: 'Notes', icon: NotebookPen },
@@ -98,9 +100,18 @@ function parseDateTimeToMs(dateIso: string, timeStr: string): number {
 
 export default function Pda() {
   const { isDark, toggleTheme } = useTheme();
-  const [tab, setTab] = useState<PdaTab>('today');
+  const search = useSearch();
+  const initialTab = useMemo<PdaTab>(() => {
+    const param = new URLSearchParams(search).get('tab');
+    if (param === 'tasks' || param === 'calendar' || param === 'notes' || param === 'reminders' || param === 'contacts') {
+      return param;
+    }
+    return 'today';
+  }, [search]);
+  const [tab, setTab] = useState<PdaTab>(initialTab);
   const [store, setStore] = useState<PdaStore>(loadPdaStore);
   const [books, setBooks] = useState<Book[]>([]);
+  const [showBackup, setShowBackup] = useState(false);
   const [dueAlert, setDueAlert] = useState<PdaReminder | null>(null);
   const [toast, setToast] = useState('');
   const [notifPerm, setNotifPerm] = useState<NotificationPermission>(() =>
@@ -143,6 +154,10 @@ export default function Pda() {
   const [contactQuery, setContactQuery] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [contactModal, setContactModal] = useState<Partial<PdaContact> | null>(null);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     void getBooks().then(setBooks).catch(() => {});
@@ -573,33 +588,53 @@ export default function Pda() {
       <div className="app-grain" aria-hidden="true" />
 
       <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 pt-5 sm:px-8 sm:pt-7">
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/"
-            data-testid="link-pda-to-library"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold no-underline transition hover:-translate-y-0.5 ${
-              isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#36594d]'
-            }`}
-          >
-            <ArrowLeft size={15} /> Library
-          </Link>
-          <div>
-            <h1 className="font-display text-xl leading-none sm:text-2xl">Pocket PDA</h1>
-            <p className={`mt-0.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>
-              {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-            </p>
-          </div>
-        </div>
         <button
           type="button"
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          onClick={toggleTheme}
-          className={`grid h-10 w-10 place-items-center rounded-full border transition ${
-            isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-          }`}
+          onClick={() => setTab('today')}
+          className="flex items-center gap-3 text-left text-inherit"
         >
-          {isDark ? <Sun size={17} /> : <Moon size={17} />}
+          <span className="grid h-11 w-11 place-items-center rounded-[15px] bg-[#45695a] text-[#f5f3ec] shadow-sm">
+            <Home size={20} />
+          </span>
+          <span>
+            <span className="font-display block text-[22px] leading-none">Pocket PDA</span>
+            <span className={`mt-1 block text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>
+              {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+            </span>
+          </span>
         </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="button-pda-backup"
+            aria-label="Backup and restore"
+            onClick={() => setShowBackup(true)}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition hover:-translate-y-0.5 ${
+              isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+            }`}
+          >
+            <Download size={15} />
+            <span className="hidden sm:inline">Backup</span>
+          </button>
+          <button
+            type="button"
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}
+            className={`grid h-10 w-10 place-items-center rounded-full border transition ${
+              isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+            }`}
+          >
+            {isDark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <div
+            className={`hidden items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium sm:flex ${
+              isDark ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
+            }`}
+          >
+            <ShieldCheck size={14} className="text-[#557567]" />
+            <span>On this device</span>
+          </div>
+        </div>
       </header>
 
       <nav className="relative z-20 mx-auto mt-5 max-w-6xl px-4 sm:px-8">
@@ -641,6 +676,21 @@ export default function Pda() {
               </button>
             );
           })}
+          <Link
+            href="/library"
+            data-testid="pda-tab-library"
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold no-underline transition ${
+              isDark ? 'border-white/12 bg-[#1e2d26] text-[#c8d4cb]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#52685d]'
+            }`}
+          >
+            <BookOpen size={14} />
+            <span>Library</span>
+            {books.length > 0 && (
+              <span className="rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#45695a]">
+                {books.length}
+              </span>
+            )}
+          </Link>
         </div>
       </nav>
 
@@ -665,6 +715,90 @@ export default function Pda() {
       <section className="relative z-10 mx-auto mt-5 max-w-6xl px-4 sm:px-8">
         {tab === 'today' && (
           <div className="space-y-5">
+            <div>
+              <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>Apps</p>
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+                <Link
+                  href="/library"
+                  data-testid="app-tile-library"
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center no-underline transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
+                    <BookOpen size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Library</span>
+                  <span className={`text-[10px] ${subText}`}>
+                    {books.length} {books.length === 1 ? 'book' : 'books'}
+                  </span>
+                </Link>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-tasks"
+                  onClick={() => setTab('tasks')}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#617b63] text-white shadow-sm">
+                    <CheckSquare size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Tasks</span>
+                  <span className={`text-[10px] ${subText}`}>{activeTasks.length} open</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-calendar"
+                  onClick={() => setTab('calendar')}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3d6d7a] text-white shadow-sm">
+                    <CalendarIcon size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Calendar</span>
+                  <span className={`text-[10px] ${subText}`}>{todayEvents.length} today</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-notes"
+                  onClick={() => setTab('notes')}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#8c6d46] text-white shadow-sm">
+                    <NotebookPen size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Notes</span>
+                  <span className={`text-[10px] ${subText}`}>{store.notes.length} saved</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-reminders"
+                  onClick={() => setTab('reminders')}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#a66854] text-white shadow-sm">
+                    <Bell size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Reminders</span>
+                  <span className={`text-[10px] ${subText}`}>{upcomingReminders.length} active</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-contacts"
+                  onClick={() => setTab('contacts')}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#576075] text-white shadow-sm">
+                    <Users size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Contacts</span>
+                  <span className={`text-[10px] ${subText}`}>{store.contacts.length} people</span>
+                </button>
+              </div>
+            </div>
+
             <form onSubmit={handleQuickTask} className={`flex gap-2 rounded-2xl border p-3 shadow-sm ${cardCls}`}>
               <input
                 type="text"
@@ -680,41 +814,6 @@ export default function Pda() {
                 <Plus size={15} /> Add
               </button>
             </form>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <button
-                type="button"
-                onClick={() => setTab('tasks')}
-                className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
-              >
-                <p className="font-display text-2xl">{todayTasks.length}</p>
-                <p className={`mt-0.5 text-xs ${subText}`}>Due / active tasks</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('calendar')}
-                className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
-              >
-                <p className="font-display text-2xl">{todayEvents.length}</p>
-                <p className={`mt-0.5 text-xs ${subText}`}>Events today</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('reminders')}
-                className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
-              >
-                <p className="font-display text-2xl">{upcomingReminders.length}</p>
-                <p className={`mt-0.5 text-xs ${subText}`}>Active reminders</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('notes')}
-                className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
-              >
-                <p className="font-display text-2xl">{store.notes.length}</p>
-                <p className={`mt-0.5 text-xs ${subText}`}>Notes &amp; journal</p>
-              </button>
-            </div>
 
             {recentBook && (
               <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${cardCls}`}>
@@ -1713,6 +1812,17 @@ export default function Pda() {
             </div>
           </form>
         </div>
+      )}
+
+      {showBackup && (
+        <BackupModal
+          books={books}
+          onClose={() => setShowBackup(false)}
+          onSuccess={msg => {
+            setStore(loadPdaStore());
+            setToast(msg);
+          }}
+        />
       )}
 
       {toast && (

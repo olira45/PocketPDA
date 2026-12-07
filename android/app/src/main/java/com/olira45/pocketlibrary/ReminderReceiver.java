@@ -39,7 +39,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
             Intent openIntent = new Intent(context, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            openIntent.putExtra("open_route", "/pda");
+            openIntent.putExtra("open_route", "/?tab=reminders");
 
             PendingIntent contentPi = PendingIntent.getActivity(
                     context,

@@ -64,7 +64,7 @@ function NotFound() {
           href="/"
           className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white no-underline"
         >
-          <ArrowLeft size={16} /> Back to your library
+          <ArrowLeft size={16} /> Back to Pocket PDA
         </Link>
       </div>
     </main>
@@ -76,8 +76,9 @@ export default function App() {
     <ThemeProvider>
       <RoutedErrorBoundary>
         <Switch>
-          <Route path="/" component={Library} />
+          <Route path="/" component={Pda} />
           <Route path="/pda" component={Pda} />
+          <Route path="/library" component={Library} />
           <Route path="/read/:id" component={Reader} />
           <Route component={NotFound} />
         </Switch>

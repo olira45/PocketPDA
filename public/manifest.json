@@ -1,7 +1,7 @@
 {
-  "name": "Pocket Library",
-  "short_name": "Pocket Library",
-  "description": "Free offline PDF library and study reader",
+  "name": "Pocket PDA",
+  "short_name": "Pocket PDA",
+  "description": "Private offline PDA with Library, Tasks, Calendar, Notes, Reminders, and Contacts",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
