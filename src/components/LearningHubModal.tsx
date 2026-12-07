@@ -10,7 +10,10 @@ import {
 } from '../lib/learning-hub';
 import { getOfflineSubjectPrimer, type OfflineSubjectPrimer } from '../lib/offline-packs';
 import type { PdaNote } from '../lib/pda-db';
+import { parseTextWithCitations } from '../lib/source-notebook';
 import { useTheme } from '../lib/theme';
+import { setActiveDeskSnapshot } from '../lib/wednesday';
+import { extractKeyTermsNlp } from '../lib/wednesday-offline-nlp';
 import type { SharePayload } from './ShareSheetModal';
 import SourceNotebookPanel from './SourceNotebookPanel';
 
@@ -50,6 +53,10 @@ export default function LearningHubModal({
     void getOfflineSubjectPrimer(activeId).then(p => {
       if (!cancelled) setPrimer(p);
     });
+    const activeCenter = SUBJECT_CENTERS.find(s => s.id === activeId);
+    if (activeCenter) {
+      setActiveDeskSnapshot({ activeSubject: { id: activeCenter.id, title: activeCenter.title } });
+    }
     return () => {
       cancelled = true;
     };
@@ -61,6 +68,30 @@ export default function LearningHubModal({
   );
   const subjectNotes = notes.filter(
     n => n.tags.some(t => t.toLowerCase() === active.tagSlug || t.toLowerCase() === active.id) || n.title.toLowerCase().includes(active.tagSlug)
+  );
+  const subjectKeyTerms = extractKeyTermsNlp(
+    subjectNotes.map(n => `${n.title}. ${n.body}`).join('\n'),
+    6
+  );
+  const subjectCitations = Array.from(
+    new Map(
+      subjectNotes
+        .flatMap(n => parseTextWithCitations(n.body || ''))
+        .filter(seg => seg.type === 'citation' && seg.page && seg.bookTitle)
+        .map(seg => {
+          const target =
+            books.find(b => b.title.toLowerCase() === (seg.bookTitle || '').toLowerCase()) ||
+            books.find(
+              b =>
+                b.title.toLowerCase().includes((seg.bookTitle || '').toLowerCase()) ||
+                (seg.bookTitle || '').toLowerCase().includes(b.title.toLowerCase())
+            );
+          return [
+            seg.raw,
+            { raw: seg.raw, bookId: target?.id, page: seg.page! },
+          ] as const;
+        })
+    ).values()
   );
 
   const cardCls = isDark
@@ -371,15 +402,47 @@ export default function LearningHubModal({
               {subjectNotes.length === 0 ? (
                 <p className={`py-3 ${subText}`}>Save a takeaway above or tag any PDA note with #{active.tagSlug}.</p>
               ) : (
-                <div className="space-y-1.5">
-                  {subjectNotes.slice(0, 6).map(n => (
-                    <div key={n.id} className="rounded-xl border border-current/10 px-3 py-2">
-                      <p className="flex items-center gap-1.5 font-semibold">
-                        <NotebookPen size={12} className="text-[#45695a]" /> {n.title}
-                      </p>
-                      {n.body && <p className={`mt-0.5 line-clamp-2 ${subText}`}>{n.body}</p>}
+                <div className="space-y-2">
+                  {(subjectKeyTerms.length > 0 || subjectCitations.length > 0) && (
+                    <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/[0.06] p-2 text-[10px]">
+                      {subjectKeyTerms.length > 0 && (
+                        <p className="leading-relaxed">
+                          <strong>Extracted Key Terms:</strong> {subjectKeyTerms.join(' · ')}
+                        </p>
+                      )}
+                      {subjectCitations.length > 0 && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          <strong>PDF Citations:</strong>
+                          {subjectCitations.map(c =>
+                            c.bookId ? (
+                              <Link
+                                key={c.raw}
+                                href={`/read/${c.bookId}`}
+                                onClick={onClose}
+                                className="rounded bg-[#45695a] px-1.5 py-0.5 text-[10px] font-bold text-white no-underline"
+                              >
+                                {c.raw}
+                              </Link>
+                            ) : (
+                              <span key={c.raw} className="rounded border border-current/20 px-1.5 py-0.5 text-[10px]">
+                                {c.raw}
+                              </span>
+                            )
+                          )}
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  )}
+                  <div className="space-y-1.5">
+                    {subjectNotes.slice(0, 6).map(n => (
+                      <div key={n.id} className="rounded-xl border border-current/10 px-3 py-2">
+                        <p className="flex items-center gap-1.5 font-semibold">
+                          <NotebookPen size={12} className="text-[#45695a]" /> {n.title}
+                        </p>
+                        {n.body && <p className={`mt-0.5 line-clamp-2 ${subText}`}>{n.body}</p>}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

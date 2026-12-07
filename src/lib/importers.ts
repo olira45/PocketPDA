@@ -1,5 +1,82 @@
 import { parseDelimitedText } from './office-suite';
-import { toLocalDateIso, type PdaEvent, type PdaTask, type TaskPriority } from './pda-db';
+import { exportDownloadFile, toLocalDateIso, type PdaEvent, type PdaTask, type TaskPriority } from './pda-db';
+
+export interface IcsEventInput {
+  title: string;
+  description?: string;
+  date?: string; // YYYY-MM-DD
+  timeHHMM?: string; // HH:MM
+  durationMinutes?: number;
+  alarmMinutesBefore?: number;
+  repeatDaily?: boolean;
+  location?: string;
+}
+
+function formatIcsLocalStamp(dateIso: string, timeHHMM: string, addMinutes = 0): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const [hh, mm] = (timeHHMM || '09:00').split(':').map(Number);
+  const dt = new Date(y || 2026, (m || 1) - 1, d || 1, hh || 9, mm || 0, 0, 0);
+  if (addMinutes) dt.setMinutes(dt.getMinutes() + addMinutes);
+  const yyyy = dt.getFullYear();
+  const mon = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  const hr = String(dt.getHours()).padStart(2, '0');
+  const min = String(dt.getMinutes()).padStart(2, '0');
+  return `${yyyy}${mon}${day}T${hr}${min}00`;
+}
+
+function escapeIcsText(val: string): string {
+  return val.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+
+export function buildIcsContent(input: IcsEventInput): string {
+  const dateIso = input.date || toLocalDateIso();
+  const timeHHMM = input.timeHHMM || '09:00';
+  const duration = input.durationMinutes ?? 20;
+  const alarmMins = Math.max(0, Math.min(180, input.alarmMinutesBefore ?? 5));
+  const dtStart = formatIcsLocalStamp(dateIso, timeHHMM, 0);
+  const dtEnd = formatIcsLocalStamp(dateIso, timeHHMM, duration);
+  const dtStamp = formatIcsLocalStamp(toLocalDateIso(), '00:00', 0);
+  const uid = `pocket-pda-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@pocketlibrary`;
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Pocket PDA Mark II//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${dtStamp}`,
+    `DTSTART:${dtStart}`,
+    `DTEND:${dtEnd}`,
+    `SUMMARY:${escapeIcsText(input.title)}`,
+  ];
+  if (input.description) lines.push(`DESCRIPTION:${escapeIcsText(input.description)}`);
+  if (input.location) lines.push(`LOCATION:${escapeIcsText(input.location)}`);
+  if (input.repeatDaily) lines.push('RRULE:FREQ=DAILY');
+  lines.push(
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcsText(input.title)}`,
+    `TRIGGER:-PT${alarmMins}M`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  );
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function downloadIcsCalendarEvent(input: IcsEventInput, filename?: string): void {
+  const safeName =
+    filename ||
+    `${input.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'pocket-pda-alarm'}.ics`;
+  const ics = buildIcsContent(input);
+  exportDownloadFile(safeName.endsWith('.ics') ? safeName : `${safeName}.ics`, 'text/calendar;charset=utf-8', ics);
+}
 
 function parseIcsDateTime(raw: string): { date: string; time: string } | null {
   const clean = raw.trim().replace(/Z$/i, '');

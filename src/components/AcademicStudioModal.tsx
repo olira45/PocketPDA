@@ -40,7 +40,7 @@ import {
   type Flashcard,
   type SyllabusExtractedItem,
 } from '../lib/academic-db';
-import { importCalendarFromText } from '../lib/importers';
+import { downloadIcsCalendarEvent, importCalendarFromText } from '../lib/importers';
 import type { SheetData, SlideItem } from '../lib/office-suite';
 import { exportBinaryFile, exportDownloadFile, loadGeminiApiKey, type PdaEvent, type PdaTask } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
@@ -762,14 +762,38 @@ export default function AcademicStudioModal({
                             </p>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          aria-label="Delete exam goal"
-                          onClick={() => persistExams(examGoals.filter(g => g.id !== goal.id))}
-                          className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              downloadIcsCalendarEvent(
+                                {
+                                  title: `Exam: ${goal.title}${goal.course ? ` (${goal.course})` : ''}`,
+                                  description: linkedBook
+                                    ? `Reading pace: ${pace.pagesRemaining} pages remaining (${pace.pagesPerDay} p/day) in ${linkedBook.title}.`
+                                    : 'Academic Studio exam target reminder.',
+                                  date: goal.examDate,
+                                  timeHHMM: '08:30',
+                                  durationMinutes: 90,
+                                  alarmMinutesBefore: 60,
+                                },
+                                `exam-${goal.examDate}.ics`
+                              );
+                              notify(`Downloaded .ics alarm for ${goal.title}.`);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold hover:bg-black/5"
+                          >
+                            <CalendarPlus size={11} /> Add to Phone Calendar / Alarm (.ics)
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Delete exam goal"
+                            onClick={() => persistExams(examGoals.filter(g => g.id !== goal.id))}
+                            className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </div>
                     );
                   })

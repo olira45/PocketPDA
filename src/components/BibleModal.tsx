@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Award, BookOpen, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
+import { Award, BookOpen, CalendarPlus, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
 import {
   BIBLE_CANONS,
   DIRECT_TO_GOD_PRAYERS,
@@ -20,6 +20,7 @@ import {
   type BibleThreadProgress,
 } from '../lib/bible-prayer';
 import { useI18n } from '../lib/i18n';
+import { downloadIcsCalendarEvent } from '../lib/importers';
 import { toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 import { speakUtterance } from '../lib/voice-service';
@@ -564,6 +565,32 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                             }`}
                           >
                             {isPreferred ? 'Preferred ✓' : 'Pin Hour'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const timeById: Record<string, string> = {
+                                lauds: '06:00',
+                                midday: '12:00',
+                                vespers: '18:00',
+                                compline: '21:00',
+                              };
+                              downloadIcsCalendarEvent(
+                                {
+                                  title: `Liturgy: ${hour.name}`,
+                                  description: `${hour.scriptureAnchor} — ${hour.prayerText}`,
+                                  timeHHMM: timeById[hour.id] || '07:00',
+                                  durationMinutes: 15,
+                                  alarmMinutesBefore: 5,
+                                  repeatDaily: true,
+                                },
+                                `liturgy-${hour.id}.ics`
+                              );
+                              setNotice(`Downloaded ${hour.name} (.ics) daily alarm for your Phone Calendar.`);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                          >
+                            <CalendarPlus size={10} /> Add to Phone Calendar / Alarm (.ics)
                           </button>
                         </div>
                       </div>

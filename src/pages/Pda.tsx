@@ -8,6 +8,7 @@ import {
   BookMarked,
   BookOpen,
   Calendar as CalendarIcon,
+  CalendarPlus,
   Camera,
   Check,
   CheckSquare,
@@ -64,6 +65,7 @@ const StudyHelperModal = lazy(() => import('../components/StudyHelperModal'));
 const SystemCheckModal = lazy(() => import('../components/SystemCheckModal'));
 const UniversalSuiteModal = lazy(() => import('../components/UniversalSuiteModal'));
 const UsageInsightsModal = lazy(() => import('../components/UsageInsightsModal'));
+import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import {
   PRAYER_TEMPLATES,
   buildPrayerReminder,
@@ -80,8 +82,9 @@ import {
 import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord } from '../lib/dictionary';
 import { saveDailyRecoveryPointIfNeeded } from '../lib/cloud-sync';
 import { saveVaultFile, type VaultFile } from '../lib/files-vault';
+import { runGlobalOfflineSearch, type GlobalSearchHit, type GlobalSearchJumpTarget } from '../lib/global-search';
 import { APP_LANG_LABELS, useI18n, type AppLang, type I18nKey } from '../lib/i18n';
-import { importCalendarFromText, importTasksFromText } from '../lib/importers';
+import { downloadIcsCalendarEvent, importCalendarFromText, importTasksFromText } from '../lib/importers';
 import { SUBJECT_CENTERS, type SubjectId } from '../lib/learning-hub';
 import type { Book } from '../lib/library-db';
 import { getBooks, saveBook } from '../lib/library-db';
@@ -126,9 +129,16 @@ import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker'
 import { speakUtterance } from '../lib/voice-service';
 import {
   WEDNESDAY_IDENTITY_LINE,
+  getActiveDeskSnapshot,
   setActiveDeskSnapshot,
   type WednesdayActionType,
 } from '../lib/wednesday';
+import {
+  buildOfflineFlashcardCandidates,
+  materializeSelectedFlashcards,
+  summarizeOfflineText,
+  type OfflineFlashcardCandidate,
+} from '../lib/wednesday-offline-nlp';
 
 type PdaTab = 'today' | 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts';
 
@@ -283,6 +293,9 @@ export default function Pda() {
   const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal'>('all');
   const [noteQuery, setNoteQuery] = useState('');
   const [noteModal, setNoteModal] = useState<Partial<PdaNote> | null>(null);
+  const [noteCardDrafts, setNoteCardDrafts] = useState<OfflineFlashcardCandidate[]>([]);
+  const [homeSearch, setHomeSearch] = useState('');
+  const [homeSearchHits, setHomeSearchHits] = useState<GlobalSearchHit[]>([]);
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
   const [showInkPad, setShowInkPad] = useState(true);
   const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
@@ -310,6 +323,24 @@ export default function Pda() {
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    const q = homeSearch.trim();
+    if (q.length < 2) {
+      setHomeSearchHits([]);
+      return;
+    }
+    let cancelled = false;
+    const tId = window.setTimeout(() => {
+      void runGlobalOfflineSearch(q, store, books, lang).then(hits => {
+        if (!cancelled) setHomeSearchHits(hits);
+      });
+    }, 90);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(tId);
+    };
+  }, [homeSearch, store, books, lang]);
 
   useEffect(() => {
     void getBooks()
@@ -1844,6 +1875,85 @@ export default function Pda() {
       <section className={`relative z-10 mx-auto mt-4 min-w-0 overflow-x-hidden ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
           <div className="space-y-5">
+            {/* Lightweight Global Offline Search across all 19 tools */}
+            <div className={`rounded-2xl border p-2.5 shadow-sm ${cardCls}`}>
+              <div className="flex items-center gap-2">
+                <Search size={15} className="ml-1 shrink-0 opacity-60" />
+                <input
+                  type="text"
+                  data-testid="input-global-pda-search"
+                  value={homeSearch}
+                  onChange={e => setHomeSearch(e.target.value)}
+                  placeholder="Search All 19 Tools (Bible verses, notes, PDF pages, dictionary, flashcards, tasks)…"
+                  className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-current/55"
+                />
+                {homeSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear global search"
+                    onClick={() => {
+                      setHomeSearch('');
+                      setHomeSearchHits([]);
+                    }}
+                    className="rounded-full p-1 hover:bg-black/5"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              {homeSearchHits.length > 0 && (
+                <div className="mt-2 max-h-60 space-y-1.5 overflow-y-auto border-t border-current/10 pt-2">
+                  {homeSearchHits.map(hit => {
+                    const jumpToHit = (target: GlobalSearchJumpTarget) => {
+                      setHomeSearch('');
+                      setHomeSearchHits([]);
+                      if (target.type === 'tab') {
+                        setTab(target.tab);
+                      } else if (target.type === 'read') {
+                        try {
+                          sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: target.bookId, page: target.page }));
+                        } catch {}
+                        setLocation(`/read/${target.bookId}`);
+                      } else if (target.type === 'modal') {
+                        if (target.modal === 'bible') setShowBible(true);
+                        else if (target.modal === 'dictionary') setDictWord('');
+                        else if (target.modal === 'learning') setShowLearningHub(true);
+                        else if (target.modal === 'academic') setShowAcademicStudio(true);
+                        else if (target.modal === 'office') setShowOfficeSuite(true);
+                        else if (target.modal === 'wednesday') { setWednesdayTab('companion'); setShowStudyHelper(true); }
+                        else if (target.modal === 'memory') { setWednesdayTab('memory'); setShowStudyHelper(true); }
+                        else if (target.modal === 'system-check') setShowSystemCheck(true);
+                        else if (target.modal === 'settings') setShowSettings(true);
+                      }
+                    };
+                    return (
+                      <button
+                        key={hit.id}
+                        type="button"
+                        onClick={() => jumpToHit(hit.target)}
+                        className="flex w-full items-start justify-between gap-2 rounded-xl border border-current/12 px-2.5 py-1.5 text-left text-xs hover:border-[#45695a] hover:bg-[#45695a]/[0.05]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="shrink-0 rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#45695a]">
+                              {hit.badge}
+                            </span>
+                            <span className="truncate font-semibold">{hit.title}</span>
+                          </div>
+                          {hit.snippet && <p className={`mt-0.5 truncate text-[11px] ${subText}`}>{hit.snippet}</p>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {homeSearch.trim().length >= 2 && homeSearchHits.length === 0 && (
+                <p className={`mt-2 border-t border-current/10 pt-2 text-[11px] ${subText}`}>
+                  No local matches for &ldquo;{homeSearch.trim()}&rdquo; yet.
+                </p>
+              )}
+            </div>
+
             <div>
               <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
               <div className="grid grid-cols-2 gap-2.5">
@@ -2593,6 +2703,30 @@ export default function Pda() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
+                      {t.dueDate && (
+                        <button
+                          type="button"
+                          title="Add to Phone Calendar / Alarm (.ics)"
+                          aria-label="Add to Phone Calendar / Alarm (.ics)"
+                          onClick={() => {
+                            downloadIcsCalendarEvent(
+                              {
+                                title: t.title,
+                                description: t.notes || 'Pocket PDA Task',
+                                date: t.dueDate,
+                                timeHHMM: t.dueTime || '09:00',
+                                durationMinutes: 30,
+                                alarmMinutesBefore: 15,
+                              },
+                              `task-${t.dueDate}.ics`
+                            );
+                            setToast('Downloaded .ics alarm for your phone calendar.');
+                          }}
+                          className="rounded-full p-2 opacity-70 hover:bg-black/5 hover:opacity-100"
+                        >
+                          <CalendarPlus size={14} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label="Remind me"
@@ -3227,6 +3361,32 @@ export default function Pda() {
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
+                          title="Add to Phone Calendar / Alarm (.ics)"
+                          aria-label="Add to Phone Calendar / Alarm (.ics)"
+                          onClick={() => {
+                            const dt = new Date(r.triggerAt);
+                            downloadIcsCalendarEvent(
+                              {
+                                title: r.title,
+                                description: r.prayerMeta
+                                  ? `${r.prayerMeta.translation} — ${r.prayerMeta.christPrayer}`
+                                  : r.body || 'Pocket PDA Reminder',
+                                date: toLocalDateIso(dt),
+                                timeHHMM: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
+                                durationMinutes: 15,
+                                alarmMinutesBefore: 5,
+                                repeatDaily: r.repeat === 'daily',
+                              },
+                              `reminder-${r.id.slice(0, 8)}.ics`
+                            );
+                            setToast('Downloaded .ics calendar alarm.');
+                          }}
+                          className="rounded-full border border-current/20 px-2 py-1 text-[10px] font-semibold hover:bg-black/5"
+                        >
+                          .ics
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => toggleReminder(r.id)}
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             r.enabled ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-70'
@@ -3703,6 +3863,128 @@ export default function Pda() {
                       + Send to Tasks
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const srcText = (noteModal.body || noteModal.title || '').trim();
+                      if (!srcText) return;
+                      const drafts = buildOfflineFlashcardCandidates(
+                        srcText,
+                        noteModal.title || 'Notes Deck',
+                        noteModal.bookId,
+                        undefined,
+                        undefined,
+                        5
+                      );
+                      setNoteCardDrafts(drafts);
+                    }}
+                    className="rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-2.5 py-1 text-[11px] font-semibold text-[#36594d] dark:text-[#b7d6c6]"
+                  >
+                    Build Flashcards / Study Sheet
+                  </button>
+                </div>
+                {noteCardDrafts.length > 0 && (
+                  <div className="mt-2 space-y-1.5 rounded-xl border border-[#45695a]/25 bg-white/60 p-2 dark:bg-black/20">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
+                      Flashcards Preview ({noteCardDrafts.filter(c => c.selected).length}/{noteCardDrafts.length} selected)
+                    </p>
+                    {noteCardDrafts.map(c => (
+                      <label key={c.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-current/10 p-1.5 text-[11px]">
+                        <input
+                          type="checkbox"
+                          checked={c.selected}
+                          onChange={() =>
+                            setNoteCardDrafts(prev =>
+                              prev.map(item => (item.id === c.id ? { ...item, selected: !item.selected } : item))
+                            )
+                          }
+                          className="mt-0.5 accent-[#45695a]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold">{c.front}</p>
+                          <p className="text-[10px] opacity-75">{c.back}</p>
+                        </div>
+                      </label>
+                    ))}
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const created = materializeSelectedFlashcards(noteCardDrafts);
+                          if (created.length === 0) return;
+                          saveFlashcards([...created, ...loadFlashcards()]);
+                          setNoteCardDrafts([]);
+                          setToast(`Saved ${created.length} flashcard(s) to Academic Studio.`);
+                        }}
+                        className="rounded-full bg-[#45695a] px-3 py-1 text-[10px] font-semibold text-white"
+                      >
+                        Save Selected Flashcards
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const sheet = summarizeOfflineText(
+                            noteModal.body || '',
+                            noteModal.title || 'Study Sheet',
+                            undefined,
+                            4
+                          ).replace(/\*\*/g, '');
+                          const cardsTxt = noteCardDrafts
+                            .filter(c => c.selected)
+                            .map((c, i) => `${i + 1}. Q: ${c.front}\n   A: ${c.back}`)
+                            .join('\n');
+                          setNoteModal(prev =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  originalText: prev.originalText ?? prev.body,
+                                  body: `${prev.body ? `${prev.body}\n\n` : ''}${sheet}${cardsTxt ? `\n\nPractice Recall:\n${cardsTxt}` : ''}`,
+                                }
+                              : prev
+                          );
+                          setNoteCardDrafts([]);
+                          setToast('Added structured Study Sheet to note.');
+                        }}
+                        className="rounded-full border border-current/20 px-3 py-1 text-[10px] font-semibold"
+                      >
+                        Insert Study Sheet
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Learning Hub Subject Tags Bridge */}
+              <div className="rounded-xl border border-current/15 p-2.5">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                  Link to Learning Hub Subject Room
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUBJECT_CENTERS.map(center => {
+                    const tags = Array.isArray(noteModal.tags) ? noteModal.tags : [];
+                    const activeTag = tags.includes(center.tagSlug);
+                    return (
+                      <button
+                        key={center.id}
+                        type="button"
+                        onClick={() =>
+                          setNoteModal(prev => {
+                            if (!prev) return prev;
+                            const curr = Array.isArray(prev.tags) ? prev.tags : [];
+                            const nextTags = curr.includes(center.tagSlug)
+                              ? curr.filter(x => x !== center.tagSlug)
+                              : [...curr, center.tagSlug];
+                            return { ...prev, tags: nextTags };
+                          })
+                        }
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                          activeTag ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+                        }`}
+                      >
+                        #{center.shortTitle}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -4018,7 +4300,13 @@ export default function Pda() {
               kind: 'note',
               date: today,
               pinned: false,
-              tags: ['study-helper', 'wednesday'],
+              tags: Array.from(
+                new Set([
+                  'study-helper',
+                  'wednesday',
+                  ...(getActiveDeskSnapshot().activeSubject?.id ? [getActiveDeskSnapshot().activeSubject!.id] : []),
+                ])
+              ),
               createdAt: now,
               updatedAt: now,
             };
@@ -4369,7 +4657,31 @@ export default function Pda() {
             ) : (
               <p className="whitespace-pre-wrap text-xs leading-relaxed">{detailReminder.body || 'No additional details.'}</p>
             )}
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const dt = new Date(detailReminder.triggerAt);
+                  downloadIcsCalendarEvent(
+                    {
+                      title: detailReminder.title,
+                      description: detailReminder.prayerMeta
+                        ? `${detailReminder.prayerMeta.translation} — ${detailReminder.prayerMeta.christPrayer}`
+                        : detailReminder.body || 'Pocket PDA Reminder',
+                      date: toLocalDateIso(dt),
+                      timeHHMM: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
+                      durationMinutes: 15,
+                      alarmMinutesBefore: 5,
+                      repeatDaily: detailReminder.repeat === 'daily',
+                    },
+                    `reminder-${detailReminder.id.slice(0, 8)}.ics`
+                  );
+                  setToast('Downloaded .ics alarm for your Phone Calendar.');
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3.5 py-2 text-xs font-semibold hover:bg-black/5"
+              >
+                <CalendarPlus size={13} /> Add to Phone Calendar / Alarm (.ics)
+              </button>
               <button type="button" onClick={() => setDetailReminder(null)} className="rounded-full bg-[#45695a] px-5 py-2 text-xs font-semibold text-white">
                 Close
               </button>
