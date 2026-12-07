@@ -41,7 +41,7 @@ import {
   retrieveGroundedPassages,
   runSourceNotebookQuery,
 } from '../src/lib/source-notebook';
-import { getWednesdayBrainState } from '../src/lib/study-helper';
+import { GEMINI_MODELS, getWednesdayBrainState } from '../src/lib/study-helper';
 import {
   LEARNER_POSITIONING,
   clearTestedFeatureMap,
@@ -384,9 +384,11 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
   assert.ok(spoken.includes('version 3 point 4'), `Expected version normalization in "${spoken}"`);
   assert.ok(!/[*#`_]/.test(spoken), `Markdown symbols leaked into speech: "${spoken}"`);
 
+  assert.equal(GEMINI_MODELS[0], 'gemini-3.5-flash-lite');
+  assert.ok(!GEMINI_MODELS.includes('gemini-2.5-flash-lite' as never));
   assert.equal(getWednesdayBrainState(true, 'AIza123').label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
   assert.equal(getWednesdayBrainState(false, '').label, 'OFFLINE BRAIN (NO API KEY ADDED — ON-DEVICE READY)');
-  assert.equal(getWednesdayBrainState(false, 'AQ.testKey').label, 'HYBRID BRAIN (ON-DEVICE + GEMINI 2.5 CONNECTED)');
+  assert.equal(getWednesdayBrainState(false, 'AQ.testKey').label, 'HYBRID BRAIN (ON-DEVICE + GEMINI 3.5 CONNECTED)');
 });
 
 test('3-layer offline router eliminates question echoing, persists 20-turn Desk Thread, and supports Undo', async () => {

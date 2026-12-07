@@ -10,7 +10,7 @@ import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
 import { callAndroidAsync, exportDownloadFile, isRunningInAndroidApp, loadGeminiApiKey, saveGeminiApiKey } from '../lib/pda-db';
 import { CitationStyle, createFlashcard, formatCitation, loadFlashcards, saveFlashcards } from '../lib/academic-db';
-import { callStudyGemini } from '../lib/study-helper';
+import { GEMINI_MODELS, callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
@@ -190,25 +190,32 @@ async function ocrImageWithGemini(apiKey: string, jpegDataUrl: string): Promise<
   const cleanKey = apiKey.trim();
   if (!cleanKey) throw new Error('No Gemini API key configured.');
   const base64 = jpegDataUrl.includes(',') ? jpegDataUrl.split(',')[1] : jpegDataUrl;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: 'Transcribe ALL readable text on this scanned book page verbatim in natural reading order. Separate paragraphs with a blank line. Do not add commentary.' },
-            { inlineData: { mimeType: 'image/jpeg', data: base64 } },
-          ],
-        },
-      ],
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || `Vision OCR error (${res.status})`);
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+  let lastErr = 'Vision OCR error.';
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: 'Transcribe ALL readable text on this scanned book page verbatim in natural reading order. Separate paragraphs with a blank line. Do not add commentary.' },
+              { inlineData: { mimeType: 'image/jpeg', data: base64 } },
+            ],
+          },
+        ],
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    }
+    lastErr = data?.error?.message || `Vision OCR error (${res.status})`;
+    if (res.status === 401 || res.status === 403) break;
+  }
+  throw new Error(lastErr);
 }
 
 async function callGemini(apiKey: string, prompt: string): Promise<string> {

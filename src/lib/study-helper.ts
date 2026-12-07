@@ -4,7 +4,7 @@ import { toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
 
-export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] as const;
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'] as const;
 
 export type WednesdayBrainMode = 'strict-local' | 'offline-no-key' | 'hybrid-gemini';
 
@@ -31,10 +31,15 @@ export function getWednesdayBrainState(
   }
   return {
     mode: 'hybrid-gemini',
-    label: 'HYBRID BRAIN (ON-DEVICE + GEMINI 2.5 CONNECTED)',
+    label: 'HYBRID BRAIN (ON-DEVICE + GEMINI 3.5 CONNECTED)',
     isLocalOnly: false,
     hasKey: true,
   };
+}
+
+function isInvalidKeyError(status: number, message: string): boolean {
+  if (status === 401 || status === 403) return true;
+  return status === 400 && /api[_ ]key|invalid.*key|key.*invalid/i.test(message);
 }
 
 export async function verifyGeminiConnection(
@@ -44,7 +49,7 @@ export async function verifyGeminiConnection(
   if (!cleanKey) {
     return { ok: false, message: 'Enter a Gemini API key (AIza… or AQ.…) first.' };
   }
-  let lastErr = 'Could not reach Gemini 2.5.';
+  let lastErr = 'Could not reach Gemini.';
   for (const model of GEMINI_MODELS) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 12000);
@@ -70,7 +75,7 @@ export async function verifyGeminiConnection(
         };
       }
       lastErr = data.error?.message || `HTTP ${res.status}`;
-      if (res.status === 400 || res.status === 401 || res.status === 403) break;
+      if (isInvalidKeyError(res.status, lastErr)) break;
     } catch (e) {
       lastErr =
         (e as Error).name === 'AbortError'
@@ -111,7 +116,7 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
         if (out) return out;
       }
       lastErr = data.error?.message || `Error ${res.status}`;
-      if (res.status === 400 || res.status === 401 || res.status === 403) break;
+      if (isInvalidKeyError(res.status, lastErr)) break;
     } catch (e) {
       lastErr =
         (e as Error).name === 'AbortError'
