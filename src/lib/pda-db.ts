@@ -70,6 +70,8 @@ export interface PdaNote {
   displayMode?: 'both' | 'ink' | 'text';
   originalText?: string;
   photoAttachment?: string;
+  audioDataUrl?: string;
+  inkTimestamps?: number[];
   locationTag?: LocationTag;
   bookId?: string;
   createdAt: number;
@@ -148,6 +150,8 @@ export interface AndroidBridgeApi {
   shareFileOrText?: (title: string, text: string, filename: string, mimeType: string, base64Content: string) => boolean;
   openExternalFile?: (filename: string, mimeType: string, base64Content: string) => boolean;
   recognizeInk?: (reqId: string, strokesJson: string) => void;
+  recognizePageImage?: (reqId: string, base64Jpeg: string) => void;
+  isPageOcrAvailable?: () => boolean;
   requestContactsImport?: (reqId: string) => void;
   requestCalendarImport?: (reqId: string) => void;
   pickOrCapturePhoto?: (reqId: string, source: 'camera' | 'gallery') => void;

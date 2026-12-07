@@ -10,6 +10,11 @@ export interface Book {
   currentPage: number;
   addedAt: number;
   lastReadAt: number | null;
+  publisher?: string;
+  year?: string;
+  edition?: string;
+  isbnOrDoi?: string;
+  examDate?: string;
 }
 
 const DB_NAME = 'pocket-library';

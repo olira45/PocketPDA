@@ -16,6 +16,11 @@ export default function BookEditor({ book, onClose, onSave, onDelete }: BookEdit
   const [author, setAuthor] = useState(book.author);
   const [genre, setGenre] = useState(book.genre);
   const [tagsText, setTagsText] = useState(book.tags.join(', '));
+  const [publisher, setPublisher] = useState(book.publisher || '');
+  const [year, setYear] = useState(book.year || '');
+  const [edition, setEdition] = useState(book.edition || '');
+  const [isbnOrDoi, setIsbnOrDoi] = useState(book.isbnOrDoi || '');
+  const [examDate, setExamDate] = useState(book.examDate || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,6 +44,11 @@ export default function BookEditor({ book, onClose, onSave, onDelete }: BookEdit
         author: author.trim(),
         genre: genre.trim(),
         tags,
+        publisher: publisher.trim() || undefined,
+        year: year.trim() || undefined,
+        edition: edition.trim() || undefined,
+        isbnOrDoi: isbnOrDoi.trim() || undefined,
+        examDate: examDate.trim() || undefined,
       });
       onClose();
     } catch (err) {
@@ -129,6 +139,60 @@ export default function BookEditor({ book, onClose, onSave, onDelete }: BookEdit
               }`}
             />
           </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="mb-1 block font-semibold opacity-75">Publisher</span>
+              <input
+                type="text"
+                value={publisher}
+                onChange={e => setPublisher(e.target.value)}
+                placeholder="e.g. Oxford Univ. Press"
+                className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+                  isDark ? 'border-white/15 bg-black/20' : 'border-[#dfd9c7] bg-white'
+                }`}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-semibold opacity-75">Year / Edition</span>
+              <input
+                type="text"
+                value={year}
+                onChange={e => setYear(e.target.value)}
+                placeholder="e.g. 2024"
+                className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+                  isDark ? 'border-white/15 bg-black/20' : 'border-[#dfd9c7] bg-white'
+                }`}
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="mb-1 block font-semibold opacity-75">Edition / ISBN / DOI</span>
+              <input
+                type="text"
+                value={edition || isbnOrDoi}
+                onChange={e => {
+                  setEdition(e.target.value);
+                  setIsbnOrDoi(e.target.value);
+                }}
+                placeholder="e.g. 3rd ed. / DOI"
+                className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+                  isDark ? 'border-white/15 bg-black/20' : 'border-[#dfd9c7] bg-white'
+                }`}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-semibold opacity-75">Target / Exam Date</span>
+              <input
+                type="date"
+                value={examDate}
+                onChange={e => setExamDate(e.target.value)}
+                className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+                  isDark ? 'border-white/15 bg-black/20' : 'border-[#dfd9c7] bg-white'
+                }`}
+              />
+            </label>
+          </div>
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-2">

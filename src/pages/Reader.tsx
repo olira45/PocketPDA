@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
-import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
-import { exportDownloadFile, loadGeminiApiKey, saveGeminiApiKey } from '../lib/pda-db';
+import { callAndroidAsync, exportDownloadFile, isRunningInAndroidApp, loadGeminiApiKey, saveGeminiApiKey } from '../lib/pda-db';
+import { CitationStyle, createFlashcard, formatCitation, loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
 
-type FontChoice = 'serif' | 'sans' | 'readable';
+type FontChoice = 'serif' | 'sans' | 'readable' | 'dyslexic';
 type PaperSurface = 'cream' | 'parchment' | 'sepia' | 'newsprint';
 type MarginChoice = 'narrow' | 'cozy' | 'wide';
 type HighlightColor = 'yellow' | 'green' | 'blue';
@@ -24,6 +25,8 @@ interface ReaderPrefs {
   scrollMode: boolean;
   speechRate: number;
   autoPageTurn: boolean;
+  readingRuler?: boolean;
+  bilingualSplit?: boolean;
 }
 interface BookHighlight {
   id: string;
@@ -58,6 +61,8 @@ const DEFAULT_PREFS: ReaderPrefs = {
   scrollMode: false,
   speechRate: 1,
   autoPageTurn: true,
+  readingRuler: false,
+  bilingualSplit: false,
 };
 const EMPTY_NOTES: BookAnnotations = { bookmarks: [], highlights: [], pageNotes: [] };
 const PREFS_KEY = 'pocket-library-reader-prefs';
@@ -74,6 +79,7 @@ const FONT_CSS: Record<FontChoice, string> = {
   serif: '"Newsreader", Georgia, Cambria, "Times New Roman", serif',
   sans: '"Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
   readable: 'Verdana, "Trebuchet MS", system-ui, sans-serif',
+  dyslexic: '"OpenDyslexic", "Comic Sans MS", Verdana, sans-serif',
 };
 
 const SURFACE_STYLE: Record<PaperSurface, { stage: string; paper: string; header: string; pdfFilter?: string; label: string }> = {
@@ -156,6 +162,48 @@ function loadCachedTranslation(bookId: string, pageNum: number, lang: string): s
 function saveCachedTranslation(bookId: string, pageNum: number, lang: string, paras: string[]) {
   if (!bookId || !lang) return;
   try { localStorage.setItem(`pocket-library-tr-${bookId}-${pageNum}-${lang}`, JSON.stringify(paras)); } catch {}
+}
+
+function loadCachedOcr(bookId: string, pageNum: number): string[] | null {
+  if (!bookId) return null;
+  try {
+    const raw = localStorage.getItem(`pocket-library-ocr-${bookId}-${pageNum}`);
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((s): s is string => typeof s === 'string' && s.trim().length > 0) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedOcr(bookId: string, pageNum: number, paras: string[]) {
+  if (!bookId || !paras.length) return;
+  try { localStorage.setItem(`pocket-library-ocr-${bookId}-${pageNum}`, JSON.stringify(paras)); } catch {}
+}
+
+async function ocrImageWithGemini(apiKey: string, jpegDataUrl: string): Promise<string> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) throw new Error('No Gemini API key configured.');
+  const base64 = jpegDataUrl.includes(',') ? jpegDataUrl.split(',')[1] : jpegDataUrl;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: 'Transcribe ALL readable text on this scanned book page verbatim in natural reading order. Separate paragraphs with a blank line. Do not add commentary.' },
+            { inlineData: { mimeType: 'image/jpeg', data: base64 } },
+          ],
+        },
+      ],
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message || `Vision OCR error (${res.status})`);
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
 async function callGemini(apiKey: string, prompt: string): Promise<string> {
@@ -319,6 +367,12 @@ export default function Reader() {
   const [transLang, setTransLang] = useState('');
   const [transMap, setTransMap] = useState<Record<string, string[]>>({});
   const [translatingPage, setTranslatingPage] = useState(false);
+  const [ocrBusyPage, setOcrBusyPage] = useState<number | null>(null);
+  const [ocrError, setOcrError] = useState('');
+  const [rulerPercent, setRulerPercent] = useState(44);
+  const [citStyle, setCitStyle] = useState<CitationStyle>('mla');
+  const [citCopied, setCitCopied] = useState(false);
+  const [cardToast, setCardToast] = useState('');
   const { isDark: night, toggleTheme } = useTheme();
   const [prefs, setPrefs] = useState<ReaderPrefs>(loadPrefs);
   const [error, setError] = useState('');
@@ -436,6 +490,12 @@ export default function Reader() {
 
   const ensurePageParas = useCallback(async (pNum: number): Promise<string[]> => {
     if (textCacheRef.current[pNum]) return textCacheRef.current[pNum];
+    const cachedOcr = loadCachedOcr(id, pNum);
+    if (cachedOcr?.length) {
+      textCacheRef.current[pNum] = cachedOcr;
+      setTextMap(m => ({ ...m, [pNum]: cachedOcr }));
+      return cachedOcr;
+    }
     if (!book) return [];
     const pdf = await (pdfRef.current ?? (pdfRef.current = openPdf(book)));
     const pdfPage = await pdf.getPage(pNum);
@@ -443,7 +503,91 @@ export default function Reader() {
     textCacheRef.current[pNum] = paras;
     setTextMap(m => ({ ...m, [pNum]: paras }));
     return paras;
-  }, [book]);
+  }, [book, id]);
+
+  const runScannedPageOcr = useCallback(async (pNum: number): Promise<string[]> => {
+    const cachedOcr = loadCachedOcr(id, pNum);
+    if (cachedOcr?.length) {
+      textCacheRef.current[pNum] = cachedOcr;
+      setTextMap(m => ({ ...m, [pNum]: cachedOcr }));
+      return cachedOcr;
+    }
+    if (!book) return [];
+    setOcrBusyPage(pNum);
+    setOcrError('');
+    try {
+      const pdf = await (pdfRef.current ?? (pdfRef.current = openPdf(book)));
+      const pdfPage = await pdf.getPage(pNum);
+      const viewport = pdfPage.getViewport({ scale: 2 });
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = Math.max(1, Math.floor(viewport.width));
+      offCanvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = offCanvas.getContext('2d');
+      if (!ctx) throw new Error('Could not create canvas context for OCR.');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+      const renderTask = pdfPage.render({ canvas: offCanvas, canvasContext: ctx, viewport });
+      await (renderTask as unknown as { promise: Promise<void> }).promise;
+      const jpegDataUrl = offCanvas.toDataURL('image/jpeg', 0.88);
+
+      let rawText = '';
+      if (isRunningInAndroidApp() && window.AndroidBridge?.recognizePageImage) {
+        const res = await callAndroidAsync<{ ok?: boolean; text?: string; error?: string }>(
+          reqId => window.AndroidBridge?.recognizePageImage?.(reqId, jpegDataUrl),
+          45000
+        );
+        if (!res.ok) throw new Error(res.error || 'Android on-device OCR failed.');
+        rawText = res.text?.trim() || '';
+      } else if (geminiKeyRef.current.trim()) {
+        rawText = await ocrImageWithGemini(geminiKeyRef.current, jpegDataUrl);
+      } else {
+        throw new Error('On-device OCR runs offline inside the Pixel APK, or set a free Gemini API key in AI Study while online.');
+      }
+
+      const paras = rawText
+        .split(/\n{2,}/)
+        .map(block => block.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+      if (!paras.length) {
+        throw new Error(`No readable text was detected on page ${pNum}.`);
+      }
+      saveCachedOcr(id, pNum, paras);
+      textCacheRef.current[pNum] = paras;
+      setTextMap(m => ({ ...m, [pNum]: paras }));
+      return paras;
+    } catch (err) {
+      setOcrError((err as Error)?.message || 'OCR failed on this page.');
+      return [];
+    } finally {
+      setOcrBusyPage(null);
+    }
+  }, [book, id]);
+
+  function addFlashcardFromQuote(frontText: string, backText: string, pageNum: number) {
+    if (!book) return;
+    const deck = book.title || 'Reader Highlights';
+    const card = createFlashcard({
+      deck,
+      front: frontText.trim() || `${book.title} (p. ${pageNum})`,
+      back: backText.trim(),
+      sourceBookId: book.id,
+      page: pageNum,
+    });
+    const existing = loadFlashcards();
+    saveFlashcards([card, ...existing]);
+    setCardToast(`Flashcard saved to "${deck}"`);
+    window.setTimeout(() => setCardToast(''), 2400);
+  }
+
+  async function copyBookCitation() {
+    if (!book) return;
+    const text = formatCitation(book, citStyle, page);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCitCopied(true);
+      window.setTimeout(() => setCitCopied(false), 2200);
+    } catch {}
+  }
 
   const translatePageToLang = useCallback(async (pNum: number, targetLang: string): Promise<string[]> => {
     const cacheKey = `${pNum}-${targetLang}`;
@@ -645,6 +789,9 @@ export default function Reader() {
         paras = activeTransLangRef.current
           ? await translatePageToLang(page, activeTransLangRef.current)
           : await ensurePageParas(page);
+        if (!paras.length && !activeTransLangRef.current && (isRunningInAndroidApp() || geminiKeyRef.current.trim())) {
+          paras = await runScannedPageOcr(page);
+        }
         if (!isSpeakingRef.current) return;
       } catch {
         setSaveError('Could not extract text from this page.');
@@ -950,14 +1097,28 @@ export default function Reader() {
           <button type="button" onClick={()=>updatePrefs({scrollMode:false})} className={`rounded-xl border py-1.5 text-xs font-semibold ${!prefs.scrollMode?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>Paged</button>
           <button type="button" onClick={()=>{ updatePrefs({scrollMode:true}); if(book) setScrollPages(page<book.totalPages?[page,page+1]:[page]); }} className={`rounded-xl border py-1.5 text-xs font-semibold ${prefs.scrollMode?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>Scroll</button>
         </div></div>
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-current/10 px-2.5 py-2">
-          <span className="text-[11px] font-semibold">Auto-Turn Page (Read-Along)</span>
-          <button type="button" onClick={() => updatePrefs({ autoPageTurn: !prefs.autoPageTurn })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${prefs.autoPageTurn ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'}`}>
-            {prefs.autoPageTurn ? 'On' : 'Off'}
-          </button>
+        <div className="mb-3 flex flex-col gap-1.5 rounded-xl border border-current/10 px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold">Auto-Turn Page (Read-Along)</span>
+            <button type="button" onClick={() => updatePrefs({ autoPageTurn: !prefs.autoPageTurn })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${prefs.autoPageTurn ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'}`}>
+              {prefs.autoPageTurn ? 'On' : 'Off'}
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold"><Eye size={12} /> Focus Reading Ruler</span>
+            <button type="button" onClick={() => updatePrefs({ readingRuler: !prefs.readingRuler })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${prefs.readingRuler ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'}`}>
+              {prefs.readingRuler ? 'On' : 'Off'}
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold"><Layers size={12} /> Bilingual Split View</span>
+            <button type="button" onClick={() => updatePrefs({ bilingualSplit: !prefs.bilingualSplit })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${prefs.bilingualSplit ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'}`}>
+              {prefs.bilingualSplit ? 'Side-by-Side' : 'Single'}
+            </button>
+          </div>
         </div>
-        <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Font (Text Mode)</p><div className="grid grid-cols-3 gap-1.5">
-          {(['serif','sans','readable'] as FontChoice[]).map(f=><button key={f} type="button" onClick={()=>updatePrefs({font:f})} className={`rounded-xl border py-1.5 text-xs font-semibold capitalize ${prefs.font===f?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>{f}</button>)}
+        <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Font (Text Mode)</p><div className="grid grid-cols-2 gap-1.5">
+          {([['serif','Serif'],['sans','Sans'],['readable','Readable'],['dyslexic','OpenDyslexic']] as Array<[FontChoice, string]>).map(([f, label])=><button key={f} type="button" onClick={()=>updatePrefs({font:f})} className={`rounded-xl border py-1.5 text-xs font-semibold ${prefs.font===f?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>{label}</button>)}
         </div></div>
         <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Line Spacing (Text Mode)</p><div className="grid grid-cols-3 gap-1.5">
           {([['Tight',1.45],['Cozy',1.75],['Airy',2.05]] as const).map(([label,val])=><button key={label} type="button" onClick={()=>updatePrefs({lineHeight:val})} className={`rounded-xl border py-1.5 text-xs font-semibold ${prefs.lineHeight===val?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>{label}</button>)}
@@ -990,20 +1151,73 @@ export default function Reader() {
       <div className="relative flex min-h-full min-w-full justify-center">
         {busy ? <div data-testid="status-reader-loading" className="mx-auto mt-10 aspect-[.72] w-full max-w-[700px] animate-pulse rounded-md bg-[#dcdacf]"/> :
           error ? <div data-testid="status-reader-error" role="alert" className="mx-auto mt-16 max-w-md rounded-3xl border border-[#e1ddd0] bg-[#fffdf7] p-8 text-center"><AlertCircle size={28} className="mx-auto text-[#a66854]"/><h2 className="mt-3 font-display text-2xl">We couldn’t open this book.</h2><p className="mt-2 text-sm leading-6 text-[#71817a]">{error}</p><button onClick={()=>setLocation('/library')} className="mt-5 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white">Return to library</button></div> :
-          viewMode === 'text' ? <div onClick={()=>{ if(showAa) setShowAa(false); else if(!highlightMode) setVisible(v=>!v); }} className={`mx-auto w-full rounded-xl shadow-sm ${marginCls} ${paperColors}`} style={{fontSize:`${prefs.fontSize}px`,lineHeight:prefs.lineHeight,fontFamily:FONT_CSS[prefs.font],letterSpacing:prefs.font==='readable'?'0.015em':undefined}}>
+          viewMode === 'text' ? <div onClick={()=>{ if(showAa) setShowAa(false); else if(!highlightMode) setVisible(v=>!v); }} className={`mx-auto w-full rounded-xl shadow-sm ${transLang && prefs.bilingualSplit ? 'max-w-5xl px-4 py-6 sm:px-7' : marginCls} ${paperColors}`} style={{fontSize:`${prefs.fontSize}px`,lineHeight:prefs.lineHeight,fontFamily:FONT_CSS[prefs.font],letterSpacing:prefs.font==='dyslexic'?'0.04em':prefs.font==='readable'?'0.015em':undefined,wordSpacing:prefs.font==='dyslexic'?'0.12em':undefined}}>
             {transLang && (
-              <div onClick={e=>e.stopPropagation()} className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-xs">
+              <div onClick={e=>e.stopPropagation()} className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-xs">
                 <span className="font-semibold">{translatingPage ? `Translating page ${page} to ${transLang}…` : `Translated to ${transLang}`}</span>
-                <button type="button" onClick={()=>{ activeTransLangRef.current=''; lastSpokenPageRef.current=null; setTransLang(''); }} className="font-bold underline underline-offset-2">Show Original</button>
+                <div className="flex items-center gap-2.5">
+                  <button type="button" onClick={() => updatePrefs({ bilingualSplit: !prefs.bilingualSplit })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${prefs.bilingualSplit ? 'bg-[#45695a] text-white' : 'border border-current/20'}`}>
+                    {prefs.bilingualSplit ? 'Side-by-Side ✓' : 'Split View'}
+                  </button>
+                  <button type="button" onClick={()=>{ activeTransLangRef.current=''; lastSpokenPageRef.current=null; setTransLang(''); }} className="font-bold underline underline-offset-2">Show Original</button>
+                </div>
               </div>
             )}
             {(textLoading || translatingPage) && !(transLang ? (transMap[`${page}-${transLang}`]?.length) : (textMap[page]?.length)) ? <p className="text-center text-sm opacity-60">{translatingPage ? `Translating to ${transLang}…` : 'Reading page text…'}</p> :
               (prefs.scrollMode ? scrollPages : [page]).map(pNum => {
+                const origParas = textMap[pNum] ?? [];
                 const tr = transLang ? (transMap[`${pNum}-${transLang}`] || loadCachedTranslation(id, pNum, transLang)) : null;
-                const paras = tr?.length ? tr : (textMap[pNum] ?? []);
+                const paras = tr?.length ? tr : origParas;
+                const showSplit = Boolean(transLang && prefs.bilingualSplit && tr?.length && origParas.length);
                 return <div key={pNum} data-scroll-page={pNum} className="mb-8">
                   {prefs.scrollMode && <p className="mb-4 border-b border-current/10 pb-1 text-center text-[11px] font-semibold uppercase tracking-widest opacity-45">Page {pNum}</p>}
-                  {paras.length === 0 ? <div className="py-8 text-center text-sm"><p className="opacity-75">Page {pNum} looks like a scanned image with no selectable text.</p>{!prefs.scrollMode && <button onClick={e=>{e.stopPropagation();setViewMode('pdf');setZoom(1.25);}} className="mt-4 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white">Switch to Page View + Zoom</button>}</div> :
+                  {paras.length === 0 ? (
+                    <div onClick={e => e.stopPropagation()} className="py-8 text-center text-sm">
+                      <p className="opacity-75">Page {pNum} looks like a scanned image with no selectable text.</p>
+                      <div className="mt-4 flex flex-wrap justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={ocrBusyPage === pNum}
+                          onClick={() => void runScannedPageOcr(pNum)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                        >
+                          <ScanText size={14} />
+                          {ocrBusyPage === pNum ? 'Scanning OCR…' : 'Scan Page Text (OCR)'}
+                        </button>
+                        {!prefs.scrollMode && (
+                          <button type="button" onClick={()=>{setViewMode('pdf');setZoom(1.25);}} className="rounded-full border border-current/20 px-4 py-2 text-xs font-semibold">
+                            Switch to Page View + Zoom
+                          </button>
+                        )}
+                      </div>
+                      {ocrError && <p className="mx-auto mt-3 max-w-md rounded-xl bg-rose-500/10 px-3 py-2 text-xs text-rose-600">{ocrError}</p>}
+                    </div>
+                  ) : showSplit ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 gap-3 border-b border-current/15 pb-1.5 text-[11px] font-bold uppercase tracking-wider opacity-60 md:grid-cols-2 md:gap-6">
+                        <span>Original</span>
+                        <span>{transLang}</span>
+                      </div>
+                      {Array.from({ length: Math.max(origParas.length, paras.length) }).map((_, pIdx) => {
+                        const oPara = origParas[pIdx] ?? '';
+                        const tPara = paras[pIdx] ?? '';
+                        const sents = splitSentences(tPara);
+                        return (
+                          <div key={pIdx} className="grid grid-cols-1 gap-3 border-b border-current/10 pb-3 md:grid-cols-2 md:gap-6">
+                            <p className="opacity-85">{oPara}</p>
+                            <p>
+                              {sents.map((s, sIdx) => {
+                                const active = speakingPos?.page === pNum && speakingPos.para === pIdx && speakingPos.sent === sIdx;
+                                const hl = annotations.highlights.find(h => h.page === pNum && h.para === pIdx && h.sent === sIdx);
+                                const cls = hl ? hlBg(hl.color) : active ? (night ? 'bg-[#355648] text-white' : prefs.sepia ? 'bg-[#e3cfa2] text-[#24170a]' : 'bg-[#dfe9c8] text-[#172b24]') : '';
+                                return <span key={sIdx} ref={el=>{ sentRefs.current[`${pNum}-${pIdx}-${sIdx}`] = el; }} onClick={e=>{ if(highlightMode){ e.stopPropagation(); openSentenceEditor(pNum, pIdx, sIdx, s); } }} className={`rounded px-0.5 transition-colors ${highlightMode?'cursor-pointer hover:underline':''} ${cls} ${active && hl ? 'ring-2 ring-[#45695a]' : ''}`}>{s}{sIdx < sents.length - 1 ? ' ' : ''}</span>;
+                              })}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
                     paras.map((para, pIdx) => {
                       const sents = splitSentences(para);
                       return <p key={pIdx} className="mb-4">{sents.map((s, sIdx) => {
@@ -1012,7 +1226,8 @@ export default function Reader() {
                         const cls = hl ? hlBg(hl.color) : active ? (night ? 'bg-[#355648] text-white' : prefs.sepia ? 'bg-[#e3cfa2] text-[#24170a]' : 'bg-[#dfe9c8] text-[#172b24]') : '';
                         return <span key={sIdx} ref={el=>{ sentRefs.current[`${pNum}-${pIdx}-${sIdx}`] = el; }} onClick={e=>{ if(highlightMode){ e.stopPropagation(); openSentenceEditor(pNum, pIdx, sIdx, s); } }} className={`rounded px-0.5 transition-colors ${highlightMode?'cursor-pointer hover:underline':''} ${cls} ${active && hl ? 'ring-2 ring-[#45695a]' : ''}`}>{s}{sIdx < sents.length - 1 ? ' ' : ''}</span>;
                       })}</p>;
-                    })}
+                    })
+                  )}
                 </div>;
               })}
           </div> :
@@ -1022,6 +1237,25 @@ export default function Reader() {
           <canvas ref={canvasRef} data-testid="canvas-reader-page" aria-label={`Page ${page} of ${book?.totalPages}`} style={!night && surfCfg.pdfFilter ? { filter: surfCfg.pdfFilter } : undefined} className={`reader-page block shrink-0 bg-[#fffdf8] shadow-[0_12px_36px_rgba(34,48,41,.16)] ${night?'night-reader':''}`} onClick={()=>{ if(showAa) setShowAa(false); else setVisible(v=>!v); }}/>}
       </div>
       {!visible && <button aria-label="Show reader controls" data-testid="button-show-reader-controls" onClick={()=>setVisible(true)} className="fixed inset-x-0 top-0 z-20 h-16 bg-transparent"/>}
+      {prefs.readingRuler && (
+        <div aria-label="Focus reading ruler" className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+          <div style={{ height: `${Math.max(8, rulerPercent - 6)}%` }} className="w-full bg-black/30 transition-[height] duration-75" />
+          <div className="relative h-14 w-full border-y border-[#45695a]/50 bg-transparent">
+            <div className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-full bg-[#243832]/90 px-2 py-1 text-[10px] font-bold text-white shadow">
+              <button type="button" onClick={() => setRulerPercent(p => Math.max(14, p - 6))} className="px-1">▲</button>
+              <span>Focus</span>
+              <button type="button" onClick={() => setRulerPercent(p => Math.min(84, p + 6))} className="px-1">▼</button>
+              <button type="button" aria-label="Close focus ruler" onClick={() => updatePrefs({ readingRuler: false })} className="ml-0.5 px-1 opacity-80">×</button>
+            </div>
+          </div>
+          <div className="h-full w-full bg-black/30" />
+        </div>
+      )}
+      {cardToast && (
+        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#36594d] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          {cardToast}
+        </div>
+      )}
     </section>
 
     {selectedSent && (
@@ -1037,7 +1271,23 @@ export default function Reader() {
           <textarea rows={2} value={hlNote} onChange={e=>setHlNote(e.target.value)} placeholder="Add a marginal note (optional)…" className={`mb-3 w-full rounded-xl border p-2.5 text-xs outline-none ${night?'border-white/15 bg-black/20':'border-black/15 bg-white'}`}/>
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={removeSelectedHighlight} className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-[#b24b3a] hover:bg-black/5"><Trash2 size={14}/>Remove</button>
-            <button type="button" onClick={saveSelectedHighlight} className="rounded-xl bg-[#45695a] px-5 py-2 text-xs font-semibold text-white">Save</button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  addFlashcardFromQuote(
+                    hlNote.trim() || `${book?.title || 'Study'} (p. ${selectedSent.page})`,
+                    selectedSent.text,
+                    selectedSent.page
+                  );
+                  saveSelectedHighlight();
+                }}
+                className="rounded-xl border border-[#45695a]/40 px-3 py-2 text-xs font-semibold text-[#45695a] dark:text-[#b4d6c4]"
+              >
+                + Flashcard
+              </button>
+              <button type="button" onClick={saveSelectedHighlight} className="rounded-xl bg-[#45695a] px-5 py-2 text-xs font-semibold text-white">Save</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1055,9 +1305,55 @@ export default function Reader() {
             </div>
           </div>
 
+          <div className="mb-3 rounded-2xl border border-current/10 p-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider opacity-65">Cite p.{page}:</span>
+                {(['mla', 'apa', 'chicago', 'bibtex'] as CitationStyle[]).map(style => (
+                  <button
+                    key={style}
+                    type="button"
+                    onClick={() => setCitStyle(style)}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${citStyle === style ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-75'}`}
+                  >
+                    {style}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => void copyBookCitation()} className="inline-flex items-center gap-1 rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#36594d] dark:text-[#b7d6c6]">
+                <Copy size={11} />
+                {citCopied ? 'Cited!' : 'Copy Citation'}
+              </button>
+            </div>
+            {book && <p className="mt-1.5 line-clamp-2 font-mono text-[10px] opacity-75">{formatCitation(book, citStyle, page)}</p>}
+          </div>
+
           <div className="mb-3 flex gap-1.5">
             <input type="text" value={newPageNote} onChange={e=>setNewPageNote(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') addPageNote();}} placeholder={`Add a note for Page ${page}…`} className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${night?'border-white/15 bg-black/20':'border-black/15 bg-white'}`}/>
             <button type="button" onClick={addPageNote} className="inline-flex items-center gap-1 rounded-xl bg-[#45695a] px-3 py-2 text-xs font-semibold text-white"><Plus size={14}/>Add</button>
+          </div>
+
+          <div className="mb-3 rounded-2xl border border-current/10 p-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider opacity-65">Cite p.{page}:</span>
+                {(['mla', 'apa', 'chicago', 'bibtex'] as CitationStyle[]).map(style => (
+                  <button
+                    key={style}
+                    type="button"
+                    onClick={() => setCitStyle(style)}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${citStyle === style ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-75'}`}
+                  >
+                    {style}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => void copyBookCitation()} className="inline-flex items-center gap-1 rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#36594d] dark:text-[#b7d6c6]">
+                <Copy size={11} />
+                {citCopied ? 'Cited!' : 'Copy Citation'}
+              </button>
+            </div>
+            {book && <p className="mt-1.5 line-clamp-2 font-mono text-[10px] opacity-75">{formatCitation(book, citStyle, page)}</p>}
           </div>
 
           <div className="mb-3 flex gap-1.5">
@@ -1085,7 +1381,16 @@ export default function Reader() {
               <div key={h.id} className="rounded-2xl border border-current/10 p-3 text-xs">
                 <div className="mb-1 flex items-center justify-between">
                   <button type="button" onClick={()=>{ movePage(h.page); setShowNotes(false); }} className="font-bold text-[#45695a] underline underline-offset-2">Page {h.page}</button>
-                  <button type="button" aria-label="Delete highlight" onClick={()=>updateAnnotations(prev=>({...prev, highlights: prev.highlights.filter(x=>x.id!==h.id)}))} className="opacity-60 hover:opacity-100"><Trash2 size={13}/></button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => addFlashcardFromQuote(h.note || `${book?.title || 'Highlight'} (p. ${h.page})`, h.text, h.page)}
+                      className="rounded-full border border-[#45695a]/30 px-2 py-0.5 text-[10px] font-bold text-[#45695a] dark:text-[#b7d6c6]"
+                    >
+                      + Card
+                    </button>
+                    <button type="button" aria-label="Delete highlight" onClick={()=>updateAnnotations(prev=>({...prev, highlights: prev.highlights.filter(x=>x.id!==h.id)}))} className="opacity-60 hover:opacity-100"><Trash2 size={13}/></button>
+                  </div>
                 </div>
                 <p className={`rounded-lg px-2 py-1 italic ${hlBg(h.color)}`}>“{h.text}”</p>
                 {h.note && <p className="mt-1.5 opacity-85">Note: {h.note}</p>}

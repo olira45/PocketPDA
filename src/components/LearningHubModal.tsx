@@ -18,6 +18,7 @@ interface LearningHubModalProps {
   onClose: () => void;
   onSaveToNotes: (title: string, body: string, tags: string[]) => void;
   onAskWednesday: (prompt: string) => void;
+  onOpenAcademicStudio?: () => void;
 }
 
 export default function LearningHubModal({
@@ -27,6 +28,7 @@ export default function LearningHubModal({
   onClose,
   onSaveToNotes,
   onAskWednesday,
+  onOpenAcademicStudio,
 }: LearningHubModalProps) {
   const { isDark } = useTheme();
   const [activeId, setActiveId] = useState<SubjectId>(initialSubject || 'math');
@@ -65,9 +67,23 @@ export default function LearningHubModal({
               </p>
             </div>
           </div>
-          <button type="button" aria-label="Close Learning Hub" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenAcademicStudio && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAcademicStudio();
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+              >
+                <Sparkles size={12} /> Academic Studio
+              </button>
+            )}
+            <button type="button" aria-label="Close Learning Hub" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
+              <X size={17} />
+            </button>
+          </div>
         </div>
 
         <div className="mb-3 flex flex-wrap gap-1.5">

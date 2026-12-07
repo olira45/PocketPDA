@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Cloud, Copy, Download, Mail, Share2, Smartphone, X } from 'lucide-react';
+import { Cloud, Copy, Download, Mail, QrCode, Share2, Smartphone, X } from 'lucide-react';
 import { loadCloudSyncConfig } from '../lib/cloud-sync';
 import { bytesToBase64, exportBinaryFile, exportDownloadFile, isRunningInAndroidApp } from '../lib/pda-db';
+import { generateQrSvg } from '../lib/qr-code';
 import { useTheme } from '../lib/theme';
 
 export interface SharePayload {
@@ -21,6 +22,10 @@ export default function ShareSheetModal({ payload, onClose }: ShareSheetModalPro
   const { isDark } = useTheme();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+
+  const qrContent = (payload.text || payload.title || '').trim().slice(0, 260);
+  const qrSvg = showQr && qrContent ? generateQrSvg(qrContent, 200) : '';
 
   const fileBytes =
     payload.bytes ??
@@ -253,12 +258,37 @@ export default function ShareSheetModal({ payload, onClose }: ShareSheetModalPro
             <button
               type="button"
               onClick={() => void copyText()}
-              className="col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl border border-current/20 px-3 py-2 font-semibold hover:bg-black/5"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-current/20 px-3 py-2 font-semibold hover:bg-black/5"
             >
               <Copy size={14} /> Copy Text
             </button>
           )}
+          {qrContent && (
+            <button
+              type="button"
+              onClick={() => setShowQr(s => !s)}
+              className={`${payload.text ? '' : 'col-span-2 '}inline-flex items-center justify-center gap-2 rounded-2xl border border-current/20 px-3 py-2 font-semibold hover:bg-black/5`}
+            >
+              <QrCode size={14} /> {showQr ? 'Hide QR Code' : 'Offline QR Code'}
+            </button>
+          )}
         </div>
+
+        {showQr && qrSvg && (
+          <div className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-current/15 bg-white p-4 text-[#263e37]">
+            <div dangerouslySetInnerHTML={{ __html: qrSvg }} className="overflow-hidden rounded-lg" />
+            <p className="text-center text-[11px] opacity-75">
+              Scan offline on any camera ({qrContent.length} chars)
+            </p>
+            <button
+              type="button"
+              onClick={() => exportDownloadFile(`${filename.replace(/\.[^.]+$/, '')}-qr.svg`, 'image/svg+xml', qrSvg)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+            >
+              <Download size={11} /> Save QR (.svg)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

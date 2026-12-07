@@ -41,3 +41,20 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
 export async function openPdf(book: Book) {
   return pdfjs.getDocument({ data: await book.pdf.arrayBuffer() }).promise;
 }
+
+export async function extractPdfTextFromFile(file: File, maxPages = 20): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  const pdf = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
+  const pageCount = Math.min(pdf.numPages, maxPages);
+  const chunks: string[] = [];
+  for (let p = 1; p <= pageCount; p += 1) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    const lines = (content.items as Array<{ str?: string }>)
+      .map(it => (typeof it.str === 'string' ? it.str : ''))
+      .filter(Boolean);
+    if (lines.length) chunks.push(lines.join(' '));
+  }
+  await (pdf as unknown as { destroy?: () => Promise<void> }).destroy?.();
+  return chunks.join('\n\n');
+}

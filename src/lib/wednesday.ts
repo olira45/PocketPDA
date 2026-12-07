@@ -28,6 +28,7 @@ export type WednesdayActionType =
   | { type: 'open-bible' }
   | { type: 'open-dictionary'; word?: string }
   | { type: 'open-learning'; subject?: string }
+  | { type: 'open-academic'; tab?: 'flashcards' | 'syllabus' | 'exams' | 'citations' }
   | { type: 'open-office' }
   | { type: 'open-settings' }
   | { type: 'open-usage' }
@@ -165,6 +166,21 @@ export async function runWednesdayCommand(
       const v = getDailyVerse(today);
       const reply = `Opening the Holy Bible. Today's ${v.arcStep}: ${v.reference} — "${v.text}"`;
       return { text: reply, spokenText: reply, action: { type: 'open-bible' }, usedAi: false };
+    }
+    if (/academic|flashcard|quiz me|syllabus|exam|pace|citation|class pack|bibliography/.test(lower)) {
+      const tab: 'flashcards' | 'syllabus' | 'exams' | 'citations' = /syllabus/.test(lower)
+        ? 'syllabus'
+        : /exam|pace/.test(lower)
+          ? 'exams'
+          : /citation|biblio|class pack/.test(lower)
+            ? 'citations'
+            : 'flashcards';
+      return {
+        text: `Opening Academic Studio (${tab}).`,
+        spokenText: 'Opening Academic Studio now.',
+        action: { type: 'open-academic', tab },
+        usedAi: false,
+      };
     }
     if (/learning|subject|math|english|history|science|philosophy|religio/i.test(lower)) {
       const subject = /math/.test(lower)

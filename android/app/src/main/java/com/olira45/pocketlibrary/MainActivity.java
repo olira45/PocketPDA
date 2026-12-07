@@ -52,7 +52,11 @@ import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModel;
 import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModelIdentifier;
 import com.google.mlkit.vision.digitalink.DigitalInkRecognizer;
 import com.google.mlkit.vision.digitalink.DigitalInkRecognizerOptions;
+import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.digitalink.Ink;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -660,6 +664,45 @@ public class MainActivity extends Activity {
                 });
     }
 
+    private void runPageOcr(String reqId, String base64Jpeg) {
+        try {
+            if (base64Jpeg == null || base64Jpeg.isEmpty()) {
+                resolveJs(reqId, jsonError("No image data supplied for page OCR."));
+                return;
+            }
+            String cleanBase64 = base64Jpeg;
+            int commaIdx = cleanBase64.indexOf(',');
+            if (commaIdx >= 0) {
+                cleanBase64 = cleanBase64.substring(commaIdx + 1);
+            }
+            byte[] bytes = Base64.decode(cleanBase64, Base64.DEFAULT);
+            Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null) {
+                resolveJs(reqId, jsonError("Could not decode rendered PDF page image."));
+                return;
+            }
+            InputImage image = InputImage.fromBitmap(bmp, 0);
+            TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            recognizer.process(image)
+                    .addOnSuccessListener(visionText -> {
+                        String text = visionText != null ? visionText.getText() : "";
+                        try {
+                            JSONObject res = new JSONObject();
+                            res.put("ok", true);
+                            res.put("text", text != null ? text.trim() : "");
+                            resolveJs(reqId, res.toString());
+                        } catch (JSONException ignored) {}
+                        recognizer.close();
+                    })
+                    .addOnFailureListener(e -> {
+                        resolveJs(reqId, jsonError("On-device OCR could not extract text from this page."));
+                        recognizer.close();
+                    });
+        } catch (Exception e) {
+            resolveJs(reqId, jsonError("Failed to prepare page image for OCR."));
+        }
+    }
+
     private void initTextToSpeech() {
         try {
             tts = new TextToSpeech(getApplicationContext(), status -> {
@@ -1109,6 +1152,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void recognizeInk(String reqId, String strokesJson) {
             runInkRecognition(reqId, strokesJson);
+        }
+
+        @JavascriptInterface
+        public boolean isPageOcrAvailable() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void recognizePageImage(String reqId, String base64Jpeg) {
+            runPageOcr(reqId, base64Jpeg);
         }
 
         @JavascriptInterface

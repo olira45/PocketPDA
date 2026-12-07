@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import {
   BarChart3,
@@ -19,6 +19,7 @@ import {
   GraduationCap,
   Home,
   Image as ImageIcon,
+  Layers,
   LocateFixed,
   Mail,
   MapPin,
@@ -46,16 +47,21 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import BackupModal from '../components/BackupModal';
-import BibleModal from '../components/BibleModal';
-import DictionaryModal from '../components/DictionaryModal';
+import type { AcademicTab } from '../components/AcademicStudioModal';
+import AudioRecorderBar from '../components/AudioRecorderBar';
 import InkPad from '../components/InkPad';
-import LearningHubModal from '../components/LearningHubModal';
-import SettingsModal from '../components/SettingsModal';
-import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
-import StudyHelperModal from '../components/StudyHelperModal';
-import UniversalSuiteModal from '../components/UniversalSuiteModal';
-import UsageInsightsModal from '../components/UsageInsightsModal';
+import type { SharePayload } from '../components/ShareSheetModal';
+
+const AcademicStudioModal = lazy(() => import('../components/AcademicStudioModal'));
+const BackupModal = lazy(() => import('../components/BackupModal'));
+const BibleModal = lazy(() => import('../components/BibleModal'));
+const DictionaryModal = lazy(() => import('../components/DictionaryModal'));
+const LearningHubModal = lazy(() => import('../components/LearningHubModal'));
+const SettingsModal = lazy(() => import('../components/SettingsModal'));
+const ShareSheetModal = lazy(() => import('../components/ShareSheetModal'));
+const StudyHelperModal = lazy(() => import('../components/StudyHelperModal'));
+const UniversalSuiteModal = lazy(() => import('../components/UniversalSuiteModal'));
+const UsageInsightsModal = lazy(() => import('../components/UsageInsightsModal'));
 import {
   PRAYER_TEMPLATES,
   buildPrayerReminder,
@@ -191,6 +197,8 @@ export default function Pda() {
   const [wednesdayPrompt, setWednesdayPrompt] = useState('');
   const [showLearningHub, setShowLearningHub] = useState(false);
   const [learningSubject, setLearningSubject] = useState<SubjectId | undefined>(undefined);
+  const [showAcademicStudio, setShowAcademicStudio] = useState(false);
+  const [academicTab, setAcademicTab] = useState<AcademicTab>('flashcards');
   const [showOfficeSuite, setShowOfficeSuite] = useState(false);
   const [officeTab, setOfficeTab] = useState<'sheets' | 'slides' | 'zip' | 'vault'>('sheets');
   const [incomingVaultFile, setIncomingVaultFile] = useState<VaultFile | null>(null);
@@ -259,6 +267,7 @@ export default function Pda() {
   const [noteModal, setNoteModal] = useState<Partial<PdaNote> | null>(null);
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
   const [showInkPad, setShowInkPad] = useState(true);
+  const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
   const photoGalleryRef = useRef<HTMLInputElement>(null);
   const photoCameraRef = useRef<HTMLInputElement>(null);
 
@@ -348,6 +357,11 @@ export default function Pda() {
       if (action.type === 'open-learning') {
         setLearningSubject((action.subject as SubjectId) || undefined);
         setShowLearningHub(true);
+        return;
+      }
+      if (action.type === 'open-academic') {
+        setAcademicTab(action.tab || 'flashcards');
+        setShowAcademicStudio(true);
         return;
       }
       if (action.type === 'open-office') {
@@ -784,6 +798,8 @@ export default function Pda() {
       tags: Array.isArray(noteModal.tags) ? noteModal.tags : [],
       inkStrokes: noteModal.inkStrokes,
       inkImage: noteModal.inkImage,
+      audioDataUrl: noteModal.audioDataUrl,
+      inkTimestamps: noteModal.inkTimestamps,
       displayMode: noteModal.displayMode || 'both',
       originalText: noteModal.originalText,
       photoAttachment: noteModal.photoAttachment,
@@ -1976,6 +1992,35 @@ export default function Pda() {
                   <span className="text-xs font-semibold">{t('usageInsights')}</span>
                   <span className={`text-[10px] ${subText}`}>Time &amp; Insights</span>
                 </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-academic"
+                  onClick={() => {
+                    setAcademicTab('flashcards');
+                    setShowAcademicStudio(true);
+                  }}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3c6e60] text-white shadow-sm">
+                    <Layers size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Academic Studio</span>
+                  <span className={`text-[10px] ${subText}`}>Cards · Syllabus · Cite</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="app-tile-settings"
+                  onClick={() => setShowSettings(true)}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#55635d] text-white shadow-sm">
+                    <Settings size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Settings &amp; Sync</span>
+                  <span className={`text-[10px] ${subText}`}>Keys · Backup · Alerts</span>
+                </button>
               </div>
             </div>
 
@@ -2712,6 +2757,11 @@ export default function Pda() {
                               {n.displayMode === 'ink' ? 'Ink only' : 'Ink'}
                             </span>
                           )}
+                          {n.audioDataUrl && (
+                            <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-semibold text-[#45695a]">
+                              Audio{n.inkTimestamps?.length ? ` · ${n.inkTimestamps.length} sync` : ''}
+                            </span>
+                          )}
                         </div>
                         <div className="flex shrink-0 gap-1">
                           <button
@@ -3381,12 +3431,39 @@ export default function Pda() {
                 </div>
               </div>
 
+              <AudioRecorderBar
+                audioDataUrl={noteModal.audioDataUrl}
+                inkTimestamps={noteModal.inkTimestamps}
+                isDark={isDark}
+                onAudioChange={nextAudio =>
+                  setNoteModal(prev => (prev ? { ...prev, audioDataUrl: nextAudio } : prev))
+                }
+                onRecordingTick={(active, elapsedMs) => {
+                  audioRecStateRef.current = { active, elapsedMs };
+                }}
+              />
+
               {showInkPad && (
                 <InkPad
                   strokes={noteModal.inkStrokes || []}
                   isDark={isDark}
                   onChange={(nextStrokes: InkStroke[], pngDataUrl: string) =>
-                    setNoteModal(prev => (prev ? { ...prev, inkStrokes: nextStrokes, inkImage: pngDataUrl || undefined } : prev))
+                    setNoteModal(prev => {
+                      if (!prev) return prev;
+                      const prevCount = prev.inkStrokes?.length || 0;
+                      let timestamps = prev.inkTimestamps || [];
+                      if (audioRecStateRef.current.active && nextStrokes.length > prevCount) {
+                        timestamps = [...timestamps, audioRecStateRef.current.elapsedMs];
+                      } else if (nextStrokes.length === 0) {
+                        timestamps = [];
+                      }
+                      return {
+                        ...prev,
+                        inkStrokes: nextStrokes,
+                        inkImage: pngDataUrl || undefined,
+                        inkTimestamps: timestamps,
+                      };
+                    })
                   }
                   onRecognizedText={recognized =>
                     setNoteModal(prev => {
@@ -3745,6 +3822,7 @@ export default function Pda() {
         </div>
       )}
 
+      <Suspense fallback={null}>
       {showStudyHelper && (
         <StudyHelperModal
           store={store}
@@ -3876,6 +3954,42 @@ export default function Pda() {
             setWednesdayTab('companion');
             setWednesdayPrompt(prompt);
             setShowStudyHelper(true);
+          }}
+          onOpenAcademicStudio={() => {
+            setAcademicTab('flashcards');
+            setShowAcademicStudio(true);
+          }}
+        />
+      )}
+
+      {showAcademicStudio && (
+        <AcademicStudioModal
+          initialTab={academicTab}
+          books={books}
+          events={store.events}
+          onClose={() => setShowAcademicStudio(false)}
+          onImportEventsAndTasks={(newEvents, newTasks) => {
+            updateStore(s => ({
+              ...s,
+              events: [...newEvents, ...s.events],
+              tasks: [...newTasks, ...s.tasks],
+            }));
+          }}
+          onSaveGuideNote={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags: ['class-pack'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Notes.`);
           }}
         />
       )}
@@ -4032,6 +4146,7 @@ export default function Pda() {
           }
         />
       )}
+      </Suspense>
 
       {toast && (
         <div
