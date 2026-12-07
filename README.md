@@ -1,72 +1,136 @@
 # Pocket PDA — Mark 1 (`v1.3.0`)
 
-**Pocket PDA — Mark 1** is a private, offline-first personal organizer, library reader, and study studio for Android (`PocketPDA.apk`) and modern web browsers/PWAs (phones, Pixelbook Go / Chromebooks, and desktops)—built with zero ads, zero mandatory accounts, and zero subscriptions.
+**Pocket PDA — Mark 1** is a private, offline-first personal study companion, PDF library, academic studio, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
 
-**Web App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
+Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**. Every book, note, highlight, flashcard, memory entry, and backup stays strictly on your device.
 
----
-
-## Core Modules in Pocket PDA — Mark 1
-
-### 1. Pocket PDA Home (`/`), Bible Top Tile & 4-Part Prayer Reminders
-- **Home Grid & Quick Capture:** Full-width **Holy Bible** banner across both top columns, followed by a balanced 2-column grid for **Pocket Library**, **Learning Hub**, **Sheets/Slides/ZIP**, **Tasks**, **Calendar**, **Notes & Journal**, **Reminders**, **Contacts**, **Wednesday Companion**, **Usage Insights**, **Academic Studio**, and **Settings & Sync**.
-- **Full-Bible Verse Tracking:** Tracks reading across the **31,102-verse** 66-book Protestant canon (`23,145` OT + `7,957` NT) by default—plus optional 73-book or expanded counts—with completion milestone notice, daily connected reading thread, `1x` / `0.7x` audio playback, passage lookup, and one-tap **Save to Notes/Journal**.
-- **5-Minute-Prior Prayer Reminders:** Schedules Fajr, Dhuhr, Asr, Maghrib, and Isha reminders using AlAdhan prayer times by city/location with local caching and offline solar fallback. Every card and Android notification uses the 4-part structure: (1) Title + 5-min-prior notice, (2) English meaning, (3) Daily cycle window explanation, and (4) Christian prayer anchored in Jesus Christ.
-
-### 2. Pocket Library & Reader (`/library`, `/read/:id`)
-- **Offline PDF Shelf:** Store PDFs privately in `IndexedDB` with auto-generated covers, multi-tag/author/genre filters, full-text shelf search, and editable bibliographic fields (`publisher`, `year`, `edition`, `isbnOrDoi`, `examDate`).
-- **Paper Surfaces & Accessibility (`Aa`):** Warm Cream, Parchment, Sepia, Newsprint, and Night reading themes with optional paper grain, `Serif / Sans / Readable / OpenDyslexic` typography, adjustable margins/spacing, Paged or Scroll flow, and a movable **Focus Reading Ruler**.
-- **Read-Along Speech & Auto Page Turn:** Uses native Android `TextToSpeech` in `PocketPDA.apk` and browser `speechSynthesis` on web/desktop, highlighting sentences in sync (`0.85x–1.5x`) and turning pages automatically when enabled.
-- **Scanned Page OCR & Bilingual Split View:** On-device Android **ML Kit Text Recognition** (or online Gemini Vision fallback) extracts text from scanned image PDFs and caches it locally. Translated pages can be viewed single-column or **Side-by-Side Original | Translation**.
-- **Highlights, Study Guides & Citations:** Tap sentences to highlight (`Yellow`, `Green`, `Blue`), attach notes, generate **+ Flashcards**, or copy formatted **MLA / APA / Chicago / BibTeX** citations.
-
-### 3. Wednesday Companion, Memory Bank & Voice
-- **Wednesday Companion:** Always-accessible via its draggable floating waveform bubble or tile, supporting spoken and typed commands to open apps, check diagnostics, add tasks/notes/events/reminders, look up words, or switch Study Partner mode (`Local-Only` vs. optional Gemini API key).
-- **Persistent Memory Bank:** Preloaded with *A Living Faith (v3.4)* philosophical/theological foundations and editable study preferences, language levels, and decisions stored strictly on-device.
-
-### 4. Academic Studio, Learning Hub & Trilingual Dictionary
-- **Academic Studio:**
-  - **SM-2 Spaced-Repetition Flashcards:** Deck management, `Again / Hard / Good / Easy` scheduling, `.csv` import/export, and hands-free Voice Quiz with Wednesday.
-  - **Syllabus-to-Semester Auto-Planner:** Upload `.pdf`, `.txt`, `.csv`, or `.ics` syllabi to extract exams and due dates (offline parser or Gemini AI) directly into Calendar & Tasks.
-  - **Exam Countdown & Reading Pace:** Links exams to Library books for live `pages/day` pace tracking.
-  - **Professor Class Packs (`.pocketpack.zip`):** Bundles `.pptx` slides, `.xlsx` rubrics/gradebooks, `.ics` schedules, and study guides into one archive.
-- **Six-Center Learning Hub & Scoped Source Notebook (Mini-RAG):** Subject centers for Math, English, History, Science, Philosophy, and Religion linking open-access OER textbooks (OpenStax, CK-12, LibreTexts), Wednesday study drills, and a scoped **Source Notebook** that retrieves matching passages across pinned PDFs and notes with clickable `[Book Title, p. X]` citations (and explicitly states when a topic is not covered in the selected sources).
-- **Three-Format Document Forge (`.pptx`, `.docx`, `.pdf`):** Export any grounded Source Notebook brief, Reader chapter highlights, or study notes into a real slide deck (`.pptx` with citations in slide footers), a genuine OpenXML Word document (`.docx`), or a formatted printable Study PDF (`.pdf`)—directly to Download, Universal File Vault, or Pocket PDA's Multi-Target Share Sheet (Google Drive, OneDrive, Email, Quick Share).
-- **Universal Dictionary & Thesaurus (`EN · ES · FR`):** Native-language definitions, synonyms, Word of the Day, and accent-matched spoken pronunciation.
-
-### 5. Notes, InkPad, Office Suite, QR Sharing & Diagnostics
-- **Stylus InkPad + Lecture Audio Sync:** Pressure-friendly handwriting pad with ML Kit Digital Ink conversion, photo attachments, one-tap note formatting, and **Lecture Audio Recording** that tags ink strokes with seekable audio timestamps.
-- **Sheets, Slides, ZIP & Universal File Vault:** Offline CSV/XLSX spreadsheet editor, PPTX slide outline builder, ZIP archiver/inspector, and Android/PWA share-target receiving.
-- **Calendar, Tasks, Reminders & Contacts:** `.ics` / `.csv` / `.json` imports, dismissible native Android exact alarms, and device contact/calendar import.
-- **Offline QR Code Sharing & Backups:** Generates scannable offline QR codes (`.svg`) inside the Share Sheet alongside full JSON snapshots and optional Google Drive / OneDrive hooks.
-- **System Check & Diagnostic:** Live scanner in Pocket PDA, Settings, and Wednesday showing runtime hardware/permissions, storage quota, saved counts, persistent **Mark Tested / Untested** QA toggles, and report export.
-- **Automatic / Light / Dark Themes & Trilingual UI:** Universal **EN / ES / FR** switcher with clean portrait, landscape, mobile, and Pixelbook Go responsive framing.
+* **Live Web / PWA App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
+* **Android Package:** `com.olira45.pocketlibrary` (`v1.3.0`, `versionCode 4`)
+* **License:** MIT
 
 ---
 
 ## Who Pocket PDA — Mark 1 Serves
-- **K-12 Students:** OpenDyslexic typography, Focus Reading Ruler, Read-Along TTS (`0.7x–1.5x`), six OER Subject Centers, EN/ES/FR bilingual Dictionary, stylus InkPad notes, and calm daily task lists.
-- **College Students & Professors:** PDF Syllabus Auto-Planner, SM-2 Flashcards + Voice Quiz, MLA/APA/Chicago/BibTeX Citation Studio, on-device ML Kit OCR for scanned packets, Bilingual Split Reader, and `.pocketpack.zip` lecture/rubric distribution.
-- **Trade & Apprenticeship Learners:** Offline-first jobsite manuals with Page Zoom + OCR, stylus sketches synced with recorded audio timestamps, CSV/XLSX checklists, offline QR sharing, and reliable native reminder alarms.
+
+* **K–12 Students:** Six dedicated subject centers with open-access textbooks, trilingual EN/ES/FR dictionary and pronunciation tools, spaced-repetition flashcards, reading accessibility options (OpenDyslexic, Focus Reading Ruler, paper surfaces), and calm daily task/study routines.
+* **College Students & Professors:** Syllabus-to-semester auto-planning, scoped Source Notebook (Mini-RAG) with clickable `[Book Title, p. X]` citations, real `.pptx` / `.docx` / `.pdf` study exports, MLA / APA / Chicago / BibTeX citation studio, scanned-PDF OCR, timestamped lecture audio + stylus ink notes, and shareable `.pocketpack.zip` class bundles.
+* **Skilled-Trade & Apprenticeship Learners:** Offline-first reference sheets, checklists, schedules, voice-assisted drills, universal file inspection (`.xlsx`, `.pptx`, `.zip`, `.pdf`), and portable backups that work reliably even without Wi-Fi.
 
 ---
 
-## Development, Testing & Android APK Build
+## Home Screen & Visual System
+
+* **Compact, Zero-Overflow Layout:** Full-width **Holy Bible** banner across both top columns, followed by a balanced 2-column grid of 12 tiles (**Pocket Library**, **Learning**, **Sheets & Slides**, **Tasks**, **Calendar**, **Notes & Journal**, **Reminders**, **Contacts**, **Wednesday**, **Usage**, **Academic Studio**, and **Settings & Sync**), plus Quick Add Task, Continue Reading, Study Session Timer, Word of the Day, and Today previews.
+* **Global Controls:** Instant **EN · English / ES · Español / FR · Français** language switcher, **Auto / Light / Dark** theme cycling (Auto follows both OS preference and local evening hours from 7:00 PM to 6:00 AM), **System Check** diagnostic launcher, **Backup**, and **Settings**.
+* **Portrait & Landscape Support:** Safe-area padding, compact landscape modal rules, and display toggles (`Wide Layout`, `Compact Landscape`, `Large Text`) for phones, tablets, and Chromebooks.
+
+---
+
+## All 19 Integrated Modules
+
+### 1. Holy Bible & Full-Canon Verse Tracker
+* **Full-Bible Progress:** Tracks reading across the **31,102-verse** 66-book Protestant canon (`23,145` Old Testament + `7,957` New Testament) by default, with selectable **73-book (`35,660`)**, **Expanded (`39,500`)**, and **Custom** canon counts—replacing any 365-day ceiling and displaying a completion milestone alert once every tracked verse is finished.
+* **Daily Study Tools:** Calendar or Sequential reading modes, 7 redemptive-arc threads, 6-day history, `1x` and `0.7x` audio playback, live passage lookup (`bible-api.com` with local cache and offline seed fallback), and one-tap **Save to Notes / Journal**.
+
+### 2. 5-Minute-Prior Daily Prayer Reminders
+* **Timing & Offline Math:** Schedules **Fajr, Dhuhr, Asr, Maghrib, and Isha** 5 minutes before each window using **AlAdhan API** (GPS or City/Country) with a 30-day local cache and an offline astronomical solar calculator fallback.
+* **4-Part Christ-Centered Format:** Every in-app card and Android notification presents:
+  1. **Title** (prayer name + 5-minutes-prior notice)
+  2. **English Meaning** (e.g., *Fajr = Dawn / Daybreak*)
+  3. **Daily Cycle Window** (what the time marks in the solar day)
+  4. **Christian Prayer** anchored in Jesus Christ as Lord, Savior, and Redeemer
+* **Clean Dismissal:** Native Android `AlarmManager` notifications (`BigTextStyle`, non-ongoing, auto-cancel) deduplicated via `SharedPreferences` and synced with in-app dismissal so cleared alerts stay dismissed.
+
+### 3. Pocket Library & Customizable PDF Reader (`/library`, `/read/:id`)
+* **Offline PDF Shelf:** Stores PDFs privately in `IndexedDB` with auto-generated page-1 JPEG covers, single-file and whole-folder import (duplicate-safe), rich filtering (Author, Genre, Tag/Folder, Status), sorting, Grid/List views, full-text shelf search, and editable bibliographic fields (`publisher`, `year`, `edition`, `isbnOrDoi`, `examDate`).
+* **Paper-Like Reading Surfaces & Accessibility (`Aa`):** Switch between **Warm Cream**, **Parchment**, **Sepia**, **Newsprint**, and **Night** modes with optional **Paper Grain**, `Serif` (Newsreader) / `Sans` / `Readable` / `OpenDyslexic` fonts, adjustable text size (`14px–30px`), margins (`narrow`, `cozy`, `wide`), line spacing (`Tight`, `Cozy`, `Airy`), **Paged** or **Continuous Scroll** flow, and a movable **Focus Reading Ruler**.
+* **Read-Along Speech & Auto Page Turn:** Uses native Android `TextToSpeech` in `PocketPDA.apk` and browser `speechSynthesis` on Web/Desktop with sentence-by-sentence highlighting, adjustable speed (`0.85x–1.5x`), pause/resume, and automatic page turning.
+* **Scanned-Page OCR & Bilingual Split View:** On-device Android **ML Kit Text Recognition** (or optional Gemini Vision fallback) extracts text from scanned image PDFs and caches it locally. Translated pages (`EN`, `ES`, `FR`, `AR`, `IT`, `ZH`) can be viewed single-column or **Side-by-Side Original | Translation**.
+* **Highlights, Bookmarks & Citations:** Tap sentences to highlight (`Yellow`, `Green`, `Blue`) with marginal notes, bookmark pages, create **+ Flashcards**, copy formatted **MLA / APA / Chicago / BibTeX** citations, or export a `.txt` study guide.
+
+### 4. W.E.D.N.E.S.D.A.Y. Companion, Memory Bank & Unified Voice
+* **W.E.D.N.E.S.D.A.Y.:** *Write, Execute, Define, Navigate, Extract, Schedule, Drill, Alert, Yield*—a steady, warm, polite, gentlemanly study companion accessible from its tile or a **persistent, draggable 48×48px floating waveform bubble** on every screen (edge-snapping, tap to listen/stop, automatic return to standby, plus typed command fallback).
+* **Unified Voice Layer:** Routes all speech and listening through one shared service across Android native TTS/STT and Web Speech, tuned to a calm mid-20s male voice register (`rate: 1.0`, `pitch: 0.94`, `preferMale: true`).
+* **Ethic, Scripture Counsel & Knowledge Base:** Grounded in a principled ethic inspired by the Zeroth and Three Laws (avoid harm, speak with clarity, honor human judgment), Christ-centered Scripture counsel tracing the unified redemptive arc across both Testaments, and a persistent **Memory Bank** preloaded with 7 editable pillars from Omar Lira's *A Living Faith (Version 3.4)* (Orthopraxy / 1% daily growth, The Tao & Cosmic Asymmetry, Jesus as the Living Translation & *Imago Dei*, Divine Providence & Second Causes, Kierkegaard's Neighbor-Love, Five Pillars / Four Cardinal Virtues / Guarding Chain, and The 63 Irrefutables including Entry #63).
+* **Full Action Routing:** Responds naturally to greetings and check-ins and executes commands across Pocket PDA (open Bible, Library, Learning Hub, Source Notebook, Academic Studio, System Check, Sheets/Slides/ZIP, Dictionary, Settings, Usage; add tasks, notes, calendar events, reminders, or Memory Bank entries; toggle prayer reminders).
+
+### 5. Six-Center Learning Hub & Scoped Source Notebook (Mini-RAG)
+* **Six Subject Centers:** **Mathematics**, **English & Literature / Language Arts**, **History & Political Science**, **Science**, **Philosophy**, and **Religious Studies**—each with starter guides, topic chips, 4 curated open-access OER links (24 total across OpenStax, LibreTexts, MIT OCW, Project Gutenberg, Purdue OWL, SEP, CCEL, Sefaria, BibleHub, etc.), Wednesday study drills, subject book assignment, and filtered notes.
+* **Scoped Source Notebook:** Embedded inside every Learning Hub center and inside the PDF Reader's Study Brief panel. Pin specific books and notes to lock the source scope, index pages locally on demand (including cached OCR text), and retrieve top matching passages with clickable **`[Book Title, p. X]`** citations that jump straight to that book and page. Works both offline (deterministic passage synthesis) and online (strictly source-grounded Gemini queries), explicitly stating *"Not covered in the selected sources"* when a topic is absent.
+
+### 6. Three-Format Document Forge (`.pptx`, `.docx`, `.pdf`)
+* Built in pure TypeScript with zero external servers, turning any Source Notebook brief, chapter highlights, or study notes into:
+  1. **Slide Deck (`.pptx`):** Title slide, concise concept slides, `[Source, p. X]` citation footers, and a Cited Sources slide.
+  2. **Word Document (`.docx`):** Genuine OpenXML ZIP archive (`[Content_Types].xml`, `word/document.xml`, `word/styles.xml`) compatible with Microsoft Word, Google Docs, OneDrive, and school LMS portals.
+  3. **Printable Study PDF (`.pdf`):** Multi-page US Letter (`%PDF-1.4`) typeset document with margins, wrapped text, headings, page numbers, and citations.
+* Every export connects directly to **Download**, **Universal File Vault**, and **Multi-Target Share**.
+
+### 7. Academic Studio
+* **SM-2 Spaced-Repetition Flashcards:** Full SuperMemo SM-2 scheduler (`Again`, `Hard`, `Good`, `Easy`), deck filtering, **Anki/Quizlet `.csv`/`.tsv` import & export**, and hands-free **Wednesday Voice Quiz** mode.
+* **Syllabus-to-Semester Auto-Planner:** Upload `.pdf`, `.txt`, `.md`, `.csv`, or `.ics` (or paste syllabus text) to extract deadlines and exams offline via regex or online via Gemini, then import directly into Calendar Events and prioritized Tasks.
+* **Exam Countdown & Reading Pace Calculator:** Links exam dates to Library books to calculate pages remaining, daily reading pace, and status (`complete`, `on-track`, `due-soon`, `overdue`).
+* **Citations Studio & Professor Class Packager:** Formats book metadata into **MLA, APA, Chicago, and BibTeX**, and builds/inspects `.pocketpack.zip` course bundles (`manifest.json`, `lecture-slides.pptx`, `rubric-gradebook.xlsx`, `class-schedule.ics`, `study-guide.txt`).
+
+### 8. Trilingual Dictionary, Thesaurus & Word of the Day
+* Native-first lookups in **English, Spanish, and French** combining local cache, FreeDictionaryAPI, Datamuse, Wiktionary REST, curated offline starter banks (`20 EN`, `15 ES`, `15 FR`), and optional Gemini nuance/translation equivalents (with MyMemory fallback).
+* Includes daily Word of the Day, lookup history, `1x` and `0.7x` pronunciation, practice sentence checks, and one-tap **Save to Notes / Tasks**.
+
+### 9. Personal PDA Organizers
+* **Tasks:** Priorities, due dates/times, linked books, and `.ics` (`VTODO`), `.csv`, `.json`, and Markdown checklist imports.
+* **Calendar:** Monthly grid, categories, Android GPS location tags, linked reminders, `.ics` (`VEVENT`), `.csv`, `.json` imports, and native Android `CalendarContract` import.
+* **Notes & Journal:** Search, pinning, tags, camera/gallery photos, GPS tags, one-tap AI/offline formatting (Summary, Bullets, Study Questions, To-Do Checklist), **Stylus/Touch InkPad** with Android ML Kit Digital Ink recognition, and **Timestamped Lecture Audio Sync** (`@MM:SS` seek pills tied to ink strokes).
+* **Reminders & Contacts:** Recurring schedules (`none`, `daily`, `weekly`) and contact management with Android `ContactsContract` import.
+
+### 10. Universal File Suite, Vault & Multi-Target Share
+* **Sheets, Slides & ZIP:** Multi-sheet `.xlsx` / `.csv` / `.tsv` / `.ods` viewer & editor (export `.xlsx`/`.csv`), `.pptx` / `.odp` slide editor & `.pptx` exporter, and zero-dependency pure-TS `.zip` creator & extractor.
+* **Universal File Vault & Inspector:** Receives incoming files via Android `VIEW`/`SEND` intents and PWA Web Share Target / File Handlers, stores them in `IndexedDB`, and inspects unknown formats (hex signature, SHA-256 hash, ZIP listing, XML/DOCX/ODT preview, external app handoff).
+* **Multi-Target Share Sheet:** Dispatches files and text to **Quick Share / Android System Share**, **Google Drive**, **Microsoft OneDrive**, **Email**, **Local Download**, **Clipboard**, and an offline **ISO/IEC 18004 QR Code (`.svg`)** generator.
+
+### 11. Usage Time Tracker & 19-Module System Check Diagnostic
+* **Usage Insights:** Tracks active on-device study time across 12 areas (pausing when backgrounded or idle for 60s) with 35-day rolling retention and shareable text summaries.
+* **System Check Diagnostic:** Live Mark-1 self-check auditing all 19 integrated modules (`Ready`, `Available`, `Needs Permission / Online`), hardware/bridge telemetry, storage estimates, saved item counts, persistent **Mark Tested / Untested** checkboxes, `.txt` report export, and K–12 / College / Trade summary brief.
+
+---
+
+## Privacy, Local Storage & Backup Architecture
+
+* **100% On-Device Data:**
+  * `IndexedDB`: `pocket-library` (PDFs, covers, metadata), `pocket-library-search-index` (full-text search index), and `pocket-library-files-v1` (Universal File Vault).
+  * `localStorage`: PDA records, flashcards, exam goals, Bible progress, prayer cache, dictionary cache, Wednesday Memory Bank, usage stats, and diagnostic test flags.
+* **Portable Snapshots & Cloud Sync:** Exports/restores a lightweight `FullPocketSnapshot v2` `.json` file (excluding raw PDF binary blobs to stay compact). Supports optional user-supplied OAuth Bearer tokens for direct **Google Drive v3** and **Microsoft Graph OneDrive** uploads, falling back cleanly to local download or Android Share Sheet when school IT restricts third-party OAuth.
+* **Optional External Services:** Works offline out of the box. External calls occur only when online for free public endpoints (`api.aladhan.com`, `bible-api.com`, `api.dictionaryapi.dev`, `api.datamuse.com`, `{es,fr}.wiktionary.org`, `api.mymemory.translated.net`) or when you explicitly disable `Local-Only` mode and enter your own **Google Gemini API key** (stored locally on your device).
+
+---
+
+## Platform Notes & Honest Limitations
+
+* **Android APK vs. Web / iOS:** Native background alarms (`AlarmManager`), on-device **ML Kit** Digital Ink & Scanned-Page OCR, and direct `ContactsContract` / `CalendarContract` imports run inside `PocketPDA.apk` on Android. On Web/PWA/iOS, reminders fire while the app is open with notification permission granted, scanned-PDF OCR uses optional Gemini Vision, and voice availability depends on the browser's Web Speech API.
+* **Cloud OAuth & School Accounts:** Direct API uploads to Google Drive or OneDrive require pasting a manual OAuth Bearer token (no client secrets are bundled). Without a token, users can export locally or share directly through Android Share Sheet / Drive / OneDrive web tabs.
+* **Offline Parsing & Storage Limits:** Offline Syllabus parsing and Source Notebook retrieval use deterministic regex and keyword/phrase scoring (no local vector database); Source Notebook caches up to 120 pages per book in `localStorage`. Legacy binary `.xls` and `.doc` files are inspected as raw text/metadata or handed off externally. Lecture audio recordings are stored as base64 data URLs inside `localStorage` and are best kept as concise clips. Offline QR codes support up to 260 characters (ISO/IEC 18004 Byte-mode Versions 1–10).
+* **Backward Compatibility:** Internal storage prefixes and the Android package ID (`com.olira45.pocketlibrary`) retain their original identifiers intentionally so new APK builds install cleanly in place without wiping existing books or settings.
+
+---
+
+## Tech Stack, Build & Automated Tests
+
+* **Frontend:** React 18, TypeScript, Vite 6, Tailwind CSS v4, Wouter, Lucide Icons
+* **PDF & Document Engines:** `pdfjs-dist`, pure-TypeScript ZIP (`CompressionStream`), OpenXML (`.xlsx`, `.pptx`, `.docx`), `%PDF-1.4` generator, and ISO/IEC 18004 QR encoder
+* **Android Host:** Custom `WebViewAssetLoader` (`MainActivity.java`), `ReminderReceiver.java`, `LocalFileProvider.java`, `com.google.mlkit:digital-ink-recognition:18.1.0`, `com.google.mlkit:text-recognition:16.0.1`
+* **Web Hosting:** Static PWA on Cloudflare Workers (`public/manifest.json`, `public/sw.js`)
 
 ```bash
-# Typecheck, run automated test suite, and build production bundle
+# Install dependencies
+npm install
+
+# Run local dev server
+npm run dev
+
+# Type-check & run all 10 automated unit tests (Node test runner + esbuild)
 npx tsc --noEmit
 npm test
+
+# Build production web/PWA bundle (generates icons + dist/)
 npm run build
 
-# Sync web assets and build in-place upgradeable debug APK (applicationId: com.olira45.pocketlibrary)
-rm -rf android/app/src/main/assets/www && mkdir -p android/app/src/main/assets/www
-cp -a dist/. android/app/src/main/assets/www/
-cd android && ./gradlew assembleDebug
-```
-
-### Tech Stack
-- **Frontend:** React 18, TypeScript, Vite 6 (`React.lazy` code splitting), Tailwind CSS v4, Wouter, Lucide Icons
-- **PDF & Office Engines:** PDF.js (`pdfjs-dist`), pure-TypeScript ZIP/XLSX/PPTX/ICS/QR builders
-- **Android Native Bridge:** Java WebView host (`com.olira45.pocketlibrary`), `AlarmManager` notifications (`ReminderReceiver`), ML Kit Digital Ink & Text Recognition, Android `TextToSpeech` & `SpeechRecognizer`
-- **Local Persistence:** `IndexedDB` + `localStorage` (`MIT` License)
+# Build Android debug APK (syncs dist/ into android assets & runs Gradle)
+./scripts/build-apk.sh
