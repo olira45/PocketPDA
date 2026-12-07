@@ -10,14 +10,16 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
   const meta = await pdf.getMetadata().catch(() => ({ info: {} as Record<string, string> }));
   const info = (meta?.info ?? {}) as Record<string, string>;
   const page = await pdf.getPage(1);
-  const viewport = page.getViewport({ scale: 1.1 });
+  const base = page.getViewport({ scale: 1 });
+  const scale = Math.min(900 / base.width, 1200 / base.height, 1.1);
+  const scaled = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
-  canvas.width = Math.min(900, Math.ceil(viewport.width));
-  canvas.height = Math.min(1200, Math.ceil(viewport.height));
+  canvas.width = Math.ceil(scaled.width);
+  canvas.height = Math.ceil(scaled.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not prepare a cover preview for this PDF.');
-  const scale = Math.min(canvas.width / viewport.width, canvas.height / viewport.height);
-  const scaled = page.getViewport({ scale });
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvas, canvasContext: ctx, viewport: scaled }).promise;
   const cover = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(

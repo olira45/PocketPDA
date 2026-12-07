@@ -282,6 +282,11 @@ export default function Library() {
   const authors = useMemo(() => ['All authors', ...Array.from(new Set(books.map(b => b.author).filter(Boolean))).sort((a,b)=>a.localeCompare(b))], [books]);
   const genres = useMemo(() => ['All genres', ...Array.from(new Set(books.map(b => b.genre).filter(Boolean))).sort((a,b)=>a.localeCompare(b))], [books]);
   const tags = useMemo(() => ['All folders', ...Array.from(new Set(books.flatMap(b => b.tags))).sort((a,b)=>a.localeCompare(b))], [books]);
+  useEffect(() => {
+    if (!authors.includes(author)) setAuthor('All authors');
+    if (!genres.includes(genre)) setGenre('All genres');
+    if (!tags.includes(tag)) setTag('All folders');
+  }, [authors, genres, tags, author, genre, tag]);
   const visible = useMemo(() => {
     let result = books.filter(b => {
       const q = query.toLowerCase().trim();

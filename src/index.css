@@ -76,6 +76,10 @@ html.dark .bg-\[\#e8e9d9\] {
   background-color: #293c33 !important;
   color: #d6e2d8 !important;
 }
+html.dark .hover\:bg-\[\#f0efe4\]:hover,
+html.dark .hover\:bg-\[\#e9eadf\]:hover {
+  background-color: #293c33 !important;
+}
 
 .reader-night {
   background-color: #141f1a;

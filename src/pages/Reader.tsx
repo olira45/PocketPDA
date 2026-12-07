@@ -510,7 +510,9 @@ export default function Reader() {
     a.download = `${book.title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'book'} - Study Guide.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    const persistProgress = useCallback((b: Book, p: number) => {
+  }
+
+  const persistProgress = useCallback((b: Book, p: number) => {
     setSaveState('Saving…');
     void saveBook({ ...b, currentPage: p, lastReadAt: Date.now() }).then(() => {
       setSaveError(''); setSaveState('Saved on this device');
@@ -523,9 +525,13 @@ export default function Reader() {
     if (bounded === pageRef.current && !resetScroll) return;
     pageRef.current = bounded;
     setPage(bounded);
-    if (resetScroll && prefs.scrollMode) {
-      setScrollPages(bounded < book.totalPages ? [bounded, bounded + 1] : [bounded]);
-      if (stageRef.current) stageRef.current.scrollTop = 0;
+    if (prefs.scrollMode) {
+      if (resetScroll) {
+        setScrollPages(bounded < book.totalPages ? [bounded, bounded + 1] : [bounded]);
+        if (stageRef.current) stageRef.current.scrollTop = 0;
+      } else {
+        setScrollPages(prev => (prev.includes(bounded) ? prev : [...prev, bounded].sort((a, b) => a - b)));
+      }
     }
     persistProgress(book, bounded);
   }, [book, persistProgress, prefs.scrollMode]);
@@ -690,7 +696,9 @@ export default function Reader() {
 
         const tLang = activeTransLangRef.current;
         if (viewMode === 'text' || isSpeakingRef.current || tLang) {
-          const pagesToExtract = prefs.scrollMode && viewMode === 'text' ? scrollPages : [page];
+          const pagesToExtract = prefs.scrollMode && viewMode === 'text'
+            ? (scrollPages.includes(page) ? scrollPages : [...scrollPages, page])
+            : [page];
           if (viewMode === 'text' && !textCacheRef.current[page]) setTextLoading(true);
           for (const p of pagesToExtract) {
             if (cancelled) return;
@@ -753,14 +761,20 @@ export default function Reader() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (showNotes || selectedSent || showAi) return;
+      if (e.key === 'Escape') {
+        if (showAa) setShowAa(false);
+        else setLocation('/');
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown') movePage(pageRef.current + 1);
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') movePage(pageRef.current - 1);
-      if (e.key === 'Escape') setLocation('/');
       if (e.key.toLowerCase() === 'n') toggleTheme();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [movePage, setLocation, toggleTheme, showNotes, selectedSent, showAi]);
+  }, [movePage, setLocation, toggleTheme, showNotes, selectedSent, showAi, showAa]);
 
   function handleStageScroll(e: UIEvent<HTMLElement>) {
     if (!prefs.scrollMode || !book) return;
@@ -804,7 +818,7 @@ export default function Reader() {
   const totalNotes = annotations.bookmarks.length + annotations.highlights.length + annotations.pageNotes.length;
   const hlBg = (c: HighlightColor) => c === 'yellow' ? (night ? 'bg-[#5c4f1d]/75 text-[#fff8d6]' : 'bg-[#fef08a]/85 text-[#2c2508]') : c === 'green' ? (night ? 'bg-[#264b3b]/80 text-[#e1f5e9]' : 'bg-[#d9f99d]/75 text-[#1b3314]') : (night ? 'bg-[#1e3a5f]/80 text-[#dbeafe]' : 'bg-[#bae6fd]/80 text-[#0c2d48]');
 
-  return <main className={`reader-shell flex min-h-[100dvh] flex-col transition-colors duration-300 ${night ? 'reader-night' : prefs.sepia ? 'bg-[#efe6cf] text-[#3d2e1e]' : 'bg-[#eeece3] text-[#253b36]'}`}>
+  return <main className={`reader-shell flex h-[100dvh] flex-col overflow-hidden transition-colors duration-300 ${night ? 'reader-night' : prefs.sepia ? 'bg-[#efe6cf] text-[#3d2e1e]' : 'bg-[#eeece3] text-[#253b36]'}`}>
     <header className={`reader-toolbar z-20 flex min-h-[60px] items-center justify-between gap-1.5 border-b px-3 py-2.5 sm:px-7 ${night ? '' : prefs.sepia ? 'border-[#dfd3b6] bg-[#f7efda]' : 'border-[#e0dfd4] bg-[#f8f6ef]'}`} style={{display:visible?'flex':'none'}}>
       <button data-testid="button-reader-back" onClick={()=>setLocation('/')} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-2 text-sm font-semibold text-inherit hover:bg-black/5"><ArrowLeft size={18}/><span className="hidden sm:inline">Library</span></button>
       <div className="min-w-0 flex-1 text-center"><h1 data-testid="text-reader-title" className="truncate font-display text-[17px] sm:text-xl">{book?.title || 'Opening your book'}</h1><p className={`truncate text-[10px] ${night?'text-[#aab5aa]':'text-[#7a877e]'}`}>{book?.author}</p></div>
@@ -1081,4 +1095,3 @@ export default function Reader() {
     {!visible && <button data-testid="button-toggle-reader-toolbar" aria-label="Show reader toolbar" onClick={()=>setVisible(true)} className="fixed bottom-0 left-0 right-0 z-20 h-16 bg-transparent"/>}
   </main>;
 }
-  }
