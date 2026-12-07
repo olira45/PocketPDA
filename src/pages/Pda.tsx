@@ -81,11 +81,14 @@ import {
   base64ToBytes,
   callAndroidAsync,
   cancelNativeReminder,
+  dismissNativeNotification,
+  isDueWindowDismissed,
   isRunningInAndroidApp,
   loadDisplayPrefs,
   loadGeminiApiKey,
   loadPdaStore,
   loadStudyPrefs,
+  markDueWindowDismissed,
   savePdaStore,
   syncNativeReminder,
   toLocalDateIso,
@@ -196,7 +199,7 @@ export default function Pda() {
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [dictWord, setDictWord] = useState<string | null>(null);
   const [detailReminder, setDetailReminder] = useState<PdaReminder | null>(null);
-  const [dueAlert, setDueAlert] = useState<PdaReminder | null>(null);
+  const [dueAlert, setDueAlert] = useState<{ reminder: PdaReminder; windowTriggerAt: number } | null>(null);
   const [prayerLocLabel, setPrayerLocLabel] = useState<string>(() => loadPrayerLocation()?.label || '');
   const [prayerCityInput, setPrayerCityInput] = useState<string>(() => loadPrayerLocation()?.city || '');
   const [prayerTimes, setPrayerTimes] = useState<Record<PrayerKey, string>>(() => {
@@ -524,34 +527,65 @@ export default function Pda() {
     });
   }
 
+  function dismissDueAlert() {
+    if (!dueAlert) return;
+    const { reminder, windowTriggerAt } = dueAlert;
+    setDueAlert(null);
+    markDueWindowDismissed(reminder.id, windowTriggerAt);
+    dismissNativeNotification(reminder.id, windowTriggerAt);
+    updateStore(s => ({
+      ...s,
+      reminders: s.reminders.map(r =>
+        r.id === reminder.id ? { ...r, dismissedTriggerAt: windowTriggerAt } : r
+      ),
+    }));
+  }
+
   // Foreground reminder watcher (for Chrome / PWA and in-app banner)
   useEffect(() => {
     const checkDue = () => {
       const now = Date.now();
-      let fired: PdaReminder | null = null;
-      setStore(prev => {
-        let changed = false;
-        const reminders = prev.reminders.map(r => {
-          if (r.enabled && r.triggerAt <= now && (!r.lastFiredAt || now - r.lastFiredAt > 30000)) {
-            changed = true;
-            fired = r;
-            const next = advanceReminderTime(r, now);
-            syncNativeReminder(next);
-            return next;
-          }
-          return r;
-        });
-        if (!changed) return prev;
-        const updated = { ...prev, reminders };
-        savePdaStore(updated);
-        return updated;
+      const curStore = loadPdaStore();
+      let fired: { reminder: PdaReminder; windowTriggerAt: number } | null = null;
+      const toSync: PdaReminder[] = [];
+      let changed = false;
+
+      const nextReminders = curStore.reminders.map(r => {
+        const alreadyDismissed =
+          r.dismissedTriggerAt === r.triggerAt || isDueWindowDismissed(r.id, r.triggerAt);
+        if (
+          r.enabled &&
+          r.triggerAt <= now &&
+          (!r.lastFiredAt || now - r.lastFiredAt > 30000) &&
+          !alreadyDismissed
+        ) {
+          changed = true;
+          const windowTriggerAt = r.triggerAt;
+          fired = { reminder: r, windowTriggerAt };
+          const next = advanceReminderTime(r, now);
+          toSync.push(next);
+          return next;
+        }
+        return r;
       });
+
+      if (changed) {
+        const updated = { ...curStore, reminders: nextReminders };
+        savePdaStore(updated);
+        setStore(updated);
+        for (const rem of toSync) syncNativeReminder(rem);
+      }
+
       if (fired) {
-        const rem = fired as PdaReminder;
-        setDueAlert(rem);
+        const due = fired as { reminder: PdaReminder; windowTriggerAt: number };
+        setDueAlert(due);
         if (!isAndroid && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           try {
-            new Notification(rem.title, { body: rem.body || 'Pocket Library PDA Reminder', icon: '/icon-192.png' });
+            new Notification(due.reminder.title, {
+              body: due.reminder.body || 'Pocket Library PDA Reminder',
+              icon: '/icon-192.png',
+              tag: `${due.reminder.id}-${due.windowTriggerAt}`,
+            });
           } catch {}
         }
       }
@@ -1048,11 +1082,19 @@ export default function Pda() {
         return toggled;
       }),
     }));
-    if (toggled) syncNativeReminder(toggled);
+    if (toggled) {
+      syncNativeReminder(toggled);
+      if (!(toggled as PdaReminder).enabled) {
+        dismissNativeNotification(id);
+        setDueAlert(prev => (prev?.reminder.id === id ? null : prev));
+      }
+    }
   }
 
   function deleteReminder(id: string) {
     cancelNativeReminder(id);
+    dismissNativeNotification(id);
+    setDueAlert(prev => (prev?.reminder.id === id ? null : prev));
     updateStore(s => ({ ...s, reminders: s.reminders.filter(r => r.id !== id) }));
     setToast('Reminder removed.');
   }
@@ -1641,26 +1683,41 @@ export default function Pda() {
       </nav>
 
       {dueAlert && (
-        <div className="relative z-20 mx-auto mt-4 max-w-6xl px-4 sm:px-8">
+        <div className={`relative z-20 mx-auto mt-4 ${containerWidth} px-3.5 sm:px-8`}>
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-[#8da078] bg-[#45695a] p-4 text-white shadow-lg">
             <div className="flex min-w-0 items-start gap-3">
               <BellRing size={20} className="mt-0.5 shrink-0" />
               <div className="min-w-0 space-y-1">
                 <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">Reminder Due</p>
-                <p className="text-sm font-semibold">{dueAlert.title}</p>
-                {dueAlert.prayerMeta ? (
+                <p className="text-sm font-semibold">{dueAlert.reminder.title}</p>
+                {dueAlert.reminder.prayerMeta ? (
                   <div className="space-y-1 text-xs opacity-95">
-                    <p><strong>1) Title:</strong> {dueAlert.title}</p>
-                    <p><strong>2) English Meaning:</strong> {dueAlert.prayerMeta.translation}</p>
-                    <p><strong>3) Daily Cycle Window ({dueAlert.prayerMeta.prayerTime}):</strong> {dueAlert.prayerMeta.windowMeaning}</p>
-                    <p className="italic"><strong>4) Prayer in Christ:</strong> {dueAlert.prayerMeta.christPrayer}</p>
+                    <p><strong>1) Title:</strong> {dueAlert.reminder.title}</p>
+                    <p><strong>2) English Meaning:</strong> {dueAlert.reminder.prayerMeta.translation}</p>
+                    <p><strong>3) Daily Cycle Window ({dueAlert.reminder.prayerMeta.prayerTime}):</strong> {dueAlert.reminder.prayerMeta.windowMeaning}</p>
+                    <p className="italic"><strong>4) Prayer in Christ:</strong> {dueAlert.reminder.prayerMeta.christPrayer}</p>
                   </div>
                 ) : (
-                  dueAlert.body && <p className="whitespace-pre-wrap text-xs opacity-90">{dueAlert.body}</p>
+                  dueAlert.reminder.body && <p className="whitespace-pre-wrap text-xs opacity-90">{dueAlert.reminder.body}</p>
                 )}
+                <div className="pt-1.5">
+                  <button
+                    type="button"
+                    data-testid="button-dismiss-due-alert"
+                    onClick={dismissDueAlert}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/30"
+                  >
+                    <Check size={12} /> Dismiss / Mark Handled
+                  </button>
+                </div>
               </div>
             </div>
-            <button type="button" onClick={() => setDueAlert(null)} className="shrink-0 rounded-full p-1 hover:bg-white/15">
+            <button
+              type="button"
+              aria-label="Dismiss due reminder"
+              onClick={dismissDueAlert}
+              className="shrink-0 rounded-full p-1 hover:bg-white/15"
+            >
               <X size={16} />
             </button>
           </div>

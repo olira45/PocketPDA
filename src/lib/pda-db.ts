@@ -86,6 +86,7 @@ export interface PdaReminder {
   kind: ReminderKind;
   prayerMeta?: PrayerReminderMeta;
   lastFiredAt?: number | null;
+  dismissedTriggerAt?: number | null;
   createdAt: number;
 }
 
@@ -141,6 +142,7 @@ export interface AndroidBridgeApi {
   setTheme?: (isDark: boolean) => void;
   scheduleReminder?: (id: string, title: string, body: string, triggerAtMs: number, repeat: string) => void;
   cancelReminder?: (id: string) => void;
+  dismissNotification?: (id: string, triggerAtMs: number) => void;
   saveExportFile?: (filename: string, mimeType: string, content: string) => void;
   saveBinaryFile?: (filename: string, mimeType: string, base64: string) => void;
   shareFileOrText?: (title: string, text: string, filename: string, mimeType: string, base64Content: string) => boolean;
@@ -342,6 +344,43 @@ export function syncNativeReminder(reminder: PdaReminder): void {
 export function cancelNativeReminder(id: string): void {
   try {
     window.AndroidBridge?.cancelReminder?.(id);
+  } catch {}
+}
+
+export function dismissNativeNotification(id: string, triggerAtMs = 0): void {
+  try {
+    window.AndroidBridge?.dismissNotification?.(id, triggerAtMs);
+  } catch {}
+}
+
+const DISMISSED_DUE_KEY = 'pocket-library-dismissed-due-v1';
+
+export function loadDismissedDueWindows(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_DUE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function isDueWindowDismissed(id: string, triggerAtMs: number): boolean {
+  const map = loadDismissedDueWindows();
+  return Boolean(map[`${id}::${triggerAtMs}`]);
+}
+
+export function markDueWindowDismissed(id: string, triggerAtMs: number): void {
+  try {
+    const map = loadDismissedDueWindows();
+    map[`${id}::${triggerAtMs}`] = Date.now();
+    const keys = Object.keys(map);
+    if (keys.length > 100) {
+      keys
+        .sort((a, b) => map[a] - map[b])
+        .slice(0, keys.length - 100)
+        .forEach(k => delete map[k]);
+    }
+    localStorage.setItem(DISMISSED_DUE_KEY, JSON.stringify(map));
   } catch {}
 }
 

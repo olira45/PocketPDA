@@ -238,6 +238,10 @@ public class MainActivity extends Activity {
         });
 
         String startRoute = getIntent() != null ? getIntent().getStringExtra("open_route") : null;
+        String openedRemId = getIntent() != null ? getIntent().getStringExtra("reminder_id") : null;
+        if (openedRemId != null && !openedRemId.isEmpty()) {
+            ReminderReceiver.dismissNotification(getApplicationContext(), openedRemId, -1L);
+        }
         if (startRoute != null && startRoute.startsWith("/")) {
             webView.loadUrl(APP_ORIGIN + startRoute);
         } else {
@@ -253,6 +257,10 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         String route = intent.getStringExtra("open_route");
+        String openedRemId = intent.getStringExtra("reminder_id");
+        if (openedRemId != null && !openedRemId.isEmpty()) {
+            ReminderReceiver.dismissNotification(getApplicationContext(), openedRemId, -1L);
+        }
         if (route != null && route.startsWith("/") && webView != null) {
             webView.loadUrl(APP_ORIGIN + route);
         }
@@ -1012,6 +1020,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void cancelReminder(String id) {
             ReminderReceiver.cancelAlarm(getApplicationContext(), id);
+        }
+
+        @JavascriptInterface
+        public void dismissNotification(String id, long triggerAtMs) {
+            ReminderReceiver.dismissNotification(getApplicationContext(), id, triggerAtMs);
         }
 
         @JavascriptInterface
