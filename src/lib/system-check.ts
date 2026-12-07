@@ -467,6 +467,14 @@ export function collectSystemCheckSnapshot(input: {
       cloudCfg.googleAccessToken || cloudCfg.onedriveAccessToken ? 'ready' : 'available',
       'Offline QR generator & JSON backup ready; Drive/OneDrive token hooks optional.'
     ),
+    mk(
+      'calculator',
+      'Reading & Study',
+      '6-Mode Offline Calculator (Standard, Sci, Graph, Eng, Business, Prog)',
+      'Exact decimal arithmetic, multi-curve canvas grapher, complex/matrix/vector engineering solvers, TVM finance, and HEX/BIN programmer tools.',
+      'ready',
+      '6 offline calculation engines + PDA Note & Wednesday bridges ready.'
+    ),
   ];
 
   return { capabilities, features };

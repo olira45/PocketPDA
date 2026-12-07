@@ -10,7 +10,7 @@ import { loadWednesdayMemory } from './wednesday-memory';
 
 export type GlobalSearchJumpTarget =
   | { type: 'tab'; tab: 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts'; noteId?: string }
-  | { type: 'modal'; modal: 'bible' | 'dictionary' | 'learning' | 'academic' | 'office' | 'wednesday' | 'memory' | 'settings' | 'system-check' }
+  | { type: 'modal'; modal: 'bible' | 'dictionary' | 'learning' | 'academic' | 'office' | 'wednesday' | 'memory' | 'calculator' | 'settings' | 'system-check' }
   | { type: 'read'; bookId: string; page: number };
 
 export interface GlobalSearchHit {
@@ -27,8 +27,9 @@ const TOOL_DIRECTORY: Array<{ keywords: string; title: string; snippet: string; 
   { keywords: 'learning hub math science history philosophy religion english', title: 'Learning Hub (6 Centers)', snippet: 'Offline subject primers, OER & Source Notebook', target: { type: 'modal', modal: 'learning' } },
   { keywords: 'academic studio flashcards sm2 syllabus exam pace citations', title: 'Academic Studio', snippet: 'SM-2 flashcards, exam countdowns & APA/MLA/Chicago', target: { type: 'modal', modal: 'academic' } },
   { keywords: 'office suite spreadsheets slides zip vault docs', title: 'Universal Office Suite & Vault', snippet: 'CSV sheets, slides, ZIP & local file vault', target: { type: 'modal', modal: 'office' } },
-  { keywords: 'wednesday companion memory bank ai voice assistant', title: 'Wednesday Companion', snippet: '20-turn desk thread, voice & offline NLP mentor', target: { type: 'modal', modal: 'wednesday' } },
-  { keywords: 'system check diagnostic offline packs storage persistent', title: 'System Check & Vault Health', snippet: 'Offline pack telemetry & 19-module readiness', target: { type: 'modal', modal: 'system-check' } },
+  { keywords: 'wednesday companion memory bank ai voice assistant games parlor', title: 'W.E.D.N.E.S.D.A.Y. Companion', snippet: '20-turn desk thread, voice, NLP mentor & 4-game parlor', target: { type: 'modal', modal: 'wednesday' } },
+  { keywords: 'calculator math scientific graphing engineering matrix complex business financial tvm programmer hex bin units', title: '6-Mode Offline Calculator', snippet: 'Exact decimal, Sci, Graph, Eng matrix/units, Business TVM & Prog', target: { type: 'modal', modal: 'calculator' } },
+  { keywords: 'system check diagnostic offline packs storage persistent', title: 'System Check & Vault Health', snippet: 'Offline pack telemetry & 20-module readiness', target: { type: 'modal', modal: 'system-check' } },
 ];
 
 export async function runGlobalOfflineSearch(

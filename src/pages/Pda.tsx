@@ -7,6 +7,7 @@ import {
   BellRing,
   BookMarked,
   BookOpen,
+  Calculator,
   Calendar as CalendarIcon,
   CalendarPlus,
   Camera,
@@ -57,6 +58,7 @@ import type { SharePayload } from '../components/ShareSheetModal';
 const AcademicStudioModal = lazy(() => import('../components/AcademicStudioModal'));
 const BackupModal = lazy(() => import('../components/BackupModal'));
 const BibleModal = lazy(() => import('../components/BibleModal'));
+const CalculatorModal = lazy(() => import('../components/CalculatorModal'));
 const DictionaryModal = lazy(() => import('../components/DictionaryModal'));
 const LearningHubModal = lazy(() => import('../components/LearningHubModal'));
 const SettingsModal = lazy(() => import('../components/SettingsModal'));
@@ -128,7 +130,6 @@ import { useTheme } from '../lib/theme';
 import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
 import { speakUtterance } from '../lib/voice-service';
 import {
-  WEDNESDAY_IDENTITY_LINE,
   getActiveDeskSnapshot,
   setActiveDeskSnapshot,
   type WednesdayActionType,
@@ -233,6 +234,7 @@ export default function Pda() {
   const [showSettings, setShowSettings] = useState(false);
   const [showSystemCheck, setShowSystemCheck] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [dictWord, setDictWord] = useState<string | null>(null);
   const [detailReminder, setDetailReminder] = useState<PdaReminder | null>(null);
@@ -297,6 +299,8 @@ export default function Pda() {
   const [noteCardDrafts, setNoteCardDrafts] = useState<OfflineFlashcardCandidate[]>([]);
   const [homeSearch, setHomeSearch] = useState('');
   const [homeSearchHits, setHomeSearchHits] = useState<GlobalSearchHit[]>([]);
+  const [showAllSearchHits, setShowAllSearchHits] = useState(false);
+  const searchSeqRef = useRef(0);
   const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
   const globalSearchInputRef = useRef<HTMLInputElement>(null);
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
@@ -362,6 +366,7 @@ export default function Pda() {
         else if (showOfficeSuite) setShowOfficeSuite(false);
         else if (showSettings) setShowSettings(false);
         else if (showSystemCheck) setShowSystemCheck(false);
+        else if (showCalculator) setShowCalculator(false);
         else if (showUsage) setShowUsage(false);
         else if (showBackup) setShowBackup(false);
         else if (dictWord !== null) setDictWord(null);
@@ -384,6 +389,7 @@ export default function Pda() {
     showOfficeSuite,
     showSettings,
     showSystemCheck,
+    showCalculator,
     showUsage,
     showBackup,
     dictWord,
@@ -410,16 +416,18 @@ export default function Pda() {
     const q = homeSearch.trim();
     if (q.length < 2) {
       setHomeSearchHits([]);
+      setShowAllSearchHits(false);
       return;
     }
-    let cancelled = false;
+    const seq = ++searchSeqRef.current;
     const tId = window.setTimeout(() => {
       void runGlobalOfflineSearch(q, store, books, lang).then(hits => {
-        if (!cancelled) setHomeSearchHits(hits);
+        if (searchSeqRef.current === seq) {
+          setHomeSearchHits(hits);
+        }
       });
-    }, 90);
+    }, 180);
     return () => {
-      cancelled = true;
       window.clearTimeout(tId);
     };
   }, [homeSearch, store, books, lang]);
@@ -564,6 +572,10 @@ export default function Pda() {
       }
       if (action.type === 'open-usage') {
         setShowUsage(true);
+        return;
+      }
+      if (action.type === 'open-calculator') {
+        setShowCalculator(true);
         return;
       }
       if (action.type === 'open-memory') {
@@ -2002,48 +2014,74 @@ export default function Pda() {
               </div>
               {homeSearchHits.length > 0 && (
                 <div className="mt-2 max-h-60 space-y-1.5 overflow-y-auto border-t border-current/10 pt-2">
-                  {homeSearchHits.map(hit => {
-                    const jumpToHit = (target: GlobalSearchJumpTarget) => {
-                      setHomeSearch('');
-                      setHomeSearchHits([]);
-                      if (target.type === 'tab') {
-                        setTab(target.tab);
-                      } else if (target.type === 'read') {
-                        try {
-                          sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: target.bookId, page: target.page }));
-                        } catch {}
-                        setLocation(`/read/${target.bookId}`);
-                      } else if (target.type === 'modal') {
-                        if (target.modal === 'bible') setShowBible(true);
-                        else if (target.modal === 'dictionary') setDictWord('');
-                        else if (target.modal === 'learning') setShowLearningHub(true);
-                        else if (target.modal === 'academic') setShowAcademicStudio(true);
-                        else if (target.modal === 'office') setShowOfficeSuite(true);
-                        else if (target.modal === 'wednesday') { setWednesdayTab('companion'); setShowStudyHelper(true); }
-                        else if (target.modal === 'memory') { setWednesdayTab('memory'); setShowStudyHelper(true); }
-                        else if (target.modal === 'system-check') setShowSystemCheck(true);
-                        else if (target.modal === 'settings') setShowSettings(true);
-                      }
-                    };
+                  {(() => {
+                    const countsByBadge = new Map<string, number>();
+                    const capped = showAllSearchHits
+                      ? homeSearchHits
+                      : homeSearchHits.filter(hit => {
+                          const cnt = countsByBadge.get(hit.badge) || 0;
+                          if (cnt >= 3) return false;
+                          countsByBadge.set(hit.badge, cnt + 1);
+                          return true;
+                        });
                     return (
-                      <button
-                        key={hit.id}
-                        type="button"
-                        onClick={() => jumpToHit(hit.target)}
-                        className="flex w-full items-start justify-between gap-2 rounded-xl border border-current/12 px-2.5 py-1.5 text-left text-xs hover:border-[#45695a] hover:bg-[#45695a]/[0.05]"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="shrink-0 rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#45695a]">
-                              {hit.badge}
-                            </span>
-                            <span className="truncate font-semibold">{hit.title}</span>
-                          </div>
-                          {hit.snippet && <p className={`mt-0.5 truncate text-[11px] ${subText}`}>{hit.snippet}</p>}
-                        </div>
-                      </button>
+                      <>
+                        {capped.map(hit => {
+                          const jumpToHit = (target: GlobalSearchJumpTarget) => {
+                            setHomeSearch('');
+                            setHomeSearchHits([]);
+                            setShowAllSearchHits(false);
+                            if (target.type === 'tab') {
+                              setTab(target.tab);
+                            } else if (target.type === 'read') {
+                              try {
+                                sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: target.bookId, page: target.page }));
+                              } catch {}
+                              setLocation(`/read/${target.bookId}`);
+                            } else if (target.type === 'modal') {
+                              if (target.modal === 'bible') setShowBible(true);
+                              else if (target.modal === 'dictionary') setDictWord('');
+                              else if (target.modal === 'learning') setShowLearningHub(true);
+                              else if (target.modal === 'academic') setShowAcademicStudio(true);
+                              else if (target.modal === 'office') setShowOfficeSuite(true);
+                              else if (target.modal === 'wednesday') { setWednesdayTab('companion'); setShowStudyHelper(true); }
+                              else if (target.modal === 'memory') { setWednesdayTab('memory'); setShowStudyHelper(true); }
+                              else if (target.modal === 'calculator') setShowCalculator(true);
+                              else if (target.modal === 'system-check') setShowSystemCheck(true);
+                              else if (target.modal === 'settings') setShowSettings(true);
+                            }
+                          };
+                          return (
+                            <button
+                              key={hit.id}
+                              type="button"
+                              onClick={() => jumpToHit(hit.target)}
+                              className="flex w-full items-start justify-between gap-2 rounded-xl border border-current/12 px-2.5 py-1.5 text-left text-xs hover:border-[#45695a] hover:bg-[#45695a]/[0.05]"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="shrink-0 rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#45695a]">
+                                    {hit.badge}
+                                  </span>
+                                  <span className="truncate font-semibold">{hit.title}</span>
+                                </div>
+                                {hit.snippet && <p className={`mt-0.5 truncate text-[11px] ${subText}`}>{hit.snippet}</p>}
+                              </div>
+                            </button>
+                          );
+                        })}
+                        {homeSearchHits.length > capped.length && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllSearchHits(true)}
+                            className="w-full rounded-xl border border-current/15 py-1 text-center text-[11px] font-semibold text-[#45695a] hover:bg-[#45695a]/10"
+                          >
+                            Show all ({homeSearchHits.length}) results
+                          </button>
+                        )}
+                      </>
                     );
-                  })}
+                  })()}
                 </div>
               )}
               {homeSearch.trim().length >= 2 && homeSearchHits.length === 0 && (
@@ -2329,10 +2367,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#54755e] text-white shadow-sm">
                     <Sparkles size={20} />
                   </span>
-                  <span className="text-xs font-semibold">{t('wednesday')}</span>
-                  <span className={`text-[9.5px] leading-snug ${subText}`}>
-                    {t('wednesdayIdentityLine') || WEDNESDAY_IDENTITY_LINE}
-                  </span>
+                  <span className="text-xs font-semibold tracking-wider">W.E.D.N.E.S.D.A.Y.</span>
+                  <span className={`text-[10px] ${subText}`}>Companion · Study · Games</span>
                 </button>
 
                 <button
@@ -2366,15 +2402,34 @@ export default function Pda() {
 
                 <button
                   type="button"
-                  data-testid="app-tile-settings"
-                  onClick={() => setShowSettings(true)}
+                  data-testid="app-tile-calculator"
+                  onClick={() => setShowCalculator(true)}
                   className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#55635d] text-white shadow-sm">
-                    <Settings size={20} />
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#47606b] text-white shadow-sm">
+                    <Calculator size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Settings &amp; Sync</span>
-                  <span className={`text-[10px] ${subText}`}>Keys · Backup · Alerts</span>
+                  <span className="text-xs font-semibold">Calculator</span>
+                  <span className={`text-[10px] ${subText}`}>Standard · Sci · Graph · Eng</span>
+                </button>
+
+                {/* Bottom Full-Width Settings & Sync Bookend Tile */}
+                <button
+                  type="button"
+                  data-testid="app-tile-settings"
+                  onClick={() => setShowSettings(true)}
+                  className={`col-span-2 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#55635d] text-white shadow-sm">
+                      <Settings size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold">Settings &amp; Sync</span>
+                      <span className={`block truncate text-[11px] ${subText}`}>Keys · Drive / iCloud Backup · Recovery Points · Prayer Alerts · Updates</span>
+                    </div>
+                  </div>
+                  <ChevronRight size={17} className="shrink-0 opacity-55" />
                 </button>
               </div>
             </div>
@@ -4736,11 +4791,40 @@ export default function Pda() {
             } else if (featureId === 'office-vault') {
               setOfficeTab('vault');
               setShowOfficeSuite(true);
+            } else if (featureId === 'calculator') {
+              setShowCalculator(true);
             } else if (featureId === 'qr-share-backup') {
               setShowSettings(true);
             }
           }}
           onClose={() => setShowSystemCheck(false)}
+        />
+      )}
+
+      {showCalculator && (
+        <CalculatorModal
+          onClose={() => setShowCalculator(false)}
+          onPostToNotes={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags: ['calculator', 'math'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Notes.`);
+          }}
+          onAskWednesday={prompt => {
+            setWednesdayTab('companion');
+            setWednesdayPrompt(prompt);
+            setShowStudyHelper(true);
+          }}
         />
       )}
 

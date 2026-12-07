@@ -282,7 +282,8 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
     online: false,
   });
 
-  assert.equal(snap.features.length, 19);
+  assert.equal(snap.features.length, 20);
+  assert.ok(snap.features.some(f => f.id === 'calculator'));
   assert.ok(snap.features.some(f => f.id === 'source-notebook-forge'));
   assert.equal(snap.capabilities.counts.activeTasks, 1);
   assert.ok(snap.capabilities.counts.memoryEntries >= 1);
@@ -439,7 +440,7 @@ test('3-layer offline router eliminates question echoing, persists 20-turn Desk 
   assert.match(unknown.text, /nothing saved on your desk covers that topic yet/i);
 
   const layer1 = await runWednesdayCommand('what modules do you have', { lang: 'en', books: [] });
-  assert.match(layer1.text, /19 integrated modules/i);
+  assert.match(layer1.text, /20 integrated modules/i);
 
   const layer2 = await runWednesdayCommand('what is the weather forecast today', { lang: 'en', books: [] });
   assert.match(layer2.text, /do not carry a live external weather/i);

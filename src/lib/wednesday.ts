@@ -100,6 +100,7 @@ export type WednesdayActionType =
   | { type: 'open-settings' }
   | { type: 'open-system-check' }
   | { type: 'open-usage' }
+  | { type: 'open-calculator' }
   | { type: 'open-memory' }
   | { type: 'open-book-page'; bookId: string; page: number }
   | { type: 'enable-prayers' }
@@ -1778,13 +1779,13 @@ export async function runWednesdayCommand(
     const c = sys.capabilities.counts;
     const modList = sys.features.map((f, i) => `${i + 1}. ${f.name}`).join('\n');
     const reply = [
-      `Pocket PDA carries all 19 integrated modules on-device (${getDeviceCapabilitiesSummary()}):`,
+      `Pocket PDA carries all 20 integrated modules on-device (${getDeviceCapabilitiesSummary()}):`,
       `• Live Desk Counts: ${c.books} book(s), ${c.activeTasks} open task(s), ${c.events} event(s), ${c.notes} note(s), ${c.flashcards} flashcard(s), ${c.examGoals} exam goal(s), ${c.memoryEntries} Memory Bank entry(s).`,
       `• Notifications: ${sys.capabilities.notificationStatus}.`,
       '',
       modList,
     ].join('\n');
-    return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Pocket PDA 19 Modules' });
+    return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Pocket PDA 20 Modules' });
   }
 
   // 8d. Layer 2 — Honest External Boundaries (weather, news, traffic, live sports)
