@@ -203,6 +203,14 @@
             "Read aloud for cadence and rhythm.",
             "Verify MLA/APA/Chicago citations."
           ]
+        },
+        {
+          "title": "Lasallian Vernacular Teaching Loop",
+          "steps": [
+            "State the main idea in ordinary everyday words first.",
+            "Lay down 2–3 solid building blocks before adding technical terms.",
+            "Pair the concept with a concrete everyday analogy (map vs. ocean, house renovation)."
+          ]
         }
       ],
       "logicalFallaciesAndLenses": [
@@ -505,6 +513,11 @@
           "name": "Søren Kierkegaard",
           "era": "1813–1855",
           "contribution": "Existential earnestness, stages on life’s way, and neighbor-love."
+        },
+        {
+          "name": "C.S. Lewis",
+          "era": "1898–1963",
+          "contribution": "Everyday analogies, Mere Christianity’s Great Hallway posture, and paired-extremes moral discernment."
         }
       ],
       "primaryFrameworks": [
@@ -514,7 +527,7 @@
             "Restate the thesis in steelman form.",
             "List explicit and hidden premises.",
             "Test deductive validity or inductive strength.",
-            "Examine moral/practical trade-offs: at what cost?"
+            "Test balance against paired opposite extremes and weigh Peace Studies moral cost."
           ]
         }
       ],
@@ -601,6 +614,11 @@
           "contribution": "Confessions, City of God, and evil as privation of the good."
         },
         {
+          "name": "John Baptist de La Salle",
+          "era": "1651–1719",
+          "contribution": "Christian Educator — older-brother accompaniment, vernacular everyday instruction, and uniting daily work with God’s presence."
+        },
+        {
           "name": "Søren Kierkegaard",
           "era": "1813–1855",
           "contribution": "Christian existentialism and concrete neighbor-love."
@@ -613,12 +631,12 @@
       ],
       "primaryFrameworks": [
         {
-          "title": "Christ-Centered Textual Reading",
+          "title": "Christ-Centered Textual Reading & Direct Prayer",
           "steps": [
             "Read the passage in immediate chapter context.",
-            "Note historical setting and literary genre.",
-            "Trace connection to the Law, Prophets, and Christ.",
-            "Identify one concrete orthopraxy action for today."
+            "Translate the core point into everyday plain language (Lasallian simplicity).",
+            "Address all prayer directly to Almighty God / the Lord Jesus Christ.",
+            "Identify one concrete orthopraxy step for today."
           ]
         }
       ],

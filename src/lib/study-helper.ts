@@ -1,6 +1,11 @@
 import type { Book } from './library-db';
 import { toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db';
 import {
+  buildFormationLessonReply,
+  buildFormationSystemInstruction,
+  discernConversationGear,
+} from './wednesday-formation';
+import {
   buildOfflineQuizQuestions,
   summarizeOfflineText,
 } from './wednesday-offline-nlp';
@@ -351,6 +356,14 @@ export async function formatNoteWithHelper(
   }
 }
 
+export function getFormationPromptBlock(sampleInput: string, langName: string): string {
+  const gear = discernConversationGear(sampleInput);
+  return [
+    buildFormationSystemInstruction(gear),
+    `Respond naturally in ${langName}.`,
+  ].join('\n');
+}
+
 export function runLocalStudyAssistant(
   action: StudyActionKind,
   customQuestion: string,
@@ -427,7 +440,14 @@ export function runLocalStudyAssistant(
           .join('\n')
       : '';
     if (combinedNotes.trim().length > 40) {
-      return buildOfflineQuizQuestions(combinedNotes, 'Recent Notes & Desk', 4);
+      return `${buildOfflineQuizQuestions(combinedNotes, 'Recent Notes & Desk', 4)}\n\n${buildFormationLessonReply({
+        sourceText: combinedNotes,
+        label: 'Your Desk Review',
+        simplifyMode: true,
+      })
+        .split('\n')
+        .filter(l => l.startsWith('**Everyday Analogy'))
+        .join('\n')}`.trim();
     }
     lines.push('LOCAL STUDY CHECK-IN');
     let count = 0;

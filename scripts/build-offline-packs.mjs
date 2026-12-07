@@ -275,6 +275,7 @@ function buildLearningPrimersPack() {
         primaryFrameworks: [
           { title: 'ICE Quotation Integration', steps: ['Introduce the speaker and context.', 'Cite the exact brief quote with page number.', 'Explain how the language proves your claim.'] },
           { title: '5-Pass Revision Loop', steps: ['Check thesis clarity.', 'Verify paragraph topic sentences.', 'Cut filler adjectives and passive padding.', 'Read aloud for cadence and rhythm.', 'Verify MLA/APA/Chicago citations.'] },
+          { title: 'Lasallian Vernacular Teaching Loop', steps: ['State the main idea in ordinary everyday words first.', 'Lay down 2–3 solid building blocks before adding technical terms.', 'Pair the concept with a concrete everyday analogy (map vs. ocean, house renovation).'] },
         ],
         logicalFallaciesAndLenses: [
           { name: 'Ad Hominem', description: 'Attacking the author’s motive or character instead of the text’s argument.', checkQuestion: 'Does my critique address the claim itself?' },
@@ -368,9 +369,10 @@ function buildLearningPrimersPack() {
           { name: 'Aristotle', era: '384–322 BC', contribution: 'Nicomachean Ethics: habit, the golden mean, and eudaimonia.' },
           { name: 'Thomas Aquinas', era: '1225–1274', contribution: 'Synthesis of faith and reason, natural law, and second causes.' },
           { name: 'Søren Kierkegaard', era: '1813–1855', contribution: 'Existential earnestness, stages on life’s way, and neighbor-love.' },
+          { name: 'C.S. Lewis', era: '1898–1963', contribution: 'Everyday analogies, Mere Christianity’s Great Hallway posture, and paired-extremes moral discernment.' },
         ],
         primaryFrameworks: [
-          { title: 'Philosophical Argument Audit', steps: ['Restate the thesis in steelman form.', 'List explicit and hidden premises.', 'Test deductive validity or inductive strength.', 'Examine moral/practical trade-offs: at what cost?'] },
+          { title: 'Philosophical Argument Audit', steps: ['Restate the thesis in steelman form.', 'List explicit and hidden premises.', 'Test deductive validity or inductive strength.', 'Test balance against paired opposite extremes and weigh Peace Studies moral cost.'] },
         ],
         logicalFallaciesAndLenses: [
           { name: 'Equivocation', description: 'Shifting a key term’s meaning mid-argument.', checkQuestion: 'Does every occurrence of this word mean the exact same thing?' },
@@ -398,11 +400,12 @@ function buildLearningPrimersPack() {
         keyThinkers: [
           { name: 'Apostle Paul', era: '1st Century', contribution: 'Epistles articulating grace, justification, reconciliation, and neighbor-love.' },
           { name: 'Augustine of Hippo', era: '354–430', contribution: 'Confessions, City of God, and evil as privation of the good.' },
+          { name: 'John Baptist de La Salle', era: '1651–1719', contribution: 'Christian Educator — older-brother accompaniment, vernacular everyday instruction, and uniting daily work with God’s presence.' },
           { name: 'Søren Kierkegaard', era: '1813–1855', contribution: 'Christian existentialism and concrete neighbor-love.' },
           { name: 'Omar Lira', era: 'Contemporary', contribution: 'A Living Faith (v3.4): Orthopraxy, Cosmic Asymmetry, Providence, Guarding Chain, and The 63 Irrefutables.' },
         ],
         primaryFrameworks: [
-          { title: 'Christ-Centered Textual Reading', steps: ['Read the passage in immediate chapter context.', 'Note historical setting and literary genre.', 'Trace connection to the Law, Prophets, and Christ.', 'Identify one concrete orthopraxy action for today.'] },
+          { title: 'Christ-Centered Textual Reading & Direct Prayer', steps: ['Read the passage in immediate chapter context.', 'Translate the core point into everyday plain language (Lasallian simplicity).', 'Address all prayer directly to Almighty God / the Lord Jesus Christ.', 'Identify one concrete orthopraxy step for today.'] },
         ],
         logicalFallaciesAndLenses: [
           { name: 'Proof-Texting Out of Context', description: 'Isolating a half-verse from its surrounding paragraph or covenant arc.', checkQuestion: 'What comes immediately before and after this verse?' },

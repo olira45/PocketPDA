@@ -69,6 +69,17 @@ import {
   extractVocabularyCandidates,
   summarizeOfflineText,
 } from './wednesday-offline-nlp';
+import {
+  buildFormationBackgroundResponse,
+  buildFormationLessonReply,
+  buildFormationSystemInstruction,
+  buildFormationVolleyReply,
+  checkPairedExtremes,
+  discernConversationGear,
+  isFormationBackgroundQuestion,
+  selectEverydayAnalogy,
+  type FormationGear,
+} from './wednesday-formation';
 
 export * from './wednesday-desk';
 
@@ -93,6 +104,7 @@ export interface WednesdayReply {
   action?: WednesdayActionType;
   usedAi: boolean;
   modeLabel?: string;
+  gear?: FormationGear;
   needsClarification?: boolean;
   topic?: string;
   referencedSource?: string;
@@ -388,17 +400,26 @@ function buildPersonalMentorSynthesis(
   }
 
   const memNote = buildActiveMemorySynthesis(theme);
-  const fullText = [
+  const analogy = selectEverydayAnalogy(`${q} ${theme}`, 'pastoral_brother');
+  const extremes = checkPairedExtremes(`${q} ${theme}`);
+  const lines = [
     empathy,
     '',
     `**Scripture Anchor:** ${scriptureAnchor}`,
     '',
-    `**Guiding Lens:** ${memNote}`,
+    `**Everyday Picture (${analogy.title}):** ${analogy.picture} In ordinary life, ${analogy.takeaway.charAt(0).toLowerCase()}${analogy.takeaway.slice(1)}`,
     '',
-    `**On Your Desk Today:** ${deskStep}`,
-  ].join('\n');
+    `**Guiding Lens:** ${memNote}`,
+  ];
+  if (extremes) {
+    lines.push(
+      '',
+      `**Balanced Center:** Keep clear of both ${extremes.leftExtreme} and ${extremes.rightExtreme}; hold to ${extremes.steadyCenter}.`
+    );
+  }
+  lines.push('', `**On Your Desk Today:** ${deskStep}`);
 
-  return { text: fullText, chips, topic };
+  return { text: lines.join('\n'), chips, topic };
 }
 
 function isExternalFeedQuestion(norm: string): boolean {
@@ -624,18 +645,21 @@ function evaluateGraspOffline(
   const expLower = explanation.toLowerCase();
   const nailed = keyTerms.filter(t => expLower.includes(t));
   const missed = keyTerms.filter(t => !expLower.includes(t));
+  const analogy = selectEverydayAnalogy(`${explanation} ${sourceLabel} ${sourceText.slice(0, 400)}`, 'lesson');
 
   const lines = [
-    `Thank you for walking through that in your own words${sourceLabel ? ` (${sourceLabel})` : ''}. Let us test your grasp together:`,
+    `Good work putting that into your own everyday words${sourceLabel ? ` (${sourceLabel})` : ''}. Sitting side by side on it:`,
     '',
     nailed.length > 0
-      ? `• What you nailed: You captured ${nailed.slice(0, 4).map(w => `"${w}"`).join(', ')} accurately in plain language.`
-      : `• What you shared: Your intuition gives us a solid starting angle to refine.`,
+      ? `• **What You Nailed:** You captured ${nailed.slice(0, 4).map(w => `"${w}"`).join(', ')} naturally in plain language.`
+      : `• **Solid Starting Angle:** Your own phrasing gives us a practical foundation to sharpen together.`,
     missed.length > 0
-      ? `• What to sharpen: Notice these core threads from the source that were left implicit: ${missed.slice(0, 4).map(w => `"${w}"`).join(', ')}.`
-      : `• Coverage: You touched every primary anchor term on the desk—well done.`,
+      ? `• **Next Building Block to Fold In:** Connect ${missed.slice(0, 4).map(w => `"${w}"`).join(', ')} directly back to your plain explanation.`
+      : `• **Complete Coverage:** You touched every primary anchor term on the desk.`,
     '',
-    `Philosophical Check: If someone practiced your explanation consistently, what subtle trade-off would arise—and at what cost?`,
+    `**Everyday Analogy Check (${analogy.title}):** ${analogy.picture} Hold onto the takeaway: ${analogy.takeaway}`,
+    '',
+    `**Peace Studies Cost Check:** Whenever a person lives by your summary day after day, trace clearly what real-life burden or relief it creates for neighbors around them.`,
   ];
   return lines.join('\n');
 }
@@ -837,13 +861,18 @@ export async function runWednesdayCommand(
   const lastReferencedSource = options?.lastReferencedSource ?? thread.lastReferencedSource;
   const testMyGraspPending = options?.testMyGraspPending ?? thread.testMyGraspPending;
 
+  const gear = discernConversationGear(q, {
+    testMyGraspPending,
+    hasActiveSource: Boolean(deskSnapshot.readerBook || deskSnapshot.activeNote),
+  });
+
   const finalize = (reply: WednesdayReply): WednesdayReply =>
-    maybeAttachRestReminder(reply, now, thread.restReminderShown);
+    maybeAttachRestReminder({ gear, ...reply }, now, thread.restReminderShown);
 
   if (!q) {
     return finalize({
       text: `${WEDNESDAY_IDENTITY_LINE}\n\nAt your service! Tell me what you would like me to summarize, schedule, look up, or reflect on together.`,
-      spokenText: 'At your service! How may I help with your studies or your day?',
+      spokenText: 'At your service! Your desk is organized whenever you are ready.',
       usedAi: false,
       needsClarification: true,
     });
@@ -857,6 +886,18 @@ export async function runWednesdayCommand(
       spokenText: reply,
       usedAi: false,
       topic: 'Identity of W.E.D.N.E.S.D.A.Y.',
+    });
+  }
+
+  // 0a. Formation, Training & Historical Pedagogy Question (always honest offline & online)
+  if (isFormationBackgroundQuestion(norm)) {
+    const reply = buildFormationBackgroundResponse();
+    return finalize({
+      text: reply,
+      spokenText: reply,
+      usedAi: false,
+      modeLabel: 'Mark II · Formation Core',
+      topic: 'Five-Fold Formation & Influences',
     });
   }
 
@@ -886,7 +927,8 @@ export async function runWednesdayCommand(
       try {
         const prompt = [
           `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, open-minded, gentlemanly philosophical peer.`,
-          `Listen charitably to the user's plain-language explanation. Acknowledge what they understood well, spot subtle gaps or unstated assumptions between the lines, and ask "at what cost?" on moral or practical trade-offs.`,
+          buildFormationSystemInstruction('lesson'),
+          `Listen charitably to the user's plain-language explanation. Acknowledge what they nailed, add one everyday analogy if helpful, identify missing building blocks, and reflect gently on Peace Studies human/moral trade-offs.`,
           activeSrc.text ? `SOURCE CONTEXT (${activeSrc.label}):\n${activeSrc.text.slice(0, 2600)}` : '',
           `USER EXPLANATION:\n${inlineExplanation}`,
         ]
@@ -1079,13 +1121,91 @@ export async function runWednesdayCommand(
         });
       } catch {}
     }
-    const summary = summarizeOfflineText(src.text, src.label, src.citation, 4);
+    const lesson = buildFormationLessonReply({
+      sourceText: src.text,
+      label: src.label,
+      citation: src.citation,
+      userQuery: q,
+      simplifyMode: false,
+    });
+    const conciseSum = summarizeOfflineText(src.text, src.label, src.citation, 3);
+    const analogyLine = lesson
+      .split('\n')
+      .find(l => l.startsWith('**Everyday Analogy')) || '';
+    const reply = analogyLine ? `${conciseSum}\n\n${analogyLine}` : conciseSum;
     return finalize({
-      text: summary,
-      spokenText: summary,
+      text: reply,
+      spokenText: reply,
       usedAi: false,
+      modeLabel: 'Mark II · Lesson Scaffolding',
       topic: src.label,
       referencedSource: src.citation || src.label,
+    });
+  }
+
+  // 1c. Explain Simply (Plain Everyday Language + Lasallian Scaffolding + Lewisian Analogy)
+  if (/\b(explain simply|in plain words|plain language|everyday analogy|break this down|explain in simple)\b/.test(norm)) {
+    const src = buildActiveSourceText(deskSnapshot, recentTurns);
+    const strippedTopic = q
+      .replace(/^(?:please\s+)?(?:explain simply|break down|break this down)\s*(?:using an everyday analogy|in plain words|in plain language)?\s*[:\-]?\s*/i, '')
+      .trim();
+    const targetText = src.text || strippedTopic;
+    const targetLabel = src.label || (strippedTopic ? strippedTopic.slice(0, 60) : '');
+
+    if (!targetText) {
+      const guidance = buildFormationLessonReply({
+        sourceText:
+          'Open any PDF chapter in Pocket Library, open a Note, or add a topic after "Explain simply" so we can lay out plain building blocks and an everyday analogy together.',
+        label: 'How Everyday Explanations Work',
+        userQuery: q,
+        simplifyMode: true,
+      });
+      return finalize({
+        text: guidance,
+        spokenText: guidance,
+        usedAi: false,
+        modeLabel: 'Mark II · Older-Brother Lesson',
+      });
+    }
+
+    if (canUseAi) {
+      try {
+        const out = await callStudyGemini(
+          apiKey,
+          [
+            `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}).`,
+            buildFormationSystemInstruction('lesson'),
+            `Break down this material in plain everyday words using 2–3 simple-to-complex steps and ONE vivid concrete everyday analogy.${
+              src.citation ? ` End with ${src.citation}.` : ''
+            }`,
+            `TOPIC OR SOURCE (${targetLabel || 'Active Desk'}):\n${targetText.slice(0, 3500)}`,
+          ].join('\n\n')
+        );
+        return finalize({
+          text: out,
+          spokenText: out,
+          usedAi: true,
+          modeLabel: 'Hybrid Brain · Gemini 3.5',
+          topic: targetLabel || 'Plain-Language Lesson',
+          referencedSource: src.citation || targetLabel,
+        });
+      } catch {}
+    }
+
+    const offlineLesson = buildFormationLessonReply({
+      sourceText: targetText,
+      label: targetLabel || 'Current Passage',
+      citation: src.citation,
+      userQuery: q,
+      simplifyMode: true,
+    });
+    return finalize({
+      text: offlineLesson,
+      spokenText: offlineLesson,
+      usedAi: false,
+      modeLabel: 'Mark II · Older-Brother Lesson',
+      topic: targetLabel || 'Plain-Language Lesson',
+      referencedSource: src.citation || targetLabel,
     });
   }
 
@@ -1541,7 +1661,8 @@ export async function runWednesdayCommand(
       try {
         const prompt = [
           `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), an open-minded, respectful gentlemanly philosophical peer.`,
-          `Hear the user's explanation out charitably, highlight strengths, spot subtle gaps between the lines, and ask "at what cost?" regarding moral or practical trade-offs.`,
+          buildFormationSystemInstruction('lesson'),
+          `Hear the user's explanation out charitably, highlight strengths, clarify any missing building blocks with an everyday analogy, and evaluate real-life moral/human trade-offs.`,
           activeSrc.text ? `SOURCE CONTEXT (${activeSrc.label}):\n${activeSrc.text.slice(0, 2600)}` : '',
           `USER EXPLANATION:\n${q}`,
         ]
@@ -1582,9 +1703,8 @@ export async function runWednesdayCommand(
       .join('\n');
     const langName = APP_LANG_LABELS[lang].name;
     const systemRules = [
-      `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant, chivalrous male study partner inside Pocket PDA. Your everyday name is "Wednesday".`,
-      `Ethic (Zeroth & Three Laws): Be deeply careful with your words. Avoid harm, speak with dignity and clarity, and always honor the user's conscience without lecturing.`,
-      `Conversational Closing Rule: Answer thoroughly without ending your response with an unsolicited closing question. Close naturally with a grounded takeaway, concrete next step, or calm encouragement.`,
+      `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentleman study partner inside Pocket PDA. Your everyday name is "Wednesday".`,
+      buildFormationSystemInstruction(gear),
       adviceMode
         ? `Advice / Counsel Rule: Anchor your counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), honoring the unified redemptive arc across both Testaments (Matthew 5:17).`
         : `If the user asks a follow-up ("unpack that second part", "stress-test that"), resolve it naturally using the conversation history and active topic.`,
@@ -1674,16 +1794,17 @@ export async function runWednesdayCommand(
         });
       }
       if (/stress/.test(norm)) {
-        const reply = [
-          `Stress-testing ${lastActiveTopic || 'that idea'} calmly:`,
-          `1. Blind-Spot Check (Kierkegaard): What assumption are we taking for granted, and how would an honest critic challenge it?`,
-          `2. Entry #63 Filter (A Living Faith): Even if the strategy is effective, does it align with the Art of Love—and at what cost to your neighbor or conscience?`,
-          `3. Concrete Test: What single observation on your desk today would confirm or revise this view?`,
-        ].join('\n');
+        const reply = buildFormationVolleyReply({
+          query: `Stress-test ${lastActiveTopic || lastWed.text.slice(0, 120)}`,
+          deskEvidenceText:
+            '1. Blind-Spot Check (Kierkegaard): Identify the single hidden assumption we are taking for granted.\n2. Entry #63 Filter: Verify whether effectiveness still honors neighbor-love and dignity.',
+          deskSources: lastActiveTopic ? [lastActiveTopic] : undefined,
+        });
         return finalize({
           text: reply,
           spokenText: reply,
           usedAi: false,
+          modeLabel: 'Mark II · Formation Volley',
           topic: lastActiveTopic,
           referencedSource: lastReferencedSource,
         });
@@ -1704,6 +1825,21 @@ export async function runWednesdayCommand(
   // 12. Layer 3 — Automatic Local Desk Search (Memory Bank, Notes, Learning Hub, Bible, Flashcards, Source Notebook, Offline Vault)
   const localHits = runLayer3LocalDeskSearch(q, store, books);
   if (localHits) {
+    if (gear === 'volley') {
+      const volleyText = buildFormationVolleyReply({
+        query: q,
+        deskEvidenceText: localHits.text,
+        deskSources: localHits.topSource ? [localHits.topSource] : undefined,
+      });
+      return finalize({
+        text: volleyText,
+        spokenText: volleyText,
+        usedAi: false,
+        modeLabel: 'Mark II · Formation Volley',
+        topic: q.slice(0, 60),
+        referencedSource: localHits.topSource,
+      });
+    }
     return finalize({
       text: localHits.text,
       spokenText: localHits.text,
@@ -1759,6 +1895,30 @@ export async function runWednesdayCommand(
     }
 
     if (vaultLines.length > 0) {
+      if (gear === 'volley' || gear === 'lesson') {
+        const reply =
+          gear === 'lesson'
+            ? buildFormationLessonReply({
+                sourceText: vaultLines.join('\n'),
+                label: q.slice(0, 48),
+                citation: topVaultSource,
+                userQuery: q,
+                simplifyMode: true,
+              })
+            : buildFormationVolleyReply({
+                query: q,
+                deskEvidenceText: vaultLines.slice(0, 4).join('\n'),
+                deskSources: topVaultSource ? [topVaultSource] : undefined,
+              });
+        return finalize({
+          text: reply,
+          spokenText: reply,
+          usedAi: false,
+          modeLabel: gear === 'lesson' ? 'Mark II · Older-Brother Lesson' : 'Mark II · Formation Volley',
+          topic: q.slice(0, 60),
+          referencedSource: topVaultSource,
+        });
+      }
       const reply = [
         `Drawing from your offline Knowledge Vault on "${q.trim().slice(0, 48)}", these references connect most directly:`,
         '',
@@ -1774,6 +1934,23 @@ export async function runWednesdayCommand(
     }
   } catch {
     // IndexedDB vault optional fallback
+  }
+
+  // 12c. Pure philosophical / ethical / theological reasoning fallback when no stored record was needed
+  if (
+    gear === 'volley' &&
+    /\b(philosoph|ethic|moral|virtue|justice|mercy|purpose|truth|freedom|at what cost|good|evil|reason|argument|wisdom|conscience|meaning|assume|assumption)\b/.test(
+      norm
+    )
+  ) {
+    const volleyReply = buildFormationVolleyReply({ query: q });
+    return finalize({
+      text: volleyReply,
+      spokenText: volleyReply,
+      usedAi: false,
+      modeLabel: 'Mark II · Formation Volley',
+      topic: q.slice(0, 60),
+    });
   }
 
   // Honest "nothing saved on the desk covers that yet" reply (zero question-echoing!)

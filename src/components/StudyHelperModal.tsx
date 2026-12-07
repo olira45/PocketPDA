@@ -32,6 +32,7 @@ import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import {
   buildCrossAppContext,
   callStudyGemini,
+  getFormationPromptBlock,
   getWednesdayBrainState,
   runLocalStudyAssistant,
   verifyGeminiConnection,
@@ -233,6 +234,7 @@ export default function StudyHelperModal({
           text: res.text,
           usedAi: res.usedAi,
           modeLabel: res.modeLabel || (res.usedAi ? 'Hybrid Brain · Gemini 3.5' : 'Mark II · On-Device'),
+          gear: res.gear,
           topic: res.topic,
           referencedSource: res.referencedSource,
           undo: res.undo,
@@ -275,7 +277,8 @@ export default function StudyHelperModal({
             : 'Write 4 short self-test study questions (with brief answers) drawn from my recent notes, journal, and books.';
 
       const langName = APP_LANG_LABELS[lang].name;
-      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA. Answer concisely in ${langName} using the shared Pocket PDA data below.\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
+      const formationSpec = getFormationPromptBlock(taskPrompt, langName);
+      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA.\n${formationSpec}\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
       const result = await callStudyGemini(apiKey, fullPrompt);
       appendDeskTurn(labelForTurn, {
         text: result,
@@ -439,6 +442,14 @@ export default function StudyHelperModal({
                   className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
                 >
                   Summarize this page
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Explain simply using an everyday analogy')}
+                  className="rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
+                >
+                  Explain Simply (Everyday Analogy)
                 </button>
                 <button
                   type="button"

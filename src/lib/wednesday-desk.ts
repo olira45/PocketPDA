@@ -53,6 +53,7 @@ export interface DeskTurnMessage {
   createdAt: number;
   usedAi?: boolean;
   modeLabel?: string;
+  gear?: 'errand' | 'lesson' | 'volley' | 'pastoral_brother';
   undo?: WednesdayUndoPayload;
   undone?: boolean;
   actionChips?: WednesdayActionChip[];
@@ -209,6 +210,7 @@ export function appendDeskTurn(
     text: string;
     usedAi: boolean;
     modeLabel?: string;
+    gear?: 'errand' | 'lesson' | 'volley' | 'pastoral_brother';
     topic?: string;
     referencedSource?: string;
     undo?: WednesdayUndoPayload;
@@ -232,6 +234,7 @@ export function appendDeskTurn(
     createdAt: now + 1,
     usedAi: reply.usedAi,
     modeLabel: reply.modeLabel,
+    gear: reply.gear,
     undo: reply.undo,
     undone: false,
     actionChips: reply.actionChips,
