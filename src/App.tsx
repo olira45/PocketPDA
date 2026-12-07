@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import Library from './pages/Library';
+import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { ThemeProvider } from './lib/theme';
 
@@ -76,6 +77,7 @@ export default function App() {
       <RoutedErrorBoundary>
         <Switch>
           <Route path="/" component={Library} />
+          <Route path="/pda" component={Pda} />
           <Route path="/read/:id" component={Reader} />
           <Route component={NotFound} />
         </Switch>

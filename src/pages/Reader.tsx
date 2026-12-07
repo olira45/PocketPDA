@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle,
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
+import { exportDownloadFile } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 
 type FontChoice = 'serif' | 'sans' | 'readable';
@@ -503,13 +504,11 @@ export default function Reader() {
 
   function downloadStudyGuide() {
     if (!book) return;
-    const blob = new Blob([buildStudyGuide(book, annotations)], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${book.title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'book'} - Study Guide.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    exportDownloadFile(
+      `${book.title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'book'} - Study Guide.txt`,
+      'text/plain;charset=utf-8',
+      buildStudyGuide(book, annotations)
+    );
   }
 
   const persistProgress = useCallback((b: Book, p: number) => {

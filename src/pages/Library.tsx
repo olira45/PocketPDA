@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download } from 'lucide-react';
+import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, CalendarCheck2 } from 'lucide-react';
 import type { Book } from '../lib/library-db';
 import { deleteBook, getBooks, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf, readPdf } from '../lib/pdf-tools';
+import { exportDownloadFile, loadPdaStore, savePdaStore, syncAllNativeReminders, type PdaStore } from '../lib/pda-db';
 import BookEditor from '../components/BookEditor';
 import { useTheme } from '../lib/theme';
 
@@ -22,7 +23,7 @@ interface BackupBookMeta {
   notesRaw?: string | null;
 }
 interface LibraryBackup {
-  version: 1; exportedAt: string; readerPrefs?: string | null; books: BackupBookMeta[];
+  version: 1; exportedAt: string; readerPrefs?: string | null; books: BackupBookMeta[]; pda?: PdaStore;
 }
 
 function openSearchDb(): Promise<IDBDatabase> {
@@ -222,15 +223,14 @@ export default function Library() {
           totalPages: b.totalPages, currentPage: b.currentPage, addedAt: b.addedAt, lastReadAt: b.lastReadAt,
           notesRaw: localStorage.getItem(`pocket-library-notes-${b.id}`),
         })),
+        pda: loadPdaStore(),
       };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pocket-library-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setToast('Backup file saved to your downloads.');
+      exportDownloadFile(
+        `pocket-library-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json',
+        JSON.stringify(payload, null, 2)
+      );
+      setToast('Backup file saved.');
     } catch {
       setBackupError('Could not create backup file.');
     }
@@ -245,6 +245,17 @@ export default function Library() {
       if (!Array.isArray(parsed.books)) throw new Error('Invalid backup file.');
       if (parsed.readerPrefs) {
         try { localStorage.setItem('pocket-library-reader-prefs', parsed.readerPrefs); } catch {}
+      }
+      if (parsed.pda) {
+        const restoredPda: PdaStore = {
+          tasks: Array.isArray(parsed.pda.tasks) ? parsed.pda.tasks : [],
+          events: Array.isArray(parsed.pda.events) ? parsed.pda.events : [],
+          notes: Array.isArray(parsed.pda.notes) ? parsed.pda.notes : [],
+          reminders: Array.isArray(parsed.pda.reminders) ? parsed.pda.reminders : [],
+          contacts: Array.isArray(parsed.pda.contacts) ? parsed.pda.contacts : [],
+        };
+        savePdaStore(restoredPda);
+        syncAllNativeReminders(restoredPda.reminders);
       }
       const byKey = new Map<string, BackupBookMeta>();
       const byTitle = new Map<string, BackupBookMeta>();
@@ -388,6 +399,9 @@ export default function Library() {
         <span><span className="font-display block text-[22px] leading-none">Pocket Library</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[.2em] text-[#71817a]">Your own little reading nook</span></span>
       </Link>
       <div className="flex items-center gap-2">
+        <Link href="/pda" data-testid="link-open-pda" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 text-xs font-semibold text-white no-underline shadow-sm transition hover:-translate-y-0.5 hover:bg-[#36594d]">
+          <CalendarCheck2 size={15}/><span>PDA</span>
+        </Link>
         <button type="button" data-testid="button-backup-menu" aria-label="Backup and restore" onClick={() => { setBackupError(''); setShowBackup(true); }} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] transition hover:-translate-y-0.5">
           <Download size={15}/><span className="hidden sm:inline">Backup</span>
         </button>
