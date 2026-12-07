@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Brain,
   CheckCircle2,
   FilePlus2,
+  Gamepad2,
   Lock,
   Mic,
   Plus,
@@ -84,10 +85,12 @@ import {
   type OfflineFlashcardCandidate,
 } from '../lib/wednesday-offline-nlp';
 
+const LazyWednesdayParlor = lazy(() => import('./WednesdayParlor'));
+
 interface StudyHelperModalProps {
   store: PdaStore;
   books: Book[];
-  initialTab?: 'companion' | 'memory' | 'controls';
+  initialTab?: 'companion' | 'memory' | 'controls' | 'games';
   initialPrompt?: string;
   onClose: () => void;
   onSaveAsNote: (title: string, body: string) => void;
@@ -121,7 +124,7 @@ export default function StudyHelperModal({
 }: StudyHelperModalProps) {
   const { isDark } = useTheme();
   const { lang, setLang, t } = useI18n();
-  const [modalTab, setModalTab] = useState<'companion' | 'memory' | 'controls'>(initialTab);
+  const [modalTab, setModalTab] = useState<'companion' | 'memory' | 'controls' | 'games'>(initialTab);
   const [prefs, setPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
   const [memories, setMemories] = useState<MemoryEntry[]>(loadWednesdayMemory);
@@ -437,6 +440,15 @@ export default function StudyHelperModal({
             }`}
           >
             <Settings2 size={12} /> {t('controls')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalTab('games')}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+              modalTab === 'games' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+            }`}
+          >
+            <Gamepad2 size={12} /> Games (4)
           </button>
         </div>
 
@@ -1050,6 +1062,18 @@ export default function StudyHelperModal({
                 </div>
               </div>
             </div>
+          )}
+
+          {modalTab === 'games' && (
+            <Suspense
+              fallback={
+                <div className="rounded-2xl border border-current/15 p-6 text-center text-xs opacity-70">
+                  Opening Wednesday’s Thinking Parlor…
+                </div>
+              }
+            >
+              <LazyWednesdayParlor onSaveToNotes={onSaveAsNote} />
+            </Suspense>
           )}
         </div>
       </div>

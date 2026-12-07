@@ -221,7 +221,7 @@ export default function Pda() {
   const [bibleProgressTick, setBibleProgressTick] = useState(0);
   const [showVerseThread, setShowVerseThread] = useState(false);
   const [showStudyHelper, setShowStudyHelper] = useState(false);
-  const [wednesdayTab, setWednesdayTab] = useState<'companion' | 'memory' | 'controls'>('companion');
+  const [wednesdayTab, setWednesdayTab] = useState<'companion' | 'memory' | 'controls' | 'games'>('companion');
   const [wednesdayPrompt, setWednesdayPrompt] = useState('');
   const [showLearningHub, setShowLearningHub] = useState(false);
   const [learningSubject, setLearningSubject] = useState<SubjectId | undefined>(undefined);

@@ -160,6 +160,23 @@ export function normalizeForSpeech(text: string): string {
   // 4. Version tags like v3.4 or v1.3.1 -> "version 3 point 4" / "version 1 point 3 point 1"
   out = out.replace(/\bv(\d+(?:\.\d+)+)\b/gi, (_m, ver: string) => `version ${ver.split('.').join(' point ')}`);
 
+  // 4b. Poetic contractions & Roman numerals in titles ("Holy Sonnet X" -> "Holy Sonnet Ten")
+  const romanMap: Record<string, string> = {
+    I: 'One', II: 'Two', III: 'Three', IV: 'Four', V: 'Five', VI: 'Six', VII: 'Seven', VIII: 'Eight', IX: 'Nine', X: 'Ten',
+    XI: 'Eleven', XII: 'Twelve', XLIII: 'Forty-Three', CXVI: 'One Hundred Sixteen',
+  };
+  out = out.replace(
+    /\b(Sonnet|Holy\s+Sonnet|Psalm|Book|Chapter|Part|Act|Scene|Love)\s+\(?(XLIII|CXVI|XII|XI|VIII|VII|VI|IV|III|II|IX|X|V|I)\)?\b/g,
+    (_m, label: string, rn: string) => `${label} ${romanMap[rn] || rn}`
+  );
+  out = out
+    .replace(/\bo['’]er\b/gi, 'over')
+    .replace(/\bne['’]er\b/gi, 'never')
+    .replace(/\be['’]er\b/gi, 'ever')
+    .replace(/\boft\b/gi, 'often')
+    .replace(/\b['’]tis\b/gi, 'it is')
+    .replace(/\bthro['’]/gi, 'through');
+
   // 5. Strip raw markdown & bullet symbols
   out = out
     .replace(/[*#`_~]/g, '')
@@ -279,8 +296,40 @@ export function pickWebVoice(
   );
 }
 
+export function preparePoemSpeechUnits(
+  titleAndAuthor: string,
+  stanzas: string[]
+): Array<{ text: string; stanzaIndex: number; pauseMsAfter: number }> {
+  const units: Array<{ text: string; stanzaIndex: number; pauseMsAfter: number }> = [];
+  if (titleAndAuthor.trim()) {
+    units.push({ text: titleAndAuthor.trim(), stanzaIndex: -1, pauseMsAfter: 750 });
+  }
+  stanzas.forEach((stanza, sIdx) => {
+    const lines = stanza
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+    // Speak stanza smoothly with line pauses (~350ms) and stanza breath pause (~900ms)
+    // while keeping each queued utterance concise (< 12s) so iOS Safari never truncates!
+    for (let i = 0; i < lines.length; i += 2) {
+      const pair = lines.slice(i, i + 2).join('. ');
+      const isEndOfStanza = i + 2 >= lines.length;
+      units.push({
+        text: pair,
+        stanzaIndex: sIdx,
+        pauseMsAfter: isEndOfStanza ? 900 : 350,
+      });
+    }
+  });
+  return units;
+}
+
+let poemPlaybackToken = 0;
+
 export function stopSpeaking(): void {
   speechGen += 1;
+  poemPlaybackToken += 1;
   androidTtsHandlers.clear();
   try {
     window.AndroidBridge?.stopSpeaking?.();
@@ -292,6 +341,96 @@ export function stopSpeaking(): void {
   }
   if (snapshot.state === 'speaking') {
     updateSnapshot({ state: 'idle' });
+  }
+}
+
+function speakSingleUnitWithoutReset(
+  rawText: string,
+  token: number,
+  options: { lang?: AppLang; rate?: number; source?: string }
+): Promise<boolean> {
+  return new Promise(resolve => {
+    if (token !== poemPlaybackToken) {
+      resolve(false);
+      return;
+    }
+    const clean = normalizeForSpeech(rawText);
+    if (!clean) {
+      resolve(true);
+      return;
+    }
+    const bcp47 = options.lang ? APP_LANG_LABELS[options.lang].bcp47 : 'en-US';
+    const rate = Math.max(0.5, Math.min(2.0, options.rate ?? 0.94));
+    const pitch = getPreferredVoicePitch();
+    const source = options.source || 'poetry';
+
+    updateSnapshot({ state: 'speaking', source, error: '' });
+
+    if (hasNativeAndroidTts() && window.AndroidBridge?.speakText) {
+      const uttId = `poem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      androidTtsHandlers.set(uttId, {
+        onEnd: () => resolve(token === poemPlaybackToken),
+        onError: () => resolve(false),
+      });
+      try {
+        if (window.AndroidBridge.speakText(uttId, clean, bcp47, rate, pitch, true)) return;
+        androidTtsHandlers.delete(uttId);
+      } catch {
+        androidTtsHandlers.delete(uttId);
+      }
+    }
+
+    if (hasSpeechSynthesisSupport()) {
+      try {
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = bcp47;
+        utter.rate = rate;
+        utter.pitch = pitch;
+        const v = pickWebVoice(bcp47, true);
+        if (v) utter.voice = v;
+        utter.onend = () => resolve(token === poemPlaybackToken);
+        utter.onerror = () => resolve(false);
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch {}
+    }
+    resolve(false);
+  });
+}
+
+/**
+ * iOS-safe stanza-by-stanza queued poem recitation guarded by playbackToken
+ * with ~350ms line breath pauses and ~900ms stanza pauses.
+ */
+export async function speakPoemStanzas(
+  titleAndAuthor: string,
+  stanzas: string[],
+  options?: {
+    lang?: AppLang;
+    rate?: number;
+    onStanzaChange?: (idx: number) => void;
+    onDone?: () => void;
+  }
+): Promise<void> {
+  stopSpeaking();
+  unlockSpeechOnGesture();
+  const token = ++poemPlaybackToken;
+  const units = preparePoemSpeechUnits(titleAndAuthor, stanzas);
+
+  for (const unit of units) {
+    if (token !== poemPlaybackToken) break;
+    options?.onStanzaChange?.(unit.stanzaIndex);
+    const ok = await speakSingleUnitWithoutReset(unit.text, token, {
+      lang: options?.lang || 'en',
+      rate: options?.rate ?? 0.92,
+      source: 'poetry',
+    });
+    if (!ok || token !== poemPlaybackToken) break;
+    await new Promise<void>(r => window.setTimeout(r, unit.pauseMsAfter));
+  }
+  if (token === poemPlaybackToken) {
+    updateSnapshot({ state: 'idle' });
+    options?.onDone?.();
   }
 }
 
