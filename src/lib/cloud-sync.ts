@@ -36,6 +36,10 @@ import {
 } from './pda-db';
 import { loadUsageStore, saveUsageStore, type UsageStore } from './usage-tracker';
 import {
+  CURRENT_SCHEMA_VERSION,
+  migrateSnapshotForward,
+} from './storage-migrations';
+import {
   loadWednesdayMemory,
   loadWednesdayPrefs,
   saveWednesdayMemory,
@@ -55,6 +59,7 @@ export interface CloudSyncConfig {
 
 export interface FullPocketSnapshot {
   version: 2 | 3;
+  schemaVersion?: number;
   exportedAt: string;
   readerPrefs?: string | null;
   books: Array<{
@@ -80,6 +85,7 @@ export interface FullPocketSnapshot {
   bibleProgress?: BibleThreadProgress;
   prayerLocation?: SavedPrayerLocation | null;
   liturgyPrefs?: LiturgyPrefs;
+  extraLocalState?: Record<string, string>;
 }
 
 const CLOUD_CONFIG_KEY = 'pocket-library-cloud-sync-v1';
@@ -111,10 +117,32 @@ export function saveCloudSyncConfig(cfg: CloudSyncConfig): void {
   } catch {}
 }
 
+const EXTRA_RECOVERY_KEYS = [
+  'pocket-library-calc-history-v1',
+  'pocket-library-calc-mem-v1',
+  'pocket-library-chess-v1',
+  'pocket-library-words-game-v1',
+  'pocket-library-poetry-game-v1',
+  'pocket-library-hermetic-game-v1',
+  'pocket-library-quiet-focus-v1',
+];
+
+function collectExtraLocalState(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of EXTRA_RECOVERY_KEYS) {
+    try {
+      const val = localStorage.getItem(k);
+      if (val && val.length < 200_000) out[k] = val;
+    } catch {}
+  }
+  return out;
+}
+
 export async function buildFullSnapshot(booksOverride?: Book[]): Promise<FullPocketSnapshot> {
   const shelf = booksOverride ?? (await getBooks());
   return {
     version: 3,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     readerPrefs: localStorage.getItem('pocket-library-reader-prefs'),
     books: shelf.map(b => ({
@@ -140,14 +168,16 @@ export async function buildFullSnapshot(booksOverride?: Book[]): Promise<FullPoc
     bibleProgress: loadBibleProgress(),
     prayerLocation: loadPrayerLocation(),
     liturgyPrefs: loadLiturgyPrefs(),
+    extraLocalState: collectExtraLocalState(),
   };
 }
 
 export async function restoreFullSnapshot(rawJson: string, booksOverride?: Book[]): Promise<string> {
-  const parsed = JSON.parse(rawJson) as Partial<FullPocketSnapshot>;
-  if (!Array.isArray(parsed.books) && !parsed.pda && !Array.isArray(parsed.wednesdayMemory)) {
+  const rawParsed = JSON.parse(rawJson) as Record<string, unknown>;
+  if (!Array.isArray(rawParsed.books) && !rawParsed.pda && !Array.isArray(rawParsed.wednesdayMemory)) {
     throw new Error('Invalid Pocket PDA snapshot file.');
   }
+  const parsed = migrateSnapshotForward<Partial<FullPocketSnapshot>>(rawParsed);
 
   if (parsed.readerPrefs) {
     try {
@@ -185,6 +215,15 @@ export async function restoreFullSnapshot(rawJson: string, booksOverride?: Book[
   if (parsed.bibleProgress) saveBibleProgress(parsed.bibleProgress);
   if (parsed.prayerLocation) savePrayerLocation(parsed.prayerLocation);
   if (parsed.liturgyPrefs) saveLiturgyPrefs(parsed.liturgyPrefs);
+  if (parsed.extraLocalState && typeof parsed.extraLocalState === 'object') {
+    for (const [k, v] of Object.entries(parsed.extraLocalState)) {
+      if (typeof v === 'string' && EXTRA_RECOVERY_KEYS.includes(k)) {
+        try {
+          localStorage.setItem(k, v);
+        } catch {}
+      }
+    }
+  }
 
   let restoredBooks = 0;
   if (Array.isArray(parsed.books)) {
@@ -430,17 +469,50 @@ function openRecoveryDb(): Promise<IDBDatabase | null> {
   });
 }
 
+const STAGING_RECOVERY_KEY = '__staging__';
+const MAX_RECOVERY_BYTES = 2 * 1024 * 1024;
+
+function buildLeanRecoverySnapshot(full: FullPocketSnapshot): FullPocketSnapshot {
+  // Keep ONLY mutable user-authored state (< 2 MB): omit large inline base64 audio/image blobs & static PDF binaries
+  const leanNotes = full.pda.notes.map(n => ({
+    ...n,
+    audioDataUrl:
+      n.audioDataUrl && n.audioDataUrl.startsWith('data:') && n.audioDataUrl.length > 2048
+        ? undefined
+        : n.audioDataUrl,
+    photoAttachment:
+      n.photoAttachment && n.photoAttachment.startsWith('data:') && n.photoAttachment.length > 4096
+        ? undefined
+        : n.photoAttachment,
+    inkImage:
+      n.inkImage && n.inkImage.startsWith('data:') && n.inkImage.length > 16384
+        ? undefined
+        : n.inkImage,
+  }));
+  return {
+    ...full,
+    pda: {
+      ...full.pda,
+      notes: leanNotes,
+    },
+  };
+}
+
 export async function listRecoveryPoints(): Promise<RecoveryPointEntry[]> {
   const db = await openRecoveryDb();
   if (!db) {
-    return Array.from(memoryRecoveryFallback.values()).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+    return Array.from(memoryRecoveryFallback.values())
+      .filter(r => r.dateIso !== STAGING_RECOVERY_KEY)
+      .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
   }
   return new Promise(resolve => {
     try {
       const tx = db.transaction(RECOVERY_STORE, 'readonly');
       const req = tx.objectStore(RECOVERY_STORE).getAll();
       req.onsuccess = () => {
-        const list = ((req.result as RecoveryPointEntry[]) || []).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+        const list = ((req.result as RecoveryPointEntry[]) || [])
+          .filter(r => r.dateIso !== STAGING_RECOVERY_KEY)
+          .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
         resolve(list);
       };
       req.onerror = () => resolve([]);
@@ -460,12 +532,28 @@ export async function saveDailyRecoveryPointIfNeeded(
     return existing.find(r => r.dateIso === dateIso) || null;
   }
 
-  const snap = await buildFullSnapshot(booksOverride);
+  const fullSnap = await buildFullSnapshot(booksOverride);
+  const leanSnap = buildLeanRecoverySnapshot(fullSnap);
+  let snapshotJson = JSON.stringify(leanSnap);
+  if (snapshotJson.length > MAX_RECOVERY_BYTES) {
+    // Further trim optional large stroke arrays if over 2 MB budget while keeping all text, cards & schedules
+    snapshotJson = JSON.stringify({
+      ...leanSnap,
+      pda: {
+        ...leanSnap.pda,
+        notes: leanSnap.pda.notes.map(n => ({ ...n, inkStrokes: undefined })),
+      },
+    });
+  }
+  // Integrity check before writing commit slot
+  const verified = JSON.parse(snapshotJson) as Partial<FullPocketSnapshot>;
+  if (!verified.pda) return null;
+
   const entry: RecoveryPointEntry = {
     dateIso,
     savedAt: Date.now(),
-    summary: `${snap.pda.notes.length} notes · ${snap.pda.tasks.length} tasks · ${snap.flashcards?.length || 0} cards · ${snap.books.length} books`,
-    snapshotJson: JSON.stringify(snap),
+    summary: `${leanSnap.pda.notes.length} notes · ${leanSnap.pda.tasks.length} tasks · ${leanSnap.flashcards?.length || 0} cards · ${leanSnap.books.length} books`,
+    snapshotJson,
   };
 
   const db = await openRecoveryDb();
@@ -476,11 +564,24 @@ export async function saveDailyRecoveryPointIfNeeded(
     return entry;
   }
 
+  // Atomic staging write -> verify -> commit & prune oldest slot
+  await new Promise<void>(resolve => {
+    try {
+      const stageTx = db.transaction(RECOVERY_STORE, 'readwrite');
+      stageTx.objectStore(RECOVERY_STORE).put({ ...entry, dateIso: STAGING_RECOVERY_KEY });
+      stageTx.oncomplete = () => resolve();
+      stageTx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+
   await new Promise<void>(resolve => {
     try {
       const tx = db.transaction(RECOVERY_STORE, 'readwrite');
       const store = tx.objectStore(RECOVERY_STORE);
       store.put(entry);
+      store.delete(STAGING_RECOVERY_KEY);
       const keepDates = Array.from(new Set([dateIso, ...existing.map(r => r.dateIso)]))
         .sort((a, b) => b.localeCompare(a))
         .slice(3);

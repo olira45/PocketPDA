@@ -37,11 +37,16 @@ import type { Book } from '../lib/library-db';
 import {
   ensureOfflinePacksUnpacked,
   getOfflineVaultStatus,
+  isIosSafariPwa,
   requestPersistentStorageShield,
   type OfflineVaultStatus,
 } from '../lib/offline-packs';
 import { verifyGeminiConnection } from '../lib/study-helper';
-import { applyPendingAppUpdate, checkForAppUpdate } from '../lib/update-checker';
+import {
+  applyPendingAppUpdate,
+  checkForAppUpdate,
+  checkLiveWorkerVersion,
+} from '../lib/update-checker';
 import {
   APP_RELEASE_LABEL,
   APP_VERSION,
@@ -212,17 +217,33 @@ export default function SettingsModal({
 
   async function handleCheckAppUpdate() {
     setStatusMsg('');
+    const live = await checkLiveWorkerVersion();
     if (isRunningInAndroidApp()) {
-      setStatusMsg(`Running ${APP_RELEASE_LABEL} Android (v${APP_VERSION}, applicationId com.olira45.pocketlibrary). New PocketPDA.apk builds install directly over this app without uninstalling.`);
+      const liveText = !live.online
+        ? 'Offline — connect briefly to check the latest live build.'
+        : live.liveVersion
+          ? live.updateAvailable
+            ? `Latest Live: v${live.liveVersion} — update ready via PocketPDA.apk.`
+            : `Latest Live: v${live.liveVersion} (Up to date).`
+          : 'Could not reach live version manifest.';
+      setStatusMsg(
+        `Installed: v${live.installedVersion} (${APP_RELEASE_LABEL} Android · com.olira45.pocketlibrary). ${liveText} New PocketPDA.apk builds install directly in place.`
+      );
       return;
     }
     const upd = await checkForAppUpdate();
     if (upd.updateReady) {
-      setStatusMsg(`Update ready (v${upd.remoteVersion})! Applying update safely…`);
+      setStatusMsg(
+        `Installed: v${live.installedVersion} · Latest Live: v${upd.remoteVersion}. Applying update safely…`
+      );
       await applyPendingAppUpdate();
       return;
     }
-    setStatusMsg(`Web/PWA build checked (v${APP_VERSION}) — you are on the latest cached version.`);
+    setStatusMsg(
+      `Installed: v${live.installedVersion}${
+        live.liveVersion ? ` · Latest Live: v${live.liveVersion}` : ''
+      } — you are running the latest version.`
+    );
   }
 
   async function handleReloadOfflinePacks() {
@@ -515,6 +536,11 @@ export default function SettingsModal({
                     ? `${vaultStatus.totalPackMb} MB cached (${vaultStatus.bibleVerses.toLocaleString()} verses · ${vaultStatus.lexiconEntries.toLocaleString()} lexicon · ${vaultStatus.primerSubjects} primers) · ${vaultStatus.persisted ? 'Persistent Vault Locked' : 'Local IndexedDB'}`
                     : 'Offline vault unpack pending'}
                 </p>
+                {isIosSafariPwa() && vaultStatus?.persisted === false && (
+                  <p className={`mt-1 text-[10px] leading-snug text-[#45695a]`}>
+                    iPhone/iPad Tip: Saving a periodic <code>.json</code> snapshot to iCloud Drive via <strong>Save to Drive / iCloud</strong> protects your notes from iOS 7-day inactive browser cache cleanup.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

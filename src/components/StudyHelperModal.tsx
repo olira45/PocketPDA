@@ -147,6 +147,31 @@ export default function StudyHelperModal({
   useEffect(() => subscribeDeskThread(setThread), []);
   useEffect(() => subscribeActiveDesk(setDeskSnap), []);
 
+  // Draft recovery for Wednesday prompt & Memory editor when WebView / iOS backgrounds
+  useEffect(() => {
+    try {
+      const savedQ = localStorage.getItem('pocket-pda-draft-wednesday-q');
+      if (!initialPrompt && savedQ) setQuestion(savedQ);
+    } catch {}
+    const flush = () => {
+      try {
+        if (question.trim()) localStorage.setItem('pocket-pda-draft-wednesday-q', question);
+        else localStorage.removeItem('pocket-pda-draft-wednesday-q');
+        if (memTitle.trim() || memContent.trim()) {
+          localStorage.setItem(
+            'pocket-pda-draft-memory',
+            JSON.stringify({ cat: memCat, title: memTitle, content: memContent })
+          );
+        }
+      } catch {}
+    };
+    window.addEventListener('pocket-flush-drafts', flush);
+    return () => {
+      flush();
+      window.removeEventListener('pocket-flush-drafts', flush);
+    };
+  }, [initialPrompt, question, memCat, memTitle, memContent]);
+
   useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [thread.messages.length, busy]);
@@ -244,6 +269,7 @@ export default function StudyHelperModal({
           flashcardCandidates: res.flashcardCandidates,
         });
         setQuestion('');
+        try { localStorage.removeItem('pocket-pda-draft-wednesday-q'); } catch {}
         if (res.action) dispatchWednesdayAction(res.action);
         speakWednesdayReply(res.spokenText, lang);
         return;

@@ -15,7 +15,16 @@ export interface AppUpdateState {
   waitingSw: ServiceWorker | null;
 }
 
+export interface LiveVersionCheckReport {
+  installedVersion: string;
+  liveVersion: string | null;
+  updateAvailable: boolean;
+  online: boolean;
+  sourceUrl: string;
+}
+
 const SEEN_BUILD_KEY = 'pocket-pda-seen-build-at-v1';
+export const LIVE_WORKERS_VERSION_URL = 'https://pocket-library.o-lira45.workers.dev/version.json';
 
 let updateState: AppUpdateState = {
   updateReady: false,
@@ -33,6 +42,34 @@ function notifyListeners() {
       fn(updateState);
     } catch {}
   });
+}
+
+/**
+ * Safely fetches JSON and guards against Cloudflare SPA HTML fallback responses
+ * so res.json() never throws `Unexpected token '<'`.
+ */
+export async function safeFetchJson<T>(url: string, init?: RequestInit): Promise<T | null> {
+  if (typeof fetch === 'undefined') return null;
+  try {
+    const res = await fetch(url, init);
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json')) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function getInstalledAppVersion(): string {
+  try {
+    const bridge = (window as unknown as { AndroidBridge?: { getAppVersion?: () => string } })?.AndroidBridge;
+    const nativeVer = bridge?.getAppVersion?.();
+    if (nativeVer && /^\d+\.\d+\.\d+/.test(nativeVer.trim())) {
+      return nativeVer.trim();
+    }
+  } catch {}
+  return APP_VERSION;
 }
 
 export function compareSemver(a: string, b: string): number {
@@ -62,7 +99,7 @@ export function isNewerBuildAvailable(
   return false;
 }
 
-export function formatUpdateBannerText(version = '2.1.0', codename = 'Mark II'): string {
+export function formatUpdateBannerText(version = APP_VERSION, codename = 'Mark II'): string {
   return `Pocket PDA — ${codename} (v${version}) update ready · Tap to Refresh (Notes & API key stay safe)`;
 }
 
@@ -78,11 +115,47 @@ export function getAppUpdateState(): AppUpdateState {
   return updateState;
 }
 
+export async function checkLiveWorkerVersion(): Promise<LiveVersionCheckReport> {
+  const installedVersion = getInstalledAppVersion();
+  const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  if (!online) {
+    return {
+      installedVersion,
+      liveVersion: null,
+      updateAvailable: false,
+      online: false,
+      sourceUrl: LIVE_WORKERS_VERSION_URL,
+    };
+  }
+
+  let remote = await safeFetchJson<RemoteVersionInfo>(`${LIVE_WORKERS_VERSION_URL}?t=${Date.now()}`, {
+    cache: 'no-store',
+  });
+  let sourceUrl = LIVE_WORKERS_VERSION_URL;
+  if (!remote && typeof window !== 'undefined' && window.location?.origin?.startsWith('http')) {
+    remote = await safeFetchJson<RemoteVersionInfo>(`/version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    sourceUrl = '/version.json';
+  }
+
+  const liveVersion = remote?.version || null;
+  const updateAvailable = Boolean(liveVersion && compareSemver(liveVersion, installedVersion) > 0);
+  return {
+    installedVersion,
+    liveVersion,
+    updateAvailable,
+    online: true,
+    sourceUrl,
+  };
+}
+
 export async function checkForAppUpdate(): Promise<AppUpdateState> {
   if (typeof window === 'undefined') return updateState;
+  const hasAndroidBridge = Boolean((window as unknown as { AndroidBridge?: unknown }).AndroidBridge);
   let waitingSw: ServiceWorker | null = null;
 
-  if ('serviceWorker' in navigator) {
+  if (!hasAndroidBridge && 'serviceWorker' in navigator) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
@@ -94,12 +167,12 @@ export async function checkForAppUpdate(): Promise<AppUpdateState> {
 
   let remote: RemoteVersionInfo | null = null;
   if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-    try {
-      const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (res.ok) {
-        remote = (await res.json()) as RemoteVersionInfo;
-      }
-    } catch {}
+    remote = await safeFetchJson<RemoteVersionInfo>(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!remote && hasAndroidBridge) {
+      remote = await safeFetchJson<RemoteVersionInfo>(`${LIVE_WORKERS_VERSION_URL}?t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+    }
   }
 
   let seenBuiltAt: string | null = null;
@@ -111,8 +184,8 @@ export async function checkForAppUpdate(): Promise<AppUpdateState> {
     }
   } catch {}
 
-  const newerRemote = isNewerBuildAvailable(remote, APP_VERSION, seenBuiltAt);
-  if (newerRemote || waitingSw) {
+  const newerRemote = isNewerBuildAvailable(remote, getInstalledAppVersion(), seenBuiltAt);
+  if (newerRemote || (!hasAndroidBridge && waitingSw)) {
     const ver = remote?.version || APP_VERSION;
     const codename = remote?.codename || 'Mark II';
     if (typeof window !== 'undefined') {
@@ -123,7 +196,7 @@ export async function checkForAppUpdate(): Promise<AppUpdateState> {
       remoteVersion: ver,
       codename,
       bannerText: formatUpdateBannerText(ver, codename),
-      waitingSw,
+      waitingSw: hasAndroidBridge ? null : waitingSw,
     };
     notifyListeners();
   }
@@ -133,38 +206,35 @@ export async function checkForAppUpdate(): Promise<AppUpdateState> {
 export async function applyPendingAppUpdate(): Promise<void> {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent('pocket-flush-drafts'));
-  try {
-    const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.ok) {
-      const remote = (await res.json()) as RemoteVersionInfo;
-      if (remote.builtAt) localStorage.setItem(SEEN_BUILD_KEY, remote.builtAt);
-    }
-  } catch {}
-
-  if (updateState.waitingSw) {
+  const remote = await safeFetchJson<RemoteVersionInfo>(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (remote?.builtAt) {
     try {
-      updateState.waitingSw.postMessage({ type: 'SKIP_WAITING' });
-    } catch {}
-  } else if ('serviceWorker' in navigator) {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      localStorage.setItem(SEEN_BUILD_KEY, remote.builtAt);
     } catch {}
   }
-  window.setTimeout(() => window.location.reload(), 350);
+
+  const hasAndroidBridge = Boolean((window as unknown as { AndroidBridge?: unknown }).AndroidBridge);
+  if (!hasAndroidBridge) {
+    if (updateState.waitingSw) {
+      try {
+        updateState.waitingSw.postMessage({ type: 'SKIP_WAITING' });
+      } catch {}
+    } else if ('serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } catch {}
+    }
+  }
+  window.location.reload();
 }
 
-let checkerStarted = false;
-
 export function initUpdateChecker(): void {
-  if (checkerStarted || typeof window === 'undefined') return;
-  checkerStarted = true;
+  if (typeof window === 'undefined') return;
   window.setTimeout(() => {
     void checkForAppUpdate();
-  }, 1800);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      void checkForAppUpdate();
-    }
+  }, 2200);
+  window.addEventListener('online', () => {
+    void checkForAppUpdate();
   });
 }

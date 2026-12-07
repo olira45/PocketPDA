@@ -324,6 +324,23 @@ export default function Pda() {
     setTab(initialTab);
   }, [initialTab]);
 
+  // Flush unsaved Note Modal drafts when Android/iOS backgrounds
+  useEffect(() => {
+    const flush = () => {
+      try {
+        if (noteModal && (noteModal.title?.trim() || noteModal.body?.trim())) {
+          localStorage.setItem('pocket-pda-draft-note-v1', JSON.stringify(noteModal));
+        } else {
+          localStorage.removeItem('pocket-pda-draft-note-v1');
+        }
+      } catch {}
+    };
+    window.addEventListener('pocket-flush-drafts', flush);
+    return () => {
+      window.removeEventListener('pocket-flush-drafts', flush);
+    };
+  }, [noteModal]);
+
   useEffect(() => {
     const q = homeSearch.trim();
     if (q.length < 2) {

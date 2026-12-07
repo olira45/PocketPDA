@@ -1,11 +1,12 @@
 import type { AppLang } from './i18n';
 import type { SubjectId } from './learning-hub';
 
-export const OFFLINE_VAULT_VERSION = '2.1.0';
+export const OFFLINE_VAULT_VERSION = '2.3.0';
 const VAULT_DB_NAME = 'pocket-offline-vault-v2';
+const VAULT_DB_VERSION = 2;
 const STORE_META = 'meta';
 const STORE_BIBLE = 'bible';
-const STORE_LEXICON = 'lexicon';
+const STORE_LEXICON_SHARDS = 'lexicon_shards';
 const STORE_PRIMERS = 'primers';
 const META_KEY = 'vault-status';
 
@@ -26,6 +27,11 @@ export interface OfflineLexiconEntry {
   d: string;
   s?: string[];
   g?: string;
+}
+
+export interface LexiconShardRecord {
+  shardKey: string;
+  entries: OfflineLexiconEntry[];
 }
 
 export interface OfflineSubjectPrimer {
@@ -68,16 +74,36 @@ let unpackingPromise: Promise<OfflineVaultStatus> | null = null;
 let cachedPersisted: boolean | null = null;
 let lastError = '';
 
+export function lexiconShardKey(rawWord: string): string {
+  const clean = rawWord.trim().toLowerCase();
+  const p2 = clean.slice(0, 2);
+  return /^[a-z]{2}$/.test(p2) ? p2 : 'other';
+}
+
+export function isIosSafariPwa(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  if (!isIos) return false;
+  return !/Android/i.test(ua);
+}
+
 function openVaultDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   return new Promise(resolve => {
     try {
-      const req = indexedDB.open(VAULT_DB_NAME, 1);
+      const req = indexedDB.open(VAULT_DB_NAME, VAULT_DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
+        // Purge legacy unsharded lexicon store so storage never doubles
+        if (db.objectStoreNames.contains('lexicon')) {
+          db.deleteObjectStore('lexicon');
+        }
         if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'key' });
         if (!db.objectStoreNames.contains(STORE_BIBLE)) db.createObjectStore(STORE_BIBLE, { keyPath: 'key' });
-        if (!db.objectStoreNames.contains(STORE_LEXICON)) db.createObjectStore(STORE_LEXICON, { keyPath: 'key' });
+        if (!db.objectStoreNames.contains(STORE_LEXICON_SHARDS)) {
+          db.createObjectStore(STORE_LEXICON_SHARDS, { keyPath: 'shardKey' });
+        }
         if (!db.objectStoreNames.contains(STORE_PRIMERS)) db.createObjectStore(STORE_PRIMERS, { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
@@ -114,7 +140,20 @@ async function idbGetAll<T>(db: IDBDatabase, storeName: string): Promise<T[]> {
   });
 }
 
-async function idbPutBatch<T>(db: IDBDatabase, storeName: string, items: T[], chunkSize = 1500): Promise<void> {
+async function idbClearStore(db: IDBDatabase, storeName: string): Promise<void> {
+  await new Promise<void>(resolve => {
+    try {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function idbPutBatch<T>(db: IDBDatabase, storeName: string, items: T[], chunkSize = 15): Promise<void> {
   for (let i = 0; i < items.length; i += chunkSize) {
     const slice = items.slice(i, i + chunkSize);
     await new Promise<void>((resolve, reject) => {
@@ -124,7 +163,7 @@ async function idbPutBatch<T>(db: IDBDatabase, storeName: string, items: T[], ch
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error(`IndexedDB write failed for ${storeName}`));
     });
-    // Yield to browser UI thread between chunks so foreground interactions stay snappy
+    // Yield explicitly between chunked transactions to keep iOS Safari WebKit memory flat
     await new Promise<void>(r => setTimeout(r, 0));
   }
 }
@@ -198,7 +237,14 @@ export async function getOfflineVaultStatus(): Promise<OfflineVaultStatus> {
 async function fetchPackWithBytes<T>(url: string): Promise<{ data: T; bytes: number }> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
+  const ct = (res.headers?.get('content-type') || '').toLowerCase();
+  if (ct && !ct.includes('application/json') && !ct.includes('text/plain')) {
+    throw new Error(`Unexpected response format for ${url}`);
+  }
   const txt = await res.text();
+  if (txt.trimStart().startsWith('<')) {
+    throw new Error(`Received HTML instead of JSON pack for ${url}`);
+  }
   return { data: JSON.parse(txt) as T, bytes: txt.length };
 }
 
@@ -213,8 +259,8 @@ export async function ensureOfflinePacksUnpacked(force = false): Promise<Offline
     const db = await openVaultDb();
     if (!db) return getOfflineVaultStatus();
 
+    const existing = await idbGet<OfflineVaultMeta>(db, STORE_META, META_KEY);
     if (!force) {
-      const existing = await idbGet<OfflineVaultMeta>(db, STORE_META, META_KEY);
       if (
         existing &&
         existing.version === OFFLINE_VAULT_VERSION &&
@@ -227,52 +273,82 @@ export async function ensureOfflinePacksUnpacked(force = false): Promise<Offline
     }
 
     try {
-      const [bibleRes, lexiconRes, primersRes] = await Promise.all([
-        fetchPackWithBytes<{
-          bookCount: number;
-          chapterCount: number;
-          verseCount: number;
-          books: Array<{ id: number; abbrev: string; name: string; testament: 'OT' | 'NT'; chapters: string[][] }>;
-        }>('/packs/bible-full.json'),
-        fetchPackWithBytes<{
-          entryCount: number;
-          entries: Array<{ w: string; l: AppLang; p: string; d: string; s?: string[]; g?: string }>;
-        }>('/packs/lexicon-academic.json'),
-        fetchPackWithBytes<{
-          subjectCount: number;
-          subjects: Record<SubjectId, Omit<OfflineSubjectPrimer, 'id'>>;
-        }>('/packs/learning-primers.json'),
-      ]);
+      // Clear legacy/previous static pack stores before sequential unpack so IndexedDB never doubles
+      await idbClearStore(db, STORE_BIBLE);
+      await idbClearStore(db, STORE_LEXICON_SHARDS);
+      await idbClearStore(db, STORE_PRIMERS);
 
+      let totalPackBytes = 0;
+
+      // 1. Strict Sequential Pack Unpack: 66-book Bible (stored as 66 book records)
+      const bibleRes = await fetchPackWithBytes<{
+        bookCount: number;
+        chapterCount: number;
+        verseCount: number;
+        books: Array<{ id: number; abbrev: string; name: string; testament: 'OT' | 'NT'; chapters: string[][] }>;
+      }>('/packs/bible-full.json');
+      totalPackBytes += bibleRes.bytes;
       const bibleItems: OfflineBibleBook[] = bibleRes.data.books.map(b => ({
         ...b,
         key: b.name.toLowerCase(),
       }));
-      await idbPutBatch(db, STORE_BIBLE, bibleItems, 12);
+      await idbPutBatch(db, STORE_BIBLE, bibleItems, 11);
+      const bibleCount = bibleItems.length;
+      const chapterCount = bibleRes.data.chapterCount || 1189;
+      const verseCount = bibleRes.data.verseCount || 31102;
 
-      const lexItems: OfflineLexiconEntry[] = lexiconRes.data.entries.map(e => ({
-        ...e,
-        key: `${e.l}:${e.w.toLowerCase()}`,
+      await new Promise<void>(r => setTimeout(r, 0));
+
+      // 2. Strict Sequential Pack Unpack: Sharded Academic Lexicon (2-letter prefix buckets aa..zz + other)
+      const lexiconRes = await fetchPackWithBytes<{
+        entryCount: number;
+        entries: Array<{ w: string; l: AppLang; p: string; d: string; s?: string[]; g?: string }>;
+      }>('/packs/lexicon-academic.json');
+      totalPackBytes += lexiconRes.bytes;
+      const shardMap = new Map<string, OfflineLexiconEntry[]>();
+      let lexCount = 0;
+      for (const e of lexiconRes.data.entries) {
+        const lowerW = e.w.toLowerCase();
+        const sk = lexiconShardKey(lowerW);
+        let bucket = shardMap.get(sk);
+        if (!bucket) {
+          bucket = [];
+          shardMap.set(sk, bucket);
+        }
+        bucket.push({ ...e, key: `${e.l}:${lowerW}` });
+        lexCount += 1;
+      }
+      const shardRecords: LexiconShardRecord[] = Array.from(shardMap.entries()).map(([shardKey, entries]) => ({
+        shardKey,
+        entries,
       }));
-      await idbPutBatch(db, STORE_LEXICON, lexItems, 2000);
+      shardMap.clear();
+      await idbPutBatch(db, STORE_LEXICON_SHARDS, shardRecords, 35);
 
+      await new Promise<void>(r => setTimeout(r, 0));
+
+      // 3. Strict Sequential Pack Unpack: Learning Hub Subject Primers
+      const primersRes = await fetchPackWithBytes<{
+        subjectCount: number;
+        subjects: Record<SubjectId, Omit<OfflineSubjectPrimer, 'id'>>;
+      }>('/packs/learning-primers.json');
+      totalPackBytes += primersRes.bytes;
       const primerItems: OfflineSubjectPrimer[] = (
         Object.keys(primersRes.data.subjects) as SubjectId[]
       ).map(id => ({
         id,
         ...primersRes.data.subjects[id],
       }));
-      await idbPutBatch(db, STORE_PRIMERS, primerItems, 10);
+      await idbPutBatch(db, STORE_PRIMERS, primerItems, 6);
 
-      const totalPackBytes = bibleRes.bytes + lexiconRes.bytes + primersRes.bytes;
       const meta: OfflineVaultMeta = {
         key: META_KEY,
         version: OFFLINE_VAULT_VERSION,
         unpackedAt: Date.now(),
-        bibleBooks: bibleItems.length,
-        bibleChapters: bibleRes.data.chapterCount || 1189,
-        bibleVerses: bibleRes.data.verseCount || 31102,
-        lexiconEntries: lexItems.length,
+        bibleBooks: bibleCount,
+        bibleChapters: chapterCount,
+        bibleVerses: verseCount,
+        lexiconEntries: lexCount,
         primerSubjects: primerItems.length,
         totalPackBytes,
       };
@@ -459,10 +535,16 @@ export async function lookupOfflineLexiconPack(
   if (!db) return null;
   const clean = rawWord.trim().toLowerCase();
   if (!clean) return null;
-  const exact = await idbGet<OfflineLexiconEntry>(db, STORE_LEXICON, `${lang}:${clean}`);
+
+  const shard = await idbGet<LexiconShardRecord>(db, STORE_LEXICON_SHARDS, lexiconShardKey(clean));
+  if (!shard?.entries?.length) return null;
+
+  const langKey = `${lang}:${clean}`;
+  const exact = shard.entries.find(e => e.key === langKey);
   if (exact) return exact;
   if (lang !== 'en') {
-    return (await idbGet<OfflineLexiconEntry>(db, STORE_LEXICON, `en:${clean}`)) ?? null;
+    const enKey = `en:${clean}`;
+    return shard.entries.find(e => e.key === enKey) ?? null;
   }
   return null;
 }
@@ -476,9 +558,13 @@ export async function searchOfflineLexiconPack(
   if (!db) return [];
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
-  const all = await idbGetAll<OfflineLexiconEntry>(db, STORE_LEXICON);
+
+  // Read strictly the prefix shard first for O(1) memory-safe iOS Safari queries
+  const primaryShard = await idbGet<LexiconShardRecord>(db, STORE_LEXICON_SHARDS, lexiconShardKey(q));
+  const pool: OfflineLexiconEntry[] = primaryShard?.entries ? [...primaryShard.entries] : [];
+
   const scored: Array<{ score: number; item: OfflineLexiconEntry }> = [];
-  for (const item of all) {
+  for (const item of pool) {
     if (lang && item.l !== lang) continue;
     const wLow = item.w.toLowerCase();
     const dLow = item.d.toLowerCase();
