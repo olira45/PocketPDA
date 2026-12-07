@@ -22,7 +22,7 @@ import {
 import { useI18n } from '../lib/i18n';
 import { toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
-import { speakWord } from '../lib/voice-service';
+import { speakUtterance } from '../lib/voice-service';
 
 interface BibleModalProps {
   onClose: () => void;
@@ -361,14 +361,30 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => speakWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 1)}
+                      onClick={() =>
+                        speakUtterance({
+                          text: `${dailyVerse.reference}. ${dailyVerse.text}`,
+                          lang: 'en',
+                          rate: 1,
+                          preferMale: true,
+                          source: 'bible',
+                        })
+                      }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
                     >
                       <Volume2 size={11} /> {t('listen')}
                     </button>
                     <button
                       type="button"
-                      onClick={() => speakWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.7)}
+                      onClick={() =>
+                        speakUtterance({
+                          text: `${dailyVerse.reference}. ${dailyVerse.text}`,
+                          lang: 'en',
+                          rate: 0.7,
+                          preferMale: true,
+                          source: 'bible',
+                        })
+                      }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
                     >
                       0.7x
@@ -391,7 +407,15 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                     </span>
                     <button
                       type="button"
-                      onClick={() => speakWord(dailyVerse.prayerOfTheDay, 'en', 1)}
+                      onClick={() =>
+                        speakUtterance({
+                          text: dailyVerse.prayerOfTheDay,
+                          lang: 'en',
+                          rate: 1,
+                          preferMale: true,
+                          source: 'bible',
+                        })
+                      }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
                     >
                       <Volume2 size={10} /> {t('listen')}
@@ -505,7 +529,15 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           <button
                             type="button"
-                            onClick={() => speakWord(hour.prayerText, 'en', 1)}
+                            onClick={() =>
+                              speakUtterance({
+                                text: hour.prayerText,
+                                lang: 'en',
+                                rate: 1,
+                                preferMale: true,
+                                source: 'bible',
+                              })
+                            }
                             className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
                           >
                             <Volume2 size={10} /> {t('listen')}
@@ -554,7 +586,15 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => speakWord(prayer.prayerText, 'en', 1)}
+                          onClick={() =>
+                            speakUtterance({
+                              text: prayer.prayerText,
+                              lang: 'en',
+                              rate: 1,
+                              preferMale: true,
+                              source: 'bible',
+                            })
+                          }
                           className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
                         >
                           <Volume2 size={10} /> {t('listen')}
@@ -602,7 +642,15 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                       </span>
                       <button
                         type="button"
-                        onClick={() => speakWord(`${passage.reference}. ${passage.text}`, lang === 'es' ? 'es' : lang === 'fr' ? 'fr' : 'en', 1)}
+                        onClick={() =>
+                          speakUtterance({
+                            text: `${passage.reference}. ${passage.text}`,
+                            lang: lang === 'es' ? 'es' : lang === 'fr' ? 'fr' : 'en',
+                            rate: 1,
+                            preferMale: true,
+                            source: 'bible',
+                          })
+                        }
                         className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
                       >
                         <Volume2 size={11} /> {t('listen')}

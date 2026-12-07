@@ -49,7 +49,7 @@ import {
   formatSystemCheckReport,
   toggleFeatureTested,
 } from '../src/lib/system-check';
-import { normalizeForSpeech } from '../src/lib/voice-service';
+import { normalizeForSpeech, pickWebVoice } from '../src/lib/voice-service';
 import {
   WEDNESDAY_ACRONYM,
   WEDNESDAY_FULL_NAME,
@@ -383,6 +383,26 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
   assert.ok(spoken.includes('from Ethics & Peace, page 42'), `Expected citation normalization in "${spoken}"`);
   assert.ok(spoken.includes('version 3 point 4'), `Expected version normalization in "${spoken}"`);
   assert.ok(!/[*#`_]/.test(spoken), `Markdown symbols leaked into speech: "${spoken}"`);
+  assert.match(normalizeForSpeech('Romans 12:21 — Do not be overcome by evil.'), /Romans chapter 12, verse 21/);
+
+  const iosPick = pickWebVoice('en-US', true, [
+    { name: 'Samantha', lang: 'en-US' } as SpeechSynthesisVoice,
+    { name: 'Aaron', lang: 'en-US' } as SpeechSynthesisVoice,
+    { name: 'Daniel', lang: 'en-GB' } as SpeechSynthesisVoice,
+  ]);
+  assert.equal(iosPick?.name, 'Aaron');
+
+  const chromeOsPick = pickWebVoice('en-US', true, [
+    { name: 'Google US English', lang: 'en-US' } as SpeechSynthesisVoice,
+    { name: 'Google UK English Male', lang: 'en-GB' } as SpeechSynthesisVoice,
+  ]);
+  assert.equal(chromeOsPick?.name, 'Google UK English Male');
+
+  const androidWebPick = pickWebVoice('en-US', true, [
+    { name: 'en-us-x-sfg-local', lang: 'en-US' } as SpeechSynthesisVoice,
+    { name: 'en-us-x-iom-local', lang: 'en-US' } as SpeechSynthesisVoice,
+  ]);
+  assert.equal(androidWebPick?.name, 'en-us-x-iom-local');
 
   assert.equal(GEMINI_MODELS[0], 'gemini-3.5-flash-lite');
   assert.ok(!GEMINI_MODELS.includes('gemini-2.5-flash-lite' as never));

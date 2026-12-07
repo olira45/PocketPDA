@@ -117,21 +117,6 @@ const SURFACE_STYLE: Record<PaperSurface, { stage: string; paper: string; header
   },
 };
 
-function normLang(lang: string): string {
-  return (lang || '').replace(/_/g, '-').trim();
-}
-
-function pickVoiceForLanguage(allVoices: SpeechSynthesisVoice[], langName: string): { voice?: SpeechSynthesisVoice; bcp47: string } {
-  const cfg = LANG_VOICE_PREFS[langName] ?? LANG_VOICE_PREFS.English;
-  for (const loc of cfg.locales) {
-    const exact = allVoices.find(v => normLang(v.lang).toLowerCase() === loc);
-    if (exact) return { voice: exact, bcp47: normLang(exact.lang) };
-  }
-  const byPrefix = allVoices.find(v => normLang(v.lang).toLowerCase().startsWith(cfg.prefix));
-  if (byPrefix) return { voice: byPrefix, bcp47: normLang(byPrefix.lang) };
-  return { bcp47: cfg.bcp47 };
-}
-
 function loadPrefs(): ReaderPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
@@ -798,13 +783,12 @@ export default function Reader() {
 
     const targetLang = activeTransLangRef.current || 'English';
     const langCfg = LANG_VOICE_PREFS[targetLang] ?? LANG_VOICE_PREFS.English;
-    const allVoices = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : [];
-    const picked = pickVoiceForLanguage(allVoices, targetLang);
 
     const started = speakUtterance({
       text,
-      bcp47: picked.bcp47 || langCfg.bcp47,
+      bcp47: langCfg.bcp47,
       rate: speechRateRef.current,
+      preferMale: true,
       source: 'reader',
       onEnd: () => {
         if (speechGenRef.current === gen && isSpeakingRef.current && !isPausedRef.current) {

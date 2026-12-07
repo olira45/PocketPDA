@@ -203,13 +203,32 @@ if (typeof window !== 'undefined') {
   }
 }
 
+export const DEFAULT_GENTLEMAN_PITCH = 0.94;
+
+function getPreferredVoicePitch(): number {
+  try {
+    const raw = localStorage.getItem('pocket-library-wednesday-prefs-v1');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { voicePitch?: number };
+      if (typeof parsed.voicePitch === 'number' && Number.isFinite(parsed.voicePitch)) {
+        return Math.max(0.7, Math.min(1.4, parsed.voicePitch));
+      }
+    }
+  } catch {}
+  return DEFAULT_GENTLEMAN_PITCH;
+}
+
 function normalizeLang(lang: string): string {
   return (lang || 'en-US').replace(/_/g, '-').trim();
 }
 
-function pickWebVoice(bcp47: string, preferMale = false): SpeechSynthesisVoice | undefined {
-  if (!hasSpeechSynthesisSupport()) return undefined;
-  const voices = window.speechSynthesis.getVoices();
+export function pickWebVoice(
+  bcp47: string,
+  preferMale = true,
+  voicesOverride?: SpeechSynthesisVoice[]
+): SpeechSynthesisVoice | undefined {
+  const voices =
+    voicesOverride ?? (hasSpeechSynthesisSupport() ? window.speechSynthesis.getVoices() : []);
   if (!voices.length) return undefined;
   const target = normalizeLang(bcp47).toLowerCase();
   const prefix = target.split('-')[0];
@@ -217,26 +236,35 @@ function pickWebVoice(bcp47: string, preferMale = false): SpeechSynthesisVoice |
   const pool = langVoices.length > 0 ? langVoices : voices;
 
   if (preferMale) {
-    const maleHints = [
-      // Apple / iOS Safari WebKit male voices prioritized alongside Android/Chrome voices
+    const maleNames = [
       'daniel', 'aaron', 'arthur', 'reed', 'evan', 'alex', 'fred',
       'guy', 'andrew', 'brian', 'christopher', 'eric', 'ryan',
       'liam', 'george', 'oliver', 'david', 'mark', 'matthew',
       'tom', 'james', 'eddy', 'rocko', 'grandpa', 'jacques', 'thomas',
-      'jorge', 'juan', 'diego', 'paul', 'henri', 'male', 'iom', 'tpd', 'gbd',
+      'jorge', 'juan', 'diego', 'paul', 'henri', 'rishi', 'male',
     ];
-    const femaleHints = [
-      'female', 'samantha', 'victoria', 'karen', 'zira', 'jenny', 'aria',
+    const maleCodes = ['iom', 'tpd', 'iol', 'gbd'];
+    const femaleNames = [
+      'female', 'woman', 'girl', 'samantha', 'victoria', 'karen', 'zira', 'jenny', 'aria',
       'ava', 'susan', 'libby', 'sonia', 'hazel', 'nicky', 'shelley',
       'sandy', 'flo', 'kathy', 'moira', 'tessa', 'amelie', 'amélie', 'paulina', 'monica', 'mónica',
+      'fiona', 'veena', 'lekha', 'alexa', 'alexandra',
     ];
+    const femaleCodes = ['sfg', 'tpf', 'iob'];
+    const hasWord = (text: string, words: string[]) =>
+      words.some(w => new RegExp(`(?:^|[^a-z])${w}(?:$|[^a-z])`, 'i').test(text));
     const scored = [...pool].sort((a, b) => {
       const score = (v: SpeechSynthesisVoice) => {
         const n = v.name.toLowerCase();
+        const isExplicitMale = hasWord(n, maleNames) || maleCodes.some(c => n.includes(c));
+        const isDefaultGoogleFemale =
+          n === 'google us english' || n === 'google deutsch' || n === 'google español' || n.includes('english female');
+        const isFemale =
+          !isExplicitMale && (isDefaultGoogleFemale || hasWord(n, femaleNames) || femaleCodes.some(c => n.includes(c)));
         let s = 0;
         if (normalizeLang(v.lang).toLowerCase() === target) s += 3;
-        if (maleHints.some(h => n.includes(h))) s += 12;
-        if (femaleHints.some(h => n.includes(h))) s -= 14;
+        if (isExplicitMale) s += 16;
+        if (isFemale) s -= 18;
         if (n.includes('enhanced') || n.includes('premium') || n.includes('natural') || n.includes('neural') || n.includes('online')) s += 2;
         return s;
       };
@@ -290,8 +318,8 @@ export function speakUtterance(options: {
   }
   const bcp47 = options.bcp47 || (options.lang ? APP_LANG_LABELS[options.lang].bcp47 : 'en-US');
   const rate = Math.max(0.5, Math.min(2.0, options.rate ?? 1));
-  const pitch = Math.max(0.7, Math.min(1.4, options.pitch ?? 1));
-  const preferMale = Boolean(options.preferMale ?? options.source === 'wednesday');
+  const pitch = Math.max(0.7, Math.min(1.4, options.pitch ?? getPreferredVoicePitch()));
+  const preferMale = options.preferMale ?? true;
   const source = options.source || 'app';
 
   stopSpeaking();
@@ -367,6 +395,7 @@ export function speakWord(word: string, lang: AppLang = 'en', rate = 1): boolean
     text: word,
     lang,
     rate,
+    preferMale: true,
     source: 'dictionary',
   });
 }

@@ -122,6 +122,7 @@ import { loadIndexedBookPagesAsync, parseTextWithCitations } from '../lib/source
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
+import { speakUtterance } from '../lib/voice-service';
 import {
   WEDNESDAY_IDENTITY_LINE,
   setActiveDeskSnapshot,
@@ -1879,7 +1880,15 @@ export default function Pda() {
                     <button
                       type="button"
                       aria-label="Listen to daily verse"
-                      onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 1)}
+                      onClick={() =>
+                        speakUtterance({
+                          text: `${dailyVerse.reference}. ${dailyVerse.text}`,
+                          lang: 'en',
+                          rate: 1,
+                          preferMale: true,
+                          source: 'bible',
+                        })
+                      }
                       className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold"
                     >
                       <Volume2 size={12} /> {t('listen')}
@@ -1887,7 +1896,15 @@ export default function Pda() {
                     <button
                       type="button"
                       aria-label="Listen slowly to daily verse"
-                      onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.7)}
+                      onClick={() =>
+                        speakUtterance({
+                          text: `${dailyVerse.reference}. ${dailyVerse.text}`,
+                          lang: 'en',
+                          rate: 0.7,
+                          preferMale: true,
+                          source: 'bible',
+                        })
+                      }
                       className="rounded-full border border-current/25 px-2.5 py-1 text-[11px] font-semibold"
                     >
                       0.7x
@@ -1912,7 +1929,15 @@ export default function Pda() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => pronounceWord(dailyVerse.prayerOfTheDay, 'en', 1)}
+                          onClick={() =>
+                            speakUtterance({
+                              text: dailyVerse.prayerOfTheDay,
+                              lang: 'en',
+                              rate: 1,
+                              preferMale: true,
+                              source: 'bible',
+                            })
+                          }
                           className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
                         >
                           <Volume2 size={10} /> {t('listen')}
