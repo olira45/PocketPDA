@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   buildClassPackZip,
@@ -28,12 +30,18 @@ import {
   saveBibleProgress,
   saveLiturgyPrefs,
 } from '../src/lib/bible-prayer';
-import { buildFullSnapshot, restoreFullSnapshot } from '../src/lib/cloud-sync';
+import {
+  buildFullSnapshot,
+  listRecoveryPoints,
+  restoreFullSnapshot,
+  restoreRecoveryPoint,
+  saveDailyRecoveryPointIfNeeded,
+} from '../src/lib/cloud-sync';
 import { assignBookToSubject, loadSubjectBookMap } from '../src/lib/learning-hub';
-import { importCalendarFromText, importTasksFromText } from '../src/lib/importers';
+import { buildIcsContent, importCalendarFromText, importTasksFromText } from '../src/lib/importers';
 import { generateForgeDocxBytes, generateForgePdfBytes, generateForgePptxBytes } from '../src/lib/document-forge';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText } from '../src/lib/office-suite';
-import { APP_RELEASE_LABEL, APP_VERSION, EMPTY_PDA_STORE, loadPdaStore } from '../src/lib/pda-db';
+import { APP_RELEASE_LABEL, APP_VERSION, EMPTY_PDA_STORE, loadPdaStore, savePdaStore } from '../src/lib/pda-db';
 import { generateQrMatrix, generateQrSvg } from '../src/lib/qr-code';
 import {
   buildDocumentFromPassages,
@@ -42,6 +50,15 @@ import {
   runSourceNotebookQuery,
 } from '../src/lib/source-notebook';
 import { GEMINI_MODELS, getWednesdayBrainState } from '../src/lib/study-helper';
+import { compareSemver, formatUpdateBannerText, isNewerBuildAvailable } from '../src/lib/update-checker';
+import { parseInlineEmphasis, stripMarkdownSyntax } from '../src/components/WednesdayRichText';
+import { applyMemoryTemplate, describeActiveMemoryFocus } from '../src/lib/wednesday-memory';
+import {
+  buildOfflineFlashcardCandidates,
+  buildOfflineQuizQuestions,
+  materializeSelectedFlashcards,
+  summarizeOfflineText,
+} from '../src/lib/wednesday-offline-nlp';
 import {
   LEARNER_POSITIONING,
   clearTestedFeatureMap,
@@ -267,10 +284,10 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark 1');
-  assert.equal(APP_VERSION, '1.3.1');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark II');
+  assert.equal(APP_VERSION, '2.0.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark 1 \(v1\.3\.1\)/);
+  assert.match(report, /Pocket PDA — Mark II \(v2\.0\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -407,7 +424,7 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
   assert.equal(GEMINI_MODELS[0], 'gemini-3.5-flash-lite');
   assert.ok(!GEMINI_MODELS.includes('gemini-2.5-flash-lite' as never));
   assert.equal(getWednesdayBrainState(true, 'AIza123').label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
-  assert.equal(getWednesdayBrainState(false, '').label, 'OFFLINE BRAIN (NO API KEY ADDED — ON-DEVICE READY)');
+  assert.equal(getWednesdayBrainState(false, '').label, 'MARK II ON-DEVICE BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)');
   assert.equal(getWednesdayBrainState(false, 'AQ.testKey').label, 'HYBRID BRAIN (ON-DEVICE + GEMINI 3.5 CONNECTED)');
 });
 
@@ -494,4 +511,174 @@ test('Expanded FullPocketSnapshot v3 round-trips flashcards, exam goals, Learnin
   assert.equal(loadSubjectBookMap().b1, 'philosophy');
   assert.equal(loadBibleProgress().completedVerses, 449);
   assert.equal(loadLiturgyPrefs().preferredHourId, 'vespers');
+});
+
+test('Mark II offline knowledge packs exist under 8 MB each with complete 66-book Bible, Academic Lexicon & 6 Primers', () => {
+  const packsDir = path.resolve(process.cwd(), 'public', 'packs');
+  const biblePath = path.join(packsDir, 'bible-full.json');
+  const lexPath = path.join(packsDir, 'lexicon-academic.json');
+  const primersPath = path.join(packsDir, 'learning-primers.json');
+
+  for (const p of [biblePath, lexPath, primersPath]) {
+    assert.ok(fs.existsSync(p), `Missing offline pack ${p}`);
+    const stat = fs.statSync(p);
+    assert.ok(stat.size < 8 * 1024 * 1024, `Pack ${p} exceeded 8 MB single-file safety cap: ${stat.size}`);
+  }
+
+  const bible = JSON.parse(fs.readFileSync(biblePath, 'utf8'));
+  assert.equal(bible.bookCount, 66);
+  assert.equal(bible.chapterCount, 1189);
+  assert.equal(bible.verseCount, 31102);
+
+  const lex = JSON.parse(fs.readFileSync(lexPath, 'utf8'));
+  assert.ok(lex.entryCount >= 40000);
+  assert.ok(lex.entries.some((e: { l: string }) => e.l === 'es'));
+  assert.ok(lex.entries.some((e: { l: string }) => e.l === 'fr'));
+
+  const primers = JSON.parse(fs.readFileSync(primersPath, 'utf8'));
+  assert.equal(primers.subjectCount, 6);
+  for (const id of ['math', 'english', 'history', 'science', 'philosophy', 'religion']) {
+    assert.ok(primers.subjects[id], `Missing primer for subject ${id}`);
+    assert.ok(primers.subjects[id].foundationalConcepts.length >= 3);
+  }
+});
+
+test('Mark II Offline NLP engine summarizes cleanly, builds previewable flashcards & generates quizzes with zero API key', async () => {
+  localStorage.clear();
+  const samplePassage =
+    'Orthopraxy is defined as rightly ordered action that turns moral belief into daily service. Therefore, faithful habits build sturdy character across ordinary weeks. In contrast, unexamined impulse weakens judgment when stress arrives. Consequently, steady discipline guards peace of mind.';
+
+  const summary = summarizeOfflineText(samplePassage, 'Ethics Reader', '[Ethics Reader, p. 14]', 3);
+  assert.match(summary, /Summary: Ethics Reader/);
+  assert.match(summary, /Orthopraxy is defined as/);
+  assert.match(summary, /Core Anchors:/);
+
+  const drafts = buildOfflineFlashcardCandidates(samplePassage, 'Ethics Reader', 'b-ethics', 14, '[Ethics Reader, p. 14]', 4);
+  assert.ok(drafts.length >= 2);
+  assert.equal(drafts[0].selected, true);
+
+  drafts[0].selected = false;
+  const created = materializeSelectedFlashcards(drafts);
+  assert.equal(created.length, drafts.length - 1);
+
+  const quiz = buildOfflineQuizQuestions(samplePassage, 'Ethics Reader', 3);
+  assert.match(quiz, /Self-Test Quiz/);
+  assert.match(quiz, /Answer Check:/);
+
+  const cmdFlashcards = await runWednesdayCommand('Make flashcards from this page', {
+    lang: 'en',
+    books: [],
+    deskSnapshot: {
+      activeView: 'reader',
+      readerBook: {
+        bookId: 'b-ethics',
+        title: 'Ethics Reader',
+        currentPage: 14,
+        totalPages: 120,
+        pageText: samplePassage,
+        highlightsOnPage: [],
+      },
+      updatedAt: Date.now(),
+    },
+  });
+  assert.ok(Array.isArray(cmdFlashcards.flashcardCandidates) && cmdFlashcards.flashcardCandidates.length >= 2);
+  clearDeskThread();
+});
+
+test('Mark II Offline Mentor synthesizes busyness/time-for-God counsel with zero trailing question and dynamic Memory Bank focus', async () => {
+  localStorage.clear();
+  const store = {
+    ...EMPTY_PDA_STORE,
+    tasks: [
+      {
+        id: 't1',
+        title: 'Finish CBU Seminar Paper',
+        notes: '',
+        dueDate: '2026-12-07',
+        dueTime: '',
+        priority: 'high' as const,
+        completed: false,
+        createdAt: 1,
+      },
+    ],
+  };
+  savePdaStore(store);
+
+  const reply = await runWednesdayCommand('Ive been so busy lately I barely have time for God', {
+    lang: 'en',
+    books: [],
+    store,
+  });
+  assert.equal(reply.usedAi, false);
+  assert.match(reply.text, /Luke 5:16/);
+  assert.match(reply.text, /Living Faith|orthopraxy/i);
+  assert.match(reply.text, /Prayer of the Day|Liturgy/i);
+  assert.ok(!reply.text.trim().endsWith('?'), `Reply must not end with an unsolicited question: ${reply.text.slice(-60)}`);
+  assert.ok(reply.actionChips?.some(c => /Prayer Reminder/i.test(c.label)));
+
+  const greeting = await runWednesdayCommand('Hello Wednesday', { lang: 'en', books: [], store });
+  assert.ok(!greeting.text.trim().endsWith('?'), 'Greetings should close cleanly without trailing question');
+
+  const seminarEntries = applyMemoryTemplate('college-seminar');
+  assert.match(describeActiveMemoryFocus(seminarEntries), /College Seminar/);
+  const blankEntries = applyMemoryTemplate('blank');
+  assert.equal(blankEntries.filter(e => e.source === 'preloaded').length, 0);
+  clearDeskThread();
+});
+
+test('Mark II markdown parser strips raw asterisks, .ics builder formats valid VALARM & 3-day recovery round-trips', async () => {
+  localStorage.clear();
+  const segments = parseInlineEmphasis('**Scripture Anchor:** Walk in *humility* and peace.');
+  assert.deepEqual(
+    segments.map(s => [s.type, s.value]),
+    [
+      ['bold', 'Scripture Anchor:'],
+      ['text', ' Walk in '],
+      ['italic', 'humility'],
+      ['text', ' and peace.'],
+    ]
+  );
+  assert.equal(stripMarkdownSyntax('**Bold** and *italic*'), 'Bold and italic');
+
+  const ics = buildIcsContent({
+    title: 'Liturgy: Compline',
+    description: 'Night peace prayer',
+    date: '2026-12-07',
+    timeHHMM: '21:00',
+    alarmMinutesBefore: 5,
+    repeatDaily: true,
+  });
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /RRULE:FREQ=DAILY/);
+  assert.match(ics, /BEGIN:VALARM/);
+  assert.match(ics, /TRIGGER:-PT5M/);
+
+  savePdaStore({
+    ...EMPTY_PDA_STORE,
+    notes: [
+      {
+        id: 'n-recover',
+        title: 'Recovery Check Note',
+        body: 'Important philosophy lecture summary',
+        kind: 'note',
+        date: '2026-12-07',
+        pinned: false,
+        tags: ['philosophy'],
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+  });
+  await saveDailyRecoveryPointIfNeeded([], '2026-12-07', true);
+  const points = await listRecoveryPoints();
+  assert.ok(points.some(p => p.dateIso === '2026-12-07'));
+  localStorage.clear();
+  const restoredMsg = await restoreRecoveryPoint('2026-12-07', []);
+  assert.match(restoredMsg, /Restored PDA data/i);
+  assert.equal(loadPdaStore().notes[0].title, 'Recovery Check Note');
+
+  assert.equal(compareSemver('2.0.0', '1.3.1'), 1);
+  assert.equal(isNewerBuildAvailable({ version: '2.0.1' }, '2.0.0', null), true);
+  assert.equal(isNewerBuildAvailable({ version: '2.0.0', builtAt: '2026-12-07T19:00:00Z' }, '2.0.0', '2026-12-07T18:00:00Z'), true);
+  assert.match(formatUpdateBannerText('2.0.0', 'Mark II'), /Pocket PDA — Mark II \(v2\.0\.0\)/);
 });
