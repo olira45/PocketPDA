@@ -133,6 +133,7 @@ import {
   setActiveDeskSnapshot,
   type WednesdayActionType,
 } from '../lib/wednesday';
+import { loadQuietFocusMode, saveQuietFocusMode } from '../lib/wednesday-memory';
 import {
   buildOfflineFlashcardCandidates,
   materializeSelectedFlashcards,
@@ -296,6 +297,8 @@ export default function Pda() {
   const [noteCardDrafts, setNoteCardDrafts] = useState<OfflineFlashcardCandidate[]>([]);
   const [homeSearch, setHomeSearch] = useState('');
   const [homeSearchHits, setHomeSearchHits] = useState<GlobalSearchHit[]>([]);
+  const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
+  const globalSearchInputRef = useRef<HTMLInputElement>(null);
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
   const [showInkPad, setShowInkPad] = useState(true);
   const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
@@ -322,7 +325,69 @@ export default function Pda() {
 
   useEffect(() => {
     setTab(initialTab);
-  }, [initialTab]);
+    const params = new URLSearchParams(search);
+    const act = params.get('action');
+    if (act === 'wednesday') setShowStudyHelper(true);
+    else if (act === 'bible') setShowBible(true);
+  }, [initialTab, search]);
+
+  useEffect(() => {
+    const onQuiet = () => setQuietFocus(loadQuietFocusMode());
+    window.addEventListener('pocket-quiet-focus-changed', onQuiet);
+    return () => window.removeEventListener('pocket-quiet-focus-changed', onQuiet);
+  }, []);
+
+  // Pixelbook Go / Desktop keyboard shortcuts: Ctrl/Cmd+K -> Global Search, Ctrl+/ -> Wednesday, Esc -> Close modals
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setTab('today');
+        window.setTimeout(() => globalSearchInputRef.current?.focus(), 30);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault();
+        setShowStudyHelper(v => !v);
+      } else if (e.key === 'Escape') {
+        if (noteModal) setNoteModal(null);
+        else if (taskModal) setTaskModal(null);
+        else if (eventModal) setEventModal(null);
+        else if (remModal) setRemModal(null);
+        else if (contactModal) setContactModal(null);
+        else if (sessionModal) setSessionModal(null);
+        else if (detailReminder) setDetailReminder(null);
+        else if (showStudyHelper) setShowStudyHelper(false);
+        else if (showBible) setShowBible(false);
+        else if (showLearningHub) setShowLearningHub(false);
+        else if (showAcademicStudio) setShowAcademicStudio(false);
+        else if (showOfficeSuite) setShowOfficeSuite(false);
+        else if (showSettings) setShowSettings(false);
+        else if (showSystemCheck) setShowSystemCheck(false);
+        else if (showUsage) setShowUsage(false);
+        else if (showBackup) setShowBackup(false);
+        else if (dictWord !== null) setDictWord(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    noteModal,
+    taskModal,
+    eventModal,
+    remModal,
+    contactModal,
+    sessionModal,
+    detailReminder,
+    showStudyHelper,
+    showBible,
+    showLearningHub,
+    showAcademicStudio,
+    showOfficeSuite,
+    showSettings,
+    showSystemCheck,
+    showUsage,
+    showBackup,
+    dictWord,
+  ]);
 
   // Flush unsaved Note Modal drafts when Android/iOS backgrounds
   useEffect(() => {
@@ -944,6 +1009,7 @@ export default function Pda() {
       notes: noteModal.id ? s.notes.map(n => (n.id === item.id ? item : n)) : [item, ...s.notes],
     }));
     setNoteModal(null);
+    try { localStorage.removeItem('pocket-pda-draft-note-v1'); } catch {}
     setToast('Note saved.');
   }
 
@@ -1715,6 +1781,21 @@ export default function Pda() {
             </select>
             <button
               type="button"
+              data-testid="button-quiet-focus"
+              title="Toggle Quiet Focus / Sabbath Mode"
+              onClick={() => saveQuietFocusMode(!quietFocus)}
+              className={`hidden h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition sm:inline-flex sm:h-9 ${
+                quietFocus
+                  ? 'border-[#45695a] bg-[#45695a] text-white'
+                  : isDark
+                    ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]'
+                    : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              <span>{quietFocus ? 'Quiet On' : 'Quiet'}</span>
+            </button>
+            <button
+              type="button"
               data-testid="button-pda-backup"
               aria-label="Backup and restore"
               onClick={() => setShowBackup(true)}
@@ -1832,7 +1913,7 @@ export default function Pda() {
               >
                 <Icon size={13} />
                 <span>{t(item.labelKey)}</span>
-                {badge > 0 && (
+                {badge > 0 && !quietFocus && (
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                       active ? 'bg-white/20 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
@@ -1897,11 +1978,12 @@ export default function Pda() {
               <div className="flex items-center gap-2">
                 <Search size={15} className="ml-1 shrink-0 opacity-60" />
                 <input
+                  ref={globalSearchInputRef}
                   type="text"
                   data-testid="input-global-pda-search"
                   value={homeSearch}
                   onChange={e => setHomeSearch(e.target.value)}
-                  placeholder="Search All 19 Tools (Bible verses, notes, PDF pages, dictionary, flashcards, tasks)…"
+                  placeholder="Search All 20 Tools (Ctrl+K)…"
                   className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-current/55"
                 />
                 {homeSearch && (
@@ -3745,6 +3827,53 @@ export default function Pda() {
                     {k === 'journal' ? 'Daily Journal' : 'Quick Note'}
                   </button>
                 ))}
+              </div>
+              <div className="rounded-xl border border-current/12 p-2">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wider opacity-65">One-Tap Note Templates</p>
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    ['Blank', '', ''],
+                    [
+                      'Sermon / Devotional',
+                      'Devotional: ',
+                      'Core Scripture:\n\nPlain-Language Truth:\n\nEveryday Analogy:\n\nReal-Life Application:\n\nDirect-to-God Closing Prayer:\nHeavenly Father, anchor my steps today in Jesus Christ...',
+                    ],
+                    [
+                      'Lesson Plan',
+                      'Lesson: ',
+                      'Main Idea (Plain Words):\n\nSimple-to-Complex Steps:\n1. \n2. \n3. \n\nEveryday Example:\n\nCheck for Understanding:',
+                    ],
+                    [
+                      'Philosophical Volley',
+                      'Volley: ',
+                      'Central Claim:\n\nStrongest Counter-Angle:\n\nEveryday Picture:\n\nAt What Cost? (Peace Studies):',
+                    ],
+                    [
+                      'Cornell Note',
+                      'Cornell Study: ',
+                      'CUES / KEY QUESTIONS:\n- \n\nNOTES & EVIDENCE:\n- \n\nBOTTOM-LINE SUMMARY:\n',
+                    ],
+                  ] as const).map(([label, titlePrefix, bodyTpl]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() =>
+                        setNoteModal(prev =>
+                          prev
+                            ? {
+                                ...prev,
+                                title: label === 'Blank' ? '' : prev.title?.trim() ? prev.title : titlePrefix,
+                                body: bodyTpl,
+                              }
+                            : prev
+                        )
+                      }
+                      className="rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <input
                 type="text"

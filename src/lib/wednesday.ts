@@ -16,6 +16,7 @@ import {
   loadBibleProgress,
   loadPrayerLocation,
 } from './bible-prayer';
+import { getLastExternalBackupLabel } from './cloud-sync';
 import { lookupWordOffline } from './dictionary';
 import { APP_LANG_LABELS, type AppLang } from './i18n';
 import { SUBJECT_CENTERS } from './learning-hub';
@@ -49,8 +50,10 @@ import { hasSpeechEngine, hasSpeechRecognition, speakUtterance } from './voice-s
 import {
   getActiveDeskSnapshot,
   getDeskThreadState,
+  getRecentUsedAnalogyIds,
   type ActiveDeskSnapshot,
   type DeskTurnMessage,
+  type TurnContextMeta,
   type WednesdayActionChip,
   type WednesdayFlashcardCandidate,
   type WednesdayUndoPayload,
@@ -59,6 +62,7 @@ import {
   addMemoryEntry,
   buildMemoryContextBlock,
   describeActiveMemoryFocus,
+  loadQuietFocusMode,
   loadWednesdayMemory,
   loadWednesdayPrefs,
   saveWednesdayMemory,
@@ -66,18 +70,21 @@ import {
 import {
   buildOfflineFlashcardCandidates,
   buildOfflineQuizQuestions,
+  evaluateTeachItBackOffline,
   extractVocabularyCandidates,
+  lemmatizeWord,
   summarizeOfflineText,
 } from './wednesday-offline-nlp';
 import {
   buildFormationBackgroundResponse,
-  buildFormationLessonReply,
+  buildFormationLessonReplyWithMeta,
   buildFormationSystemInstruction,
-  buildFormationVolleyReply,
+  buildFormationVolleyReplyWithMeta,
   checkPairedExtremes,
   discernConversationGear,
   isFormationBackgroundQuestion,
   selectEverydayAnalogy,
+  stripTrailingUnsolicitedQuestion,
   type FormationGear,
 } from './wednesday-formation';
 
@@ -105,6 +112,7 @@ export interface WednesdayReply {
   usedAi: boolean;
   modeLabel?: string;
   gear?: FormationGear;
+  turnMeta?: TurnContextMeta;
   needsClarification?: boolean;
   topic?: string;
   referencedSource?: string;
@@ -307,12 +315,30 @@ function buildActiveMemorySynthesis(theme: MentorTheme): string {
   }`;
 }
 
+function splitCompoundIntent(q: string): [string, string] | null {
+  const parts = q.split(/\s*[;\n]+\s*|\.\s+(?=[A-Z])|,\s+(?=I['’\s]|lately\b|also\b|honestly\b|plus\b)/i);
+  if (parts.length < 2) return null;
+  const first = parts[0].trim();
+  const rest = parts.slice(1).join('. ').trim();
+  if (!first || rest.length < 14) return null;
+  const firstLooksErrand =
+    /^(?:remind me|set (?:a )?reminder|add\s+(?:a\s+)?task|create\s+(?:a\s+)?task|add\s+(?:a\s+)?note|write\s+(?:a\s+)?note|schedule|book|add event)\b/i.test(
+      first
+    ) && discernConversationGear(first) === 'errand';
+  const restGear = discernConversationGear(rest);
+  if (firstLooksErrand && restGear !== 'errand') {
+    return [first, rest];
+  }
+  return null;
+}
+
 function buildPersonalMentorSynthesis(
   q: string,
   store: PdaStore,
   books: Book[],
-  now: Date
-): { text: string; chips: WednesdayActionChip[]; topic: string } {
+  now: Date,
+  excludeAnalogyIds: string[] = []
+): { text: string; chips: WednesdayActionChip[]; topic: string; analogyId: string } {
   const theme = detectPersonalMentorTheme(q) || 'general';
   const today = toLocalDateIso(now);
   const openTasks = store.tasks.filter(t => !t.completed);
@@ -400,7 +426,7 @@ function buildPersonalMentorSynthesis(
   }
 
   const memNote = buildActiveMemorySynthesis(theme);
-  const analogy = selectEverydayAnalogy(`${q} ${theme}`, 'pastoral_brother');
+  const analogy = selectEverydayAnalogy(`${q} ${theme}`, 'pastoral_brother', excludeAnalogyIds);
   const extremes = checkPairedExtremes(`${q} ${theme}`);
   const lines = [
     empathy,
@@ -419,7 +445,7 @@ function buildPersonalMentorSynthesis(
   }
   lines.push('', `**On Your Desk Today:** ${deskStep}`);
 
-  return { text: lines.join('\n'), chips, topic };
+  return { text: lines.join('\n'), chips, topic, analogyId: analogy.id };
 }
 
 function isExternalFeedQuestion(norm: string): boolean {
@@ -639,13 +665,18 @@ function buildActiveSourceText(
 function evaluateGraspOffline(
   explanation: string,
   sourceLabel: string,
-  sourceText: string
-): string {
+  sourceText: string,
+  excludeAnalogyIds: string[] = []
+): { text: string; analogyId: string } {
   const keyTerms = extractKeyTerms(sourceText, 7);
   const expLower = explanation.toLowerCase();
   const nailed = keyTerms.filter(t => expLower.includes(t));
   const missed = keyTerms.filter(t => !expLower.includes(t));
-  const analogy = selectEverydayAnalogy(`${explanation} ${sourceLabel} ${sourceText.slice(0, 400)}`, 'lesson');
+  const analogy = selectEverydayAnalogy(
+    `${explanation} ${sourceLabel} ${sourceText.slice(0, 400)}`,
+    'lesson',
+    excludeAnalogyIds
+  );
 
   const lines = [
     `Good work putting that into your own everyday words${sourceLabel ? ` (${sourceLabel})` : ''}. Sitting side by side on it:`,
@@ -661,7 +692,7 @@ function evaluateGraspOffline(
     '',
     `**Peace Studies Cost Check:** Whenever a person lives by your summary day after day, trace clearly what real-life burden or relief it creates for neighbors around them.`,
   ];
-  return lines.join('\n');
+  return { text: lines.join('\n'), analogyId: analogy.id };
 }
 
 function runLayer3LocalDeskSearch(
@@ -861,13 +892,61 @@ export async function runWednesdayCommand(
   const lastReferencedSource = options?.lastReferencedSource ?? thread.lastReferencedSource;
   const testMyGraspPending = options?.testMyGraspPending ?? thread.testMyGraspPending;
 
+  const recentAnalogyIds = getRecentUsedAnalogyIds(recentTurns);
+  const quietFocus = loadQuietFocusMode();
+
   const gear = discernConversationGear(q, {
     testMyGraspPending,
     hasActiveSource: Boolean(deskSnapshot.readerBook || deskSnapshot.activeNote),
   });
 
-  const finalize = (reply: WednesdayReply): WednesdayReply =>
-    maybeAttachRestReminder({ gear, ...reply }, now, thread.restReminderShown);
+  const finalize = (reply: WednesdayReply, allowQuestions = false): WednesdayReply => {
+    const cleanText = stripTrailingUnsolicitedQuestion(reply.text, allowQuestions || Boolean(reply.needsClarification));
+    const cleanSpoken = stripTrailingUnsolicitedQuestion(reply.spokenText, allowQuestions || Boolean(reply.needsClarification));
+    const finalReply: WednesdayReply = {
+      gear,
+      ...reply,
+      text: cleanText,
+      spokenText: cleanSpoken,
+      turnMeta: reply.turnMeta ?? {
+        gear: reply.gear ?? gear,
+        activeConcept: reply.topic || lastActiveTopic,
+        citedSources: reply.referencedSource ? [reply.referencedSource] : [],
+        usedAnalogyIds: [],
+      },
+    };
+    return maybeAttachRestReminder(finalReply, now, thread.restReminderShown);
+  };
+
+  // Compound Intent Decoupling: Execute concrete desk errand + personal/philosophical reflection cleanly
+  const compound = splitCompoundIntent(q);
+  if (compound) {
+    const [errandPart, reflectPart] = compound;
+    const errandReply = await runWednesdayCommand(errandPart, {
+      ...options,
+      testMyGraspPending: false,
+    });
+    const refreshedStore = loadPdaStore();
+    const reflectReply = await runWednesdayCommand(reflectPart, {
+      ...options,
+      store: refreshedStore,
+      testMyGraspPending: false,
+    });
+    const combinedText = `**Desk Action Logged:** ${errandReply.text}\n\n${reflectReply.text}`;
+    return finalize({
+      text: combinedText,
+      spokenText: `${errandReply.spokenText}. ${reflectReply.spokenText}`,
+      action: errandReply.action || reflectReply.action || { type: 'store-updated' },
+      undo: errandReply.undo,
+      usedAi: reflectReply.usedAi,
+      modeLabel: reflectReply.modeLabel || 'Mark II · Compound Synthesis',
+      gear: reflectReply.gear || 'pastoral_brother',
+      turnMeta: reflectReply.turnMeta,
+      topic: reflectReply.topic || errandReply.topic,
+      referencedSource: reflectReply.referencedSource,
+      actionChips: reflectReply.actionChips,
+    });
+  }
 
   if (!q) {
     return finalize({
@@ -905,30 +984,36 @@ export async function runWednesdayCommand(
   const apiKey = loadGeminiApiKey().trim();
   const canUseAi = !studyPrefs.localOnly && Boolean(apiKey);
 
-  // 0b. Socratic "Test My Grasp" Mode
-  const graspCmdMatch = q.match(/^(?:test my grasp|check my understanding|feynman)(?:\s*[:\-]\s*(.*))?$/i);
+  // 0b. Socratic "Test My Grasp" & "Teach It Back" Modes
+  const graspCmdMatch = q.match(/^(?:test my grasp|teach it back|let me explain it back|check my understanding|feynman)(?:\s*[:\-]\s*(.*))?$/i);
   if (graspCmdMatch) {
+    const isTeachBack = /teach it back|explain it back/i.test(q);
     const inlineExplanation = (graspCmdMatch[1] || '').trim();
     const activeSrc = buildActiveSourceText(deskSnapshot, recentTurns);
     if (!inlineExplanation) {
-      const promptMsg = activeSrc.label
-        ? `Certainly. In plain, everyday words, explain the core idea from ${activeSrc.label} as if teaching a friend—I will listen carefully and check what you nailed vs. what may be missing.`
-        : `Certainly. Pick any idea from your reading, notes, or flashcards and explain it to me in plain, everyday words—I will check what you nailed and where we can sharpen it together.`;
+      const promptMsg = isTeachBack
+        ? activeSrc.label
+          ? `Teach it back to me in plain everyday words—tell me what **${activeSrc.label}** means as if sitting across a kitchen table from a friend. I will note what landed clearly and flag any jargon or logical leap to sharpen.`
+          : 'Teach any concept on your desk back to me in plain everyday words—as if explaining it across a kitchen table. I will affirm what landed cleanly first and point out one or two spots to sharpen.'
+        : activeSrc.label
+          ? `Certainly. In plain, everyday words, explain the core idea from ${activeSrc.label} as if teaching a friend—I will listen carefully and check what you nailed vs. what may be missing.`
+          : `Certainly. Pick any idea from your reading, notes, or flashcards and explain it to me in plain, everyday words—I will check what you nailed and where we can sharpen it together.`;
       return finalize({
         text: promptMsg,
         spokenText: promptMsg,
         usedAi: false,
+        modeLabel: isTeachBack ? 'Mark II · Teach It Back' : undefined,
         testMyGraspPending: true,
-        topic: activeSrc.label || 'Test My Grasp',
+        topic: isTeachBack ? `Teach It Back${activeSrc.label ? `: ${activeSrc.label}` : ''}` : activeSrc.label || 'Test My Grasp',
         referencedSource: activeSrc.citation || activeSrc.label,
       });
     }
     if (canUseAi) {
       try {
         const prompt = [
-          `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, open-minded, gentlemanly philosophical peer.`,
+          `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm older-brother study partner.`,
           buildFormationSystemInstruction('lesson'),
-          `Listen charitably to the user's plain-language explanation. Acknowledge what they nailed, add one everyday analogy if helpful, identify missing building blocks, and reflect gently on Peace Studies human/moral trade-offs.`,
+          `Teach-It-Back Posture: Affirm what landed clearly FIRST, then point out at most 1–2 specific blind spots labeled clearly as (1) Jargon Swap, (2) Silent Logical Leap, or (3) Borrowed Example.`,
           activeSrc.text ? `SOURCE CONTEXT (${activeSrc.label}):\n${activeSrc.text.slice(0, 2600)}` : '',
           `USER EXPLANATION:\n${inlineExplanation}`,
         ]
@@ -940,19 +1025,43 @@ export async function runWednesdayCommand(
           spokenText: out,
           usedAi: true,
           testMyGraspPending: false,
-          topic: 'Test My Grasp',
+          topic: isTeachBack ? 'Teach It Back' : 'Test My Grasp',
           referencedSource: activeSrc.citation || activeSrc.label,
         });
       } catch {}
     }
-    const evaluated = evaluateGraspOffline(inlineExplanation, activeSrc.label, activeSrc.text);
+    if (isTeachBack) {
+      const tb = evaluateTeachItBackOffline(inlineExplanation, activeSrc.label, activeSrc.text);
+      return finalize({
+        text: tb.replyText,
+        spokenText: tb.replyText,
+        usedAi: false,
+        modeLabel: 'Mark II · Teach It Back',
+        testMyGraspPending: false,
+        topic: activeSrc.label || 'Teach It Back',
+        referencedSource: activeSrc.citation || activeSrc.label,
+        turnMeta: {
+          gear: 'lesson',
+          activeConcept: activeSrc.label || 'Teach It Back',
+          keyPoints: tb.affirmedPoints,
+          citedSources: activeSrc.citation ? [activeSrc.citation] : [],
+        },
+      });
+    }
+    const evaluated = evaluateGraspOffline(inlineExplanation, activeSrc.label, activeSrc.text, recentAnalogyIds);
     return finalize({
-      text: evaluated,
-      spokenText: evaluated,
+      text: evaluated.text,
+      spokenText: evaluated.text,
       usedAi: false,
       testMyGraspPending: false,
       topic: 'Test My Grasp',
       referencedSource: activeSrc.citation || activeSrc.label,
+      turnMeta: {
+        gear: 'lesson',
+        activeConcept: activeSrc.label || 'Test My Grasp',
+        usedAnalogyIds: [evaluated.analogyId],
+        citedSources: activeSrc.citation ? [activeSrc.citation] : [],
+      },
     });
   }
 
@@ -1121,15 +1230,16 @@ export async function runWednesdayCommand(
         });
       } catch {}
     }
-    const lesson = buildFormationLessonReply({
+    const lesson = buildFormationLessonReplyWithMeta({
       sourceText: src.text,
       label: src.label,
       citation: src.citation,
       userQuery: q,
       simplifyMode: false,
+      excludeAnalogyIds: recentAnalogyIds,
     });
     const conciseSum = summarizeOfflineText(src.text, src.label, src.citation, 3);
-    const analogyLine = lesson
+    const analogyLine = lesson.text
       .split('\n')
       .find(l => l.startsWith('**Everyday Analogy')) || '';
     const reply = analogyLine ? `${conciseSum}\n\n${analogyLine}` : conciseSum;
@@ -1140,6 +1250,13 @@ export async function runWednesdayCommand(
       modeLabel: 'Mark II · Lesson Scaffolding',
       topic: src.label,
       referencedSource: src.citation || src.label,
+      turnMeta: {
+        gear: 'lesson',
+        activeConcept: src.label,
+        keyPoints: lesson.keyPoints,
+        usedAnalogyIds: [lesson.analogyId],
+        citedSources: src.citation ? [src.citation] : [],
+      },
     });
   }
 
@@ -1153,18 +1270,20 @@ export async function runWednesdayCommand(
     const targetLabel = src.label || (strippedTopic ? strippedTopic.slice(0, 60) : '');
 
     if (!targetText) {
-      const guidance = buildFormationLessonReply({
+      const guidance = buildFormationLessonReplyWithMeta({
         sourceText:
           'Open any PDF chapter in Pocket Library, open a Note, or add a topic after "Explain simply" so we can lay out plain building blocks and an everyday analogy together.',
         label: 'How Everyday Explanations Work',
         userQuery: q,
         simplifyMode: true,
+        excludeAnalogyIds: recentAnalogyIds,
       });
       return finalize({
-        text: guidance,
-        spokenText: guidance,
+        text: guidance.text,
+        spokenText: guidance.text,
         usedAi: false,
         modeLabel: 'Mark II · Older-Brother Lesson',
+        turnMeta: { gear: 'lesson', activeConcept: 'Everyday Explanations', usedAnalogyIds: [guidance.analogyId] },
       });
     }
 
@@ -1192,20 +1311,28 @@ export async function runWednesdayCommand(
       } catch {}
     }
 
-    const offlineLesson = buildFormationLessonReply({
+    const offlineLesson = buildFormationLessonReplyWithMeta({
       sourceText: targetText,
       label: targetLabel || 'Current Passage',
       citation: src.citation,
       userQuery: q,
       simplifyMode: true,
+      excludeAnalogyIds: recentAnalogyIds,
     });
     return finalize({
-      text: offlineLesson,
-      spokenText: offlineLesson,
+      text: offlineLesson.text,
+      spokenText: offlineLesson.text,
       usedAi: false,
       modeLabel: 'Mark II · Older-Brother Lesson',
       topic: targetLabel || 'Plain-Language Lesson',
       referencedSource: src.citation || targetLabel,
+      turnMeta: {
+        gear: 'lesson',
+        activeConcept: targetLabel || 'Plain-Language Lesson',
+        keyPoints: offlineLesson.keyPoints,
+        usedAnalogyIds: [offlineLesson.analogyId],
+        citedSources: src.citation ? [src.citation] : [],
+      },
     });
   }
 
@@ -1248,13 +1375,16 @@ export async function runWednesdayCommand(
     const src = buildActiveSourceText(deskSnapshot, recentTurns);
     if (src.text) {
       const quizOut = buildOfflineQuizQuestions(src.text, src.label, 4);
-      return finalize({
-        text: quizOut,
-        spokenText: quizOut,
-        usedAi: false,
-        topic: src.label || 'Self-Test Quiz',
-        referencedSource: src.citation || src.label,
-      });
+      return finalize(
+        {
+          text: quizOut,
+          spokenText: quizOut,
+          usedAi: false,
+          topic: 'Self-Test Quiz',
+          referencedSource: src.citation || src.label,
+        },
+        true
+      );
     }
   }
 
@@ -1277,9 +1407,13 @@ export async function runWednesdayCommand(
         offlineMatches.push(`• **${entry.word}**: ${entry.meanings[0].definitions[0].definition}`);
         continue;
       }
-      const vaultEntry = await lookupOfflineLexiconPack(w, lang);
-      if (vaultEntry?.d) {
-        offlineMatches.push(`• **${vaultEntry.w}**${vaultEntry.p ? ` *(${vaultEntry.p})*` : ''}: ${vaultEntry.d}`);
+      let matchedVault = null;
+      for (const stem of lemmatizeWord(w)) {
+        matchedVault = await lookupOfflineLexiconPack(stem, lang);
+        if (matchedVault?.d) break;
+      }
+      if (matchedVault?.d) {
+        offlineMatches.push(`• **${matchedVault.w}**${matchedVault.p ? ` *(${matchedVault.p})*` : ''}: ${matchedVault.d}`);
       } else if (unknownWords.length < 4) {
         unknownWords.push(w);
       }
@@ -1312,37 +1446,51 @@ export async function runWednesdayCommand(
     });
   }
 
-  if (/\b(brief me for today|today s brief|morning brief|daily brief|briefing)\b/.test(norm)) {
+  if (/\b(brief me for today|today s brief|morning brief|midday brief|evening brief|daily brief|briefing)\b/.test(norm)) {
+    const hr = now.getHours();
+    const timeSlot = hr < 12 ? 'Morning' : hr < 17 ? 'Midday' : 'Evening';
     const openTasks = store.tasks.filter(t => !t.completed);
+    const doneToday = store.tasks.filter(t => t.completed && t.completedAt && toLocalDateIso(new Date(t.completedAt)) === today);
     const todayEvs = store.events.filter(e => e.date === today).sort((a, b) => a.startTime.localeCompare(b.startTime));
     const dueCards = loadFlashcards().filter(c => c.dueAt <= Date.now());
     const exams = loadExamGoals().filter(g => !g.completed && g.examDate >= today).sort((a, b) => a.examDate.localeCompare(b.examDate));
     const nextPrayer = store.reminders.find(r => r.enabled && r.kind === 'prayer' && r.triggerAt >= Date.now());
     const v = getDailyVerse(today);
+    const liturgy = LITURGY_OF_THE_HOURS[timeSlot === 'Morning' ? 0 : timeSlot === 'Midday' ? 1 : 3];
 
-    const lines = [
-      `Daily Desk Brief (${today}):`,
-      `• Tasks: ${openTasks.length} open${openTasks[0] ? ` — top priority: "${openTasks[0].title}"` : ' — clear!'}.`,
-      `• Schedule: ${todayEvs.length} event${todayEvs.length === 1 ? '' : 's'} today${todayEvs[0] ? ` (next: ${todayEvs[0].startTime} ${todayEvs[0].title})` : ''}.`,
-      `• Flashcards: ${dueCards.length} SM-2 card${dueCards.length === 1 ? '' : 's'} due for review.`,
-    ];
-    if (exams[0]) {
-      const linkedBook = books.find(b => b.id === exams[0].bookId);
-      const pace = linkedBook ? calculateReadingPace(linkedBook, exams[0].examDate, today) : null;
-      lines.push(
-        `• Exam Target: ${exams[0].title} (${exams[0].examDate})${pace ? ` — ${pace.pagesPerDay} pages/day needed` : ''}.`
-      );
+    const lines: string[] = [`**${timeSlot} Spoken Desk Briefing (${today})**${quietFocus ? ' · Quiet Focus Active' : ''}`];
+    lines.push(`• **Daily Verse:** ${v.reference} (${v.theme}) — "${v.text}"`);
+    lines.push(`• **Prayer Anchor (${liturgy.name}):** ${timeSlot === 'Morning' ? v.prayerOfTheDay : liturgy.prayerText}`);
+
+    if (!quietFocus) {
+      if (timeSlot === 'Morning') {
+        lines.push(`• **Top Priorities (${openTasks.length} open):** ${openTasks.slice(0, 3).map(t => `"${t.title}"`).join(', ') || 'Schedule is wide open'}.`);
+        if (exams[0]) {
+          const linkedBook = books.find(b => b.id === exams[0].bookId);
+          const pace = linkedBook ? calculateReadingPace(linkedBook, exams[0].examDate, today) : null;
+          lines.push(`• **Exam Reading Pace:** ${exams[0].title} (${exams[0].examDate})${pace ? ` — ${pace.pagesPerDay} pages/day target` : ''}.`);
+        }
+      } else if (timeSlot === 'Midday') {
+        lines.push(`• **Desk Rhythm:** ${doneToday.length} completed today · ${openTasks.length} still open · ${dueCards.length} flashcard(s) due.`);
+        lines.push(`• **Midday Wellness Check:** Step away for a glass of water, nourishing food, and three unhurried breaths before the afternoon block.`);
+      } else {
+        lines.push(`• **Evening Recap:** ${doneToday.length} task(s) finished cleanly today · ${todayEvs.length} calendar item(s) logged.`);
+        lines.push(`• **Vault & Backup Check:** ${getLastExternalBackupLabel()}. Let tomorrow’s open items rest cleanly until morning.`);
+      }
+      if (nextPrayer) {
+        lines.push(`• **Next Prayer Window:** ${nextPrayer.title} at ${new Date(nextPrayer.triggerAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+      }
+    } else {
+      lines.push(`• **Quiet Focus Mode:** Task pressure and exam countdowns are gently dimmed so you can linger cleanly in Scripture, prayer, and unhurried reflection.`);
     }
-    if (nextPrayer) {
-      lines.push(`• Next Prayer Window: ${nextPrayer.title} at ${new Date(nextPrayer.triggerAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
-    }
-    lines.push(`• Daily Verse: ${v.reference} (${v.theme}) — "${v.text}"`);
+
     const reply = lines.join('\n');
     return finalize({
       text: reply,
       spokenText: reply,
       usedAi: false,
-      topic: 'Daily Brief',
+      modeLabel: `Mark II · ${timeSlot} Briefing`,
+      topic: `${timeSlot} Briefing`,
       referencedSource: v.reference,
     });
   }
@@ -1679,14 +1827,33 @@ export async function runWednesdayCommand(
         });
       } catch {}
     }
-    const evaluated = evaluateGraspOffline(q, activeSrc.label, activeSrc.text);
+    const prevWedMsg = [...recentTurns].reverse().find(m => m.role === 'wednesday');
+    if (/teach it back/i.test(lastActiveTopic) || /teach it back/i.test(prevWedMsg?.text || '')) {
+      const tb = evaluateTeachItBackOffline(q, activeSrc.label, activeSrc.text);
+      return finalize({
+        text: tb.replyText,
+        spokenText: tb.replyText,
+        usedAi: false,
+        modeLabel: 'Mark II · Teach It Back',
+        testMyGraspPending: false,
+        topic: activeSrc.label || 'Teach It Back',
+        referencedSource: activeSrc.citation || activeSrc.label,
+      });
+    }
+    const evaluated = evaluateGraspOffline(q, activeSrc.label, activeSrc.text, recentAnalogyIds);
     return finalize({
-      text: evaluated,
-      spokenText: evaluated,
+      text: evaluated.text,
+      spokenText: evaluated.text,
       usedAi: false,
       testMyGraspPending: false,
       topic: 'Test My Grasp',
       referencedSource: activeSrc.citation || activeSrc.label,
+      turnMeta: {
+        gear: 'lesson',
+        activeConcept: activeSrc.label || 'Test My Grasp',
+        usedAnalogyIds: [evaluated.analogyId],
+        citedSources: activeSrc.citation ? [activeSrc.citation] : [],
+      },
     });
   }
 
@@ -1745,14 +1912,20 @@ export async function runWednesdayCommand(
   // 10. Personal Reflections & Life-Rhythm Mentor Synthesis + Scripture Counsel (On-Device)
   const mentorTheme = detectPersonalMentorTheme(q);
   if (adviceMode || mentorTheme) {
-    const synthesis = buildPersonalMentorSynthesis(q, store, books, now);
+    const synthesis = buildPersonalMentorSynthesis(q, store, books, now, recentAnalogyIds);
     return finalize({
       text: synthesis.text,
       spokenText: synthesis.text,
       usedAi: false,
       modeLabel: 'Mark II · Gentleman Counsel',
+      gear: 'pastoral_brother',
       topic: synthesis.topic,
       actionChips: synthesis.chips,
+      turnMeta: {
+        gear: 'pastoral_brother',
+        activeConcept: synthesis.topic,
+        usedAnalogyIds: [synthesis.analogyId],
+      },
     });
   }
 
@@ -1772,41 +1945,90 @@ export async function runWednesdayCommand(
     } catch {}
   }
 
-  // 11. Offline Follow-up Context Resolution ("unpack that second part", "stress-test that")
-  if (isFollowUpRequest(norm)) {
+  // 11. Structured Turn-2 Offline Follow-up Context Resolution ("unpack that second part", "stress-test that", "simpler")
+  if (isFollowUpRequest(norm) || /\b(simpler|make it simpler|even simpler)\b/.test(norm)) {
     const lastWed = [...recentTurns].reverse().find(m => m.role === 'wednesday');
     if (lastWed) {
+      if (/\b(simpler|make it simpler|even simpler)\b/.test(norm)) {
+        const simplified = buildFormationLessonReplyWithMeta({
+          sourceText: lastWed.text,
+          label: lastWed.turnMeta?.activeConcept || lastActiveTopic || 'Plain-Words Recap',
+          userQuery: q,
+          simplifyMode: true,
+          excludeAnalogyIds: recentAnalogyIds,
+        });
+        return finalize({
+          text: simplified.text,
+          spokenText: simplified.text,
+          usedAi: false,
+          modeLabel: 'Mark II · Simpler Breakdown',
+          gear: 'lesson',
+          topic: lastActiveTopic,
+          referencedSource: lastReferencedSource,
+          turnMeta: {
+            gear: 'lesson',
+            activeConcept: lastActiveTopic,
+            keyPoints: simplified.keyPoints,
+            usedAnalogyIds: [simplified.analogyId],
+          },
+        });
+      }
       if (/second part/.test(norm)) {
+        const metaPoint = lastWed.turnMeta?.keyPoints?.[1];
         const chunks = lastWed.text.split(/\n+/).map(s => s.trim()).filter(Boolean);
-        const targetChunk = chunks[1] || chunks[0] || lastWed.text;
+        const targetChunk = metaPoint || chunks[1] || chunks[0] || lastWed.text;
+        const expanded = buildFormationVolleyReplyWithMeta({
+          query: targetChunk,
+          deskEvidenceText: targetChunk,
+          deskSources: lastWed.turnMeta?.citedSources?.length ? lastWed.turnMeta.citedSources : lastActiveTopic ? [lastActiveTopic] : undefined,
+          excludeAnalogyIds: recentAnalogyIds,
+        });
         const localMore = runLayer3LocalDeskSearch(targetChunk, store, books);
         const reply = [
-          `Unpacking that second point${lastActiveTopic ? ` on ${lastActiveTopic}` : ''}:`,
+          `**Unpacking That Second Point${lastActiveTopic ? ` on ${lastActiveTopic}` : ''}:**`,
           `> ${targetChunk}`,
-          localMore ? `\n${localMore.text}` : `\nConsider how this connects with your daily 1% practice and what evidence from your notes or books supports it.`,
-        ].join('\n');
+          '',
+          expanded.text,
+          localMore ? `\n${localMore.text}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
         return finalize({
           text: reply,
           spokenText: reply,
           usedAi: false,
+          modeLabel: 'Mark II · Turn-2 Memory',
           topic: lastActiveTopic,
           referencedSource: localMore?.topSource || lastReferencedSource,
+          turnMeta: {
+            gear: 'volley',
+            activeConcept: lastActiveTopic,
+            usedAnalogyIds: [expanded.analogyId],
+          },
         });
       }
       if (/stress/.test(norm)) {
-        const reply = buildFormationVolleyReply({
-          query: `Stress-test ${lastActiveTopic || lastWed.text.slice(0, 120)}`,
+        const concept = lastWed.turnMeta?.activeConcept || lastActiveTopic || lastWed.text.slice(0, 120);
+        const volley = buildFormationVolleyReplyWithMeta({
+          query: `Stress-test ${concept}`,
           deskEvidenceText:
-            '1. Blind-Spot Check (Kierkegaard): Identify the single hidden assumption we are taking for granted.\n2. Entry #63 Filter: Verify whether effectiveness still honors neighbor-love and dignity.',
-          deskSources: lastActiveTopic ? [lastActiveTopic] : undefined,
+            '1. **Hidden Premise Check:** Identify the single assumption sitting quietly beneath the claim.\n2. **Balanced-Extremes Test:** Check whether holding truth alongside mercy avoids both ditches.\n3. **At What Cost? (Peace Studies):** Trace what happens to ordinary neighbors if this idea is practiced daily.',
+          deskSources: concept ? [concept] : undefined,
+          excludeAnalogyIds: recentAnalogyIds,
         });
         return finalize({
-          text: reply,
-          spokenText: reply,
+          text: volley.text,
+          spokenText: volley.text,
           usedAi: false,
-          modeLabel: 'Mark II · Formation Volley',
+          modeLabel: 'Mark II · Cooperative Stress-Test',
+          gear: 'volley',
           topic: lastActiveTopic,
           referencedSource: lastReferencedSource,
+          turnMeta: {
+            gear: 'volley',
+            activeConcept: concept,
+            usedAnalogyIds: [volley.analogyId],
+          },
         });
       }
       const related = runLayer3LocalDeskSearch(`${lastActiveTopic} ${lastWed.text.slice(0, 140)}`, store, books);
@@ -1826,18 +2048,24 @@ export async function runWednesdayCommand(
   const localHits = runLayer3LocalDeskSearch(q, store, books);
   if (localHits) {
     if (gear === 'volley') {
-      const volleyText = buildFormationVolleyReply({
+      const volley = buildFormationVolleyReplyWithMeta({
         query: q,
         deskEvidenceText: localHits.text,
         deskSources: localHits.topSource ? [localHits.topSource] : undefined,
+        excludeAnalogyIds: recentAnalogyIds,
       });
       return finalize({
-        text: volleyText,
-        spokenText: volleyText,
+        text: volley.text,
+        spokenText: volley.text,
         usedAi: false,
         modeLabel: 'Mark II · Formation Volley',
         topic: q.slice(0, 60),
         referencedSource: localHits.topSource,
+        turnMeta: {
+          gear: 'volley',
+          activeConcept: q.slice(0, 60),
+          usedAnalogyIds: [volley.analogyId],
+        },
       });
     }
     return finalize({
@@ -1849,7 +2077,7 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 12b. Offline IndexedDB Vault Packs (Full 66-book Bible, Academic Lexicon, Subject Primers)
+  // 12b. Offline IndexedDB Vault Packs (Full 66-book Bible, Sharded Academic Lexicon, Subject Primers)
   try {
     const exactBible = await lookupOfflineBiblePassage(q);
     if (exactBible) {
@@ -1868,10 +2096,13 @@ export async function runWednesdayCommand(
 
     const cleanWords = norm.split(/\s+/).filter(w => w.length >= 3 && !STOP_TERMS.has(w));
     if (cleanWords.length > 0 && cleanWords.length <= 3) {
-      const lexHit = await lookupOfflineLexiconPack(cleanWords.join(' '), lang);
-      if (lexHit) {
-        topVaultSource = lexHit.w;
-        vaultLines.push(`• [Lexicon: ${lexHit.w}${lexHit.p ? ` (${lexHit.p})` : ''}] ${lexHit.d}`);
+      for (const stem of lemmatizeWord(cleanWords.join(' '))) {
+        const lexHit = await lookupOfflineLexiconPack(stem, lang);
+        if (lexHit) {
+          topVaultSource = lexHit.w;
+          vaultLines.push(`• [Lexicon: ${lexHit.w}${lexHit.p ? ` (${lexHit.p})` : ''}] ${lexHit.d}`);
+          break;
+        }
       }
     }
 
@@ -1896,27 +2127,48 @@ export async function runWednesdayCommand(
 
     if (vaultLines.length > 0) {
       if (gear === 'volley' || gear === 'lesson') {
-        const reply =
-          gear === 'lesson'
-            ? buildFormationLessonReply({
-                sourceText: vaultLines.join('\n'),
-                label: q.slice(0, 48),
-                citation: topVaultSource,
-                userQuery: q,
-                simplifyMode: true,
-              })
-            : buildFormationVolleyReply({
-                query: q,
-                deskEvidenceText: vaultLines.slice(0, 4).join('\n'),
-                deskSources: topVaultSource ? [topVaultSource] : undefined,
-              });
+        if (gear === 'lesson') {
+          const lMeta = buildFormationLessonReplyWithMeta({
+            sourceText: vaultLines.join('\n'),
+            label: q.slice(0, 48),
+            citation: topVaultSource,
+            userQuery: q,
+            simplifyMode: true,
+            excludeAnalogyIds: recentAnalogyIds,
+          });
+          return finalize({
+            text: lMeta.text,
+            spokenText: lMeta.text,
+            usedAi: false,
+            modeLabel: 'Mark II · Older-Brother Lesson',
+            topic: q.slice(0, 60),
+            referencedSource: topVaultSource,
+            turnMeta: {
+              gear: 'lesson',
+              activeConcept: q.slice(0, 60),
+              keyPoints: lMeta.keyPoints,
+              usedAnalogyIds: [lMeta.analogyId],
+            },
+          });
+        }
+        const vMeta = buildFormationVolleyReplyWithMeta({
+          query: q,
+          deskEvidenceText: vaultLines.slice(0, 4).join('\n'),
+          deskSources: topVaultSource ? [topVaultSource] : undefined,
+          excludeAnalogyIds: recentAnalogyIds,
+        });
         return finalize({
-          text: reply,
-          spokenText: reply,
+          text: vMeta.text,
+          spokenText: vMeta.text,
           usedAi: false,
-          modeLabel: gear === 'lesson' ? 'Mark II · Older-Brother Lesson' : 'Mark II · Formation Volley',
+          modeLabel: 'Mark II · Formation Volley',
           topic: q.slice(0, 60),
           referencedSource: topVaultSource,
+          turnMeta: {
+            gear: 'volley',
+            activeConcept: q.slice(0, 60),
+            usedAnalogyIds: [vMeta.analogyId],
+          },
         });
       }
       const reply = [
@@ -1943,13 +2195,21 @@ export async function runWednesdayCommand(
       norm
     )
   ) {
-    const volleyReply = buildFormationVolleyReply({ query: q });
+    const vMeta = buildFormationVolleyReplyWithMeta({
+      query: q,
+      excludeAnalogyIds: recentAnalogyIds,
+    });
     return finalize({
-      text: volleyReply,
-      spokenText: volleyReply,
+      text: vMeta.text,
+      spokenText: vMeta.text,
       usedAi: false,
       modeLabel: 'Mark II · Formation Volley',
       topic: q.slice(0, 60),
+      turnMeta: {
+        gear: 'volley',
+        activeConcept: q.slice(0, 60),
+        usedAnalogyIds: [vMeta.analogyId],
+      },
     });
   }
 

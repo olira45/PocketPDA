@@ -46,6 +46,14 @@ export interface WednesdayFlashcardCandidate {
   selected: boolean;
 }
 
+export interface TurnContextMeta {
+  gear?: 'errand' | 'lesson' | 'volley' | 'pastoral_brother';
+  activeConcept?: string;
+  keyPoints?: string[];
+  citedSources?: string[];
+  usedAnalogyIds?: string[];
+}
+
 export interface DeskTurnMessage {
   id: string;
   role: 'user' | 'wednesday';
@@ -54,6 +62,7 @@ export interface DeskTurnMessage {
   usedAi?: boolean;
   modeLabel?: string;
   gear?: 'errand' | 'lesson' | 'volley' | 'pastoral_brother';
+  turnMeta?: TurnContextMeta;
   undo?: WednesdayUndoPayload;
   undone?: boolean;
   actionChips?: WednesdayActionChip[];
@@ -211,6 +220,7 @@ export function appendDeskTurn(
     usedAi: boolean;
     modeLabel?: string;
     gear?: 'errand' | 'lesson' | 'volley' | 'pastoral_brother';
+    turnMeta?: TurnContextMeta;
     topic?: string;
     referencedSource?: string;
     undo?: WednesdayUndoPayload;
@@ -235,6 +245,11 @@ export function appendDeskTurn(
     usedAi: reply.usedAi,
     modeLabel: reply.modeLabel,
     gear: reply.gear,
+    turnMeta: reply.turnMeta ?? {
+      gear: reply.gear,
+      activeConcept: reply.topic,
+      citedSources: reply.referencedSource ? [reply.referencedSource] : [],
+    },
     undo: reply.undo,
     undone: false,
     actionChips: reply.actionChips,
@@ -280,6 +295,19 @@ export function clearDeskThread(): DeskThreadState {
   notifyThreadListeners();
   void persistThreadToIdb(threadState);
   return threadState;
+}
+
+export function getRecentUsedAnalogyIds(messages?: DeskTurnMessage[]): string[] {
+  const list = messages ?? threadState.messages;
+  const ids: string[] = [];
+  for (const m of list.slice(-14)) {
+    if (m.turnMeta?.usedAnalogyIds) {
+      for (const id of m.turnMeta.usedAnalogyIds) {
+        if (!ids.includes(id)) ids.push(id);
+      }
+    }
+  }
+  return ids;
 }
 
 export function formatFullThreadForNote(messages: DeskTurnMessage[]): string {

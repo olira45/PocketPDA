@@ -463,12 +463,19 @@ export const PAIRED_EXTREMES: PairedExtremeGuide[] = [
   },
 ];
 
-export function selectEverydayAnalogy(text: string, gear?: FormationGear): EverydayAnalogy {
+export function selectEverydayAnalogy(
+  text: string,
+  gear?: FormationGear,
+  excludeIds: string[] = []
+): EverydayAnalogy {
+  const excluded = new Set(excludeIds);
   const low = text.toLowerCase();
-  let best = EVERYDAY_ANALOGIES[0];
+  const pool = EVERYDAY_ANALOGIES.filter(a => !excluded.has(a.id));
+  const candidates = pool.length > 0 ? pool : EVERYDAY_ANALOGIES;
+  let best = candidates[0];
   let bestScore = -1;
 
-  for (const item of EVERYDAY_ANALOGIES) {
+  for (const item of candidates) {
     let score = 0;
     for (const kw of item.keywords) {
       if (low.includes(kw)) score += 3;
@@ -486,6 +493,37 @@ export function selectEverydayAnalogy(text: string, gear?: FormationGear): Every
     }
   }
   return best;
+}
+
+/**
+ * Lightweight post-processor enforcing the Conversational Closing Rule:
+ * strips or reframes unsolicited trailing questions in the final paragraph of
+ * both Offline and Gemini replies (while leaving explicit quizzes untouched).
+ */
+export function stripTrailingUnsolicitedQuestion(text: string, allowQuestions = false): string {
+  if (allowQuestions || !text.trim()) return text;
+  const trimmed = text.trim();
+  if (!trimmed.endsWith('?')) return text;
+
+  const paragraphs = trimmed.split(/\n{2,}/);
+  const lastIdx = paragraphs.length - 1;
+  const lastPara = paragraphs[lastIdx].trim();
+  // Split final paragraph into sentences and drop trailing question-only sentences
+  const sentences = lastPara.split(/(?<=[.!?])\s+/).filter(Boolean);
+  while (sentences.length > 0 && sentences[sentences.length - 1].trim().endsWith('?')) {
+    sentences.pop();
+  }
+  if (sentences.length > 0) {
+    paragraphs[lastIdx] = sentences.join(' ');
+    return paragraphs.join('\n\n').trim();
+  }
+  // If the entire final paragraph was a closing question, remove it unless it's the only paragraph
+  if (paragraphs.length > 1) {
+    paragraphs.pop();
+    return paragraphs.join('\n\n').trim();
+  }
+  // Fallback reframe for single-sentence question output
+  return `${lastPara.replace(/\?+$/, '.')}`;
 }
 
 export function checkPairedExtremes(text: string): PairedExtremeGuide | null {
@@ -593,13 +631,26 @@ export function buildFormationLessonReply(params: {
   citation?: string;
   userQuery?: string;
   simplifyMode?: boolean;
+  excludeAnalogyIds?: string[];
 }): string {
-  const { sourceText, label, citation, userQuery, simplifyMode } = params;
+  return buildFormationLessonReplyWithMeta(params).text;
+}
+
+export function buildFormationLessonReplyWithMeta(params: {
+  sourceText: string;
+  label?: string;
+  citation?: string;
+  userQuery?: string;
+  simplifyMode?: boolean;
+  excludeAnalogyIds?: string[];
+}): { text: string; analogyId: string; keyPoints: string[] } {
+  const { sourceText, label, citation, userQuery, simplifyMode, excludeAnalogyIds } = params;
   const cleanText = sourceText.trim();
   const title = label ? label : userQuery ? userQuery.slice(0, 60) : 'Current Desk Topic';
   const ranked = extractRankedSentences(cleanText, 3);
   const terms = extractKeyTermsNlp(cleanText, 4);
-  const analogy = selectEverydayAnalogy(`${userQuery || ''} ${cleanText.slice(0, 600)}`, 'lesson');
+  const analogy = selectEverydayAnalogy(`${userQuery || ''} ${cleanText.slice(0, 600)}`, 'lesson', excludeAnalogyIds);
+  const keyPoints = ranked.map(r => r.text);
 
   const lines: string[] = [
     `**${simplifyMode ? 'Plain-Language Breakdown' : 'Guided Lesson'}: ${title}**${citation ? ` ${citation}` : ''}`,
@@ -626,16 +677,20 @@ export function buildFormationLessonReply(params: {
   if (terms.length > 0) {
     lines.push('');
     lines.push(
-      `**Plain-Words Check:** Try putting ${terms.slice(0, 3).map(t => `"${t}"`).join(', ')} into one casual sentence as if explaining it over coffee; tap **Test My Grasp** whenever you want me to check your phrasing.`
+      `**Plain-Words Check:** Try putting ${terms.slice(0, 3).map(t => `"${t}"`).join(', ')} into one casual sentence as if explaining it over coffee; tap **Teach It Back** whenever you want me to check your phrasing.`
     );
   } else {
     lines.push('');
     lines.push(
-      '**Practical Step:** Sum up the one sentence you would keep from this passage in everyday words, then tap **Test My Grasp** or **Make flashcards** if you want to lock it into memory.'
+      '**Practical Step:** Sum up the one sentence you would keep from this passage in everyday words, then tap **Teach It Back** or **Make flashcards** if you want to lock it into memory.'
     );
   }
 
-  return lines.join('\n');
+  return {
+    text: lines.join('\n'),
+    analogyId: analogy.id,
+    keyPoints,
+  };
 }
 
 export function buildFormationVolleyReply(params: {
@@ -643,9 +698,20 @@ export function buildFormationVolleyReply(params: {
   deskEvidenceText?: string;
   deskSources?: string[];
   memoryLine?: string;
+  excludeAnalogyIds?: string[];
 }): string {
-  const { query, deskEvidenceText, deskSources, memoryLine } = params;
-  const analogy = selectEverydayAnalogy(`${query} ${deskEvidenceText || ''}`, 'volley');
+  return buildFormationVolleyReplyWithMeta(params).text;
+}
+
+export function buildFormationVolleyReplyWithMeta(params: {
+  query: string;
+  deskEvidenceText?: string;
+  deskSources?: string[];
+  memoryLine?: string;
+  excludeAnalogyIds?: string[];
+}): { text: string; analogyId: string } {
+  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds } = params;
+  const analogy = selectEverydayAnalogy(`${query} ${deskEvidenceText || ''}`, 'volley', excludeAnalogyIds);
   const extremes = checkPairedExtremes(`${query} ${deskEvidenceText || ''}`);
 
   const lines: string[] = [
@@ -676,7 +742,7 @@ export function buildFormationVolleyReply(params: {
     }`
   );
 
-  return lines.join('\n');
+  return { text: lines.join('\n'), analogyId: analogy.id };
 }
 
 export function buildFormationSystemInstruction(gear: FormationGear): string {

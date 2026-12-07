@@ -12,7 +12,7 @@ const STOP_WORDS = new Set([
   'page', 'part', 'perhaps', 'quite', 'rather', 'really', 'same', 'several', 'shall', 'she',
   'should', 'since', 'small', 'some', 'someone', 'something', 'sometimes', 'still', 'such',
   'take', 'than', 'that', 'the', 'their', 'theirs', 'them', 'themselves', 'then', 'there',
-  'therefore', 'these', 'they', 'thing', 'things', 'this', 'those', 'though', 'through',
+  'therefore', 'these', 'they', 'thing', 'things', 'think', 'those', 'though', 'through',
   'thus', 'time', 'today', 'together', 'too', 'toward', 'under', 'until', 'upon', 'use', 'used',
   'using', 'very', 'was', 'way', 'well', 'were', 'what', 'when', 'where', 'whether', 'which',
   'while', 'who', 'whom', 'whose', 'why', 'will', 'with', 'within', 'without', 'work', 'would',
@@ -56,8 +56,116 @@ export interface OfflineFlashcardCandidate {
   selected: boolean;
 }
 
+/**
+ * Scrubs repeated PDF running headers/footers, isolated page numbers,
+ * and citation-heavy footnote lines before running TF-IDF scoring.
+ */
+export function scrubPdfBoilerplate(raw: string): string {
+  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  const freq = new Map<string, number>();
+  for (const l of lines) {
+    const trimmed = l.trim();
+    if (trimmed.length > 0 && trimmed.length <= 72) {
+      freq.set(trimmed.toLowerCase(), (freq.get(trimmed.toLowerCase()) ?? 0) + 1);
+    }
+  }
+
+  const kept: string[] = [];
+  for (const l of lines) {
+    const trimmed = l.trim();
+    if (!trimmed) {
+      kept.push('');
+      continue;
+    }
+    // Isolated page markers like "14", "- 14 -", "Page 14 of 200"
+    if (/^(?:[-–—]?\s*(?:page\s*)?\d{1,4}(?:\s*(?:of|\/)\s*\d{1,4})?\s*[-–—]?)$/i.test(trimmed)) {
+      continue;
+    }
+    // Repeating running header/footer line appearing 2+ times
+    if (trimmed.length <= 72 && (freq.get(trimmed.toLowerCase()) ?? 0) >= 2 && !/[.!?]$/.test(trimmed)) {
+      continue;
+    }
+    // Footnote-heavy citation lines like "[12] See also Smith, pp. 42-48; Ibid."
+    if (/^(?:\[\d{1,3}\]|\d{1,3}\.\s*(?:See|Ibid\.|Op\.\s*cit\.|Cf\.))/i.test(trimmed)) {
+      continue;
+    }
+    kept.push(l);
+  }
+  return kept.join('\n');
+}
+
+/**
+ * Deterministic suffix stemmer / root-word lemmatizer so inflected college terms
+ * (running, studied, compassions, philosophically, sanctification) resolve cleanly.
+ */
+export function lemmatizeWord(rawWord: string): string[] {
+  const w = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
+  if (!w || w.length < 3) return w ? [w] : [];
+
+  const candidates = new Set<string>([w]);
+  const add = (stem: string) => {
+    if (stem.length >= 3) candidates.add(stem);
+  };
+
+  if (w.endsWith('ies') && w.length > 4) add(`${w.slice(0, -3)}y`);
+  if (w.endsWith('ied') && w.length > 4) add(`${w.slice(0, -3)}y`);
+  if (w.endsWith('ves') && w.length > 4) {
+    add(`${w.slice(0, -3)}f`);
+    add(`${w.slice(0, -3)}fe`);
+  }
+  if (w.endsWith('es') && w.length > 4) {
+    add(w.slice(0, -2));
+    add(w.slice(0, -1));
+  } else if (w.endsWith('s') && !w.endsWith('ss') && w.length > 3) {
+    add(w.slice(0, -1));
+  }
+
+  if (w.endsWith('ing') && w.length > 5) {
+    const base = w.slice(0, -3);
+    add(base);
+    add(`${base}e`);
+    if (base.length >= 2 && base[base.length - 1] === base[base.length - 2]) {
+      add(base.slice(0, -1));
+    }
+  }
+  if (w.endsWith('ed') && w.length > 4) {
+    const base = w.slice(0, -2);
+    add(base);
+    add(`${base}e`);
+    if (base.length >= 2 && base[base.length - 1] === base[base.length - 2]) {
+      add(base.slice(0, -1));
+    }
+  }
+
+  if (w.endsWith('ically') && w.length > 8) add(w.slice(0, -4));
+  if (w.endsWith('ly') && w.length > 4) {
+    const base = w.slice(0, -2);
+    add(base);
+    if (base.endsWith('i')) add(`${base.slice(0, -1)}y`);
+  }
+  if (w.endsWith('ment') && w.length > 6) add(w.slice(0, -4));
+  if (w.endsWith('ness') && w.length > 6) {
+    const base = w.slice(0, -4);
+    add(base);
+    if (base.endsWith('i')) add(`${base.slice(0, -1)}y`);
+  }
+  if (w.endsWith('ation') && w.length > 7) {
+    add(`${w.slice(0, -5)}e`);
+    add(w.slice(0, -5));
+  } else if (w.endsWith('tion') && w.length > 6) {
+    add(`${w.slice(0, -4)}te`);
+    add(w.slice(0, -3));
+  }
+  if (w.endsWith('ity') && w.length > 5) {
+    add(w.slice(0, -3));
+    add(`${w.slice(0, -3)}e`);
+  }
+
+  return Array.from(candidates);
+}
+
 export function cleanNlpWhitespace(raw: string): string {
-  return raw
+  return scrubPdfBoilerplate(raw)
     .replace(/\r\n/g, '\n')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[ \t]+/g, ' ')
@@ -87,7 +195,7 @@ export function extractKeyTermsNlp(text: string, limit = 8): string[] {
   const freq = new Map<string, number>();
   const lines = cleanNlpWhitespace(text).split('\n');
   lines.forEach((line, lineIdx) => {
-    const isHeading = lineIdx === 0 || line.length < 70 && !/[.!?]$/.test(line.trim());
+    const isHeading = lineIdx === 0 || (line.length < 70 && !/[.!?]$/.test(line.trim()));
     const weight = isHeading ? 2 : 1;
     for (const w of tokenizeNlpWords(line)) {
       freq.set(w, (freq.get(w) ?? 0) + weight);
@@ -105,7 +213,6 @@ export function extractVocabularyCandidates(text: string, limit = 10): string[] 
   for (const m of matches) {
     const low = m.toLowerCase();
     if (STOP_WORDS.has(low)) continue;
-    // Prefer rich academic / literary terms (longer, rarer frequency)
     freq.set(low, (freq.get(low) ?? 0) + 1);
   }
   return Array.from(freq.entries())
@@ -122,7 +229,6 @@ export function extractRankedSentences(raw: string, maxSentences = 4): RankedSen
   const sentences = splitIntoSentences(raw);
   if (sentences.length === 0) return [];
 
-  // Build corpus term frequencies across all sentences (TF * inverse-spread smoothness)
   const docFreq = new Map<string, number>();
   const sentTokens = sentences.map(s => tokenizeNlpWords(s));
   for (const tokens of sentTokens) {
@@ -148,15 +254,12 @@ export function extractRankedSentences(raw: string, maxSentences = 4): RankedSen
     for (const [term, c] of counts) {
       score += termWeight(term, c);
     }
-    // Length normalization so short punchy topic sentences aren't buried by run-on sentences
     score = score / Math.max(4, Math.sqrt(tokens.length + 2));
 
-    // Topic-sentence / opening boost
     if (index === 0) score *= 1.35;
     else if (index === 1) score *= 1.15;
     else if (index === sentences.length - 1) score *= 1.1;
 
-    // Discourse marker / definition boost
     const low = text.toLowerCase();
     for (const marker of DISCOURSE_BOOSTERS) {
       if (low.includes(marker)) {
@@ -173,7 +276,6 @@ export function extractRankedSentences(raw: string, maxSentences = 4): RankedSen
     return { index, text, score, keywords };
   });
 
-  // Greedy MMR-style diversity selection to avoid near-duplicate sentences
   const chosen: RankedSentence[] = [];
   const pool = [...scored].sort((a, b) => b.score - a.score);
   for (const cand of pool) {
@@ -248,7 +350,6 @@ export function buildOfflineFlashcardCandidates(
     });
   };
 
-  // Pass 1: Definition & structural relationships ("X is defined as Y", "X means Y", "Term: Explanation")
   for (const s of sentences) {
     if (candidates.length >= maxCards) break;
     const defMatch = s.match(
@@ -264,7 +365,6 @@ export function buildOfflineFlashcardCandidates(
     }
   }
 
-  // Pass 2: Ranked central sentences paired with their core anchor term
   for (let i = 0; i < ranked.length && candidates.length < maxCards; i++) {
     const r = ranked[i];
     const anchor = r.keywords[0] || keyTerms[i % Math.max(1, keyTerms.length)] || 'this passage';
@@ -275,7 +375,6 @@ export function buildOfflineFlashcardCandidates(
     );
   }
 
-  // Pass 3: Concise key-concept recall fallback if passage was very short
   if (candidates.length === 0) {
     const snippet = cleanNlpWhitespace(rawText).slice(0, 260);
     if (snippet) {
@@ -318,4 +417,96 @@ export function buildOfflineQuizQuestions(
     lines.push(`   Answer Check: ${c.back}`);
   });
   return lines.join('\n');
+}
+
+export interface TeachItBackEvaluation {
+  affirmedPoints: string[];
+  blindSpots: Array<{ kind: 'Jargon Swap' | 'Silent Logical Leap' | 'Borrowed Example'; detail: string }>;
+  replyText: string;
+}
+
+/**
+ * Lasallian older-brother "Teach It Back" feedback:
+ * Affirms what landed clearly first, then highlights at most 1–2 specific blind spots.
+ */
+export function evaluateTeachItBackOffline(
+  explanation: string,
+  sourceLabel: string,
+  sourceText: string
+): TeachItBackEvaluation {
+  const expClean = cleanNlpWhitespace(explanation);
+  const expLow = expClean.toLowerCase();
+  const keyTerms = extractKeyTermsNlp(sourceText || explanation, 6);
+  const stems = new Set(tokenizeNlpWords(expClean).flatMap(w => lemmatizeWord(w)));
+
+  const matched = keyTerms.filter(t => lemmatizeWord(t).some(s => stems.has(s)) || expLow.includes(t));
+  const missing = keyTerms.filter(t => !matched.includes(t));
+
+  const affirmedPoints: string[] = [];
+  if (matched.length > 0) {
+    affirmedPoints.push(`You anchored your explanation around ${matched.slice(0, 3).map(w => `"${w}"`).join(', ')}.`);
+  } else {
+    affirmedPoints.push('You stepped back from the page and started building the idea in your own voice.');
+  }
+  if (expClean.split(/\s+/).length >= 12) {
+    affirmedPoints.push('Your explanation has enough breathing room to connect the cause and outcome cleanly.');
+  }
+
+  const blindSpots: TeachItBackEvaluation['blindSpots'] = [];
+
+  // 1. Jargon Swap check: heavy 8+ letter source words dropped verbatim without plain-speech translation markers
+  const heavyUsed = matched.filter(w => w.length >= 8);
+  const hasPlainBridge = /\b(means|basically|in plain words|like|picture|for example|works by|so that)\b/i.test(expClean);
+  if (heavyUsed.length > 0 && !hasPlainBridge) {
+    blindSpots.push({
+      kind: 'Jargon Swap',
+      detail: `You used "${heavyUsed[0]}" accurately—translate it once into everyday words as if explaining it across a kitchen table.`,
+    });
+  } else if (missing.length > 0) {
+    blindSpots.push({
+      kind: 'Jargon Swap',
+      detail: `Try weaving "${missing[0]}" into your explanation in simple everyday speech so nothing key stays offstage.`,
+    });
+  }
+
+  // 2. Silent Logical Leap check: missing causal bridge ('because', 'since', 'therefore', 'so')
+  const hasCausalLink = /\b(because|since|therefore|thus|so that|which leads|turns into|causes)\b/i.test(expClean);
+  if (!hasCausalLink && blindSpots.length < 2) {
+    blindSpots.push({
+      kind: 'Silent Logical Leap',
+      detail: 'Add one clear "because..." or "which leads to..." link showing why the first step produces the outcome.',
+    });
+  }
+
+  // 3. Borrowed Example / everyday picture check
+  const hasExample = /\b(example|like a|imagine|say a|picture|for instance|just like)\b/i.test(expClean);
+  if (!hasExample && blindSpots.length < 2) {
+    blindSpots.push({
+      kind: 'Borrowed Example',
+      detail: 'Pair the idea with one ordinary everyday example of your own rather than relying on the textbook phrasing.',
+    });
+  }
+
+  const lines = [
+    `**Teach It Back Review${sourceLabel ? ` — ${sourceLabel}` : ''}**`,
+    '',
+    `**What Landed Clearly:** ${affirmedPoints.join(' ')}`,
+  ];
+
+  const capped = blindSpots.slice(0, 2);
+  if (capped.length > 0) {
+    lines.push('', '**One or Two Spots to Sharpen:**');
+    capped.forEach(b => lines.push(`• **${b.kind}:** ${b.detail}`));
+  }
+
+  lines.push(
+    '',
+    '**Next Step:** Try saying the whole idea once more in two plain sentences plus one everyday example from daily life.'
+  );
+
+  return {
+    affirmedPoints,
+    blindSpots: capped,
+    replyText: lines.join('\n'),
+  };
 }

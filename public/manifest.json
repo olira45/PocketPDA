@@ -55,5 +55,28 @@
         "text/plain": [".txt", ".md", ".tsv"]
       }
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ask W.E.D.N.E.S.D.A.Y.",
+      "short_name": "Wednesday",
+      "description": "Open Wednesday Study & Desk Companion",
+      "url": "/?action=wednesday",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "New Note",
+      "short_name": "New Note",
+      "description": "Create a quick note or journal entry",
+      "url": "/?tab=notes",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Daily Verse",
+      "short_name": "Daily Verse",
+      "description": "Open Holy Bible, Prayer of the Day & Liturgy",
+      "url": "/?action=bible",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

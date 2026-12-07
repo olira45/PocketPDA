@@ -3,6 +3,7 @@ import { lookupOfflineLexiconPack } from './offline-packs';
 import { loadGeminiApiKey, loadStudyPrefs, toLocalDateIso } from './pda-db';
 import { callStudyGemini } from './study-helper';
 import { speakWord } from './voice-service';
+import { lemmatizeWord } from './wednesday-offline-nlp';
 
 export interface LexicalDefinition {
   definition: string;
@@ -339,10 +340,16 @@ export function lookupWordOffline(rawWord: string, lang: AppLang = 'en'): Lexica
     return { ...cache[cacheKey], source: 'cache' as const };
   }
   const bank = WORD_BANK_BY_LANG[lang] || EN_BANK;
-  const curated =
-    bank.find(w => w.word.toLowerCase() === clean) ||
-    bank.find(w => foldAccents(w.word) === foldAccents(clean));
-  return curated ? toCuratedEntry(curated, lang, 'curated') : null;
+  for (const cand of lemmatizeWord(clean)) {
+    if (cache[`${lang}:${cand}`]) {
+      return { ...cache[`${lang}:${cand}`], source: 'cache' as const };
+    }
+    const curated =
+      bank.find(w => w.word.toLowerCase() === cand) ||
+      bank.find(w => foldAccents(w.word) === foldAccents(cand));
+    if (curated) return toCuratedEntry(curated, lang, 'curated');
+  }
+  return null;
 }
 
 export async function lookupWordOfflineAsync(rawWord: string, lang: AppLang = 'en'): Promise<LexicalEntry | null> {
@@ -350,24 +357,28 @@ export async function lookupWordOfflineAsync(rawWord: string, lang: AppLang = 'e
   if (syncHit) return syncHit;
   const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
   if (!clean) return null;
-  const vaultHit = await lookupOfflineLexiconPack(clean, lang);
-  if (!vaultHit) return null;
-  return {
-    word: vaultHit.w,
-    lang: vaultHit.l,
-    meanings: [
-      {
-        partOfSpeech: vaultHit.p || 'word',
-        definitions: [{ definition: vaultHit.d }],
-        synonyms: vaultHit.s || [],
-        antonyms: [],
-      },
-    ],
-    relatedWords: vaultHit.s || [],
-    source: 'curated',
-    geminiNote: vaultHit.g,
-    fetchedAt: Date.now(),
-  };
+  for (const cand of lemmatizeWord(clean)) {
+    const vaultHit = await lookupOfflineLexiconPack(cand, lang);
+    if (vaultHit) {
+      return {
+        word: vaultHit.w,
+        lang: vaultHit.l,
+        meanings: [
+          {
+            partOfSpeech: vaultHit.p || 'word',
+            definitions: [{ definition: vaultHit.d }],
+            synonyms: vaultHit.s || [],
+            antonyms: [],
+          },
+        ],
+        relatedWords: vaultHit.s || [],
+        source: 'curated',
+        geminiNote: vaultHit.g,
+        fetchedAt: Date.now(),
+      };
+    }
+  }
+  return null;
 }
 
 export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise<LexicalEntry> {

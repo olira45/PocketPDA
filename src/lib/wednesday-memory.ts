@@ -22,6 +22,24 @@ export interface WednesdayPrefs {
 
 const MEMORY_STORAGE_KEY = 'pocket-library-wednesday-memory-v1';
 const WEDNESDAY_PREFS_KEY = 'pocket-library-wednesday-prefs-v1';
+export const QUIET_FOCUS_KEY = 'pocket-library-quiet-focus-v1';
+
+export function loadQuietFocusMode(): boolean {
+  try {
+    return localStorage.getItem(QUIET_FOCUS_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveQuietFocusMode(enabled: boolean): void {
+  try {
+    localStorage.setItem(QUIET_FOCUS_KEY, enabled ? 'true' : 'false');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pocket-quiet-focus-changed', { detail: enabled }));
+    }
+  } catch {}
+}
 
 export const DEFAULT_WEDNESDAY_PREFS: WednesdayPrefs = {
   voiceOutputEnabled: true,

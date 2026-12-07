@@ -67,9 +67,11 @@ import {
   applyMemoryTemplate,
   deleteMemoryEntry,
   describeActiveMemoryFocus,
+  loadQuietFocusMode,
   loadWednesdayMemory,
   loadWednesdayPrefs,
   resetLivingFaithDefaults,
+  saveQuietFocusMode,
   saveWednesdayPrefs,
   updateMemoryEntry,
   type MemoryCategory,
@@ -140,6 +142,7 @@ export default function StudyHelperModal({
   const [memTitle, setMemTitle] = useState('');
   const [memContent, setMemContent] = useState('');
   const [editingMemId, setEditingMemId] = useState<string | null>(null);
+  const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
   const [cardChecks, setCardChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [savedCardMsgIds, setSavedCardMsgIds] = useState<Record<string, boolean>>({});
 
@@ -260,6 +263,7 @@ export default function StudyHelperModal({
           usedAi: res.usedAi,
           modeLabel: res.modeLabel || (res.usedAi ? 'Hybrid Brain · Gemini 3.5' : 'Mark II · On-Device'),
           gear: res.gear,
+          turnMeta: res.turnMeta,
           topic: res.topic,
           referencedSource: res.referencedSource,
           undo: res.undo,
@@ -492,6 +496,14 @@ export default function StudyHelperModal({
                   className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
                 >
                   Define tough words
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Teach It Back')}
+                  className="rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
+                >
+                  Teach It Back
                 </button>
                 <button
                   type="button"
@@ -896,6 +908,28 @@ export default function StudyHelperModal({
           {modalTab === 'controls' && (
             <div className="space-y-3">
               <div className="space-y-3 rounded-2xl border border-current/15 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">Quiet Focus / Sabbath Mode</p>
+                    <p className={`text-[11px] ${subText}`}>Soften task counts &amp; deadline noise while keeping Scripture, Prayers &amp; Notes bright (zero data lost)</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={quietFocus}
+                    onClick={() => {
+                      const next = !quietFocus;
+                      setQuietFocus(next);
+                      saveQuietFocusMode(next);
+                    }}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                      quietFocus ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+                    }`}
+                  >
+                    {quietFocus ? 'Quiet On' : 'Normal'}
+                  </button>
+                </div>
+
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold">{t('localOnlyMode')}</p>
