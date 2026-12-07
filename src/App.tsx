@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen } from 'lucide-react';
 import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
+import { I18nProvider } from './lib/i18n';
 import { ThemeProvider } from './lib/theme';
 
 class ErrorBoundary extends Component<
@@ -74,15 +75,17 @@ function NotFound() {
 export default function App() {
   return (
     <ThemeProvider>
-      <RoutedErrorBoundary>
-        <Switch>
-          <Route path="/" component={Pda} />
-          <Route path="/pda" component={Pda} />
-          <Route path="/library" component={Library} />
-          <Route path="/read/:id" component={Reader} />
-          <Route component={NotFound} />
-        </Switch>
-      </RoutedErrorBoundary>
+      <I18nProvider>
+        <RoutedErrorBoundary>
+          <Switch>
+            <Route path="/" component={Pda} />
+            <Route path="/pda" component={Pda} />
+            <Route path="/library" component={Library} />
+            <Route path="/read/:id" component={Reader} />
+            <Route component={NotFound} />
+          </Switch>
+        </RoutedErrorBoundary>
+      </I18nProvider>
     </ThemeProvider>
   );
 }

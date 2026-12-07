@@ -36,13 +36,15 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import BackupModal from '../components/BackupModal';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
 import StudyHelperModal from '../components/StudyHelperModal';
-import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory } from '../lib/dictionary';
+import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord } from '../lib/dictionary';
+import { APP_LANG_LABELS, useI18n, type AppLang, type I18nKey } from '../lib/i18n';
 import type { Book } from '../lib/library-db';
 import { getBooks } from '../lib/library-db';
 import {
@@ -75,13 +77,13 @@ import { useTheme } from '../lib/theme';
 
 type PdaTab = 'today' | 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts';
 
-const TABS: Array<{ id: PdaTab; label: string; icon: typeof CheckSquare }> = [
-  { id: 'today', label: 'Home', icon: Home },
-  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
-  { id: 'notes', label: 'Notes', icon: NotebookPen },
-  { id: 'reminders', label: 'Reminders', icon: Bell },
-  { id: 'contacts', label: 'Contacts', icon: Users },
+const TABS: Array<{ id: PdaTab; labelKey: I18nKey; icon: typeof CheckSquare }> = [
+  { id: 'today', labelKey: 'home', icon: Home },
+  { id: 'tasks', labelKey: 'tasks', icon: CheckSquare },
+  { id: 'calendar', labelKey: 'calendar', icon: CalendarIcon },
+  { id: 'notes', labelKey: 'notes', icon: NotebookPen },
+  { id: 'reminders', labelKey: 'reminders', icon: Bell },
+  { id: 'contacts', labelKey: 'contacts', icon: Users },
 ];
 
 const PRIORITY_BADGE: Record<TaskPriority, { light: string; dark: string; label: string }> = {
@@ -127,6 +129,7 @@ function parseDateTimeToMs(dateIso: string, timeStr: string): number {
 
 export default function Pda() {
   const { isDark, toggleTheme } = useTheme();
+  const { lang, setLang, t } = useI18n();
   const search = useSearch();
   const initialTab = useMemo<PdaTab>(() => {
     const param = new URLSearchParams(search).get('tab');
@@ -957,8 +960,8 @@ export default function Pda() {
     () => store.sessions.filter(s => s.date === today).reduce((acc, s) => acc + s.minutes, 0),
     [store.sessions, today]
   );
-  const wordOfDay = useMemo(() => getWordOfTheDay(today), [today]);
-  const wordHistoryCount = useMemo(() => loadWordHistory().length, [dictWord, today]);
+  const wordOfDay = useMemo(() => getWordOfTheDay(today, lang), [today, lang]);
+  const wordHistoryCount = useMemo(() => loadWordHistory().length, [dictWord, today, lang]);
 
   const cardCls = isDark
     ? 'border-white/12 bg-[#1e2d26] text-[#e6e4d8]'
@@ -993,18 +996,33 @@ export default function Pda() {
               </span>
             </span>
           </button>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <select
+              aria-label="App language"
+              data-testid="select-app-language"
+              value={lang}
+              onChange={e => setLang(e.target.value as AppLang)}
+              className={`h-9 rounded-full border px-2.5 text-xs font-bold outline-none transition sm:h-10 sm:px-3 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              {(['en', 'es', 'fr'] as AppLang[]).map(code => (
+                <option key={code} value={code}>
+                  {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               data-testid="button-pda-backup"
               aria-label="Backup and restore"
               onClick={() => setShowBackup(true)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition sm:h-10 ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition sm:h-10 sm:px-3 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
               <Download size={14} />
-              <span>Backup</span>
+              <span className="hidden sm:inline">{t('backup')}</span>
             </button>
             <button
               type="button"
@@ -1022,7 +1040,7 @@ export default function Pda() {
               }`}
             >
               <ShieldCheck size={14} className="text-[#557567]" />
-              <span>On this device</span>
+              <span>{t('onThisDevice')}</span>
             </div>
           </div>
         </div>
@@ -1043,7 +1061,7 @@ export default function Pda() {
             }`}
           >
             <Home size={13} />
-            <span>Home</span>
+            <span>{t('home')}</span>
           </button>
           <Link
             href="/library"
@@ -1053,7 +1071,7 @@ export default function Pda() {
             }`}
           >
             <BookOpen size={13} />
-            <span>Library</span>
+            <span>{t('library')}</span>
             {books.length > 0 && (
               <span className="rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#45695a]">
                 {books.length}
@@ -1084,7 +1102,7 @@ export default function Pda() {
                 }`}
               >
                 <Icon size={13} />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
                 {badge > 0 && (
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
@@ -1122,7 +1140,7 @@ export default function Pda() {
         {tab === 'today' && (
           <div className="space-y-5">
             <div>
-              <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>Apps</p>
+              <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <Link
                   href="/library"
@@ -1132,7 +1150,7 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
                     <BookOpen size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Pocket Library</span>
+                  <span className="text-xs font-semibold">{t('pocketLibrary')}</span>
                   <span className={`text-[10px] ${subText}`}>
                     {books.length} {books.length === 1 ? 'book' : 'books'}
                   </span>
@@ -1147,8 +1165,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#617b63] text-white shadow-sm">
                     <CheckSquare size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Tasks</span>
-                  <span className={`text-[10px] ${subText}`}>{activeTasks.length} open</span>
+                  <span className="text-xs font-semibold">{t('tasks')}</span>
+                  <span className={`text-[10px] ${subText}`}>{activeTasks.length}</span>
                 </button>
 
                 <button
@@ -1160,8 +1178,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3d6d7a] text-white shadow-sm">
                     <CalendarIcon size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Calendar</span>
-                  <span className={`text-[10px] ${subText}`}>{todayEvents.length} today</span>
+                  <span className="text-xs font-semibold">{t('calendar')}</span>
+                  <span className={`text-[10px] ${subText}`}>{todayEvents.length}</span>
                 </button>
 
                 <button
@@ -1173,8 +1191,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#8c6d46] text-white shadow-sm">
                     <NotebookPen size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Notes &amp; Journal</span>
-                  <span className={`text-[10px] ${subText}`}>{store.notes.length} saved</span>
+                  <span className="text-xs font-semibold">{t('notesAndJournal')}</span>
+                  <span className={`text-[10px] ${subText}`}>{store.notes.length}</span>
                 </button>
 
                 <button
@@ -1186,8 +1204,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#a66854] text-white shadow-sm">
                     <Bell size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Reminders</span>
-                  <span className={`text-[10px] ${subText}`}>{upcomingReminders.length} active</span>
+                  <span className="text-xs font-semibold">{t('reminders')}</span>
+                  <span className={`text-[10px] ${subText}`}>{upcomingReminders.length}</span>
                 </button>
 
                 <button
@@ -1199,8 +1217,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#576075] text-white shadow-sm">
                     <Users size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Contacts</span>
-                  <span className={`text-[10px] ${subText}`}>{store.contacts.length} people</span>
+                  <span className="text-xs font-semibold">{t('contacts')}</span>
+                  <span className={`text-[10px] ${subText}`}>{store.contacts.length}</span>
                 </button>
               </div>
             </div>
@@ -1210,14 +1228,14 @@ export default function Pda() {
                 type="text"
                 value={quickTaskTitle}
                 onChange={e => setQuickTaskTitle(e.target.value)}
-                placeholder="Quick add a task for today…"
+                placeholder={t('quickAddTask')}
                 className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm outline-none ${inputCls}`}
               />
               <button
                 type="submit"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
               >
-                <Plus size={15} /> Add
+                <Plus size={15} /> {t('add')}
               </button>
             </form>
 
@@ -1228,10 +1246,10 @@ export default function Pda() {
                     <BookOpen size={18} />
                   </span>
                   <div className="min-w-0">
-                    <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Continue Reading</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>{t('continueReading')}</p>
                     <p className="truncate text-sm font-semibold">{recentBook.title}</p>
                     <p className={`text-xs ${subText}`}>
-                      Page {recentBook.currentPage} of {recentBook.totalPages}
+                      Page {recentBook.currentPage} / {recentBook.totalPages}
                     </p>
                   </div>
                 </div>
@@ -1239,7 +1257,7 @@ export default function Pda() {
                   href={`/read/${recentBook.id}`}
                   className="shrink-0 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white no-underline"
                 >
-                  Open Book
+                  {t('openBook')}
                 </Link>
               </div>
             )}
@@ -1247,9 +1265,9 @@ export default function Pda() {
             <div className={`rounded-2xl border p-4 ${cardCls}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Study Companion</p>
-                  <h2 className="font-display text-lg">Study Helper &amp; Reading Tracker</h2>
-                  <p className={`text-xs ${subText}`}>{todayStudyMinutes} min logged today · {store.sessions.length} total session{store.sessions.length === 1 ? '' : 's'}</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>{t('studyCompanion')}</p>
+                  <h2 className="font-display text-lg">{t('studyTrackerTitle')}</h2>
+                  <p className={`text-xs ${subText}`}>{todayStudyMinutes} min · {store.sessions.length} session{store.sessions.length === 1 ? '' : 's'}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -1258,7 +1276,7 @@ export default function Pda() {
                     onClick={() => setDictWord('')}
                     className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
                   >
-                    <BookMarked size={14} /> Dictionary
+                    <BookMarked size={14} /> {t('dictionary')}
                   </button>
                   <button
                     type="button"
@@ -1266,7 +1284,7 @@ export default function Pda() {
                     onClick={() => setShowStudyHelper(true)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white shadow-sm"
                   >
-                    <Sparkles size={14} /> Study Helper
+                    <Sparkles size={14} /> {t('studyHelper')}
                   </button>
                 </div>
               </div>
@@ -1297,7 +1315,7 @@ export default function Pda() {
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
                   >
-                    <Play size={13} /> Start Timer
+                    <Play size={13} /> {t('startTimer')}
                   </button>
                 ) : (
                   <button
@@ -1323,7 +1341,7 @@ export default function Pda() {
                   }}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-2 text-xs font-semibold"
                 >
-                  <Plus size={13} /> Log Session
+                  <Plus size={13} /> {t('logSession')}
                 </button>
               </div>
 
@@ -1354,7 +1372,9 @@ export default function Pda() {
             <div className={`rounded-2xl border p-4 ${cardCls}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Word of the Day · {formatShortDate(today)}</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                    {t('wordOfTheDay')} ({APP_LANG_LABELS[lang].code}) · {formatShortDate(today)}
+                  </p>
                   <div className="mt-1 flex flex-wrap items-baseline gap-2">
                     <h2 className="font-display text-2xl capitalize">{wordOfDay.word}</h2>
                     {wordOfDay.phonetic && <span className={`text-xs ${subText}`}>{wordOfDay.phonetic}</span>}
@@ -1363,6 +1383,14 @@ export default function Pda() {
                         {wordOfDay.meanings[0].partOfSpeech}
                       </span>
                     )}
+                    <button
+                      type="button"
+                      aria-label={t('listen')}
+                      onClick={() => pronounceWord(wordOfDay.word, lang)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                    >
+                      <Volume2 size={11} /> {t('listen')}
+                    </button>
                   </div>
                 </div>
                 <button
@@ -1370,7 +1398,7 @@ export default function Pda() {
                   onClick={() => setDictWord(wordOfDay.word)}
                   className="inline-flex shrink-0 items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-[11px] font-semibold"
                 >
-                  <BookMarked size={12} /> Thesaurus ({wordHistoryCount})
+                  <BookMarked size={12} /> {t('thesaurus')} ({wordHistoryCount})
                 </button>
               </div>
               {wordOfDay.meanings[0]?.definitions[0] && (
@@ -1383,7 +1411,7 @@ export default function Pda() {
               )}
               {wordOfDay.relatedWords.length > 0 && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-1">
-                  <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>Synonyms:</span>
+                  <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>{t('synonyms')}:</span>
                   {wordOfDay.relatedWords.slice(0, 5).map(syn => (
                     <button
                       key={syn}
@@ -1402,7 +1430,7 @@ export default function Pda() {
                   onClick={() => {
                     setShowInkPad(false);
                     setNoteModal({
-                      title: `Word: ${wordOfDay.word}`,
+                      title: `${t('wordOfTheDay')}: ${wordOfDay.word}`,
                       body: formatLexicalNoteBody(wordOfDay),
                       kind: 'journal',
                       date: today,
@@ -1413,14 +1441,14 @@ export default function Pda() {
                   }}
                   className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-[11px] font-semibold text-white"
                 >
-                  <Plus size={12} /> Add to Note / Journal
+                  <Plus size={12} /> {t('addToNote')}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     const item: PdaTask = {
                       id: crypto.randomUUID(),
-                      title: `Study word: ${wordOfDay.word}`,
+                      title: `${t('practice')}: ${wordOfDay.word}`,
                       notes: wordOfDay.meanings[0]?.definitions[0]?.definition || '',
                       dueDate: today,
                       dueTime: '',
@@ -1433,7 +1461,7 @@ export default function Pda() {
                   }}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-[11px] font-semibold"
                 >
-                  <CheckSquare size={12} /> Create Study Task
+                  <CheckSquare size={12} /> {t('createStudyTask')}
                 </button>
               </div>
             </div>
@@ -1441,17 +1469,17 @@ export default function Pda() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-lg">Today&apos;s Tasks</h2>
+                  <h2 className="font-display text-lg">{t('todaysTasks')}</h2>
                   <button
                     type="button"
                     onClick={() => setTab('tasks')}
                     className="text-xs font-semibold text-[#45695a] underline underline-offset-2"
                   >
-                    Manage
+                    {t('manage')}
                   </button>
                 </div>
                 {todayTasks.length === 0 ? (
-                  <p className={`py-4 text-xs ${subText}`}>All caught up for today.</p>
+                  <p className={`py-4 text-xs ${subText}`}>{t('allCaughtUp')}</p>
                 ) : (
                   <div className="space-y-2">
                     {todayTasks.slice(0, 5).map(t => (
@@ -1478,17 +1506,17 @@ export default function Pda() {
 
               <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-lg">Today&apos;s Schedule</h2>
+                  <h2 className="font-display text-lg">{t('todaysSchedule')}</h2>
                   <button
                     type="button"
                     onClick={() => setTab('calendar')}
                     className="text-xs font-semibold text-[#45695a] underline underline-offset-2"
                   >
-                    Calendar
+                    {t('calendar')}
                   </button>
                 </div>
                 {todayEvents.length === 0 ? (
-                  <p className={`py-4 text-xs ${subText}`}>No events scheduled for today.</p>
+                  <p className={`py-4 text-xs ${subText}`}>{t('noEventsToday')}</p>
                 ) : (
                   <div className="space-y-2">
                     {todayEvents.map(ev => (
@@ -1539,7 +1567,7 @@ export default function Pda() {
                 onClick={() => setTaskModal({ title: '', notes: '', dueDate: today, dueTime: '', priority: 'medium' })}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
               >
-                <Plus size={15} /> New Task
+                <Plus size={15} /> {t('newTask')}
               </button>
             </div>
 
@@ -1731,7 +1759,7 @@ export default function Pda() {
                   }}
                   className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
                 >
-                  <Plus size={14} /> Add Event
+                  <Plus size={14} /> {t('newEvent')}
                 </button>
               </div>
 
@@ -1808,7 +1836,7 @@ export default function Pda() {
                     type="search"
                     value={noteQuery}
                     onChange={e => setNoteQuery(e.target.value)}
-                    placeholder="Search notes & journal…"
+                    placeholder={t('searchNotes')}
                     className={`w-full rounded-full border py-2 pl-9 pr-4 text-xs outline-none ${inputCls}`}
                   />
                 </label>
@@ -1821,7 +1849,7 @@ export default function Pda() {
                       noteFilter === f ? 'bg-[#45695a] text-white' : `border ${cardCls}`
                     }`}
                   >
-                    {f === 'journal' ? 'Journal' : f}
+                    {f === 'journal' ? t('dailyJournal') : f === 'note' ? t('notes') : f}
                   </button>
                 ))}
               </div>
@@ -1831,17 +1859,17 @@ export default function Pda() {
                   onClick={() => setDictWord('')}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
                 >
-                  <BookMarked size={14} /> Dictionary
+                  <BookMarked size={14} /> {t('dictionary')}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setShowInkPad(true);
-                    setNoteModal({ title: `Journal · ${formatShortDate(today)}`, body: '', kind: 'journal', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+                    setNoteModal({ title: `${t('dailyJournal')} · ${formatShortDate(today)}`, body: '', kind: 'journal', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
                 >
-                  <FileText size={14} /> Daily Journal
+                  <FileText size={14} /> {t('dailyJournal')}
                 </button>
                 <button
                   type="button"
@@ -1852,7 +1880,7 @@ export default function Pda() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
                 >
-                  <Plus size={15} /> Quick Note
+                  <Plus size={15} /> {t('quickNote')}
                 </button>
               </div>
             </div>
@@ -2027,7 +2055,7 @@ export default function Pda() {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
               >
-                <Plus size={15} /> New Reminder
+                <Plus size={15} /> {t('newReminder')}
               </button>
             </div>
 
@@ -2099,7 +2127,7 @@ export default function Pda() {
                     type="search"
                     value={contactQuery}
                     onChange={e => setContactQuery(e.target.value)}
-                    placeholder="Search contacts…"
+                    placeholder={t('searchContacts')}
                     className={`w-full rounded-full border py-2 pl-9 pr-4 text-xs outline-none ${inputCls}`}
                   />
                 </label>
@@ -2120,7 +2148,7 @@ export default function Pda() {
                   onClick={() => void importPhoneContacts()}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${cardCls}`}
                 >
-                  <Users size={14} /> {importingContacts ? 'Importing…' : 'Import from Phone'}
+                  <Users size={14} /> {importingContacts ? 'Importing…' : t('importFromPhone')}
                 </button>
                 <button
                   type="button"
@@ -2128,7 +2156,7 @@ export default function Pda() {
                   onClick={() => setContactModal({ name: '', phone: '', email: '', org: '', roleTag: 'Study Partner', notes: '', favorite: false })}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
                 >
-                  <UserPlus size={15} /> Add Contact
+                  <UserPlus size={15} /> {t('addContact')}
                 </button>
               </div>
             </div>
@@ -2838,6 +2866,7 @@ export default function Pda() {
       {dictWord !== null && (
         <DictionaryModal
           initialWord={dictWord || undefined}
+          initialLang={lang}
           onClose={() => setDictWord(null)}
           onSaveToNotes={(title, body) => {
             const now = Date.now();

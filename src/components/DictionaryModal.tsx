@@ -1,19 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookMarked, CheckSquare, History, Plus, Search, Sparkles, X } from 'lucide-react';
+import { BookMarked, CheckSquare, History, Plus, Search, Sparkles, Volume2, X } from 'lucide-react';
 import {
   enrichEntryWithGemini,
   formatLexicalNoteBody,
   getWordOfTheDay,
   loadWordHistory,
   lookupWord,
+  pronounceWord,
   type LexicalEntry,
   type WordHistoryItem,
 } from '../lib/dictionary';
-import { loadGeminiApiKey, loadStudyPrefs } from '../lib/pda-db';
+import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
+import { loadGeminiApiKey, loadStudyPrefs, toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 
 interface DictionaryModalProps {
   initialWord?: string;
+  initialLang?: AppLang;
   onClose: () => void;
   onSaveToNotes: (title: string, body: string) => void;
   onInsertIntoCurrentNote?: (text: string) => void;
@@ -22,20 +25,24 @@ interface DictionaryModalProps {
 
 export default function DictionaryModal({
   initialWord,
+  initialLang,
   onClose,
   onSaveToNotes,
   onInsertIntoCurrentNote,
   onCreateTask,
 }: DictionaryModalProps) {
   const { isDark } = useTheme();
+  const { lang: appLang, t } = useI18n();
+  const [dictLang, setDictLang] = useState<AppLang>(initialLang || appLang);
   const [view, setView] = useState<'lookup' | 'history'>('lookup');
   const [query, setQuery] = useState(initialWord || '');
   const [entry, setEntry] = useState<LexicalEntry | null>(() =>
-    initialWord ? null : getWordOfTheDay()
+    initialWord ? null : getWordOfTheDay(toLocalDateIso(), initialLang || appLang)
   );
-  const [history, setHistory] = useState<WordHistoryItem[]>(loadWordHistory);
+  const [history, setHistory] = useState<WordHistoryItem[]>(() => loadWordHistory());
   const [busy, setBusy] = useState(false);
   const [enrichBusy, setEnrichBusy] = useState(false);
+  const [practiceSentence, setPracticeSentence] = useState('');
   const [error, setError] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
 
@@ -43,16 +50,17 @@ export default function DictionaryModal({
   const studyPrefs = loadStudyPrefs();
   const canUseGemini = !studyPrefs.localOnly && Boolean(apiKey.trim());
 
-  async function runLookup(word: string) {
+  async function runLookup(word: string, targetLang: AppLang = dictLang) {
     const clean = word.trim();
     if (!clean) return;
     setView('lookup');
+    setDictLang(targetLang);
     setQuery(clean);
     setBusy(true);
     setError('');
     setSavedNotice('');
     try {
-      const result = await lookupWord(clean);
+      const result = await lookupWord(clean, targetLang);
       setEntry(result);
       setHistory(loadWordHistory());
     } catch (e) {
@@ -64,13 +72,26 @@ export default function DictionaryModal({
 
   useEffect(() => {
     if (initialWord) {
-      void runLookup(initialWord);
+      void runLookup(initialWord, initialLang || appLang);
     }
-  }, [initialWord]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialWord, initialLang]);
+
+  function switchDictLang(nextLang: AppLang) {
+    setDictLang(nextLang);
+    setError('');
+    setSavedNotice('');
+    if (query.trim()) {
+      void runLookup(query, nextLang);
+    } else {
+      setEntry(getWordOfTheDay(toLocalDateIso(), nextLang));
+      setHistory(loadWordHistory());
+    }
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    void runLookup(query);
+    void runLookup(query, dictLang);
   }
 
   async function handleEnrich() {
@@ -105,15 +126,28 @@ export default function DictionaryModal({
           <div className="flex min-w-0 items-center gap-2">
             <BookMarked size={18} className="shrink-0 text-[#45695a]" />
             <div className="min-w-0">
-              <h2 className="font-display truncate text-lg">Dictionary &amp; Thesaurus</h2>
-              <p className={`truncate text-[10px] ${subText}`}>
-                Offline cache + FreeDictionaryAPI &amp; Datamuse{canUseGemini ? ' + Gemini' : ''}
-              </p>
+              <h2 className="font-display truncate text-lg">{t('dictTitle')}</h2>
+              <p className={`truncate text-[10px] ${subText}`}>{t('dictSubtitle')}</p>
             </div>
           </div>
           <button type="button" aria-label="Close dictionary" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
             <X size={17} />
           </button>
+        </div>
+
+        <div className="mb-2.5 flex flex-wrap gap-1.5">
+          {(['en', 'es', 'fr'] as AppLang[]).map(code => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => switchDictLang(code)}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                dictLang === code ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+              }`}
+            >
+              {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
+            </button>
+          ))}
         </div>
 
         <form onSubmit={handleSubmit} className="mb-2.5 flex gap-2">
@@ -123,7 +157,7 @@ export default function DictionaryModal({
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Look up any word or synonym…"
+              placeholder={t('dictPlaceholder')}
               className={`w-full rounded-full border py-2 pl-9 pr-3 text-xs outline-none ${inputCls}`}
             />
           </label>
@@ -132,11 +166,11 @@ export default function DictionaryModal({
             disabled={busy || !query.trim()}
             className="shrink-0 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
-            {busy ? '…' : 'Look Up'}
+            {busy ? '…' : t('lookUp')}
           </button>
         </form>
 
-        <div className="mb-3 flex gap-1.5">
+        <div className="mb-3 flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setView('lookup')}
@@ -144,7 +178,7 @@ export default function DictionaryModal({
               view === 'lookup' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
             }`}
           >
-            Definition &amp; Synonyms
+            {t('defAndSyn')}
           </button>
           <button
             type="button"
@@ -153,7 +187,7 @@ export default function DictionaryModal({
               view === 'history' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
             }`}
           >
-            <History size={12} /> Recent ({history.length})
+            <History size={12} /> {t('recent')} ({history.length})
           </button>
         </div>
 
@@ -168,13 +202,18 @@ export default function DictionaryModal({
               <div className="space-y-2">
                 {history.map((item, idx) => (
                   <button
-                    key={`${item.word}-${item.date}-${idx}`}
+                    key={`${item.lang}-${item.word}-${item.date}-${idx}`}
                     type="button"
-                    onClick={() => void runLookup(item.word)}
+                    onClick={() => void runLookup(item.word, item.lang)}
                     className="block w-full rounded-2xl border border-current/15 p-3 text-left transition hover:bg-black/5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold capitalize">{item.word}</span>
+                      <span className="text-sm font-semibold capitalize">
+                        {item.word}{' '}
+                        <span className="ml-1 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] uppercase">
+                          {item.lang}
+                        </span>
+                      </span>
                       <span className={`text-[10px] ${subText}`}>
                         {item.partOfSpeech ? `${item.partOfSpeech} · ` : ''}
                         {item.date}
@@ -189,15 +228,23 @@ export default function DictionaryModal({
             <p className={`py-10 text-center ${subText}`}>Looking up &ldquo;{query}&rdquo;…</p>
           ) : entry ? (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl border border-current/15 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-3.5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-2">
                     <h3 className="font-display text-2xl capitalize">{entry.word}</h3>
                     {entry.phonetic && <span className={`text-xs ${subText}`}>{entry.phonetic}</span>}
+                    <button
+                      type="button"
+                      aria-label={t('listen')}
+                      onClick={() => pronounceWord(entry.word, entry.lang)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                    >
+                      <Volume2 size={11} /> {t('listen')}
+                    </button>
                   </div>
                 </div>
                 <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#45695a]">
-                  {entry.source === 'live' ? 'Online + Cached' : entry.source === 'cache' ? 'Cached Offline' : 'Desk Bank'}
+                  {APP_LANG_LABELS[entry.lang].code} · {entry.source === 'live' ? 'Online' : entry.source === 'cache' ? 'Cached' : 'Desk'}
                 </span>
               </div>
 
@@ -214,12 +261,12 @@ export default function DictionaryModal({
                   </ol>
                   {m.synonyms.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1 pt-1">
-                      <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>Synonyms:</span>
+                      <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>{t('synonyms')}:</span>
                       {m.synonyms.map(syn => (
                         <button
                           key={syn}
                           type="button"
-                          onClick={() => void runLookup(syn)}
+                          onClick={() => void runLookup(syn, entry.lang)}
                           className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium hover:bg-black/5"
                         >
                           {syn}
@@ -229,12 +276,12 @@ export default function DictionaryModal({
                   )}
                   {m.antonyms.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>Antonyms:</span>
+                      <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>{t('antonyms')}:</span>
                       {m.antonyms.map(ant => (
                         <button
                           key={ant}
                           type="button"
-                          onClick={() => void runLookup(ant)}
+                          onClick={() => void runLookup(ant, entry.lang)}
                           className="rounded-full border border-current/15 px-2 py-0.5 text-[11px] opacity-80 hover:bg-black/5"
                         >
                           {ant}
@@ -248,14 +295,14 @@ export default function DictionaryModal({
               {entry.relatedWords.length > 0 && (
                 <div className="rounded-2xl border border-current/15 p-3.5">
                   <p className={`mb-1.5 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                    Thesaurus &amp; Related Words (tap to look up)
+                    {t('thesaurus')}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {entry.relatedWords.map(w => (
                       <button
                         key={w}
                         type="button"
-                        onClick={() => void runLookup(w)}
+                        onClick={() => void runLookup(w, entry.lang)}
                         className="rounded-full bg-[#45695a]/12 px-2.5 py-1 text-[11px] font-semibold text-[#45695a] hover:bg-[#45695a]/20"
                       >
                         {w}
@@ -268,11 +315,41 @@ export default function DictionaryModal({
               {entry.geminiNote && (
                 <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
                   <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
-                    <Sparkles size={11} /> Gemini Nuance &amp; Memory Hook
+                    <Sparkles size={11} /> {t('geminiNuance')}
                   </p>
                   <p className="whitespace-pre-wrap leading-relaxed">{entry.geminiNote}</p>
                 </div>
               )}
+
+              <div className="space-y-2 rounded-2xl border border-current/15 p-3">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  {t('practice')} ({APP_LANG_LABELS[entry.lang].name})
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={practiceSentence}
+                    onChange={e => setPracticeSentence(e.target.value)}
+                    placeholder={`Write a practice sentence with "${entry.word}"…`}
+                    className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
+                  />
+                  <button
+                    type="button"
+                    disabled={!practiceSentence.trim()}
+                    onClick={() => {
+                      onSaveToNotes(
+                        `Practice: ${entry.word}`,
+                        `${formatLexicalNoteBody(entry)}\n\nPractice sentence:\n"${practiceSentence.trim()}"`
+                      );
+                      setPracticeSentence('');
+                      setSavedNotice(`Saved practice sentence for "${entry.word}".`);
+                    }}
+                    className="shrink-0 rounded-xl bg-[#45695a] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-45"
+                  >
+                    {t('save')}
+                  </button>
+                </div>
+              </div>
 
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
@@ -283,7 +360,7 @@ export default function DictionaryModal({
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
                 >
-                  <Plus size={13} /> Save to Study Notes
+                  <Plus size={13} /> {t('saveToStudyNotes')}
                 </button>
                 {onInsertIntoCurrentNote && (
                   <button
@@ -294,7 +371,7 @@ export default function DictionaryModal({
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
                   >
-                    Insert into Note
+                    {t('insertIntoNote')}
                   </button>
                 )}
                 {onCreateTask && (
@@ -307,7 +384,7 @@ export default function DictionaryModal({
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
                   >
-                    <CheckSquare size={13} /> Add Study Task
+                    <CheckSquare size={13} /> {t('addStudyTask')}
                   </button>
                 )}
                 {canUseGemini && !entry.geminiNote && (
@@ -317,7 +394,7 @@ export default function DictionaryModal({
                     onClick={() => void handleEnrich()}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#45695a]/40 px-3.5 py-2 text-xs font-semibold text-[#45695a] disabled:opacity-50"
                   >
-                    <Sparkles size={13} /> {enrichBusy ? 'Enriching…' : 'Gemini Nuance'}
+                    <Sparkles size={13} /> {enrichBusy ? '…' : t('geminiNuance')}
                   </button>
                 )}
               </div>

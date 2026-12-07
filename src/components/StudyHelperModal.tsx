@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Lock, Plus, Settings2, Sparkles, Wifi, X } from 'lucide-react';
 import type { Book } from '../lib/library-db';
+import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import {
   loadGeminiApiKey,
   loadStudyPrefs,
@@ -42,6 +43,7 @@ export default function StudyHelperModal({
   onSaveAsNote,
 }: StudyHelperModalProps) {
   const { isDark } = useTheme();
+  const { lang, setLang, t } = useI18n();
   const [prefs, setPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
   const [showSettings, setShowSettings] = useState(() => !loadGeminiApiKey() && !loadStudyPrefs().localOnly);
@@ -89,7 +91,8 @@ export default function StudyHelperModal({
               ? 'Write 4 short self-test study questions (with brief answers) drawn from my recent notes, journal, and books.'
               : customText.trim() || 'Help me review what I am currently studying.';
 
-      const fullPrompt = `You are the Pocket PDA Study Helper. Answer concisely and clearly using ONLY the user's shared Pocket PDA data below.\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
+      const langName = APP_LANG_LABELS[lang].name;
+      const fullPrompt = `You are the Pocket PDA Study Helper. Answer concisely in ${langName} using ONLY the user's shared Pocket PDA data below.\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
       const result = await callStudyGemini(apiKey, fullPrompt);
       setAnswer(result);
       setUsedMode('gemini');
@@ -127,15 +130,15 @@ export default function StudyHelperModal({
           <div className="flex min-w-0 items-center gap-2">
             <Sparkles size={17} className="shrink-0 text-[#45695a]" />
             <div className="min-w-0">
-              <h2 className="font-display truncate text-lg">Study Helper</h2>
+              <h2 className="font-display truncate text-lg">{t('studyHelper')}</h2>
               <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider opacity-70">
                 {isLocalActive ? (
                   <>
-                    <Lock size={10} /> Local-Only Mode (Zero network calls)
+                    <Lock size={10} /> {t('localOnlyActive')}
                   </>
                 ) : (
                   <>
-                    <Wifi size={10} /> Gemini AI + Shared PDA Context
+                    <Wifi size={10} /> {t('geminiSharedContext')}
                   </>
                 )}
               </p>
@@ -149,7 +152,7 @@ export default function StudyHelperModal({
                 showSettings ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'
               }`}
             >
-              <Settings2 size={12} /> Controls
+              <Settings2 size={12} /> {t('controls')}
             </button>
             <button type="button" aria-label="Close Study Helper" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
               <X size={17} />
@@ -162,7 +165,7 @@ export default function StudyHelperModal({
             <div className="space-y-3 rounded-2xl border border-current/15 p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-semibold">Local-Only Mode</p>
+                  <p className="font-semibold">{t('localOnlyMode')}</p>
                   <p className="text-[11px] opacity-70">Disable all network AI calls and run strictly on-device</p>
                 </div>
                 <button
@@ -176,6 +179,24 @@ export default function StudyHelperModal({
                 >
                   {prefs.localOnly ? 'Local Only' : 'Allow AI'}
                 </button>
+              </div>
+
+              <div>
+                <p className="mb-1.5 font-semibold opacity-80">App &amp; Helper Language</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['en', 'es', 'fr'] as AppLang[]).map(code => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setLang(code)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        lang === code ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                      }`}
+                    >
+                      {APP_LANG_LABELS[code].name}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {!prefs.localOnly && (
@@ -224,7 +245,7 @@ export default function StudyHelperModal({
               onClick={() => void runAction('today-plan')}
               className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
             >
-              Today&apos;s Study Plan
+              {t('todaysStudyPlan')}
             </button>
             <button
               type="button"
@@ -232,7 +253,7 @@ export default function StudyHelperModal({
               onClick={() => void runAction('cross-summary')}
               className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
             >
-              Cross-App Summary
+              {t('crossAppSummary')}
             </button>
             <button
               type="button"
@@ -240,7 +261,7 @@ export default function StudyHelperModal({
               onClick={() => void runAction('quiz')}
               className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
             >
-              Quiz Me
+              {t('quizMe')}
             </button>
           </div>
 
@@ -257,7 +278,7 @@ export default function StudyHelperModal({
               disabled={busy || !question.trim()}
               className="shrink-0 rounded-xl bg-[#45695a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
-              Ask
+              {t('ask')}
             </button>
           </form>
 
@@ -282,7 +303,7 @@ export default function StudyHelperModal({
                   }}
                   className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
                 >
-                  <Plus size={13} /> Save to Notes
+                  <Plus size={13} /> {t('saveToNotes')}
                 </button>
               </>
             ) : (
