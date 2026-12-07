@@ -134,3 +134,4 @@ npm run build
 
 # Build Android debug APK (syncs dist/ into android assets & runs Gradle)
 ./scripts/build-apk.sh
+```
