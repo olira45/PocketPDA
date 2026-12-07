@@ -62,7 +62,7 @@ export function isNewerBuildAvailable(
   return false;
 }
 
-export function formatUpdateBannerText(version = '2.0.0', codename = 'Mark II'): string {
+export function formatUpdateBannerText(version = '2.1.0', codename = 'Mark II'): string {
   return `Pocket PDA — ${codename} (v${version}) update ready · Tap to Refresh (Notes & API key stay safe)`;
 }
 

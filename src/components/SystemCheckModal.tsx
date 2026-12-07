@@ -399,7 +399,7 @@ export default function SystemCheckModal({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-3">
                 <div>
                   <p className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                    <ShieldCheck size={12} className="text-[#45695a]" /> Offline Knowledge Vault (v{vaultStatus?.version || '2.0.0'})
+                    <ShieldCheck size={12} className="text-[#45695a]" /> Offline Knowledge Vault (v{vaultStatus?.version || '2.1.0'})
                   </p>
                   <p className="mt-1 text-xs font-semibold">
                     {vaultStatus?.ready

@@ -1,11 +1,11 @@
-# Pocket PDA — Mark II (`v2.0.0`)
+# Pocket PDA — Mark II (`v2.1.0`)
 
 **Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
 
 Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**. Every book, note, highlight, flashcard, memory entry, and backup stays strictly on your device.
 
 * **Live Web / PWA App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
-* **Android Package:** `com.olira45.pocketlibrary` (`v2.0.0`, `versionCode 6`)
+* **Android Package:** `com.olira45.pocketlibrary` (`v2.1.0`, `versionCode 7`)
 * **License:** MIT
 
 ---
@@ -97,7 +97,7 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 ## Privacy, Local Storage & Backup Architecture
 
-* **Offline Vault & Mark II Intelligence (`public/packs/`):** Automatically unpacks three compressed/deduplicated offline knowledge packs (~11.5 MB total into `IndexedDB`) one second after startup: a complete **66-book / 1,189-chapter / 31,102-verse** English Bible (`bible-full.json`), **50,858-entry** EN/ES/FR Academic Lexicon & Webster dictionary (`lexicon-academic.json`), and **6-Subject College Study Primers** (`learning-primers.json`). Includes `navigator.storage.persist()` shield, 3-day rolling local recovery points, seamless PWA `/version.json` auto-update banner, Wednesday's deterministic TF-IDF Offline NLP Engine (with preview-checkbox flashcards, zero-key gentleman counsel, starter Memory Bank templates, and built-in `LanguageModel` detection), Notes-to-Learning-Hub subject bridges, native `.ics` phone calendar/alarm downloads, and `Search All 19 Tools` offline desk search.
+* **Offline Vault & Mark II Intelligence (`public/packs/`):** Automatically unpacks three compressed/deduplicated offline knowledge packs (~11.5 MB total into `IndexedDB`) one second after startup: a complete **66-book / 1,189-chapter / 31,102-verse** English Bible (`bible-full.json`), **50,858-entry** EN/ES/FR Academic Lexicon & Webster dictionary (`lexicon-academic.json`), and **6-Subject College Study Primers** (`learning-primers.json`). Includes Wednesday’s permanent **Five-Fold Formation Core** (Servant Ministry, Religious Studies, Philosophy, Education, Peace Studies) paired with **John Baptist de La Salle** older-brother scaffolding and **C.S. Lewis** everyday analogies + paired-extremes checks across both the On-Device NLP Engine (`Explain Simply`) and `gemini-3.5-flash-lite`, `navigator.storage.persist()` shield, 3-day rolling recovery points, PWA `/version.json` auto-update banner, Notes-to-Learning-Hub subject bridges, native `.ics` alarms, and `Search All 19 Tools`.
 * **100% On-Device Data:**
   * `IndexedDB`: `pocket-library` (PDFs, covers, metadata), `pocket-library-search-index` (full-text search index), `pocket-source-index-db` (full-book 300–600+ page Source Notebook indexes), `pocket-offline-vault-v2` (unpacked 66-book Bible, 50k+ lexicon, and Learning Hub primers), `pocket-recovery-snapshots-v1` (rolling 3-day auto recovery snapshots), `pocket-note-media-db` (Note photo & lecture audio blobs), `pocket-wednesday-desk-db` (20-turn Desk Thread), and `pocket-library-files-v1` (Universal File Vault).
   * `localStorage`: PDA records, flashcards, exam goals, Learning Hub assignments, Bible progress, liturgy prefs, prayer cache, dictionary cache, Wednesday Memory Bank, usage stats, and diagnostic test flags.

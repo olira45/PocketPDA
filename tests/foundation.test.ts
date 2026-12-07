@@ -54,6 +54,11 @@ import { compareSemver, formatUpdateBannerText, isNewerBuildAvailable } from '..
 import { parseInlineEmphasis, stripMarkdownSyntax } from '../src/components/WednesdayRichText';
 import { applyMemoryTemplate, describeActiveMemoryFocus } from '../src/lib/wednesday-memory';
 import {
+  EVERYDAY_ANALOGIES,
+  FIVE_FOLD_FORMATION,
+  discernConversationGear,
+} from '../src/lib/wednesday-formation';
+import {
   buildOfflineFlashcardCandidates,
   buildOfflineQuizQuestions,
   materializeSelectedFlashcards,
@@ -285,9 +290,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark II');
-  assert.equal(APP_VERSION, '2.0.0');
+  assert.equal(APP_VERSION, '2.1.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark II \(v2\.0\.0\)/);
+  assert.match(report, /Pocket PDA — Mark II \(v2\.1\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -677,8 +682,75 @@ test('Mark II markdown parser strips raw asterisks, .ics builder formats valid V
   assert.match(restoredMsg, /Restored PDA data/i);
   assert.equal(loadPdaStore().notes[0].title, 'Recovery Check Note');
 
-  assert.equal(compareSemver('2.0.0', '1.3.1'), 1);
-  assert.equal(isNewerBuildAvailable({ version: '2.0.1' }, '2.0.0', null), true);
-  assert.equal(isNewerBuildAvailable({ version: '2.0.0', builtAt: '2026-12-07T19:00:00Z' }, '2.0.0', '2026-12-07T18:00:00Z'), true);
-  assert.match(formatUpdateBannerText('2.0.0', 'Mark II'), /Pocket PDA — Mark II \(v2\.0\.0\)/);
+  assert.equal(compareSemver('2.1.0', '2.0.0'), 1);
+  assert.equal(isNewerBuildAvailable({ version: '2.1.1' }, '2.1.0', null), true);
+  assert.equal(isNewerBuildAvailable({ version: '2.1.0', builtAt: '2026-12-07T19:30:00Z' }, '2.1.0', '2026-12-07T18:00:00Z'), true);
+  assert.match(formatUpdateBannerText('2.1.0', 'Mark II'), /Pocket PDA — Mark II \(v2\.1\.0\)/);
+});
+
+test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogies, honors Direct-to-God posture, and answers formation & acronym cleanly', async () => {
+  localStorage.clear();
+  assert.equal(FIVE_FOLD_FORMATION.length, 5);
+  assert.ok(EVERYDAY_ANALOGIES.length >= 30);
+
+  // Context Discernment Router
+  assert.equal(discernConversationGear('add task Finish Seminar Reading'), 'errand');
+  assert.equal(discernConversationGear('Explain simply using an everyday analogy'), 'lesson');
+  assert.equal(discernConversationGear('Stress-test virtue ethics and moral cost'), 'volley');
+  assert.equal(discernConversationGear('Ive been so busy lately I barely have time for God'), 'pastoral_brother');
+
+  // Offline Explain Simply / lesson turns include Lasallian scaffolding + everyday analogy + zero fake slang + zero trailing question
+  const lessonReply = await runWednesdayCommand('Explain simply using an everyday analogy', {
+    lang: 'en',
+    books: [],
+    deskSnapshot: {
+      activeView: 'reader',
+      readerBook: {
+        bookId: 'b-phil',
+        title: 'Living Faith Reader',
+        currentPage: 22,
+        totalPages: 180,
+        pageText:
+          'Orthopraxy translates moral belief into steady daily character habits. Sanctification resembles ongoing transformation rather than quick surface patching.',
+        highlightsOnPage: [],
+      },
+      updatedAt: Date.now(),
+    },
+  });
+  assert.equal(lessonReply.usedAi, false);
+  assert.equal(lessonReply.gear, 'lesson');
+  assert.match(lessonReply.text, /Plain Building Blocks|Core Idea/i);
+  assert.match(lessonReply.text, /Everyday Analogy/i);
+  assert.ok(!lessonReply.text.trim().endsWith('?'), 'Lesson reply must not end with trailing question mark');
+  assert.ok(!/\b(old chap|cheerio|jolly good|blimey)\b/i.test(lessonReply.text), 'Must never use fake British caricature slang');
+  assert.ok(!/\*/.test(stripMarkdownSyntax(lessonReply.text)), 'Stripped markdown leaves zero raw asterisks');
+
+  // Offline philosophical / ethical volley includes Peace Studies cost & analogy, zero saint invocation, zero trailing question
+  const volleyReply = await runWednesdayCommand('Unpack why efficiency without justice creates hidden moral cost', {
+    lang: 'en',
+    books: [],
+  });
+  assert.equal(volleyReply.gear, 'volley');
+  assert.match(volleyReply.text, /Everyday Picture/i);
+  assert.match(volleyReply.text, /Peace Studies Lens|Human & Moral Cost/i);
+  assert.ok(!volleyReply.text.trim().endsWith('?'));
+  assert.ok(!/\b(saint|st\.?)\s+john\s+baptist.*pray for us/i.test(volleyReply.text));
+
+  // Background / Formation self-description AND canonical W.E.D.N.E.S.D.A.Y. acronym both pass cleanly
+  const bgReply = await runWednesdayCommand('What is your background, training, and who influenced you?', {
+    lang: 'en',
+    books: [],
+  });
+  assert.match(bgReply.text, /Lived Servant Ministry/);
+  assert.match(bgReply.text, /Peace Studies/);
+  assert.match(bgReply.text, /John Baptist de La Salle/);
+  assert.match(bgReply.text, /C\.S\. Lewis/);
+  assert.match(bgReply.text, /never invoked in prayer/i);
+
+  const acronymReply = await runWednesdayCommand('What does W.E.D.N.E.S.D.A.Y. stand for?', {
+    lang: 'en',
+    books: [],
+  });
+  assert.ok(acronymReply.text.includes(WEDNESDAY_IDENTITY_LINE));
+  clearDeskThread();
 });

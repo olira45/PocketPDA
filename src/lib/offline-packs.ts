@@ -1,7 +1,7 @@
 import type { AppLang } from './i18n';
 import type { SubjectId } from './learning-hub';
 
-export const OFFLINE_VAULT_VERSION = '2.0.0';
+export const OFFLINE_VAULT_VERSION = '2.1.0';
 const VAULT_DB_NAME = 'pocket-offline-vault-v2';
 const STORE_META = 'meta';
 const STORE_BIBLE = 'bible';
