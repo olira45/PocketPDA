@@ -95,15 +95,40 @@ function normalizeLang(lang: string): string {
   return (lang || 'en-US').replace(/_/g, '-').trim();
 }
 
-function pickWebVoice(bcp47: string): SpeechSynthesisVoice | undefined {
+function pickWebVoice(bcp47: string, preferMale = false): SpeechSynthesisVoice | undefined {
   if (!hasSpeechSynthesisSupport()) return undefined;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return undefined;
   const target = normalizeLang(bcp47).toLowerCase();
   const prefix = target.split('-')[0];
+  const langVoices = voices.filter(v => normalizeLang(v.lang).toLowerCase().startsWith(prefix));
+  const pool = langVoices.length > 0 ? langVoices : voices;
+
+  if (preferMale) {
+    const maleHints = [
+      'daniel', 'guy', 'andrew', 'brian', 'christopher', 'eric', 'ryan',
+      'liam', 'george', 'arthur', 'oliver', 'david', 'mark', 'matthew',
+      'alex', 'aaron', 'fred', 'tom', 'james', 'male', 'iom', 'tpd', 'gbd',
+    ];
+    const femaleHints = ['female', 'samantha', 'victoria', 'karen', 'zira', 'jenny', 'aria', 'ava', 'susan', 'libby', 'sonia', 'hazel'];
+    const scored = [...pool].sort((a, b) => {
+      const score = (v: SpeechSynthesisVoice) => {
+        const n = v.name.toLowerCase();
+        let s = 0;
+        if (normalizeLang(v.lang).toLowerCase() === target) s += 3;
+        if (maleHints.some(h => n.includes(h))) s += 10;
+        if (femaleHints.some(h => n.includes(h))) s -= 10;
+        if (n.includes('natural') || n.includes('neural') || n.includes('online')) s += 2;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+    if (scored[0]) return scored[0];
+  }
+
   return (
-    voices.find(v => normalizeLang(v.lang).toLowerCase() === target) ||
-    voices.find(v => normalizeLang(v.lang).toLowerCase().startsWith(prefix))
+    pool.find(v => normalizeLang(v.lang).toLowerCase() === target) ||
+    pool[0]
   );
 }
 
@@ -129,6 +154,7 @@ export function speakUtterance(options: {
   lang?: AppLang;
   rate?: number;
   pitch?: number;
+  preferMale?: boolean;
   source?: string;
   onEnd?: () => void;
   onError?: (msg: string) => void;
@@ -141,6 +167,7 @@ export function speakUtterance(options: {
   const bcp47 = options.bcp47 || (options.lang ? APP_LANG_LABELS[options.lang].bcp47 : 'en-US');
   const rate = Math.max(0.5, Math.min(2.0, options.rate ?? 1));
   const pitch = Math.max(0.7, Math.min(1.4, options.pitch ?? 1));
+  const preferMale = Boolean(options.preferMale ?? options.source === 'wednesday');
   const source = options.source || 'app';
 
   stopSpeaking();
@@ -163,7 +190,7 @@ export function speakUtterance(options: {
       },
     });
     try {
-      const ok = window.AndroidBridge.speakText(uttId, clean, bcp47, rate);
+      const ok = window.AndroidBridge.speakText(uttId, clean, bcp47, rate, pitch, preferMale);
       if (ok) return true;
       androidTtsHandlers.delete(uttId);
     } catch {
@@ -177,7 +204,7 @@ export function speakUtterance(options: {
       utter.lang = bcp47;
       utter.rate = rate;
       utter.pitch = pitch;
-      const v = pickWebVoice(bcp47);
+      const v = pickWebVoice(bcp47, preferMale);
       if (v) utter.voice = v;
       utter.onend = () => {
         if (gen !== speechGen) return;

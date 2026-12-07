@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
+import { Award, BookOpen, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
 import {
+  BIBLE_CANONS,
+  getCanonTotalVerses,
   getDailyVerse,
   getDayOfYear,
   getRecentDailyVerses,
-  getVerseForArcDay,
+  getVerseForArcPosition,
   loadBibleProgress,
   lookupBiblePassage,
   saveBibleProgress,
+  type BibleCanonId,
   type BibleThreadProgress,
 } from '../lib/bible-prayer';
 import { useI18n } from '../lib/i18n';
@@ -36,8 +39,12 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
   const { lang, t } = useI18n();
   const today = toLocalDateIso();
   const [progress, setProgress] = useState<BibleThreadProgress>(loadBibleProgress);
-  const activeDay = progress.mode === 'sequential' ? progress.sequentialDay : getDayOfYear(today);
-  const dailyVerse = progress.mode === 'sequential' ? getVerseForArcDay(activeDay) : getDailyVerse(today);
+  const totalTarget = getCanonTotalVerses(progress);
+  const activePos = progress.mode === 'sequential' ? progress.currentVerse : getDayOfYear(today);
+  const dailyVerse =
+    progress.mode === 'sequential'
+      ? getVerseForArcPosition(activePos, totalTarget)
+      : getDailyVerse(today);
   const recentThread = getRecentDailyVerses(6, today);
 
   const [tab, setTab] = useState<'thread' | 'lookup'>('thread');
@@ -46,24 +53,51 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [customVersesInput, setCustomVersesInput] = useState(String(progress.customTotalVerses || 31102));
 
   function updateProgress(next: BibleThreadProgress) {
-    setProgress(next);
-    saveBibleProgress(next);
+    const cap = getCanonTotalVerses(next);
+    const clamped: BibleThreadProgress = {
+      ...next,
+      currentVerse: Math.max(1, Math.min(cap, next.currentVerse)),
+      completedVerses: Math.max(0, Math.min(cap, next.completedVerses)),
+    };
+    setProgress(clamped);
+    saveBibleProgress(clamped);
     onProgressChange?.();
+    if (clamped.completedVerses >= cap && !next.completedMilestoneNotified) {
+      setNotice(
+        `Milestone Completed! You have completed all ${cap.toLocaleString()} verses in your tracked Bible canon!`
+      );
+    }
   }
 
-  function toggleCompleted(dayNum: number) {
-    const exists = progress.completedDays.includes(dayNum);
-    const completedDays = exists
-      ? progress.completedDays.filter(d => d !== dayNum)
-      : [...progress.completedDays, dayNum].sort((a, b) => a - b);
-    updateProgress({ ...progress, completedDays });
+  function advanceVerses(count: number) {
+    const cap = getCanonTotalVerses(progress);
+    const nextCompleted = Math.min(cap, progress.completedVerses + count);
+    const nextVerse = Math.min(cap, progress.currentVerse + count);
+    updateProgress({
+      ...progress,
+      completedVerses: nextCompleted,
+      currentVerse: nextVerse,
+      completedMilestoneNotified: progress.completedMilestoneNotified,
+    });
+    if (nextCompleted >= cap) {
+      setNotice(
+        `Bible Completed! All ${cap.toLocaleString()} verses in your tracked Bible canon are now complete!`
+      );
+    } else {
+      setNotice(`Logged +${count} verse${count === 1 ? '' : 's'} (${nextCompleted.toLocaleString()} / ${cap.toLocaleString()}).`);
+    }
   }
 
-  function stepSequential(delta: number) {
-    const nextDay = Math.max(1, Math.min(365, progress.sequentialDay + delta));
-    updateProgress({ ...progress, mode: 'sequential', sequentialDay: nextDay });
+  function switchCanon(canon: BibleCanonId) {
+    const customNum = Math.max(1, Number(customVersesInput) || 31102);
+    updateProgress({
+      ...progress,
+      canon,
+      customTotalVerses: canon === 'custom' ? customNum : progress.customTotalVerses,
+    });
   }
 
   async function runLookup(ref: string) {
@@ -94,8 +128,10 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
   const inputCls = isDark
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
-  const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
-  const isCompleted = progress.completedDays.includes(dailyVerse.dayNumber);
+  const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#5b6d65]';
+
+  const pct = Math.min(100, Number(((progress.completedVerses / Math.max(1, totalTarget)) * 100).toFixed(2)));
+  const isBibleComplete = progress.completedVerses >= totalTarget;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
@@ -107,9 +143,9 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
           <div className="flex min-w-0 items-center gap-2">
             <BookOpen size={18} className="shrink-0 text-[#45695a]" />
             <div className="min-w-0">
-              <h2 className="font-display truncate text-lg">Holy Bible · 365-Day Redemptive Thread</h2>
+              <h2 className="font-display truncate text-lg">Holy Bible · Full Canon Verse Tracker</h2>
               <p className={`truncate text-[10px] ${subText}`}>
-                Anchored in Jesus Christ · {progress.completedDays.length}/365 days completed
+                Anchored in Jesus Christ · {progress.completedVerses.toLocaleString()} / {totalTarget.toLocaleString()} verses ({pct}%)
               </p>
             </div>
           </div>
@@ -144,16 +180,16 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
               type="button"
               onClick={() => setTab('thread')}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                tab === 'thread' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                tab === 'thread' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              365-Day Arc Thread
+              Verse Progress &amp; Thread
             </button>
             <button
               type="button"
               onClick={() => setTab('lookup')}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                tab === 'lookup' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                tab === 'lookup' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
               Passage Reader
@@ -166,7 +202,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                 onClick={() => updateProgress({ ...progress, mode: 'calendar' })}
                 className={`rounded-full px-2.5 py-0.5 ${progress.mode === 'calendar' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
               >
-                Calendar Day
+                Calendar
               </button>
               <button
                 type="button"
@@ -180,14 +216,128 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto pr-0.5 text-xs">
-          {notice && <p className="rounded-xl bg-[#45695a]/15 px-3 py-2 font-semibold text-[#45695a]">{notice}</p>}
+          {isBibleComplete && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-[#8da078] bg-[#45695a] p-3.5 text-white shadow-sm">
+              <Award size={20} className="mt-0.5 shrink-0" />
+              <div>
+                <p className="font-bold">Milestone Complete — Full Bible Read!</p>
+                <p className="mt-0.5 text-[11px] opacity-95">
+                  Praise God! You have completed all {totalTarget.toLocaleString()} verses in your tracked Bible canon.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {notice && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#45695a]/15 px-3 py-2 font-semibold text-[#2e5a47] dark:text-[#9ad4b5]">
+              <span>{notice}</span>
+              <button type="button" onClick={() => setNotice('')}><X size={13} /></button>
+            </div>
+          )}
           {error && <p className="rounded-xl bg-[#fbede7] px-3 py-2 text-[#874c3e]">{error}</p>}
 
           {tab === 'thread' ? (
             <>
+              {/* Full-Bible Canon Progress Tracker */}
+              <div className="rounded-2xl border border-current/15 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                      Canon Progress ({progress.completedVerses.toLocaleString()} / {totalTarget.toLocaleString()} verses)
+                    </p>
+                    <p className="text-[11px] font-medium">
+                      66-Book Canon: 23,145 OT + 7,957 NT = 31,102 verses
+                    </p>
+                  </div>
+                  <select
+                    aria-label="Bible canon"
+                    value={progress.canon}
+                    onChange={e => switchCanon(e.target.value as BibleCanonId)}
+                    className={`rounded-xl border px-2.5 py-1 text-[11px] font-semibold outline-none ${inputCls}`}
+                  >
+                    <option value="protestant">{BIBLE_CANONS.protestant.label}</option>
+                    <option value="catholic">{BIBLE_CANONS.catholic.label}</option>
+                    <option value="orthodox">{BIBLE_CANONS.orthodox.label}</option>
+                    <option value="custom">Custom Canon Verse Count</option>
+                  </select>
+                </div>
+
+                {progress.canon === 'custom' && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={customVersesInput}
+                      onChange={e => setCustomVersesInput(e.target.value)}
+                      className={`w-32 rounded-lg border px-2.5 py-1 text-xs outline-none ${inputCls}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateProgress({
+                          ...progress,
+                          canon: 'custom',
+                          customTotalVerses: Math.max(1, Number(customVersesInput) || 31102),
+                        })
+                      }
+                      className="rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+                    >
+                      Set Verse Total
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-current/10">
+                  <div
+                    className="h-full rounded-full bg-[#45695a] transition-all"
+                    style={{ width: `${Math.max(progress.completedVerses > 0 ? 2 : 0, pct)}%` }}
+                  />
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => advanceVerses(1)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+                  >
+                    <Check size={12} /> +1 Verse
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => advanceVerses(10)}
+                    className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
+                  >
+                    +10 Verses
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => advanceVerses(25)}
+                    className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
+                  >
+                    +1 Chapter (25)
+                  </button>
+                  {progress.completedVerses > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateProgress({
+                          ...progress,
+                          completedVerses: 0,
+                          currentVerse: 1,
+                          completedMilestoneNotified: false,
+                        })
+                      }
+                      className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] opacity-75"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
                     {dailyVerse.arcStep} · {dailyVerse.theme}
                   </span>
                   <div className="flex items-center gap-1">
@@ -200,30 +350,22 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                     </button>
                     <button
                       type="button"
-                      onClick={() => speakWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.72)}
-                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                      onClick={() => speakWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.7)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
                     >
                       0.7x
                     </button>
                   </div>
                 </div>
+                <p className={`mt-0.5 text-[11px] font-medium ${subText}`}>{dailyVerse.bookLocation}</p>
                 <p className="mt-1.5 font-display text-base leading-relaxed">&ldquo;{dailyVerse.text}&rdquo;</p>
-                <p className="mt-1 text-xs font-bold text-[#45695a]">— {dailyVerse.reference}</p>
+                <p className="mt-1 text-xs font-bold text-[#2f5d4b] dark:text-[#9ad4b5]">— {dailyVerse.reference}</p>
                 <p className={`mt-1.5 ${subText}`}>{dailyVerse.reflection}</p>
                 <p className="mt-1.5 rounded-xl bg-black/[0.04] px-2.5 py-1.5 text-[11px] font-medium">
                   {dailyVerse.arcConnection}
                 </p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleCompleted(dailyVerse.dayNumber)}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold ${
-                      isCompleted ? 'bg-[#45695a] text-white' : 'border border-current/20'
-                    }`}
-                  >
-                    <Check size={12} /> {isCompleted ? 'Day Completed' : 'Mark Day Complete'}
-                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -250,25 +392,24 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-current/10 pt-2.5">
                     <button
                       type="button"
-                      disabled={progress.sequentialDay <= 1}
-                      onClick={() => stepSequential(-1)}
+                      disabled={progress.currentVerse <= 1}
+                      onClick={() =>
+                        updateProgress({ ...progress, mode: 'sequential', currentVerse: progress.currentVerse - 1 })
+                      }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold disabled:opacity-40"
                     >
-                      <ChevronLeft size={13} /> Prev Day
+                      <ChevronLeft size={13} /> Prev Verse
                     </button>
                     <span className="text-[11px] font-bold">
-                      Sequential Day {progress.sequentialDay} / 365
+                      Verse {progress.currentVerse.toLocaleString()} / {totalTarget.toLocaleString()}
                     </span>
                     <button
                       type="button"
-                      disabled={progress.sequentialDay >= 365}
-                      onClick={() => {
-                        if (!isCompleted) toggleCompleted(dailyVerse.dayNumber);
-                        stepSequential(1);
-                      }}
+                      disabled={progress.currentVerse >= totalTarget}
+                      onClick={() => advanceVerses(1)}
                       className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
                     >
-                      Next Day <ChevronRight size={13} />
+                      Next Verse <ChevronRight size={13} />
                     </button>
                   </div>
                 )}
@@ -280,10 +421,10 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
                 </p>
                 <div className="space-y-2">
                   {recentThread.slice(1).map(item => (
-                    <div key={`${item.date}-${item.verse.dayNumber}`} className="rounded-2xl border border-current/15 p-3">
+                    <div key={`${item.date}-${item.verse.verseNumber}`} className="rounded-2xl border border-current/15 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#45695a]">
-                          Day {item.verse.dayNumber}: {item.verse.reference} ({item.verse.theme})
+                        <span className="font-semibold text-[#2f5d4b] dark:text-[#9ad4b5]">
+                          Verse {item.verse.verseNumber.toLocaleString()}: {item.verse.reference} ({item.verse.theme})
                         </span>
                         <span className={`text-[10px] ${subText}`}>{item.date}</span>
                       </div>

@@ -16,7 +16,7 @@ import {
   speakWednesdayReply,
 } from '../lib/wednesday';
 
-const BUBBLE_POS_KEY = 'pocket-library-bubble-pos-v1';
+const BUBBLE_POS_KEY = 'pocket-library-bubble-pos-v2';
 
 interface SavedRatioPos {
   rx: number;
@@ -29,16 +29,16 @@ function loadSavedRatioPos(): SavedRatioPos {
     if (raw) {
       const p = JSON.parse(raw) as Partial<SavedRatioPos>;
       if (typeof p.rx === 'number' && typeof p.ry === 'number') {
-        return { rx: Math.min(0.95, Math.max(0.05, p.rx)), ry: Math.min(0.92, Math.max(0.1, p.ry)) };
+        return { rx: Math.min(0.98, Math.max(0.02, p.rx)), ry: Math.min(0.96, Math.max(0.08, p.ry)) };
       }
     }
   } catch {}
-  return { rx: 0.9, ry: 0.86 };
+  return { rx: 0.98, ry: 0.94 };
 }
 
 function clampBubbleCoords(x: number, y: number): { x: number; y: number } {
   if (typeof window === 'undefined') return { x: 24, y: 24 };
-  const size = 54;
+  const size = 48;
   const margin = 12;
   const maxX = Math.max(margin, window.innerWidth - size - margin);
   const maxY = Math.max(margin, window.innerHeight - size - margin);
@@ -61,7 +61,7 @@ export default function FloatingWednesdayBubble() {
   const [coords, setCoords] = useState<{ x: number; y: number }>(() => {
     if (typeof window === 'undefined') return { x: 24, y: 24 };
     const r = loadSavedRatioPos();
-    return clampBubbleCoords(r.rx * (window.innerWidth - 54), r.ry * (window.innerHeight - 54));
+    return clampBubbleCoords(r.rx * (window.innerWidth - 48), r.ry * (window.innerHeight - 48));
   });
   const [panelOpen, setPanelOpen] = useState(false);
   const [cmdInput, setCmdInput] = useState('');
@@ -83,8 +83,8 @@ export default function FloatingWednesdayBubble() {
     const onResize = () => {
       setCoords(
         clampBubbleCoords(
-          ratioPos.rx * (window.innerWidth - 54),
-          ratioPos.ry * (window.innerHeight - 54)
+          ratioPos.rx * (window.innerWidth - 48),
+          ratioPos.ry * (window.innerHeight - 48)
         )
       );
     };
@@ -158,12 +158,12 @@ export default function FloatingWednesdayBubble() {
     }
     // Snap safely to left or right edge
     const midX = window.innerWidth / 2;
-    const snapX = coords.x + 27 < midX ? 12 : Math.max(12, window.innerWidth - 66);
+    const snapX = coords.x + 24 < midX ? 12 : Math.max(12, window.innerWidth - 60);
     const clamped = clampBubbleCoords(snapX, coords.y);
     setCoords(clamped);
     const nextRatio: SavedRatioPos = {
-      rx: clamped.x / Math.max(1, window.innerWidth - 54),
-      ry: clamped.y / Math.max(1, window.innerHeight - 54),
+      rx: clamped.x / Math.max(1, window.innerWidth - 48),
+      ry: clamped.y / Math.max(1, window.innerHeight - 48),
     };
     setRatioPos(nextRatio);
     try {
@@ -281,7 +281,7 @@ export default function FloatingWednesdayBubble() {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         style={{ left: `${coords.x}px`, top: `${coords.y}px`, touchAction: 'none' }}
-        className={`fixed z-40 flex h-[54px] w-[54px] select-none items-center justify-center rounded-full border-2 shadow-xl transition-colors ${
+        className={`fixed z-40 flex h-12 w-12 select-none items-center justify-center rounded-full border-2 shadow-xl transition-colors ${
           voiceSnap.state === 'listening'
             ? 'border-white bg-[#b24b3a] text-white'
             : voiceSnap.state === 'speaking'

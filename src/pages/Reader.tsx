@@ -10,9 +10,14 @@ import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
 
 type FontChoice = 'serif' | 'sans' | 'readable';
+type PaperSurface = 'cream' | 'parchment' | 'sepia' | 'newsprint';
+type MarginChoice = 'narrow' | 'cozy' | 'wide';
 type HighlightColor = 'yellow' | 'green' | 'blue';
 interface ReaderPrefs {
   sepia: boolean;
+  paperSurface: PaperSurface;
+  paperGrain: boolean;
+  margins: MarginChoice;
   font: FontChoice;
   fontSize: number;
   lineHeight: number;
@@ -43,7 +48,16 @@ interface BookAnnotations {
 }
 
 const DEFAULT_PREFS: ReaderPrefs = {
-  sepia: false, font: 'serif', fontSize: 18, lineHeight: 1.75, scrollMode: false, speechRate: 1, autoPageTurn: true,
+  sepia: false,
+  paperSurface: 'cream',
+  paperGrain: true,
+  margins: 'cozy',
+  font: 'serif',
+  fontSize: 18,
+  lineHeight: 1.75,
+  scrollMode: false,
+  speechRate: 1,
+  autoPageTurn: true,
 };
 const EMPTY_NOTES: BookAnnotations = { bookmarks: [], highlights: [], pageNotes: [] };
 const PREFS_KEY = 'pocket-library-reader-prefs';
@@ -57,9 +71,39 @@ const LANG_VOICE_PREFS: Record<string, { prefix: string; bcp47: string; locales:
   Chinese: { prefix: 'zh', bcp47: 'zh-CN', locales: ['zh-cn', 'zh-tw'] },
 };
 const FONT_CSS: Record<FontChoice, string> = {
-  serif: 'Georgia, Cambria, "Times New Roman", serif',
-  sans: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
+  serif: '"Newsreader", Georgia, Cambria, "Times New Roman", serif',
+  sans: '"Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
   readable: 'Verdana, "Trebuchet MS", system-ui, sans-serif',
+};
+
+const SURFACE_STYLE: Record<PaperSurface, { stage: string; paper: string; header: string; pdfFilter?: string; label: string }> = {
+  cream: {
+    label: 'Warm Cream',
+    stage: 'bg-[#ebe8dc]',
+    paper: 'bg-[#fffdf6] text-[#243832]',
+    header: 'border-[#e0dfd4] bg-[#f8f6ef]',
+  },
+  parchment: {
+    label: 'Parchment',
+    stage: 'bg-[#e7dec8]',
+    paper: 'bg-[#f8f1dc] text-[#3a2d1b]',
+    header: 'border-[#ddd1b4] bg-[#f5ebd2]',
+    pdfFilter: 'sepia(0.18) brightness(0.99)',
+  },
+  sepia: {
+    label: 'Sepia',
+    stage: 'bg-[#e5d8bc]',
+    paper: 'bg-[#f4ecd8] text-[#433422]',
+    header: 'border-[#dfd3b6] bg-[#f7efda]',
+    pdfFilter: 'sepia(0.32) contrast(0.97) brightness(0.97)',
+  },
+  newsprint: {
+    label: 'Newsprint',
+    stage: 'bg-[#dcdbd4]',
+    paper: 'bg-[#f0efe9] text-[#252826]',
+    header: 'border-[#d3d2cb] bg-[#eae9e2]',
+    pdfFilter: 'grayscale(0.35) contrast(0.98) brightness(0.96)',
+  },
 };
 
 function normLang(lang: string): string {
@@ -826,14 +870,23 @@ export default function Reader() {
   }
 
   const progress = book ? Math.round(page / book.totalPages * 100) : 0;
-  const stageBg = night ? '' : prefs.sepia ? 'bg-[#ebe1c8]' : 'bg-[#e8e6dc]';
-  const paperColors = night ? 'bg-[#1c2924] text-[#e6e4d8]' : prefs.sepia ? 'bg-[#f4ecd8] text-[#433422]' : 'bg-[#fffdf8] text-[#243832]';
+  const activeSurface: PaperSurface = prefs.paperSurface || (prefs.sepia ? 'sepia' : 'cream');
+  const surfCfg = SURFACE_STYLE[activeSurface];
+  const stageBg = night ? '' : surfCfg.stage;
+  const grainCls = prefs.paperGrain ? 'paper-grain-surface' : '';
+  const marginCls =
+    prefs.margins === 'narrow'
+      ? 'max-w-3xl px-4 py-5 sm:px-7 sm:py-7'
+      : prefs.margins === 'wide'
+        ? 'max-w-xl px-9 py-7 sm:px-14 sm:py-10'
+        : 'max-w-2xl px-7 py-6 sm:px-12 sm:py-9';
+  const paperColors = `${night ? 'bg-[#1c2924] text-[#e6e4d8]' : surfCfg.paper} ${grainCls}`;
   const isBookmarked = annotations.bookmarks.includes(page);
   const totalNotes = annotations.bookmarks.length + annotations.highlights.length + annotations.pageNotes.length;
   const hlBg = (c: HighlightColor) => c === 'yellow' ? (night ? 'bg-[#5c4f1d]/75 text-[#fff8d6]' : 'bg-[#fef08a]/85 text-[#2c2508]') : c === 'green' ? (night ? 'bg-[#264b3b]/80 text-[#e1f5e9]' : 'bg-[#d9f99d]/75 text-[#1b3314]') : (night ? 'bg-[#1e3a5f]/80 text-[#dbeafe]' : 'bg-[#bae6fd]/80 text-[#0c2d48]');
 
-  return <main className={`reader-shell flex h-[100dvh] flex-col overflow-hidden transition-colors duration-300 ${night ? 'reader-night' : prefs.sepia ? 'bg-[#efe6cf] text-[#3d2e1e]' : 'bg-[#eeece3] text-[#253b36]'}`}>
-    <header className={`reader-toolbar z-20 flex min-h-[60px] items-center justify-between gap-1.5 border-b px-3 py-2.5 sm:px-7 ${night ? '' : prefs.sepia ? 'border-[#dfd3b6] bg-[#f7efda]' : 'border-[#e0dfd4] bg-[#f8f6ef]'}`} style={{display:visible?'flex':'none'}}>
+  return <main className={`reader-shell flex h-[100dvh] flex-col overflow-hidden transition-colors duration-300 ${night ? 'reader-night' : surfCfg.stage}`}>
+    <header className={`reader-toolbar z-20 flex min-h-[60px] items-center justify-between gap-1.5 border-b px-3 py-2.5 sm:px-7 ${night ? '' : surfCfg.header}`} style={{display:visible?'flex':'none'}}>
       <button data-testid="button-reader-back" onClick={()=>setLocation('/library')} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-2 text-sm font-semibold text-inherit hover:bg-black/5"><ArrowLeft size={18}/><span className="hidden sm:inline">Library</span></button>
       <div className="min-w-0 flex-1 text-center"><h1 data-testid="text-reader-title" className="truncate font-display text-[17px] sm:text-xl">{book?.title || 'Opening your book'}</h1><p className={`truncate text-[10px] ${night?'text-[#aab5aa]':'text-[#7a877e]'}`}>{book?.author}</p></div>
       <div className="flex shrink-0 items-center gap-1">
@@ -860,10 +913,38 @@ export default function Reader() {
     {showAa && visible && (
       <div data-testid="panel-aa-settings" className={`fixed right-3 top-[64px] z-30 max-h-[80dvh] w-72 overflow-y-auto rounded-2xl border p-4 shadow-xl ${night?'border-white/15 bg-[#1f2f29] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
         <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider opacity-70">Reading Style</span><button aria-label="Close settings" onClick={()=>setShowAa(false)} className="rounded-full p-1 hover:bg-black/5"><X size={15}/></button></div>
-        <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Theme</p><div className="grid grid-cols-3 gap-1.5">
-          <button type="button" onClick={()=>{ if(night) toggleTheme(); updatePrefs({sepia:false}); }} className={`rounded-xl border py-1.5 text-xs font-semibold ${!night && !prefs.sepia?'border-[#45695a] ring-2 ring-[#45695a]/30':'border-black/10'} bg-[#fffdf8] text-[#243832]`}>Paper</button>
-          <button type="button" onClick={()=>{ if(night) toggleTheme(); updatePrefs({sepia:true}); }} className={`rounded-xl border py-1.5 text-xs font-semibold ${!night && prefs.sepia?'border-[#8c6d46] ring-2 ring-[#8c6d46]/30':'border-black/10'} bg-[#f4ecd8] text-[#433422]`}>Sepia</button>
-          <button type="button" onClick={()=>{ if(!night) toggleTheme(); }} className={`rounded-xl border py-1.5 text-xs font-semibold ${night?'border-[#8da596] ring-2 ring-[#8da596]/40':'border-black/10'} bg-[#1c2924] text-[#e6e4d8]`}>Night</button>
+        <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Paper Surface</p><div className="grid grid-cols-2 gap-1.5">
+          {([
+            ['cream', 'Warm Cream', 'bg-[#fffdf6] text-[#243832]'],
+            ['parchment', 'Parchment', 'bg-[#f8f1dc] text-[#3a2d1b]'],
+            ['sepia', 'Sepia', 'bg-[#f4ecd8] text-[#433422]'],
+            ['newsprint', 'Newsprint', 'bg-[#f0efe9] text-[#252826]'],
+          ] as Array<[PaperSurface, string, string]>).map(([surf, label, cls]) => (
+            <button
+              key={surf}
+              type="button"
+              onClick={() => {
+                if (night) toggleTheme();
+                updatePrefs({ paperSurface: surf, sepia: surf === 'sepia' || surf === 'parchment' });
+              }}
+              className={`rounded-xl border py-1.5 text-xs font-semibold ${!night && activeSurface === surf ? 'border-[#45695a] ring-2 ring-[#45695a]/35' : 'border-black/15'} ${cls}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <button type="button" onClick={() => { if (!night) toggleTheme(); }} className={`flex-1 rounded-xl border py-1.5 text-xs font-semibold ${night ? 'border-[#8da596] ring-2 ring-[#8da596]/40' : 'border-black/15'} bg-[#1c2924] text-[#e6e4d8]`}>Night Mode</button>
+          <button type="button" onClick={() => updatePrefs({ paperGrain: !prefs.paperGrain })} className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${prefs.paperGrain ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'}`}>
+            Grain {prefs.paperGrain ? 'On' : 'Off'}
+          </button>
+        </div></div>
+        <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Book Margins (Text Mode)</p><div className="grid grid-cols-3 gap-1.5">
+          {(['narrow', 'cozy', 'wide'] as MarginChoice[]).map(m => (
+            <button key={m} type="button" onClick={() => updatePrefs({ margins: m })} className={`rounded-xl border py-1.5 text-xs font-semibold capitalize ${prefs.margins === m ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-black/10'}`}>
+              {m}
+            </button>
+          ))}
         </div></div>
         <div className="mb-3"><p className="mb-1.5 text-[11px] font-semibold opacity-70">Page Flow</p><div className="grid grid-cols-2 gap-1.5">
           <button type="button" onClick={()=>updatePrefs({scrollMode:false})} className={`rounded-xl border py-1.5 text-xs font-semibold ${!prefs.scrollMode?'border-[#45695a] bg-[#45695a] text-white':'border-black/10'}`}>Paged</button>
@@ -909,7 +990,7 @@ export default function Reader() {
       <div className="relative flex min-h-full min-w-full justify-center">
         {busy ? <div data-testid="status-reader-loading" className="mx-auto mt-10 aspect-[.72] w-full max-w-[700px] animate-pulse rounded-md bg-[#dcdacf]"/> :
           error ? <div data-testid="status-reader-error" role="alert" className="mx-auto mt-16 max-w-md rounded-3xl border border-[#e1ddd0] bg-[#fffdf7] p-8 text-center"><AlertCircle size={28} className="mx-auto text-[#a66854]"/><h2 className="mt-3 font-display text-2xl">We couldn’t open this book.</h2><p className="mt-2 text-sm leading-6 text-[#71817a]">{error}</p><button onClick={()=>setLocation('/library')} className="mt-5 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white">Return to library</button></div> :
-          viewMode === 'text' ? <div onClick={()=>{ if(showAa) setShowAa(false); else if(!highlightMode) setVisible(v=>!v); }} className={`mx-auto w-full max-w-2xl rounded-xl px-8 py-6 shadow-sm sm:px-12 sm:py-9 ${paperColors}`} style={{fontSize:`${prefs.fontSize}px`,lineHeight:prefs.lineHeight,fontFamily:FONT_CSS[prefs.font],letterSpacing:prefs.font==='readable'?'0.015em':undefined}}>
+          viewMode === 'text' ? <div onClick={()=>{ if(showAa) setShowAa(false); else if(!highlightMode) setVisible(v=>!v); }} className={`mx-auto w-full rounded-xl shadow-sm ${marginCls} ${paperColors}`} style={{fontSize:`${prefs.fontSize}px`,lineHeight:prefs.lineHeight,fontFamily:FONT_CSS[prefs.font],letterSpacing:prefs.font==='readable'?'0.015em':undefined}}>
             {transLang && (
               <div onClick={e=>e.stopPropagation()} className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-xs">
                 <span className="font-semibold">{translatingPage ? `Translating page ${page} to ${transLang}…` : `Translated to ${transLang}`}</span>
@@ -938,7 +1019,7 @@ export default function Reader() {
           prefs.scrollMode ? <div className="flex w-full flex-col items-center">
             {scrollPages.map(pNum => <PdfScrollPage key={pNum} pdfDoc={pdfDocState} pageNum={pNum} viewportWidth={viewportWidth} zoom={zoom} night={night} sepia={prefs.sepia} onTap={()=>{ if(showAa) setShowAa(false); else setVisible(v=>!v); }}/>)}
           </div> :
-          <canvas ref={canvasRef} data-testid="canvas-reader-page" aria-label={`Page ${page} of ${book?.totalPages}`} style={!night && prefs.sepia ? { filter: 'sepia(0.32) contrast(0.97) brightness(0.97)' } : undefined} className={`reader-page block shrink-0 bg-[#fffdf8] shadow-[0_12px_36px_rgba(34,48,41,.16)] ${night?'night-reader':''}`} onClick={()=>{ if(showAa) setShowAa(false); else setVisible(v=>!v); }}/>}
+          <canvas ref={canvasRef} data-testid="canvas-reader-page" aria-label={`Page ${page} of ${book?.totalPages}`} style={!night && surfCfg.pdfFilter ? { filter: surfCfg.pdfFilter } : undefined} className={`reader-page block shrink-0 bg-[#fffdf8] shadow-[0_12px_36px_rgba(34,48,41,.16)] ${night?'night-reader':''}`} onClick={()=>{ if(showAa) setShowAa(false); else setVisible(v=>!v); }}/>}
       </div>
       {!visible && <button aria-label="Show reader controls" data-testid="button-show-reader-controls" onClick={()=>setVisible(true)} className="fixed inset-x-0 top-0 z-20 h-16 bg-transparent"/>}
     </section>

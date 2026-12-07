@@ -32,6 +32,20 @@
   background-size: 22px 22px;
 }
 
+.paper-grain-surface {
+  background-image:
+    radial-gradient(rgba(92, 74, 48, 0.035) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(225, 212, 184, 0.08));
+  background-size: 14px 14px, 100% 100%;
+}
+
+html.dark .paper-grain-surface {
+  background-image:
+    radial-gradient(rgba(230, 228, 216, 0.03) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.08));
+  background-size: 16px 16px, 100% 100%;
+}
+
 .book-cover {
   box-shadow: 0 10px 24px rgba(36, 56, 47, 0.12);
 }

@@ -28,8 +28,8 @@ export const DEFAULT_WEDNESDAY_PREFS: WednesdayPrefs = {
   autoSpeakResponses: true,
   allowReadMemory: true,
   allowWriteMemory: true,
-  voiceRate: 1.02,
-  voicePitch: 1.03,
+  voiceRate: 1.0,
+  voicePitch: 0.94,
 };
 
 export const LIVING_FAITH_PRELOADS: MemoryEntry[] = [

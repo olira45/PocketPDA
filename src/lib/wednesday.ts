@@ -437,6 +437,39 @@ export async function runWednesdayCommand(
     return { text: reply, spokenText: reply, usedAi: false };
   }
 
+  // 8b. Warm conversational greetings, check-ins, and appreciation (never canned command list)
+  if (/^(howdy|hey|hello|hi|yo|hiya|good morning|good afternoon|good evening|hola|buenos d[ií]as|buenas tardes|bonjour|salut|coucou)[!.,?\s]*$/i.test(lower) ||
+      /^(howdy|hey|hello|hi|good morning|good afternoon|good evening)\b.*(wednesday|friend|there|buddy|today)/i.test(lower) ||
+      /^(how are you|how's it going|how are things|how do you do|what'?s up|c[oó]mo est[aá]s|comment vas-tu)/i.test(lower)) {
+    const hr = new Date().getHours();
+    const timeGreeting = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const openCount = store.tasks.filter(t => !t.completed).length;
+    const v = getDailyVerse(today);
+    const reply =
+      options.lang === 'es'
+        ? `¡Hola, amigo! Qué alegría saludarte hoy. Estoy muy bien y listo para servirte en lo que necesites—ya sea estudiar, organizar tus pendientes (${openCount} abiertos) o conversar sobre "${v.reference}". ¿Cómo te sientes hoy?`
+        : options.lang === 'fr'
+          ? `Bonjour, mon ami ! C'est un vrai plaisir de te retrouver. Je suis en pleine forme et à ton service—pour tes études, ton organisation (${openCount} tâches ouvertes) ou une réflexion autour de "${v.reference}". Comment vas-tu aujourd'hui ?`
+          : `${timeGreeting}, friend! Howdy and welcome—I am doing wonderfully and genuinely glad to be here with you today. You have ${openCount} open task${openCount === 1 ? '' : 's'} on the desk, and today's verse is ${v.reference} (${v.theme}). How is your spirit today, and how may I serve you?`;
+    return { text: reply, spokenText: reply, usedAi: false };
+  }
+
+  if (/^(thank|thanks|thank you|much obliged|appreciate|gracias|merci)/i.test(lower)) {
+    const reply =
+      options.lang === 'es'
+        ? 'Con mucho gusto, amigo. Siempre es un honor servirte.'
+        : options.lang === 'fr'
+          ? 'Avec grand plaisir, mon ami. Toujours à ton service.'
+          : 'You are most welcome, friend. It is always a privilege to help—just tap whenever you need a hand.';
+    return { text: reply, spokenText: reply, usedAi: false };
+  }
+
+  if (/^(who are you|what are you|tell me about yourself|quién eres|qui es-tu)/i.test(lower)) {
+    const reply =
+      'I am W.E.D.N.E.S.D.A.Y.—your steady study and life companion here in Pocket PDA. I care deeply about honoring your peace, your judgment, and your growth 1% better every day, anchored in Christ and A Living Faith.';
+    return { text: reply, spokenText: reply, usedAi: false };
+  }
+
   // 9. Gemini AI or Local Ethical / Scripture / Living Faith Response
   const studyPrefs = loadStudyPrefs();
   const apiKey = loadGeminiApiKey();
@@ -449,11 +482,11 @@ export async function runWednesdayCommand(
       const langName = APP_LANG_LABELS[options.lang].name;
       const systemRules = [
         `You are W.E.D.N.E.S.D.A.Y. (Write, Execute, Define, Navigate, Extract, Schedule, Drill, Alert, Yield), a Big Hero 6 / Baymax-style companion inside Pocket PDA.`,
-        `Manner: energetic, welcoming, loving, caring, helpful, thoughtful, polite, chivalrous, and gentlemanly.`,
+        `Manner: energetic, welcoming, loving, caring, helpful, thoughtful, polite, chivalrous, and gentlemanly (mid-20s gentlemanly warmth).`,
         `Ethic (Zeroth & Three Laws): Be deeply careful with both your words and what you place before the user. Avoid harm, speak with dignity and clarity, surface constructive clarity over clutter, and always honor the user's own judgment and conscience without lecturing.`,
         adviceMode
           ? `Advice / Counsel Rule: Anchor your counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), honoring the unified redemptive arc across both Testaments (including prophets like Isaiah, Jeremiah, Daniel, Elijah, and John the Baptist pointing to and fulfilled in Christ, Matthew 5:17). Pair clear biblical reflection with calm, respectful, practical guidance.`
-          : `Be concise, practical, and encouraging. Offer helpful shortcuts when useful.`,
+          : `Respond naturally and warmly like a caring gentlemanly companion—never print a robotic command list unless explicitly asked what commands exist.`,
         `Respond in ${langName}.`,
       ].join('\n');
 
@@ -485,8 +518,14 @@ export async function runWednesdayCommand(
     return { text: reply, spokenText: reply, usedAi: false };
   }
 
-  const fallback = `Right away! I checked your local Pocket PDA data (${store.tasks.filter(t => !t.completed).length} open tasks, ${store.events.filter(e => e.date === today).length} events today, ${options.books.length} books). You can ask me to "open Bible", "add task ...", "set reminder ... in 20 minutes", "open Learning Hub", "define ...", or ask for Scripture-anchored advice anytime.`;
-  return { text: fallback, spokenText: fallback, usedAi: false };
+  const v = getDailyVerse(today);
+  const conversationalFallback =
+    options.lang === 'es'
+      ? `Te escucho con atención, amigo. En este momento estoy en modo local sin conexión a Gemini, pero sigo aquí contigo para acompañarte, cuidar tu agenda (${store.tasks.filter(t => !t.completed).length} tareas abiertas) o meditar juntos en "${v.reference}". ¿En qué puedo servirte ahora?`
+      : options.lang === 'fr'
+        ? `Je t'écoute avec attention, mon ami. Je fonctionne en mode local sans Gemini pour l'instant, mais je reste pleinement à tes côtés pour tes notes, ton organisation ou une réflexion autour de "${v.reference}". Que souhaites-tu explorer ensemble ?`
+        : `I hear you, friend, and I am right here with you. I am responding on-device right now, so if you would like to think through "${q}", reflect on today's verse (${v.reference}), or tackle something on your desk (${store.tasks.filter(t => !t.completed).length} open tasks), tell me what matters most to you right now.`;
+  return { text: conversationalFallback, spokenText: conversationalFallback, usedAi: false };
 }
 
 export function speakWednesdayReply(text: string, lang: AppLang): void {
@@ -497,6 +536,7 @@ export function speakWednesdayReply(text: string, lang: AppLang): void {
     lang,
     rate: prefs.voiceRate,
     pitch: prefs.voicePitch,
+    preferMale: true,
     source: 'wednesday',
   });
 }

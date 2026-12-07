@@ -152,7 +152,7 @@ export interface AndroidBridgeApi {
   requestCurrentLocation?: (reqId: string, mode: 'coarse' | 'precise') => void;
   requestNotificationPermission?: (reqId: string) => void;
   isTtsAvailable?: () => boolean;
-  speakText?: (utteranceId: string, text: string, bcp47Lang: string, rate: number) => boolean;
+  speakText?: (utteranceId: string, text: string, bcp47Lang: string, rate: number, pitch?: number, preferMale?: boolean) => boolean;
   stopSpeaking?: () => void;
   isSpeechRecognitionAvailable?: () => boolean;
   startVoiceListen?: (reqId: string, bcp47Lang: string) => void;

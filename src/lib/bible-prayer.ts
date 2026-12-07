@@ -1,9 +1,10 @@
 import { toLocalDateIso, type PdaReminder, type PrayerReminderMeta } from './pda-db';
 
 export interface DailyVerse {
-  dayNumber: number;
+  verseNumber: number;
   arcName: string;
   arcStep: string;
+  bookLocation: string;
   reference: string;
   text: string;
   reflection: string;
@@ -11,10 +12,123 @@ export interface DailyVerse {
   theme: string;
 }
 
+export type BibleCanonId = 'protestant' | 'catholic' | 'orthodox' | 'custom';
+
+export interface BibleCanonConfig {
+  id: BibleCanonId;
+  label: string;
+  otVerses: number;
+  ntVerses: number;
+  totalVerses: number;
+}
+
+export const BIBLE_CANONS: Record<Exclude<BibleCanonId, 'custom'>, BibleCanonConfig> = {
+  protestant: {
+    id: 'protestant',
+    label: '66 Books (31,102 verses: 23,145 OT + 7,957 NT)',
+    otVerses: 23145,
+    ntVerses: 7957,
+    totalVerses: 31102,
+  },
+  catholic: {
+    id: 'catholic',
+    label: '73 Books (35,660 verses)',
+    otVerses: 27703,
+    ntVerses: 7957,
+    totalVerses: 35660,
+  },
+  orthodox: {
+    id: 'orthodox',
+    label: 'Expanded Canon (39,500 verses)',
+    otVerses: 31543,
+    ntVerses: 7957,
+    totalVerses: 39500,
+  },
+};
+
+export interface BibleBookMeta {
+  name: string;
+  testament: 'OT' | 'NT';
+  chapters: number;
+  verses: number;
+}
+
+export const BIBLE_BOOKS_66: BibleBookMeta[] = [
+  { name: 'Genesis', testament: 'OT', chapters: 50, verses: 1533 },
+  { name: 'Exodus', testament: 'OT', chapters: 40, verses: 1213 },
+  { name: 'Leviticus', testament: 'OT', chapters: 27, verses: 859 },
+  { name: 'Numbers', testament: 'OT', chapters: 36, verses: 1288 },
+  { name: 'Deuteronomy', testament: 'OT', chapters: 34, verses: 959 },
+  { name: 'Joshua', testament: 'OT', chapters: 24, verses: 658 },
+  { name: 'Judges', testament: 'OT', chapters: 21, verses: 618 },
+  { name: 'Ruth', testament: 'OT', chapters: 4, verses: 85 },
+  { name: '1 Samuel', testament: 'OT', chapters: 31, verses: 810 },
+  { name: '2 Samuel', testament: 'OT', chapters: 24, verses: 695 },
+  { name: '1 Kings', testament: 'OT', chapters: 22, verses: 816 },
+  { name: '2 Kings', testament: 'OT', chapters: 25, verses: 719 },
+  { name: '1 Chronicles', testament: 'OT', chapters: 29, verses: 942 },
+  { name: '2 Chronicles', testament: 'OT', chapters: 36, verses: 822 },
+  { name: 'Ezra', testament: 'OT', chapters: 10, verses: 280 },
+  { name: 'Nehemiah', testament: 'OT', chapters: 13, verses: 406 },
+  { name: 'Esther', testament: 'OT', chapters: 10, verses: 167 },
+  { name: 'Job', testament: 'OT', chapters: 42, verses: 1070 },
+  { name: 'Psalms', testament: 'OT', chapters: 150, verses: 2461 },
+  { name: 'Proverbs', testament: 'OT', chapters: 31, verses: 915 },
+  { name: 'Ecclesiastes', testament: 'OT', chapters: 12, verses: 222 },
+  { name: 'Song of Solomon', testament: 'OT', chapters: 8, verses: 117 },
+  { name: 'Isaiah', testament: 'OT', chapters: 66, verses: 1292 },
+  { name: 'Jeremiah', testament: 'OT', chapters: 52, verses: 1364 },
+  { name: 'Lamentations', testament: 'OT', chapters: 5, verses: 154 },
+  { name: 'Ezekiel', testament: 'OT', chapters: 48, verses: 1273 },
+  { name: 'Daniel', testament: 'OT', chapters: 12, verses: 357 },
+  { name: 'Hosea', testament: 'OT', chapters: 14, verses: 197 },
+  { name: 'Joel', testament: 'OT', chapters: 3, verses: 73 },
+  { name: 'Amos', testament: 'OT', chapters: 9, verses: 146 },
+  { name: 'Obadiah', testament: 'OT', chapters: 1, verses: 21 },
+  { name: 'Jonah', testament: 'OT', chapters: 4, verses: 48 },
+  { name: 'Micah', testament: 'OT', chapters: 7, verses: 105 },
+  { name: 'Nahum', testament: 'OT', chapters: 3, verses: 47 },
+  { name: 'Habakkuk', testament: 'OT', chapters: 3, verses: 56 },
+  { name: 'Zephaniah', testament: 'OT', chapters: 3, verses: 53 },
+  { name: 'Haggai', testament: 'OT', chapters: 2, verses: 38 },
+  { name: 'Zechariah', testament: 'OT', chapters: 14, verses: 211 },
+  { name: 'Malachi', testament: 'OT', chapters: 4, verses: 55 },
+  { name: 'Matthew', testament: 'NT', chapters: 28, verses: 1071 },
+  { name: 'Mark', testament: 'NT', chapters: 16, verses: 678 },
+  { name: 'Luke', testament: 'NT', chapters: 24, verses: 1151 },
+  { name: 'John', testament: 'NT', chapters: 21, verses: 879 },
+  { name: 'Acts', testament: 'NT', chapters: 28, verses: 1007 },
+  { name: 'Romans', testament: 'NT', chapters: 16, verses: 433 },
+  { name: '1 Corinthians', testament: 'NT', chapters: 16, verses: 437 },
+  { name: '2 Corinthians', testament: 'NT', chapters: 13, verses: 257 },
+  { name: 'Galatians', testament: 'NT', chapters: 6, verses: 149 },
+  { name: 'Ephesians', testament: 'NT', chapters: 6, verses: 155 },
+  { name: 'Philippians', testament: 'NT', chapters: 4, verses: 104 },
+  { name: 'Colossians', testament: 'NT', chapters: 4, verses: 95 },
+  { name: '1 Thessalonians', testament: 'NT', chapters: 5, verses: 89 },
+  { name: '2 Thessalonians', testament: 'NT', chapters: 3, verses: 47 },
+  { name: '1 Timothy', testament: 'NT', chapters: 6, verses: 113 },
+  { name: '2 Timothy', testament: 'NT', chapters: 4, verses: 83 },
+  { name: 'Titus', testament: 'NT', chapters: 3, verses: 46 },
+  { name: 'Philemon', testament: 'NT', chapters: 1, verses: 25 },
+  { name: 'Hebrews', testament: 'NT', chapters: 13, verses: 303 },
+  { name: 'James', testament: 'NT', chapters: 5, verses: 108 },
+  { name: '1 Peter', testament: 'NT', chapters: 5, verses: 105 },
+  { name: '2 Peter', testament: 'NT', chapters: 3, verses: 61 },
+  { name: '1 John', testament: 'NT', chapters: 5, verses: 105 },
+  { name: '2 John', testament: 'NT', chapters: 1, verses: 13 },
+  { name: '3 John', testament: 'NT', chapters: 1, verses: 14 },
+  { name: 'Jude', testament: 'NT', chapters: 1, verses: 25 },
+  { name: 'Revelation', testament: 'NT', chapters: 22, verses: 404 },
+];
+
 export interface BibleThreadProgress {
   mode: 'calendar' | 'sequential';
-  sequentialDay: number;
-  completedDays: number[];
+  canon: BibleCanonId;
+  customTotalVerses: number;
+  currentVerse: number;
+  completedVerses: number;
+  completedMilestoneNotified?: boolean;
 }
 
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
@@ -197,27 +311,70 @@ export function savePrayerLocation(loc: SavedPrayerLocation): void {
   } catch {}
 }
 
-export function getDayOfYear(dateIso = toLocalDateIso()): number {
-  const [y, m, d] = dateIso.split('-').map(Number);
-  const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
-  const start = new Date(dt.getFullYear(), 0, 0);
-  const diff = Math.floor((dt.getTime() - start.getTime()) / 86400000);
-  return Math.max(1, Math.min(365, diff));
+export function getCanonTotalVerses(progress: BibleThreadProgress): number {
+  if (progress.canon === 'custom') {
+    return Math.max(1, Math.round(progress.customTotalVerses || 31102));
+  }
+  return BIBLE_CANONS[progress.canon].totalVerses;
+}
+
+export function getBookForVerseNumber(verseNum: number): {
+  book: BibleBookMeta;
+  verseInBook: number;
+} {
+  const clamped = Math.max(1, Math.min(31102, Math.round(verseNum)));
+  let acc = 0;
+  for (const book of BIBLE_BOOKS_66) {
+    if (clamped <= acc + book.verses) {
+      return { book, verseInBook: clamped - acc };
+    }
+    acc += book.verses;
+  }
+  const last = BIBLE_BOOKS_66[BIBLE_BOOKS_66.length - 1];
+  return { book: last, verseInBook: last.verses };
 }
 
 export function loadBibleProgress(): BibleThreadProgress {
   try {
     const raw = localStorage.getItem(BIBLE_THREAD_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<BibleThreadProgress>;
+      const parsed = JSON.parse(raw) as Partial<BibleThreadProgress> & {
+        sequentialDay?: number;
+        completedDays?: number[];
+      };
+      const legacyCount = Array.isArray(parsed.completedDays) ? parsed.completedDays.length : 0;
+      const canon: BibleCanonId =
+        parsed.canon === 'catholic' || parsed.canon === 'orthodox' || parsed.canon === 'custom'
+          ? parsed.canon
+          : 'protestant';
+      const customTotalVerses = Math.max(1, Number(parsed.customTotalVerses) || 31102);
+      const maxTotal = canon === 'custom' ? customTotalVerses : BIBLE_CANONS[canon].totalVerses;
+      const currentVerse = Math.max(
+        1,
+        Math.min(maxTotal, Number(parsed.currentVerse ?? parsed.sequentialDay) || 1)
+      );
+      const completedVerses = Math.max(
+        0,
+        Math.min(maxTotal, Number(parsed.completedVerses ?? legacyCount) || 0)
+      );
       return {
         mode: parsed.mode === 'sequential' ? 'sequential' : 'calendar',
-        sequentialDay: Math.max(1, Math.min(365, Number(parsed.sequentialDay) || 1)),
-        completedDays: Array.isArray(parsed.completedDays) ? parsed.completedDays.filter(n => typeof n === 'number') : [],
+        canon,
+        customTotalVerses,
+        currentVerse,
+        completedVerses,
+        completedMilestoneNotified: Boolean(parsed.completedMilestoneNotified),
       };
     }
   } catch {}
-  return { mode: 'calendar', sequentialDay: 1, completedDays: [] };
+  return {
+    mode: 'calendar',
+    canon: 'protestant',
+    customTotalVerses: 31102,
+    currentVerse: 1,
+    completedVerses: 0,
+    completedMilestoneNotified: false,
+  };
 }
 
 export function saveBibleProgress(progress: BibleThreadProgress): void {
@@ -226,45 +383,61 @@ export function saveBibleProgress(progress: BibleThreadProgress): void {
   } catch {}
 }
 
-export function getVerseForArcDay(dayNumInput: number): DailyVerse {
-  const dayNumber = (((Math.round(dayNumInput) - 1) % 365) + 365) % 365 + 1;
-  const arcIdx = REDEMPTIVE_ARCS.findIndex(a => dayNumber >= a.range[0] && dayNumber <= a.range[1]);
+export function getDayOfYear(dateIso = toLocalDateIso()): number {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+  const start = new Date(dt.getFullYear(), 0, 0);
+  const diff = Math.floor((dt.getTime() - start.getTime()) / 86400000);
+  return Math.max(1, diff);
+}
+
+export function getVerseForArcPosition(verseNumInput: number, totalVerses = 31102): DailyVerse {
+  const verseNumber = Math.max(1, Math.min(totalVerses, Math.round(verseNumInput)));
+  const scaledPos = Math.max(
+    1,
+    Math.min(365, Math.ceil((verseNumber / Math.max(1, totalVerses)) * 365))
+  );
+  const arcIdx = REDEMPTIVE_ARCS.findIndex(a => scaledPos >= a.range[0] && scaledPos <= a.range[1]);
   const safeArcIdx = arcIdx >= 0 ? arcIdx : 0;
   const arc = REDEMPTIVE_ARCS[safeArcIdx];
   const arcSeeds = VERSE_SEEDS.filter(v => v.arcIndex === safeArcIdx);
-  const posInArc = dayNumber - arc.range[0];
-  const seed = arcSeeds[posInArc % arcSeeds.length] ?? VERSE_SEEDS[0];
-  const prevDay = dayNumber > 1 ? dayNumber - 1 : 365;
-  const nextDay = dayNumber < 365 ? dayNumber + 1 : 1;
+  const seed = arcSeeds[(verseNumber - 1) % arcSeeds.length] ?? VERSE_SEEDS[0];
+  const bookInfo = getBookForVerseNumber(((verseNumber - 1) % 31102) + 1);
+  const prevVerse = verseNumber > 1 ? verseNumber - 1 : totalVerses;
+  const nextVerse = verseNumber < totalVerses ? verseNumber + 1 : 1;
 
   return {
-    dayNumber,
+    verseNumber,
     arcName: arc.name,
-    arcStep: `Day ${dayNumber} of 365 · ${arc.name}`,
+    arcStep: `Verse ${verseNumber.toLocaleString()} / ${totalVerses.toLocaleString()} · ${arc.name}`,
+    bookLocation: `${bookInfo.book.name} (${bookInfo.book.testament} · verse ${bookInfo.verseInBook}/${bookInfo.book.verses})`,
     reference: seed.reference,
     text: seed.text,
     reflection: seed.reflection,
-    arcConnection: `Connects Day ${prevDay} → Day ${dayNumber} (${seed.theme}) → Day ${nextDay} in the unified redemptive arc.`,
+    arcConnection: `Connects Verse ${prevVerse.toLocaleString()} → Verse ${verseNumber.toLocaleString()} (${seed.theme}) → Verse ${nextVerse.toLocaleString()} across ${bookInfo.book.name}.`,
     theme: seed.theme,
   };
 }
 
 export function getDailyVerse(dateIso = toLocalDateIso()): DailyVerse {
   const progress = loadBibleProgress();
+  const total = getCanonTotalVerses(progress);
   if (progress.mode === 'sequential') {
-    return getVerseForArcDay(progress.sequentialDay);
+    return getVerseForArcPosition(progress.currentVerse, total);
   }
-  return getVerseForArcDay(getDayOfYear(dateIso));
+  const dayNum = getDayOfYear(dateIso);
+  return getVerseForArcPosition(dayNum, total);
 }
 
 export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Array<{ date: string; verse: DailyVerse }> {
   const progress = loadBibleProgress();
+  const total = getCanonTotalVerses(progress);
   if (progress.mode === 'sequential') {
     const out: Array<{ date: string; verse: DailyVerse }> = [];
     for (let i = 0; i < count; i++) {
-      const d = progress.sequentialDay - i;
-      if (d < 1) break;
-      out.push({ date: `Day ${d}`, verse: getVerseForArcDay(d) });
+      const v = progress.currentVerse - i;
+      if (v < 1) break;
+      out.push({ date: `Verse ${v.toLocaleString()}`, verse: getVerseForArcPosition(v, total) });
     }
     return out;
   }
@@ -276,7 +449,7 @@ export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Arr
     const dt = new Date(base);
     dt.setDate(base.getDate() - i);
     const iso = toLocalDateIso(dt);
-    out.push({ date: iso, verse: getVerseForArcDay(getDayOfYear(iso)) });
+    out.push({ date: iso, verse: getVerseForArcPosition(getDayOfYear(iso), total) });
   }
   return out;
 }

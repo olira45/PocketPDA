@@ -28,6 +28,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -1185,16 +1186,46 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean speakText(String utteranceId, String text, String bcp47Lang, float rate) {
+            return speakText(utteranceId, text, bcp47Lang, rate, 1.0f, false);
+        }
+
+        @JavascriptInterface
+        public boolean speakText(String utteranceId, String text, String bcp47Lang, float rate, float pitch, boolean preferMale) {
             if (tts == null || text == null || text.trim().isEmpty()) return false;
             try {
-                if (bcp47Lang != null && !bcp47Lang.isEmpty()) {
-                    Locale loc = Locale.forLanguageTag(bcp47Lang.replace('_', '-'));
-                    int langStatus = tts.isLanguageAvailable(loc);
-                    if (langStatus >= TextToSpeech.LANG_AVAILABLE) {
-                        tts.setLanguage(loc);
-                    }
+                Locale loc = (bcp47Lang != null && !bcp47Lang.isEmpty())
+                        ? Locale.forLanguageTag(bcp47Lang.replace('_', '-'))
+                        : Locale.US;
+                int langStatus = tts.isLanguageAvailable(loc);
+                if (langStatus >= TextToSpeech.LANG_AVAILABLE) {
+                    tts.setLanguage(loc);
+                }
+                if (preferMale && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    try {
+                        Voice bestVoice = null;
+                        int bestScore = -999;
+                        for (Voice v : tts.getVoices()) {
+                            if (v == null || v.getLocale() == null) continue;
+                            if (!v.getLocale().getLanguage().equalsIgnoreCase(loc.getLanguage())) continue;
+                            String vn = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
+                            int score = 0;
+                            if (v.getLocale().getCountry().equalsIgnoreCase(loc.getCountry())) score += 3;
+                            if (vn.contains("male") || vn.contains("iom") || vn.contains("tpd") || vn.contains("iol") || vn.contains("gbd") || vn.contains("man")) score += 10;
+                            if (vn.contains("female") || vn.contains("sfg") || vn.contains("tpf") || vn.contains("iob")) score -= 10;
+                            if (!v.isNetworkConnectionRequired()) score += 2;
+                            if (v.getQuality() >= Voice.QUALITY_HIGH) score += 2;
+                            if (score > bestScore) {
+                                bestScore = score;
+                                bestVoice = v;
+                            }
+                        }
+                        if (bestVoice != null) {
+                            tts.setVoice(bestVoice);
+                        }
+                    } catch (Exception ignored) {}
                 }
                 tts.setSpeechRate(Math.max(0.5f, Math.min(2.0f, rate)));
+                tts.setPitch(Math.max(0.7f, Math.min(1.4f, pitch > 0 ? pitch : 1.0f)));
                 Bundle params = new Bundle();
                 params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
                 int code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId);

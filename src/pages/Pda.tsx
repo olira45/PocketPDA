@@ -61,8 +61,10 @@ import {
   buildPrayerReminder,
   calculatePrayerTimes,
   fetchAlAdhanPrayerTimes,
+  getCanonTotalVerses,
   getDailyVerse,
   getRecentDailyVerses,
+  loadBibleProgress,
   loadPrayerLocation,
   savePrayerLocation,
   type PrayerKey,
@@ -1254,6 +1256,11 @@ export default function Pda() {
   );
   const wordOfDay = useMemo(() => getWordOfTheDay(today, lang), [today, lang]);
   const wordHistoryCount = useMemo(() => loadWordHistory().length, [dictWord, today, lang]);
+  const bibleProgress = useMemo(() => {
+    void bibleProgressTick;
+    return loadBibleProgress();
+  }, [bibleProgressTick]);
+  const bibleTotalVerses = getCanonTotalVerses(bibleProgress);
   const dailyVerse = useMemo(() => {
     void bibleProgressTick;
     return getDailyVerse(today);
@@ -1463,15 +1470,15 @@ export default function Pda() {
   const cardCls = isDark
     ? 'border-white/12 bg-[#1e2d26] text-[#e6e4d8]'
     : 'border-[#e4e2d8] bg-[#fffdf7] text-[#263e37]';
-  const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
+  const subText = isDark ? 'text-[#adc0b5]' : 'text-[#556a61]';
   const inputCls = isDark
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
-    : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
+    : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#7f8d85]';
 
   const containerWidth = displayPrefs.wideLayout ? 'max-w-6xl' : 'max-w-4xl';
 
   return (
-    <main className="min-h-[100dvh] w-full overflow-x-clip pb-24">
+    <main className="min-h-[100dvh] w-full overflow-x-clip pb-28">
       <div className="app-grain" aria-hidden="true" />
 
       <header
@@ -1479,29 +1486,29 @@ export default function Pda() {
           isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'
         }`}
       >
-        <div className={`mx-auto flex ${containerWidth} items-center justify-between gap-2 px-4 py-3.5 sm:px-8 sm:py-4 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
+        <div className={`mx-auto flex ${containerWidth} items-center justify-between gap-2 px-3.5 py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
           <button
             type="button"
             onClick={() => setTab('today')}
-            className="flex min-w-0 items-center gap-2.5 text-left text-inherit"
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-inherit"
           >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11">
-              <Home size={19} />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11 sm:rounded-[14px]">
+              <Home size={18} />
             </span>
             <span className="min-w-0">
-              <span className="font-display block truncate text-[20px] leading-none sm:text-[22px]">Pocket PDA</span>
-              <span className={`mt-1 block truncate text-[10px] font-bold uppercase tracking-[.16em] ${subText}`}>
-                {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+              <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
+              <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
+                {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
               </span>
             </span>
           </button>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <select
               aria-label="App language"
               data-testid="select-app-language"
               value={lang}
               onChange={e => setLang(e.target.value as AppLang)}
-              className={`h-9 rounded-full border px-2.5 text-xs font-bold outline-none transition sm:h-10 sm:px-3 ${
+              className={`h-8 rounded-full border px-2 text-[11px] font-bold outline-none transition sm:h-9 sm:px-3 sm:text-xs ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
@@ -1516,7 +1523,7 @@ export default function Pda() {
               data-testid="button-pda-backup"
               aria-label="Backup and restore"
               onClick={() => setShowBackup(true)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition sm:h-10 sm:px-3 ${
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition sm:h-9 sm:px-3 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
@@ -1528,11 +1535,11 @@ export default function Pda() {
               data-testid="button-pda-settings"
               aria-label="Settings"
               onClick={() => setShowSettings(true)}
-              className={`grid h-9 w-9 place-items-center rounded-full border transition sm:h-10 sm:w-10 ${
+              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
-              <Settings size={16} />
+              <Settings size={15} />
             </button>
             <button
               type="button"
@@ -1543,14 +1550,14 @@ export default function Pda() {
                 setThemeMode(next);
                 setToast(`Theme: ${next === 'auto' ? 'Automatic Day/Night' : next === 'dark' ? 'Dark' : 'Light'}`);
               }}
-              className={`grid h-9 w-9 place-items-center rounded-full border transition sm:h-10 sm:w-10 ${
+              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
-              {themeMode === 'auto' ? <Monitor size={15} /> : isDark ? <Sun size={16} /> : <Moon size={16} />}
+              {themeMode === 'auto' ? <Monitor size={14} /> : isDark ? <Sun size={15} /> : <Moon size={15} />}
             </button>
             <div
-              className={`hidden items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium md:flex ${
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium md:flex ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
               }`}
             >
@@ -1561,7 +1568,7 @@ export default function Pda() {
         </div>
       </header>
 
-      <nav aria-label="PDA sections" className="relative z-20 mx-auto mt-3.5 max-w-6xl px-4 sm:mt-4 sm:px-8">
+      <nav aria-label="PDA sections" className={`relative z-20 mx-auto mt-3 ${containerWidth} px-3.5 sm:mt-4 sm:px-8`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -1660,7 +1667,7 @@ export default function Pda() {
         </div>
       )}
 
-      <section className="relative z-10 mx-auto mt-5 max-w-6xl px-4 sm:px-8">
+      <section className={`relative z-10 mx-auto mt-4 ${containerWidth} px-3.5 sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
           <div className="space-y-5">
             <div>
@@ -1668,55 +1675,63 @@ export default function Pda() {
               <div className="grid grid-cols-2 gap-2.5">
                 {/* Full-Width Top Bible Tile spanning both columns */}
                 <div className={`col-span-2 w-full rounded-2xl border p-4 shadow-sm ${cardCls}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    data-testid="button-open-bible"
+                    onClick={() => setShowBible(true)}
+                    className="flex w-full min-w-0 items-center gap-3 text-left"
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
+                      <BookOpen size={20} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                        Holy Bible · {bibleProgress.completedVerses.toLocaleString()} / {bibleTotalVerses.toLocaleString()} verses
+                      </p>
+                      <p className="text-sm font-semibold leading-snug">
+                        {dailyVerse.reference} — {dailyVerse.theme}
+                      </p>
+                      <p className={`text-[11px] ${subText}`}>{dailyVerse.bookLocation}</p>
+                    </div>
+                  </button>
+
+                  {bibleProgress.completedVerses >= bibleTotalVerses && (
+                    <div className="mt-2.5 rounded-xl bg-[#45695a] px-3 py-2 text-xs font-semibold text-white">
+                      Bible Canon Completed! Every verse ({bibleTotalVerses.toLocaleString()}) has been read.
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      data-testid="button-open-bible"
-                      onClick={() => setShowBible(true)}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      aria-label="Listen to daily verse"
+                      onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 1)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold"
                     >
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
-                        <BookOpen size={20} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                          Holy Bible · {dailyVerse.arcStep}
-                        </p>
-                        <p className="truncate text-sm font-semibold">{dailyVerse.reference} — {dailyVerse.theme}</p>
-                      </div>
+                      <Volume2 size={12} /> {t('listen')}
                     </button>
-                    <div className="flex shrink-0 flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        aria-label="Listen to daily verse"
-                        onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 1)}
-                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1.5 text-[11px] font-semibold"
-                      >
-                        <Volume2 size={12} /> {t('listen')}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Listen slowly to daily verse"
-                        onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.7)}
-                        className="rounded-full border border-current/20 px-2 py-1.5 text-[11px] font-semibold"
-                      >
-                        0.7x
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowBible(true)}
-                        className="rounded-full bg-[#45695a] px-3.5 py-1.5 text-[11px] font-semibold text-white"
-                      >
-                        Open Bible
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      aria-label="Listen slowly to daily verse"
+                      onClick={() => pronounceWord(`${dailyVerse.reference}. ${dailyVerse.text}`, 'en', 0.7)}
+                      className="rounded-full border border-current/25 px-2.5 py-1 text-[11px] font-semibold"
+                    >
+                      0.7x
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowBible(true)}
+                      className="rounded-full bg-[#45695a] px-3.5 py-1 text-[11px] font-semibold text-white"
+                    >
+                      Open Bible
+                    </button>
                   </div>
 
-                  <div className="mt-3 rounded-xl border border-current/10 bg-black/[0.02] p-3">
+                  <div className="paper-grain-surface mt-3 rounded-xl border border-current/12 bg-black/[0.025] p-3">
                     <p className="font-display text-sm leading-relaxed">&ldquo;{dailyVerse.text}&rdquo;</p>
                     <p className={`mt-1 text-xs ${subText}`}>{dailyVerse.reflection}</p>
-                    <p className={`mt-1 text-[11px] font-medium opacity-80`}>{dailyVerse.arcConnection}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <p className={`mt-1 text-[11px] font-medium ${subText}`}>{dailyVerse.arcConnection}</p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -1735,14 +1750,14 @@ export default function Pda() {
                           updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
                           setToast(`Saved ${dailyVerse.reference} to Notes.`);
                         }}
-                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"
+                        className="inline-flex items-center gap-1 rounded-full border border-current/25 px-2.5 py-1 text-[10px] font-semibold"
                       >
                         <Plus size={11} /> Save Verse
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowVerseThread(v => !v)}
-                        className="text-[11px] font-semibold text-[#45695a] underline underline-offset-2"
+                        className="text-[11px] font-bold text-[#2b5845] underline underline-offset-2 dark:text-[#98d4b4]"
                       >
                         {showVerseThread ? 'Hide Verse Thread' : 'View Daily Verse Thread'}
                       </button>
@@ -1751,8 +1766,10 @@ export default function Pda() {
                     {showVerseThread && (
                       <div className="mt-2.5 space-y-1.5 border-t border-current/10 pt-2.5">
                         {recentVerseThread.slice(1).map(item => (
-                          <div key={`${item.date}-${item.verse.dayNumber}`} className="text-[11px]">
-                            <span className="font-semibold text-[#45695a]">Day {item.verse.dayNumber} · {item.verse.reference}</span>{' '}
+                          <div key={`${item.date}-${item.verse.verseNumber}`} className="text-[11px]">
+                            <span className="font-semibold text-[#2b5845] dark:text-[#98d4b4]">
+                              Verse {item.verse.verseNumber.toLocaleString()} · {item.verse.reference}
+                            </span>{' '}
                             <span className={subText}>({item.date})</span> —{' '}
                             <span className="italic">&ldquo;{item.verse.text}&rdquo;</span>
                           </div>
@@ -3963,7 +3980,7 @@ export default function Pda() {
         <div
           role="status"
           onClick={() => setToast('')}
-          className="fixed left-1/2 top-16 z-50 flex max-w-[92vw] -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full bg-[#36594d] px-4 py-2.5 text-xs font-semibold text-white shadow-xl"
+          className="fixed bottom-20 left-1/2 z-50 flex max-w-[92vw] -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full bg-[#36594d] px-4 py-2 text-xs font-semibold text-white shadow-xl"
         >
           <span className="truncate">{toast}</span>
           <button
