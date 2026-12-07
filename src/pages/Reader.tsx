@@ -4,7 +4,8 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle,
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
-import { exportDownloadFile } from '../lib/pda-db';
+import { exportDownloadFile, loadGeminiApiKey, saveGeminiApiKey } from '../lib/pda-db';
+import { callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 
 type FontChoice = 'serif' | 'sans' | 'readable';
@@ -44,8 +45,6 @@ const DEFAULT_PREFS: ReaderPrefs = {
 };
 const EMPTY_NOTES: BookAnnotations = { bookmarks: [], highlights: [], pageNotes: [] };
 const PREFS_KEY = 'pocket-library-reader-prefs';
-const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'] as const;
 const TRANSLATE_LANGS = ['Spanish', 'French', 'Arabic', 'Italian', 'Chinese', 'English'] as const;
 const LANG_VOICE_PREFS: Record<string, { prefix: string; bcp47: string; locales: string[] }> = {
   English: { prefix: 'en', bcp47: 'en-US', locales: ['en-us', 'en-gb'] },
@@ -84,7 +83,7 @@ function loadPrefs(): ReaderPrefs {
 }
 
 function loadGeminiKey(): string {
-  try { return localStorage.getItem(GEMINI_KEY_STORAGE) || ''; } catch { return ''; }
+  return loadGeminiApiKey();
 }
 
 function loadAnnotations(bookId: string): BookAnnotations {
@@ -114,39 +113,7 @@ function saveCachedTranslation(bookId: string, pageNum: number, lang: string, pa
 }
 
 async function callGemini(apiKey: string, prompt: string): Promise<string> {
-  const cleanKey = apiKey.trim();
-  if (!cleanKey) throw new Error('Paste your free Gemini API key first (from aistudio.google.com).');
-  let lastErr = 'Could not reach Gemini.';
-  for (const model of GEMINI_MODELS) {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 18000);
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-          signal: ctrl.signal,
-        }
-      );
-      const data = (await res.json().catch(() => ({}))) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        error?: { message?: string };
-      };
-      if (res.ok) {
-        const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-        if (out) return out;
-      }
-      lastErr = data.error?.message || `Error ${res.status}`;
-      if (res.status === 400 || res.status === 401 || res.status === 403) break;
-    } catch (e) {
-      lastErr = (e as Error).name === 'AbortError' ? 'Request timed out. Check your connection and try again.' : ((e as Error).message || 'Network error.');
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-  throw new Error(lastErr);
+  return callStudyGemini(apiKey, prompt);
 }
 
 function buildStudyGuide(book: Book, notes: BookAnnotations): string {
@@ -347,7 +314,7 @@ export default function Reader() {
   function saveApiKey(nextKey: string) {
     setGeminiKey(nextKey);
     geminiKeyRef.current = nextKey;
-    try { localStorage.setItem(GEMINI_KEY_STORAGE, nextKey.trim()); } catch {}
+    saveGeminiApiKey(nextKey);
   }
 
   function updateAnnotations(updater: (prev: BookAnnotations) => BookAnnotations) {

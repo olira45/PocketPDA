@@ -3,6 +3,7 @@ import { Link, useSearch } from 'wouter';
 import {
   Bell,
   BellRing,
+  BookMarked,
   BookOpen,
   Calendar as CalendarIcon,
   Camera,
@@ -38,8 +39,10 @@ import {
   X,
 } from 'lucide-react';
 import BackupModal from '../components/BackupModal';
+import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
 import StudyHelperModal from '../components/StudyHelperModal';
+import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory } from '../lib/dictionary';
 import type { Book } from '../lib/library-db';
 import { getBooks } from '../lib/library-db';
 import {
@@ -137,6 +140,7 @@ export default function Pda() {
   const [books, setBooks] = useState<Book[]>([]);
   const [showBackup, setShowBackup] = useState(false);
   const [showStudyHelper, setShowStudyHelper] = useState(false);
+  const [dictWord, setDictWord] = useState<string | null>(null);
   const [dueAlert, setDueAlert] = useState<PdaReminder | null>(null);
   const [toast, setToast] = useState('');
   const [notifPerm, setNotifPerm] = useState<NotificationPermission>(() =>
@@ -953,6 +957,8 @@ export default function Pda() {
     () => store.sessions.filter(s => s.date === today).reduce((acc, s) => acc + s.minutes, 0),
     [store.sessions, today]
   );
+  const wordOfDay = useMemo(() => getWordOfTheDay(today), [today]);
+  const wordHistoryCount = useMemo(() => loadWordHistory().length, [dictWord, today]);
 
   const cardCls = isDark
     ? 'border-white/12 bg-[#1e2d26] text-[#e6e4d8]'
@@ -1245,14 +1251,24 @@ export default function Pda() {
                   <h2 className="font-display text-lg">Study Helper &amp; Reading Tracker</h2>
                   <p className={`text-xs ${subText}`}>{todayStudyMinutes} min logged today · {store.sessions.length} total session{store.sessions.length === 1 ? '' : 's'}</p>
                 </div>
-                <button
-                  type="button"
-                  data-testid="button-open-study-helper"
-                  onClick={() => setShowStudyHelper(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white shadow-sm"
-                >
-                  <Sparkles size={14} /> Study Helper
-                </button>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="button-open-dictionary"
+                    onClick={() => setDictWord('')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
+                  >
+                    <BookMarked size={14} /> Dictionary
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-open-study-helper"
+                    onClick={() => setShowStudyHelper(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white shadow-sm"
+                  >
+                    <Sparkles size={14} /> Study Helper
+                  </button>
+                </div>
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-current/10 pt-3">
@@ -1333,6 +1349,93 @@ export default function Pda() {
                   ))}
                 </div>
               )}
+            </div>
+
+            <div className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Word of the Day · {formatShortDate(today)}</p>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                    <h2 className="font-display text-2xl capitalize">{wordOfDay.word}</h2>
+                    {wordOfDay.phonetic && <span className={`text-xs ${subText}`}>{wordOfDay.phonetic}</span>}
+                    {wordOfDay.meanings[0]?.partOfSpeech && (
+                      <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#45695a]">
+                        {wordOfDay.meanings[0].partOfSpeech}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDictWord(wordOfDay.word)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  <BookMarked size={12} /> Thesaurus ({wordHistoryCount})
+                </button>
+              </div>
+              {wordOfDay.meanings[0]?.definitions[0] && (
+                <div className="mt-2 space-y-1 text-xs">
+                  <p className="leading-relaxed">{wordOfDay.meanings[0].definitions[0].definition}</p>
+                  {wordOfDay.meanings[0].definitions[0].example && (
+                    <p className={`italic ${subText}`}>&ldquo;{wordOfDay.meanings[0].definitions[0].example}&rdquo;</p>
+                  )}
+                </div>
+              )}
+              {wordOfDay.relatedWords.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                  <span className={`mr-1 text-[10px] font-bold uppercase ${subText}`}>Synonyms:</span>
+                  {wordOfDay.relatedWords.slice(0, 5).map(syn => (
+                    <button
+                      key={syn}
+                      type="button"
+                      onClick={() => setDictWord(syn)}
+                      className="rounded-full border border-current/15 px-2 py-0.5 text-[11px] font-medium hover:bg-black/5"
+                    >
+                      {syn}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInkPad(false);
+                    setNoteModal({
+                      title: `Word: ${wordOfDay.word}`,
+                      body: formatLexicalNoteBody(wordOfDay),
+                      kind: 'journal',
+                      date: today,
+                      pinned: false,
+                      displayMode: 'text',
+                      inkStrokes: [],
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  <Plus size={12} /> Add to Note / Journal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const item: PdaTask = {
+                      id: crypto.randomUUID(),
+                      title: `Study word: ${wordOfDay.word}`,
+                      notes: wordOfDay.meanings[0]?.definitions[0]?.definition || '',
+                      dueDate: today,
+                      dueTime: '',
+                      priority: 'low',
+                      completed: false,
+                      createdAt: Date.now(),
+                    };
+                    updateStore(s => ({ ...s, tasks: [item, ...s.tasks] }));
+                    setToast(`Added task for "${wordOfDay.word}".`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  <CheckSquare size={12} /> Create Study Task
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -1723,6 +1826,13 @@ export default function Pda() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDictWord('')}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
+                >
+                  <BookMarked size={14} /> Dictionary
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -2443,6 +2553,13 @@ export default function Pda() {
                 >
                   <MapPin size={12} /> Precise GPS
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDictWord('')}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  <BookMarked size={12} /> Dictionary
+                </button>
               </div>
 
               {noteModal.photoAttachment && (
@@ -2714,6 +2831,58 @@ export default function Pda() {
             };
             updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
             setToast('Saved Study Helper response to Notes.');
+          }}
+        />
+      )}
+
+      {dictWord !== null && (
+        <DictionaryModal
+          initialWord={dictWord || undefined}
+          onClose={() => setDictWord(null)}
+          onSaveToNotes={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags: ['vocabulary'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Study Notes.`);
+          }}
+          onInsertIntoCurrentNote={
+            noteModal
+              ? text => {
+                  setNoteModal(prev =>
+                    prev
+                      ? {
+                          ...prev,
+                          body: prev.body?.trim() ? `${prev.body.trim()}\n\n${text}` : text,
+                          displayMode: prev.displayMode === 'ink' ? 'both' : prev.displayMode || 'both',
+                        }
+                      : prev
+                  );
+                }
+              : undefined
+          }
+          onCreateTask={(word, summary) => {
+            const item: PdaTask = {
+              id: crypto.randomUUID(),
+              title: `Study word: ${word}`,
+              notes: summary,
+              dueDate: today,
+              dueTime: '',
+              priority: 'low',
+              completed: false,
+              createdAt: Date.now(),
+            };
+            updateStore(s => ({ ...s, tasks: [item, ...s.tasks] }));
+            setToast(`Added task for "${word}".`);
           }}
         />
       )}
