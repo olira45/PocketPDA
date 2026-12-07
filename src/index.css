@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @layer base {
+  html, body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
   body {
     background-color: #f6f4ec;
     color: #263e37;

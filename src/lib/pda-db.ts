@@ -73,6 +73,7 @@ export interface PdaStore {
 
 export interface AndroidBridgeApi {
   isAndroidApp?: () => boolean;
+  setTheme?: (isDark: boolean) => void;
   scheduleReminder?: (id: string, title: string, body: string, triggerAtMs: number, repeat: string) => void;
   cancelReminder?: (id: string) => void;
   saveExportFile?: (filename: string, mimeType: string, content: string) => void;

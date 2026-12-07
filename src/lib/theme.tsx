@@ -22,6 +22,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
     } catch {}
+    try {
+      window.AndroidBridge?.setTheme?.(isDark);
+    } catch {}
   }, [isDark]);
 
   const toggleTheme = () => setIsDark(d => !d);

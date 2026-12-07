@@ -302,30 +302,32 @@ export default function Library() {
   async function removeBook(book: Book) { await deleteBook(book.id); await refresh(); setToast('Book removed from this device.'); }
 
   const indexedCount = books.filter(b => indexedIds.has(b.id)).length;
-  return <main className="min-h-[100dvh] overflow-hidden pb-12">
+  return <main className="min-h-[100dvh] w-full overflow-x-clip pb-12">
     <div className="app-grain" aria-hidden="true"/>
-    <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between px-5 pt-6 sm:px-9 sm:pt-8">
-      <div className="flex items-center gap-3">
-        <Link href="/" data-testid="link-back-to-pda" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3.5 text-xs font-semibold text-[#557567] no-underline transition hover:-translate-y-0.5">
-          <ArrowLeft size={15}/><span>PDA</span>
-        </Link>
-        <Link href="/library" className="flex items-center gap-3 text-inherit no-underline" data-testid="link-library-home">
-          <span className="grid h-11 w-11 place-items-center rounded-[15px] bg-[#45695a] text-[#f5f3ec] shadow-sm"><BookOpen size={22}/></span>
-          <span><span className="font-display block text-[22px] leading-none">Pocket Library</span><span className="mt-1 block text-[10px] font-bold uppercase tracking-[.2em] text-[#71817a]">Your own little reading nook</span></span>
-        </Link>
-      </div>
-      <div className="flex items-center gap-2">
-        <button type="button" data-testid="button-backup-menu" aria-label="Backup and restore" onClick={() => setShowBackup(true)} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] transition hover:-translate-y-0.5">
-          <Download size={15}/><span className="hidden sm:inline">Backup</span>
-        </button>
-        <button type="button" data-testid="button-theme-toggle" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={isDark} onClick={toggleTheme} className="grid h-10 w-10 place-items-center rounded-full border border-[#e2e2d7] bg-[#fbfaf4] text-[#557567] transition hover:-translate-y-0.5">
-          {isDark ? <Sun size={17}/> : <Moon size={17}/>}
-        </button>
-        <div className="flex items-center gap-2 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 py-2 text-xs font-medium text-[#687970]"><ShieldCheck size={15} className="text-[#557567]"/><span className="hidden sm:inline">Private by nature</span><span className="sm:hidden">On this device</span></div>
+    <header className={`relative z-20 border-b backdrop-blur-sm ${isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'}`}>
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 sm:px-9 sm:py-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <Link href="/" data-testid="link-back-to-pda" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] no-underline transition hover:-translate-y-0.5 sm:h-10 sm:px-3.5">
+            <ArrowLeft size={14}/><span>PDA</span>
+          </Link>
+          <Link href="/library" className="flex min-w-0 items-center gap-2.5 text-inherit no-underline" data-testid="link-library-home">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11"><BookOpen size={20}/></span>
+            <span className="min-w-0"><span className="font-display block truncate text-[19px] leading-none sm:text-[22px]">Pocket Library</span><span className="mt-1 block truncate text-[10px] font-bold uppercase tracking-[.14em] text-[#71817a]">Reading nook</span></span>
+          </Link>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button type="button" data-testid="button-backup-menu" aria-label="Backup and restore" onClick={() => setShowBackup(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-2.5 text-xs font-semibold text-[#557567] transition hover:-translate-y-0.5 sm:h-10 sm:px-3">
+            <Download size={14}/><span className="hidden sm:inline">Backup</span>
+          </button>
+          <button type="button" data-testid="button-theme-toggle" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={isDark} onClick={toggleTheme} className="grid h-9 w-9 place-items-center rounded-full border border-[#e2e2d7] bg-[#fbfaf4] text-[#557567] transition hover:-translate-y-0.5 sm:h-10 sm:w-10">
+            {isDark ? <Sun size={16}/> : <Moon size={16}/>}
+          </button>
+          <div className="hidden items-center gap-2 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 py-2 text-xs font-medium text-[#687970] md:flex"><ShieldCheck size={15} className="text-[#557567]"/><span>Private by nature</span></div>
+        </div>
       </div>
     </header>
 
-    <section className="relative z-0 mx-auto max-w-7xl px-5 pb-8 pt-12 sm:px-9 sm:pt-16">
+    <section className="relative z-0 mx-auto max-w-7xl px-4 pb-8 pt-7 sm:px-9 sm:pt-12">
       <div className="absolute right-[8%] top-12 -z-10 hidden h-40 w-40 rounded-full bg-[#e7e9cf] opacity-70 blur-2xl sm:block"/>
       <div className="flex flex-col justify-between gap-7 md:flex-row md:items-end">
         <div className="fade-in max-w-2xl">
@@ -347,7 +349,7 @@ export default function Library() {
       </div>
     </section>
 
-    <section className="relative z-20 mx-auto max-w-7xl px-5 sm:px-9">
+    <section className="relative z-20 mx-auto max-w-7xl px-4 sm:px-9">
       {importing && <div role="status" data-testid="status-import-progress" className="mb-4 flex items-center gap-3 rounded-2xl border border-[#d9dfc2] bg-[#f0f2df] px-4 py-3 text-sm text-[#526b58]"><span className="h-4 w-4 shrink-0 animate-pulse rounded-full bg-[#8da078]"/><span className="truncate">{importProgress}</span></div>}
       {importError && <div role="alert" data-testid="status-import-error" className="mb-4 flex items-start justify-between gap-4 rounded-2xl border border-[#e9cfc4] bg-[#fbede7] px-4 py-3 text-sm leading-6 text-[#874c3e]"><span>{importError}</span><button aria-label="Dismiss error" onClick={()=>setImportError('')}><X size={17}/></button></div>}
       <div className="mb-5 flex items-center justify-between gap-4 border-b border-[#e3e2d7] pb-4">
@@ -357,23 +359,23 @@ export default function Library() {
         </div>
       </div>
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 items-center gap-2 lg:max-w-[500px]">
-          <label className="relative block flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#89968e]"/><input type="search" aria-label="Search title author or genre" data-testid="input-search-library" placeholder="Find a title, author, or genre…" value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-3 pl-11 pr-4 text-sm outline-none transition placeholder:text-[#9aa49d] focus:border-[#8da596]"/></label>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap lg:max-w-[500px]">
+          <label className="relative block min-w-0 flex-1 basis-[200px]"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#89968e]"/><input type="search" aria-label="Search title author or genre" data-testid="input-search-library" placeholder="Find a title, author, or genre…" value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-3 pl-11 pr-4 text-sm outline-none transition placeholder:text-[#9aa49d] focus:border-[#8da596]"/></label>
           {books.length > 0 && <button type="button" data-testid="button-search-inside-books" onClick={()=>setShowFullSearch(true)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d7d8cb] bg-[#fbfaf4] px-3.5 py-3 text-xs font-semibold text-[#36594d] transition hover:bg-[#f0efe4]"><FileText size={15}/>Inside Books</button>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-[#78857c]"><SlidersHorizontal size={15}/><span className="hidden text-xs sm:inline">Narrow by</span></div>
-          <label className="relative"><select data-testid="select-author-filter" value={author} onChange={e=>setAuthor(e.target.value)} className="max-w-[150px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{authors[0]}</option>{authors.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
-          <label className="relative"><select data-testid="select-genre-filter" value={genre} onChange={e=>setGenre(e.target.value)} className="appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{genres[0]}</option>{genres.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
-          <label className="relative"><select data-testid="select-tag-filter" value={tag} onChange={e=>setTag(e.target.value)} className="max-w-[140px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{tags[0]}</option>{tags.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
-          <label className="relative"><select data-testid="select-sort-books" value={sort} onChange={e=>setSort(e.target.value)} className="appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none">{sorts.map(([v,l])=><option value={v} key={v}>Sort: {l}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
+          <label className="relative min-w-0 max-w-full"><select data-testid="select-author-filter" value={author} onChange={e=>setAuthor(e.target.value)} className="max-w-[150px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{authors[0]}</option>{authors.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
+          <label className="relative min-w-0 max-w-full"><select data-testid="select-genre-filter" value={genre} onChange={e=>setGenre(e.target.value)} className="max-w-[150px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{genres[0]}</option>{genres.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
+          <label className="relative min-w-0 max-w-full"><select data-testid="select-tag-filter" value={tag} onChange={e=>setTag(e.target.value)} className="max-w-[140px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{tags[0]}</option>{tags.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
+          <label className="relative min-w-0 max-w-full"><select data-testid="select-sort-books" value={sort} onChange={e=>setSort(e.target.value)} className="max-w-[170px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none">{sorts.map(([v,l])=><option value={v} key={v}>Sort: {l}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
           <div className="flex rounded-full border border-[#e4e2d8] bg-[#fbfaf4] p-1">
             <button aria-label="Grid view" aria-pressed={view==='grid'} data-testid="button-grid-view" onClick={()=>setView('grid')} className={`rounded-full p-2 ${view==='grid'?'bg-[#e9ebdd] text-[#45695a]':'text-[#87928b]'}`}><LayoutGrid size={16}/></button>
             <button aria-label="List view" aria-pressed={view==='list'} data-testid="button-list-view" onClick={()=>setView('list')} className={`rounded-full p-2 ${view==='list'?'bg-[#e9ebdd] text-[#45695a]':'text-[#87928b]'}`}><List size={16}/></button>
           </div>
         </div>
       </div>
-      <div className="mb-4 flex gap-2 overflow-x-auto scrollbar-none sm:hidden">{filters.map(f=><button key={f} data-testid={`mobile-filter-${f.toLowerCase().replaceAll(' ','-')}`} onClick={()=>setFilter(f)} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${filter===f?'bg-[#45695a] text-white':'border border-[#e4e2d8] bg-[#fbfaf4] text-[#71817a]'}`}>{f}</button>)}</div>
+      <div className="mb-4 flex flex-wrap gap-1.5 sm:hidden">{filters.map(f=><button key={f} data-testid={`mobile-filter-${f.toLowerCase().replaceAll(' ','-')}`} onClick={()=>setFilter(f)} className={`rounded-full px-3.5 py-2 text-xs font-semibold ${filter===f?'bg-[#45695a] text-white':'border border-[#e4e2d8] bg-[#fbfaf4] text-[#71817a]'}`}>{f}</button>)}</div>
 
       {loading ? <div data-testid="status-library-loading" className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{[0,1,2,3,4].map(i=><div key={i} className="animate-pulse"><div className="aspect-[.72] rounded-[18px] bg-[#e8e6dc]"/><div className="mt-3 h-4 w-3/4 rounded bg-[#e8e6dc]"/><div className="mt-2 h-3 w-1/2 rounded bg-[#e8e6dc]"/></div>)}</div>
       : books.length===0 ? <div data-testid="empty-library" className="relative overflow-hidden rounded-[28px] border border-[#e1e1d3] bg-[#eeefe1] px-6 py-12 text-center sm:py-16"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full border border-[#d2d9bb]"/><div className="absolute -left-12 bottom-[-78px] h-52 w-52 rounded-full border border-[#d2d9bb]"/><span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-[#dce3c5] text-[#597362]"><FolderOpen size={28}/></span><p className="relative mt-5 text-[11px] font-bold uppercase tracking-[.18em] text-[#758071]">A shelf, waiting</p><h3 className="relative mt-2 font-display text-3xl">Bring a book along.</h3><p className="relative mx-auto mt-2 max-w-sm text-sm leading-6 text-[#71817a]">Choose PDFs or import a whole folder from your device. They’ll stay in this browser, ready whenever you are.</p><div className="relative mt-6 flex flex-wrap items-center justify-center gap-3"><button data-testid="button-empty-import" onClick={()=>fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white"><Upload size={16}/>Choose PDFs</button><button data-testid="button-empty-import-folder" onClick={()=>folderRef.current?.click()} className="inline-flex items-center gap-2 rounded-full border border-[#c8ccb9] bg-[#fbfaf4] px-5 py-3 text-sm font-semibold text-[#36594d]"><FolderOpen size={16}/>Import Folder</button></div><p className="relative mx-auto mt-4 max-w-xs text-[11px] text-[#7b877e]">Tip: Press &amp; hold or Shift-click to select multiple PDFs at once.</p></div>
@@ -411,8 +413,8 @@ export default function Library() {
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowFullSearch(false)}>
         <div onClick={e=>e.stopPropagation()} className={`flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl ${isDark?'border-white/15 bg-[#1b2923] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <div><h2 className="font-display text-lg">Search Inside Books</h2><p className="text-[11px] opacity-70">{indexedCount} of {books.length} book{books.length===1?'':'s'} indexed for full-text search</p></div>
-            <button type="button" aria-label="Close full-text search" onClick={()=>setShowFullSearch(false)} className="rounded-full p-1.5 hover:bg-black/5"><X size={17}/></button>
+            <div className="min-w-0"><h2 className="font-display text-lg">Search Inside Books</h2><p className="text-[11px] opacity-70">{indexedCount} of {books.length} book{books.length===1?'':'s'} indexed for full-text search</p></div>
+            <button type="button" aria-label="Close full-text search" onClick={()=>setShowFullSearch(false)} className="shrink-0 rounded-full p-1.5 hover:bg-black/5"><X size={17}/></button>
           </div>
           {indexedCount < books.length && (
             <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-current/15 px-3 py-2.5 text-xs">

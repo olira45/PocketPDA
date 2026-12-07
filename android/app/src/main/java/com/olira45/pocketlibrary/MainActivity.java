@@ -7,9 +7,15 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -18,6 +24,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.IOException;
@@ -33,6 +40,7 @@ public class MainActivity extends Activity {
     private static final int REQ_EXPORT_FILE = 1002;
     private static final int REQ_NOTIF_PERM = 1003;
 
+    private FrameLayout rootContainer;
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private String pendingExportContent;
@@ -48,8 +56,38 @@ public class MainActivity extends Activity {
             }
         }
 
+        rootContainer = new FrameLayout(this);
         webView = new WebView(this);
-        setContentView(webView);
+        rootContainer.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        setContentView(rootContainer);
+        applySystemBarAppearance(false);
+
+        rootContainer.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars()
+                                | WindowInsets.Type.displayCutout()
+                                | WindowInsets.Type.ime()
+                );
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsets.CONSUMED;
+            } else {
+                @SuppressWarnings("deprecation")
+                int left = insets.getSystemWindowInsetLeft();
+                @SuppressWarnings("deprecation")
+                int top = insets.getSystemWindowInsetTop();
+                @SuppressWarnings("deprecation")
+                int right = insets.getSystemWindowInsetRight();
+                @SuppressWarnings("deprecation")
+                int bottom = insets.getSystemWindowInsetBottom();
+                view.setPadding(left, top, right, bottom);
+                return insets.consumeSystemWindowInsets();
+            }
+        });
+        rootContainer.requestApplyInsets();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -225,10 +263,44 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
+    @SuppressWarnings("deprecation")
+    private void applySystemBarAppearance(boolean isDark) {
+        int bgColor = isDark ? Color.parseColor("#15201b") : Color.parseColor("#f6f4ec");
+        if (rootContainer != null) {
+            rootContainer.setBackgroundColor(bgColor);
+        }
+        Window window = getWindow();
+        if (window == null) return;
+        window.setStatusBarColor(bgColor);
+        window.setNavigationBarColor(bgColor);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(isDark ? 0 : mask, mask);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            View decor = window.getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            if (isDark) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            } else {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
+    }
+
     private class AndroidBridge {
         @JavascriptInterface
         public boolean isAndroidApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public void setTheme(boolean isDark) {
+            runOnUiThread(() -> applySystemBarAppearance(isDark));
         }
 
         @JavascriptInterface

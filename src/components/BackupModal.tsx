@@ -140,7 +140,7 @@ export default function BackupModal({ onClose, onSuccess, books }: BackupModalPr
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
       <div
         onClick={e => e.stopPropagation()}
-        className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${
+        className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${
           isDark ? 'border-white/15 bg-[#1b2923] text-[#e6e4d8]' : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'
         }`}
       >

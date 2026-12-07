@@ -584,62 +584,98 @@ export default function Pda() {
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
 
   return (
-    <main className="min-h-[100dvh] pb-16">
+    <main className="min-h-[100dvh] w-full overflow-x-clip pb-16">
       <div className="app-grain" aria-hidden="true" />
 
-      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 pt-5 sm:px-8 sm:pt-7">
-        <button
-          type="button"
-          onClick={() => setTab('today')}
-          className="flex items-center gap-3 text-left text-inherit"
-        >
-          <span className="grid h-11 w-11 place-items-center rounded-[15px] bg-[#45695a] text-[#f5f3ec] shadow-sm">
-            <Home size={20} />
-          </span>
-          <span>
-            <span className="font-display block text-[22px] leading-none">Pocket PDA</span>
-            <span className={`mt-1 block text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>
-              {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+      <header
+        className={`relative z-20 border-b backdrop-blur-sm ${
+          isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'
+        }`}
+      >
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3.5 sm:px-8 sm:py-4">
+          <button
+            type="button"
+            onClick={() => setTab('today')}
+            className="flex min-w-0 items-center gap-2.5 text-left text-inherit"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11">
+              <Home size={19} />
             </span>
-          </span>
-        </button>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="button-pda-backup"
-            aria-label="Backup and restore"
-            onClick={() => setShowBackup(true)}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition hover:-translate-y-0.5 ${
-              isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-            }`}
-          >
-            <Download size={15} />
-            <span className="hidden sm:inline">Backup</span>
+            <span className="min-w-0">
+              <span className="font-display block truncate text-[20px] leading-none sm:text-[22px]">Pocket PDA</span>
+              <span className={`mt-1 block truncate text-[10px] font-bold uppercase tracking-[.16em] ${subText}`}>
+                {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+              </span>
+            </span>
           </button>
-          <button
-            type="button"
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={toggleTheme}
-            className={`grid h-10 w-10 place-items-center rounded-full border transition ${
-              isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-            }`}
-          >
-            {isDark ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-          <div
-            className={`hidden items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium sm:flex ${
-              isDark ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
-            }`}
-          >
-            <ShieldCheck size={14} className="text-[#557567]" />
-            <span>On this device</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              data-testid="button-pda-backup"
+              aria-label="Backup and restore"
+              onClick={() => setShowBackup(true)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition sm:h-10 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              <Download size={14} />
+              <span>Backup</span>
+            </button>
+            <button
+              type="button"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={toggleTheme}
+              className={`grid h-9 w-9 place-items-center rounded-full border transition sm:h-10 sm:w-10 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+            <div
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium md:flex ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
+              }`}
+            >
+              <ShieldCheck size={14} className="text-[#557567]" />
+              <span>On this device</span>
+            </div>
           </div>
         </div>
       </header>
 
-      <nav className="relative z-20 mx-auto mt-5 max-w-6xl px-4 sm:px-8">
-        <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {TABS.map(item => {
+      <nav aria-label="PDA sections" className="relative z-20 mx-auto mt-3.5 max-w-6xl px-4 sm:mt-4 sm:px-8">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="pda-tab-today"
+            onClick={() => setTab('today')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:py-2 ${
+              tab === 'today'
+                ? 'bg-[#45695a] text-white shadow-sm'
+                : isDark
+                  ? 'border border-white/12 bg-[#1e2d26] text-[#c8d4cb]'
+                  : 'border border-[#e2e2d7] bg-[#fbfaf4] text-[#52685d]'
+            }`}
+          >
+            <Home size={13} />
+            <span>Home</span>
+          </button>
+          <Link
+            href="/library"
+            data-testid="pda-tab-library"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold no-underline transition sm:px-3.5 sm:py-2 ${
+              isDark ? 'border-white/12 bg-[#1e2d26] text-[#c8d4cb]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#52685d]'
+            }`}
+          >
+            <BookOpen size={13} />
+            <span>Library</span>
+            {books.length > 0 && (
+              <span className="rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#45695a]">
+                {books.length}
+              </span>
+            )}
+          </Link>
+          {TABS.filter(item => item.id !== 'today').map(item => {
             const Icon = item.icon;
             const active = tab === item.id;
             const badge =
@@ -654,7 +690,7 @@ export default function Pda() {
                 type="button"
                 data-testid={`pda-tab-${item.id}`}
                 onClick={() => setTab(item.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:py-2 ${
                   active
                     ? 'bg-[#45695a] text-white shadow-sm'
                     : isDark
@@ -662,7 +698,7 @@ export default function Pda() {
                       : 'border border-[#e2e2d7] bg-[#fbfaf4] text-[#52685d]'
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={13} />
                 <span>{item.label}</span>
                 {badge > 0 && (
                   <span
@@ -676,21 +712,6 @@ export default function Pda() {
               </button>
             );
           })}
-          <Link
-            href="/library"
-            data-testid="pda-tab-library"
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold no-underline transition ${
-              isDark ? 'border-white/12 bg-[#1e2d26] text-[#c8d4cb]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#52685d]'
-            }`}
-          >
-            <BookOpen size={14} />
-            <span>Library</span>
-            {books.length > 0 && (
-              <span className="rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#45695a]">
-                {books.length}
-              </span>
-            )}
-          </Link>
         </div>
       </nav>
 
@@ -717,16 +738,16 @@ export default function Pda() {
           <div className="space-y-5">
             <div>
               <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>Apps</p>
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <Link
                   href="/library"
                   data-testid="app-tile-library"
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center no-underline transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center no-underline transition hover:-translate-y-0.5 ${cardCls}`}
                 >
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
                     <BookOpen size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Library</span>
+                  <span className="text-xs font-semibold">Pocket Library</span>
                   <span className={`text-[10px] ${subText}`}>
                     {books.length} {books.length === 1 ? 'book' : 'books'}
                   </span>
@@ -736,7 +757,7 @@ export default function Pda() {
                   type="button"
                   data-testid="app-tile-tasks"
                   onClick={() => setTab('tasks')}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#617b63] text-white shadow-sm">
                     <CheckSquare size={20} />
@@ -749,7 +770,7 @@ export default function Pda() {
                   type="button"
                   data-testid="app-tile-calendar"
                   onClick={() => setTab('calendar')}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3d6d7a] text-white shadow-sm">
                     <CalendarIcon size={20} />
@@ -762,12 +783,12 @@ export default function Pda() {
                   type="button"
                   data-testid="app-tile-notes"
                   onClick={() => setTab('notes')}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#8c6d46] text-white shadow-sm">
                     <NotebookPen size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Notes</span>
+                  <span className="text-xs font-semibold">Notes &amp; Journal</span>
                   <span className={`text-[10px] ${subText}`}>{store.notes.length} saved</span>
                 </button>
 
@@ -775,7 +796,7 @@ export default function Pda() {
                   type="button"
                   data-testid="app-tile-reminders"
                   onClick={() => setTab('reminders')}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#a66854] text-white shadow-sm">
                     <Bell size={20} />
@@ -788,7 +809,7 @@ export default function Pda() {
                   type="button"
                   data-testid="app-tile-contacts"
                   onClick={() => setTab('contacts')}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#576075] text-white shadow-sm">
                     <Users size={20} />
@@ -805,11 +826,11 @@ export default function Pda() {
                 value={quickTaskTitle}
                 onChange={e => setQuickTaskTitle(e.target.value)}
                 placeholder="Quick add a task for today…"
-                className={`flex-1 rounded-xl border px-3 py-2 text-sm outline-none ${inputCls}`}
+                className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm outline-none ${inputCls}`}
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
               >
                 <Plus size={15} /> Add
               </button>
@@ -817,13 +838,13 @@ export default function Pda() {
 
             {recentBook && (
               <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${cardCls}`}>
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#45695a] text-white">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#45695a] text-white">
                     <BookOpen size={18} />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Continue Reading</p>
-                    <p className="text-sm font-semibold">{recentBook.title}</p>
+                    <p className="truncate text-sm font-semibold">{recentBook.title}</p>
                     <p className={`text-xs ${subText}`}>
                       Page {recentBook.currentPage} of {recentBook.totalPages}
                     </p>
@@ -831,7 +852,7 @@ export default function Pda() {
                 </div>
                 <Link
                   href={`/read/${recentBook.id}`}
-                  className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white no-underline"
+                  className="shrink-0 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white no-underline"
                 >
                   Open Book
                 </Link>
@@ -839,7 +860,7 @@ export default function Pda() {
             )}
 
             <div className="grid gap-4 md:grid-cols-2">
-              <div className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="font-display text-lg">Today&apos;s Tasks</h2>
                   <button
@@ -876,7 +897,7 @@ export default function Pda() {
                 )}
               </div>
 
-              <div className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="font-display text-lg">Today&apos;s Schedule</h2>
                   <button
@@ -1037,7 +1058,7 @@ export default function Pda() {
 
         {tab === 'calendar' && (
           <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
-            <div className={`rounded-2xl border p-4 ${cardCls}`}>
+            <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
@@ -1105,7 +1126,7 @@ export default function Pda() {
               </div>
             </div>
 
-            <div className={`rounded-2xl border p-4 ${cardCls}`}>
+            <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-lg">{formatShortDate(selectedDate)}</h2>
@@ -1201,8 +1222,8 @@ export default function Pda() {
         {tab === 'notes' && (
           <div className="space-y-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-1 items-center gap-2">
-                <label className="relative flex-1 sm:max-w-xs">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <label className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-xs">
                   <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
                   <input
                     type="search"
@@ -1225,7 +1246,7 @@ export default function Pda() {
                   </button>
                 ))}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setNoteModal({ title: `Journal · ${formatShortDate(today)}`, body: '', kind: 'journal', date: today, pinned: false })}
@@ -1411,8 +1432,8 @@ export default function Pda() {
         {tab === 'contacts' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-1 items-center gap-2">
-                <label className="relative flex-1 sm:max-w-xs">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <label className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-xs">
                   <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
                   <input
                     type="search"
@@ -1502,7 +1523,7 @@ export default function Pda() {
       {/* Task Modal */}
       {taskModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setTaskModal(null)}>
-          <form onSubmit={saveTaskModal} onClick={e => e.stopPropagation()} className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+          <form onSubmit={saveTaskModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">{taskModal.id ? 'Edit Task' : 'New Task'}</h2>
               <button type="button" onClick={() => setTaskModal(null)}><X size={17} /></button>
@@ -1521,13 +1542,13 @@ export default function Pda() {
                   type="date"
                   value={taskModal.dueDate || ''}
                   onChange={e => setTaskModal({ ...taskModal, dueDate: e.target.value })}
-                  className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
                 <input
                   type="time"
                   value={taskModal.dueTime || ''}
                   onChange={e => setTaskModal({ ...taskModal, dueTime: e.target.value })}
-                  className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -1575,7 +1596,7 @@ export default function Pda() {
       {/* Event Modal */}
       {eventModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setEventModal(null)}>
-          <form onSubmit={saveEventModal} onClick={e => e.stopPropagation()} className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+          <form onSubmit={saveEventModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">{eventModal.id ? 'Edit Event' : 'New Event'}</h2>
               <button type="button" onClick={() => setEventModal(null)}><X size={17} /></button>
@@ -1593,20 +1614,20 @@ export default function Pda() {
                 type="date"
                 value={eventModal.date || selectedDate}
                 onChange={e => setEventModal({ ...eventModal, date: e.target.value })}
-                className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="time"
                   value={eventModal.startTime || '09:00'}
                   onChange={e => setEventModal({ ...eventModal, startTime: e.target.value })}
-                  className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
                 <input
                   type="time"
                   value={eventModal.endTime || '10:00'}
                   onChange={e => setEventModal({ ...eventModal, endTime: e.target.value })}
-                  className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -1655,7 +1676,7 @@ export default function Pda() {
       {/* Note Modal */}
       {noteModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setNoteModal(null)}>
-          <form onSubmit={saveNoteModal} onClick={e => e.stopPropagation()} className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+          <form onSubmit={saveNoteModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">{noteModal.kind === 'journal' ? 'Daily Journal' : 'Quick Note'}</h2>
               <button type="button" onClick={() => setNoteModal(null)}><X size={17} /></button>
@@ -1702,7 +1723,7 @@ export default function Pda() {
       {/* Reminder Modal */}
       {remModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setRemModal(null)}>
-          <form onSubmit={saveReminderModal} onClick={e => e.stopPropagation()} className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+          <form onSubmit={saveReminderModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">Schedule Reminder</h2>
               <button type="button" onClick={() => setRemModal(null)}><X size={17} /></button>
@@ -1728,13 +1749,13 @@ export default function Pda() {
                   type="date"
                   value={remModal.date}
                   onChange={e => setRemModal({ ...remModal, date: e.target.value })}
-                  className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
                 <input
                   type="time"
                   value={remModal.time}
                   onChange={e => setRemModal({ ...remModal, time: e.target.value })}
-                  className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -1763,7 +1784,7 @@ export default function Pda() {
       {/* Contact Modal */}
       {contactModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={() => setContactModal(null)}>
-          <form onSubmit={saveContactModal} onClick={e => e.stopPropagation()} className={`w-full max-w-md rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+          <form onSubmit={saveContactModal} onClick={e => e.stopPropagation()} className={`max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${cardCls}`}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">{contactModal.id ? 'Edit Contact' : 'New Contact'}</h2>
               <button type="button" onClick={() => setContactModal(null)}><X size={17} /></button>
