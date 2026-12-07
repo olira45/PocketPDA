@@ -1165,6 +1165,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean hasNotificationPermission() {
+            return Build.VERSION.SDK_INT < 33
+                    || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
         public void requestNotificationPermission(String reqId) {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {

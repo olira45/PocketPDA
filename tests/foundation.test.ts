@@ -15,7 +15,16 @@ import {
 import { BIBLE_BOOKS_66, BIBLE_CANONS } from '../src/lib/bible-prayer';
 import { importCalendarFromText, importTasksFromText } from '../src/lib/importers';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText } from '../src/lib/office-suite';
+import { EMPTY_PDA_STORE } from '../src/lib/pda-db';
 import { generateQrMatrix, generateQrSvg } from '../src/lib/qr-code';
+import {
+  LEARNER_POSITIONING,
+  clearTestedFeatureMap,
+  collectSystemCheckSnapshot,
+  formatSystemCheckReport,
+  toggleFeatureTested,
+} from '../src/lib/system-check';
+import { runWednesdayCommand } from '../src/lib/wednesday';
 import { createZipArchive, readZipArchive } from '../src/lib/zip-suite';
 
 test('66-book Bible canon sums to 31,102 verses (23,145 OT + 7,957 NT)', () => {
@@ -188,4 +197,46 @@ test('ZIP, XLSX, PPTX, ICS, and Class Pack bundle round-trip cleanly', async () 
   const importedTasks = importTasksFromText('Title,DueDate,Priority\nRead Ch 1,2026-03-12,high');
   assert.equal(importedTasks.length, 1);
   assert.equal(importedTasks[0].priority, 'high');
+});
+
+test('System Check diagnostic scans live counts, tested toggles, K-12/College/Trade brief & Wednesday trigger', async () => {
+  clearTestedFeatureMap();
+  const afterToggle = toggleFeatureTested('bible-tracker');
+  assert.ok(afterToggle['bible-tracker'] > 0);
+
+  const snap = collectSystemCheckSnapshot({
+    store: {
+      ...EMPTY_PDA_STORE,
+      tasks: [
+        {
+          id: 't1',
+          title: 'Study Romans',
+          notes: '',
+          dueDate: '2026-12-07',
+          dueTime: '',
+          priority: 'medium',
+          completed: false,
+          createdAt: 1,
+        },
+      ],
+    },
+    books: [],
+    online: false,
+  });
+
+  assert.equal(snap.features.length, 18);
+  assert.equal(snap.capabilities.counts.activeTasks, 1);
+  assert.ok(snap.capabilities.counts.memoryEntries >= 1);
+  const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
+  assert.equal(bibleItem?.tested, true);
+
+  const report = formatSystemCheckReport(snap.capabilities, snap.features);
+  assert.match(report, /POCKET PDA SYSTEM CHECK REPORT \(v1\.3\.0\)/);
+  assert.match(report, /K-12 Students/);
+  assert.match(report, /College Students & Professors/);
+  assert.match(report, /Trade & Apprenticeship Learners/);
+  assert.equal(LEARNER_POSITIONING.length, 3);
+
+  const wedReply = await runWednesdayCommand('run system check', [], { lang: 'en' });
+  assert.deepEqual(wedReply.action, { type: 'open-system-check' });
 });

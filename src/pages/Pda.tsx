@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import {
+  Activity,
   BarChart3,
   Bell,
   BellRing,
@@ -60,6 +61,7 @@ const LearningHubModal = lazy(() => import('../components/LearningHubModal'));
 const SettingsModal = lazy(() => import('../components/SettingsModal'));
 const ShareSheetModal = lazy(() => import('../components/ShareSheetModal'));
 const StudyHelperModal = lazy(() => import('../components/StudyHelperModal'));
+const SystemCheckModal = lazy(() => import('../components/SystemCheckModal'));
 const UniversalSuiteModal = lazy(() => import('../components/UniversalSuiteModal'));
 const UsageInsightsModal = lazy(() => import('../components/UsageInsightsModal'));
 import {
@@ -203,6 +205,7 @@ export default function Pda() {
   const [officeTab, setOfficeTab] = useState<'sheets' | 'slides' | 'zip' | 'vault'>('sheets');
   const [incomingVaultFile, setIncomingVaultFile] = useState<VaultFile | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSystemCheck, setShowSystemCheck] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [dictWord, setDictWord] = useState<string | null>(null);
@@ -371,6 +374,10 @@ export default function Pda() {
       }
       if (action.type === 'open-settings') {
         setShowSettings(true);
+        return;
+      }
+      if (action.type === 'open-system-check') {
+        setShowSystemCheck(true);
         return;
       }
       if (action.type === 'open-usage') {
@@ -1587,6 +1594,18 @@ export default function Pda() {
             >
               <Download size={14} />
               <span className="hidden sm:inline">{t('backup')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="button-pda-system-check"
+              aria-label="System Check Diagnostic"
+              title="System Check Diagnostic"
+              onClick={() => setShowSystemCheck(true)}
+              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              <Activity size={15} />
             </button>
             <button
               type="button"
@@ -4050,6 +4069,7 @@ export default function Pda() {
             setShowStudyHelper(true);
           }}
           onOpenUsageInsights={() => setShowUsage(true)}
+          onOpenSystemCheck={() => setShowSystemCheck(true)}
           onEnablePrayers={() => enableAllPrayerReminders()}
           onSnapshotRestored={msg => {
             setStore(loadPdaStore());
@@ -4057,6 +4077,31 @@ export default function Pda() {
             setToast(msg);
           }}
           onDisplayPrefsChange={next => setDisplayPrefs(next)}
+        />
+      )}
+
+      {showSystemCheck && (
+        <SystemCheckModal
+          store={store}
+          books={books}
+          onOpenSettings={() => setShowSettings(true)}
+          onSaveToNotes={(title, body) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'note',
+              date: today,
+              pinned: false,
+              tags: ['system-check'],
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(s => ({ ...s, notes: [item, ...s.notes] }));
+            setToast(`Saved "${title}" to Notes.`);
+          }}
+          onClose={() => setShowSystemCheck(false)}
         />
       )}
 

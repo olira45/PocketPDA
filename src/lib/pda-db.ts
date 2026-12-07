@@ -156,6 +156,7 @@ export interface AndroidBridgeApi {
   requestCalendarImport?: (reqId: string) => void;
   pickOrCapturePhoto?: (reqId: string, source: 'camera' | 'gallery') => void;
   requestCurrentLocation?: (reqId: string, mode: 'coarse' | 'precise') => void;
+  hasNotificationPermission?: () => boolean;
   requestNotificationPermission?: (reqId: string) => void;
   isTtsAvailable?: () => boolean;
   speakText?: (utteranceId: string, text: string, bcp47Lang: string, rate: number, pitch?: number, preferMale?: boolean) => boolean;
@@ -192,7 +193,7 @@ export const PDA_STORAGE_KEY = 'pocket-library-pda-v1';
 export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,

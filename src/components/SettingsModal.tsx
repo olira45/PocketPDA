@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Settings,
   Shield,
+  ShieldCheck,
   Sparkles,
   Sun,
   Upload,
@@ -48,6 +49,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onOpenMemoryBank: () => void;
   onOpenUsageInsights: () => void;
+  onOpenSystemCheck?: () => void;
   onEnablePrayers: () => void;
   onSnapshotRestored: (msg: string) => void;
   onDisplayPrefsChange?: (prefs: DisplayPrefs) => void;
@@ -58,6 +60,7 @@ export default function SettingsModal({
   onClose,
   onOpenMemoryBank,
   onOpenUsageInsights,
+  onOpenSystemCheck,
   onEnablePrayers,
   onSnapshotRestored,
   onDisplayPrefsChange,
@@ -355,6 +358,20 @@ export default function SettingsModal({
                 <span className="flex items-center gap-1.5"><BarChart3 size={14} className="text-[#45695a]" /> Usage Insights</span>
                 <span className={subText}>View</span>
               </button>
+              {onOpenSystemCheck && (
+                <button
+                  type="button"
+                  data-testid="button-settings-system-check"
+                  onClick={() => {
+                    onClose();
+                    onOpenSystemCheck();
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl border border-[#45695a]/35 bg-[#45695a]/10 px-3 py-2 font-semibold text-[#36594d] hover:bg-[#45695a]/15 dark:text-[#b7d6c6]"
+                >
+                  <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#45695a]" /> System Check &amp; Diagnostic</span>
+                  <span className="text-[#45695a]">Run</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

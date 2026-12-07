@@ -31,6 +31,7 @@ export type WednesdayActionType =
   | { type: 'open-academic'; tab?: 'flashcards' | 'syllabus' | 'exams' | 'citations' }
   | { type: 'open-office' }
   | { type: 'open-settings' }
+  | { type: 'open-system-check' }
   | { type: 'open-usage' }
   | { type: 'open-memory' }
   | { type: 'enable-prayers' }
@@ -161,7 +162,15 @@ export async function runWednesdayCommand(
   }
 
   // 1. Direct Command Mode — Navigation & App Opening
-  if (/^(open|go to|show|launch|switch to|abre|ir a|ouvre|aller à)\b/i.test(lower)) {
+  if (/^(run|check|open|go to|show|launch|switch to|abre|ir a|ouvre|aller à)\b/i.test(lower) || /\b(system check|self check|self-check|diagnostic)\b/i.test(lower)) {
+    if (/(system check|self check|self-check|diagnostic|feature check|status check)/.test(lower)) {
+      return {
+        text: 'Running Pocket PDA live System Check and feature diagnostic now.',
+        spokenText: 'Opening the System Check diagnostic now.',
+        action: { type: 'open-system-check' },
+        usedAi: false,
+      };
+    }
     if (/bible|scripture|verse|biblia/.test(lower)) {
       const v = getDailyVerse(today);
       const reply = `Opening the Holy Bible. Today's ${v.arcStep}: ${v.reference} — "${v.text}"`;
