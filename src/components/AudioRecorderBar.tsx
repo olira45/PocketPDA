@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Pause, Play, Square, Trash2 } from 'lucide-react';
 import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
+import { stopSpeaking } from '../lib/voice-service';
 
 interface AudioRecorderBarProps {
   audioDataUrl?: string;
@@ -57,6 +58,10 @@ export default function AudioRecorderBar({
       return;
     }
     try {
+      // Stop any active TTS utterance and allow Android audio focus to settle before opening the mic
+      stopSpeaking();
+      await new Promise<void>(resolve => window.setTimeout(resolve, 150));
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -105,7 +110,14 @@ export default function AudioRecorderBar({
         onRecordingTick?.(true, ms);
       }, 250);
     } catch (err) {
-      setStatus((err as Error)?.message || 'Microphone permission was not granted.');
+      const msg = (err as Error)?.message || '';
+      if (/denied|permission|notallowed/i.test(msg)) {
+        setStatus('Microphone permission was denied. Enable Microphone access for Pocket PDA in device settings and try again.');
+      } else if (/notfound|device/i.test(msg)) {
+        setStatus('No active microphone was detected for lecture recording.');
+      } else {
+        setStatus(msg || 'Microphone capture could not start.');
+      }
     }
   }
 

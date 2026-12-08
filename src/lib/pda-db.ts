@@ -40,6 +40,8 @@ export interface PdaTask {
   priority: TaskPriority;
   completed: boolean;
   bookId?: string;
+  layer?: 'schedule' | 'task' | 'reminder';
+  alarmRequestCode?: number;
   createdAt: number;
   completedAt?: number | null;
 }
@@ -54,6 +56,9 @@ export interface PdaEvent {
   location: string;
   locationTag?: LocationTag;
   notes: string;
+  layer?: 'schedule' | 'task' | 'reminder';
+  dueTime?: string;
+  alarmRequestCode?: number;
   createdAt: number;
 }
 
@@ -89,6 +94,9 @@ export interface PdaReminder {
   prayerMeta?: PrayerReminderMeta;
   lastFiredAt?: number | null;
   dismissedTriggerAt?: number | null;
+  layer?: 'schedule' | 'task' | 'reminder';
+  dueTime?: string;
+  alarmRequestCode?: number;
   createdAt: number;
 }
 
@@ -144,6 +152,8 @@ export interface AndroidBridgeApi {
   setTheme?: (isDark: boolean) => void;
   scheduleReminder?: (id: string, title: string, body: string, triggerAtMs: number, repeat: string) => void;
   cancelReminder?: (id: string) => void;
+  scheduleNativeAlert?: (requestCode: number, id: string, title: string, body: string, triggerAtMillis: number, isDaily: boolean) => void;
+  cancelNativeAlert?: (requestCode: number) => void;
   dismissNotification?: (id: string, triggerAtMs: number) => void;
   saveExportFile?: (filename: string, mimeType: string, content: string) => void;
   saveBinaryFile?: (filename: string, mimeType: string, base64: string) => void;
@@ -330,25 +340,66 @@ export function callAndroidAsync<T extends Record<string, unknown>>(
   });
 }
 
+export function computeAlarmRequestCode(id: string): number {
+  if (!id) return 2000;
+  if (id === 'prayer-fajr') return 1000;
+  if (id === 'prayer-dhuhr') return 1001;
+  if (id === 'prayer-asr') return 1002;
+  if (id === 'prayer-maghrib') return 1003;
+  if (id === 'prayer-isha') return 1004;
+  if (id.startsWith('prayer-')) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) {
+      h = (Math.imul(h, 31) + id.charCodeAt(i)) & 0x7fffffff;
+    }
+    return 1000 + (h % 100);
+  }
+  let hash = 216613626;
+  for (let i = 0; i < id.length; i++) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const positive = hash & 0x7fffffff;
+  return 2000 + (positive % 998000);
+}
+
 export function syncNativeReminder(reminder: PdaReminder): void {
   try {
     if (!window.AndroidBridge) return;
+    const requestCode = reminder.alarmRequestCode ?? computeAlarmRequestCode(reminder.id);
     if (reminder.enabled) {
-      window.AndroidBridge.scheduleReminder?.(
-        reminder.id,
-        reminder.title,
-        reminder.body || 'Pocket PDA Reminder',
-        reminder.triggerAt,
-        reminder.repeat
-      );
+      if (typeof window.AndroidBridge.scheduleNativeAlert === 'function') {
+        window.AndroidBridge.scheduleNativeAlert(
+          requestCode,
+          reminder.id,
+          reminder.title,
+          reminder.body || 'Pocket PDA Reminder',
+          reminder.triggerAt,
+          reminder.repeat === 'daily'
+        );
+      } else {
+        window.AndroidBridge.scheduleReminder?.(
+          reminder.id,
+          reminder.title,
+          reminder.body || 'Pocket PDA Reminder',
+          reminder.triggerAt,
+          reminder.repeat
+        );
+      }
+    } else if (typeof window.AndroidBridge.cancelNativeAlert === 'function') {
+      window.AndroidBridge.cancelNativeAlert(requestCode);
     } else {
       window.AndroidBridge.cancelReminder?.(reminder.id);
     }
   } catch {}
 }
 
-export function cancelNativeReminder(id: string): void {
+export function cancelNativeReminder(id: string, explicitRequestCode?: number): void {
   try {
+    const requestCode = explicitRequestCode ?? computeAlarmRequestCode(id);
+    if (typeof window.AndroidBridge?.cancelNativeAlert === 'function') {
+      window.AndroidBridge.cancelNativeAlert(requestCode);
+    }
     window.AndroidBridge?.cancelReminder?.(id);
   } catch {}
 }

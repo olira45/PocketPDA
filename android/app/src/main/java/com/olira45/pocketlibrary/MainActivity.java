@@ -34,7 +34,9 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -87,6 +89,9 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA_CAPTURE = 1008;
     private static final int REQ_CALENDAR_PERM = 1009;
     private static final int REQ_AUDIO_PERM = 1010;
+    private static final int REQ_WEB_AUDIO_PERM = 1011;
+    private static final int REQ_WEB_GEO_PERM = 1012;
+    private static final int REQ_STARTUP_PERMS = 1013;
 
     private FrameLayout rootContainer;
     private WebView webView;
@@ -103,6 +108,10 @@ public class MainActivity extends Activity {
     private String pendingVoiceReqId;
     private String pendingVoiceLang = "en-US";
     private String pendingIncomingFileJson;
+    private PermissionRequest pendingWebAudioRequest;
+    private String pendingWebGeoOrigin;
+    private GeolocationPermissions.Callback pendingWebGeoCallback;
+    private Object backInvokedCallback;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -207,6 +216,58 @@ public class MainActivity extends Activity {
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    if (request == null) return;
+                    boolean wantsAudio = false;
+                    String[] resources = request.getResources();
+                    if (resources != null) {
+                        for (String r : resources) {
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                                wantsAudio = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!wantsAudio) {
+                        request.deny();
+                        return;
+                    }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    } else {
+                        if (pendingWebAudioRequest != null) {
+                            try { pendingWebAudioRequest.deny(); } catch (Exception ignored) {}
+                        }
+                        pendingWebAudioRequest = request;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_WEB_AUDIO_PERM);
+                    }
+                });
+            }
+
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                runOnUiThread(() -> {
+                    if (callback == null) return;
+                    boolean hasFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    boolean hasCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    if (hasFine || hasCoarse) {
+                        callback.invoke(origin, true, false);
+                    } else {
+                        if (pendingWebGeoCallback != null) {
+                            try { pendingWebGeoCallback.invoke(pendingWebGeoOrigin, false, false); } catch (Exception ignored) {}
+                        }
+                        pendingWebGeoOrigin = origin;
+                        pendingWebGeoCallback = callback;
+                        requestPermissions(
+                                new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION},
+                                REQ_WEB_GEO_PERM
+                        );
+                    }
+                });
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
                 if (pendingFileCallback != null) {
                     pendingFileCallback.onReceiveValue(null);
@@ -254,6 +315,47 @@ public class MainActivity extends Activity {
 
         initTextToSpeech();
         extractIncomingIntent(getIntent());
+        ReminderReceiver.ensureNotificationChannel(getApplicationContext());
+        requestRuntimeMicAndNotificationPermissionsOnce();
+        registerModernBackHandler();
+    }
+
+    private void requestRuntimeMicAndNotificationPermissionsOnce() {
+        try {
+            android.content.SharedPreferences prefs = getSharedPreferences("pocket_pda_perms_v1", MODE_PRIVATE);
+            if (prefs.getBoolean("startup_perms_prompted_v1", false)) return;
+            List<String> needed = new ArrayList<>();
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.RECORD_AUDIO);
+            }
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+            prefs.edit().putBoolean("startup_perms_prompted_v1", true).apply();
+            if (!needed.isEmpty()) {
+                requestPermissions(needed.toArray(new String[0]), REQ_STARTUP_PERMS);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void registerModernBackHandler() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                android.window.OnBackInvokedCallback cb = () -> {
+                    if (webView != null && webView.canGoBack()) {
+                        webView.goBack();
+                    } else {
+                        finish();
+                    }
+                };
+                backInvokedCallback = cb;
+                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                        cb
+                );
+            } catch (Exception ignored) {}
+        }
     }
 
     @Override
@@ -273,6 +375,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backInvokedCallback instanceof android.window.OnBackInvokedCallback) {
+            try {
+                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backInvokedCallback);
+            } catch (Exception ignored) {}
+            backInvokedCallback = null;
+        }
         if (tts != null) {
             try {
                 tts.stop();
@@ -354,6 +462,27 @@ public class MainActivity extends Activity {
                 } else {
                     resolveJs(reqId, jsonDenied("Microphone permission was denied. You can type commands to Wednesday anytime."));
                 }
+            }
+        } else if (requestCode == REQ_WEB_AUDIO_PERM) {
+            PermissionRequest req = pendingWebAudioRequest;
+            pendingWebAudioRequest = null;
+            if (req != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                if (granted) {
+                    req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    req.deny();
+                }
+            }
+        } else if (requestCode == REQ_WEB_GEO_PERM) {
+            GeolocationPermissions.Callback cb = pendingWebGeoCallback;
+            String origin = pendingWebGeoOrigin;
+            pendingWebGeoCallback = null;
+            pendingWebGeoOrigin = null;
+            if (cb != null) {
+                boolean hasFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                cb.invoke(origin, hasFine || hasCoarse, false);
             }
         }
     }
@@ -1063,6 +1192,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void cancelReminder(String id) {
             ReminderReceiver.cancelAlarm(getApplicationContext(), id);
+        }
+
+        @JavascriptInterface
+        public void scheduleNativeAlert(int requestCode, String id, String title, String body, long triggerAtMillis, boolean isDaily) {
+            ReminderReceiver.scheduleNativeAlert(getApplicationContext(), requestCode, id, title, body, triggerAtMillis, isDaily);
+        }
+
+        @JavascriptInterface
+        public void cancelNativeAlert(int requestCode) {
+            ReminderReceiver.cancelNativeAlert(getApplicationContext(), requestCode);
         }
 
         @JavascriptInterface

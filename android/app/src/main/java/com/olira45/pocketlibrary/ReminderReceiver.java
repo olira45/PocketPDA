@@ -11,9 +11,67 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
 public class ReminderReceiver extends BroadcastReceiver {
-    public static final String CHANNEL_ID = "pocket_pda_reminders";
+    public static final String CHANNEL_ID = "pocket_pda_alerts";
+    public static final String CHANNEL_NAME = "Pocket PDA Reminders & Prayer Times";
     private static final String PREFS_NAME = "pocket_pda_reminder_state";
+    private static final String ALARMS_PREFS_KEY = "native_alarms_json_v1";
+    private static final long OVERDUE_BOOT_GRACE_MS = 15L * 60L * 1000L;
+    private static final long ONE_DAY_MS = 24L * 60L * 60L * 1000L;
+    private static final long ONE_WEEK_MS = 7L * ONE_DAY_MS;
+
+    /**
+     * Partition deterministic integer requestCode ranges so alarms never collide:
+     * - 1000..1099: Daily Solar / Prayer Alerts (1000 + slotIndex)
+     * - 2000..999999: Deterministic positive 31-bit hash of the reminder/event's stable string id
+     */
+    public static int computeRequestCode(String id) {
+        if (id == null || id.isEmpty()) return 2000;
+        if ("prayer-fajr".equals(id)) return 1000;
+        if ("prayer-dhuhr".equals(id)) return 1001;
+        if ("prayer-asr".equals(id)) return 1002;
+        if ("prayer-maghrib".equals(id)) return 1003;
+        if ("prayer-isha".equals(id)) return 1004;
+        if (id.startsWith("prayer-")) {
+            int h = 0;
+            for (int i = 0; i < id.length(); i++) {
+                h = (h * 31 + id.charAt(i)) & 0x7fffffff;
+            }
+            return 1000 + (h % 100);
+        }
+        int hash = 216613626;
+        for (int i = 0; i < id.length(); i++) {
+            hash ^= id.charAt(i);
+            hash *= 16777619;
+        }
+        int positive = hash & 0x7fffffff;
+        return 2000 + (positive % 998000);
+    }
+
+    public static void ensureNotificationChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel existing = nm.getNotificationChannel(CHANNEL_ID);
+        if (existing != null && existing.getImportance() >= NotificationManager.IMPORTANCE_HIGH) {
+            return;
+        }
+        NotificationChannel ch = new NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+        );
+        ch.setDescription("Locked-screen tray alerts for Pocket PDA reminders, events, and prayer windows");
+        ch.enableVibration(true);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(ch);
+    }
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -21,11 +79,14 @@ public class ReminderReceiver extends BroadcastReceiver {
         String title = intent.getStringExtra("title");
         String body = intent.getStringExtra("body");
         String repeat = intent.getStringExtra("repeat");
+        boolean isDaily = intent.getBooleanExtra("isDaily", "daily".equals(repeat));
         long triggerAt = intent.getLongExtra("triggerAt", System.currentTimeMillis());
 
-        if (title == null || title.isEmpty()) title = "Pocket Library Reminder";
-        if (body == null || body.isEmpty()) body = "Tap to open Pocket Library PDA";
+        if (title == null || title.isEmpty()) title = "Pocket PDA Reminder";
+        if (body == null || body.isEmpty()) body = "Tap to open Pocket PDA";
         if (id == null || id.isEmpty()) id = String.valueOf(System.currentTimeMillis());
+
+        int requestCode = intent.getIntExtra("requestCode", computeRequestCode(id));
 
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long lastFiredTrigger = prefs.getLong("fired_" + id, -1L);
@@ -36,24 +97,16 @@ public class ReminderReceiver extends BroadcastReceiver {
             prefs.edit().putLong("fired_" + id, triggerAt).apply();
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    NotificationChannel ch = new NotificationChannel(
-                            CHANNEL_ID,
-                            "PDA Reminders",
-                            NotificationManager.IMPORTANCE_HIGH
-                    );
-                    ch.setDescription("Reading, task, and calendar reminders from Pocket Library PDA");
-                    nm.createNotificationChannel(ch);
-                }
+                ensureNotificationChannel(context);
 
                 Intent openIntent = new Intent(context, MainActivity.class);
                 openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                openIntent.putExtra("open_route", "/?tab=reminders");
+                openIntent.putExtra("open_route", "/?tab=calendar");
                 openIntent.putExtra("reminder_id", id);
 
                 PendingIntent contentPi = PendingIntent.getActivity(
                         context,
-                        id.hashCode(),
+                        requestCode,
                         openIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
@@ -74,24 +127,28 @@ public class ReminderReceiver extends BroadcastReceiver {
                         .setContentTitle(title)
                         .setContentText(body)
                         .setStyle(bigStyle)
+                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+                        .setCategory(Notification.CATEGORY_ALARM)
                         .setOngoing(false)
                         .setAutoCancel(true)
                         .setOnlyAlertOnce(true)
                         .setContentIntent(contentPi)
                         .build();
 
-                nm.notify(id.hashCode(), notification);
+                nm.notify(requestCode, notification);
             }
         }
 
-        if ("daily".equals(repeat) || "weekly".equals(repeat)) {
-            long step = "daily".equals(repeat) ? 24L * 60L * 60L * 1000L : 7L * 24L * 60L * 60L * 1000L;
+        if (isDaily || "daily".equals(repeat) || "weekly".equals(repeat)) {
+            long step = "weekly".equals(repeat) ? ONE_WEEK_MS : ONE_DAY_MS;
             long nextTrigger = triggerAt + step;
             long now = System.currentTimeMillis();
             while (nextTrigger <= now) {
                 nextTrigger += step;
             }
-            scheduleAlarm(context, id, title, body, nextTrigger, repeat);
+            scheduleNativeAlert(context, requestCode, id, title, body, nextTrigger, isDaily || "daily".equals(repeat), repeat);
+        } else {
+            removeMirroredAlarm(context, requestCode);
         }
     }
 
@@ -100,6 +157,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         try {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
+                nm.cancel(computeRequestCode(id));
                 nm.cancel(id.hashCode());
             }
             if (triggerAtMs > 0) {
@@ -112,42 +170,215 @@ public class ReminderReceiver extends BroadcastReceiver {
     }
 
     public static void scheduleAlarm(Context context, String id, String title, String body, long triggerAtMs, String repeat) {
+        int requestCode = computeRequestCode(id);
+        boolean isDaily = "daily".equals(repeat);
+        scheduleNativeAlert(context, requestCode, id, title, body, triggerAtMs, isDaily, repeat);
+    }
+
+    public static void scheduleNativeAlert(
+            Context context,
+            int requestCode,
+            String id,
+            String title,
+            String body,
+            long triggerAtMillis,
+            boolean isDaily
+    ) {
+        scheduleNativeAlert(context, requestCode, id, title, body, triggerAtMillis, isDaily, isDaily ? "daily" : "none");
+    }
+
+    public static void scheduleNativeAlert(
+            Context context,
+            int requestCode,
+            String id,
+            String title,
+            String body,
+            long triggerAtMillis,
+            boolean isDaily,
+            String repeat
+    ) {
+        if (context == null) return;
+        ensureNotificationChannel(context);
+        String safeId = (id != null && !id.isEmpty()) ? id : ("alarm-" + requestCode);
+        String safeTitle = (title != null && !title.isEmpty()) ? title : "Pocket PDA Reminder";
+        String safeBody = (body != null && !body.isEmpty()) ? body : "Tap to open Pocket PDA";
+        String safeRepeat = (repeat != null && !repeat.isEmpty()) ? repeat : (isDaily ? "daily" : "none");
+
+        saveMirroredAlarm(context, requestCode, safeId, safeTitle, safeBody, triggerAtMillis, isDaily, safeRepeat);
+        armAlarm(context, requestCode, safeId, safeTitle, safeBody, triggerAtMillis, isDaily, safeRepeat);
+    }
+
+    private static void armAlarm(
+            Context context,
+            int requestCode,
+            String id,
+            String title,
+            String body,
+            long triggerAtMillis,
+            boolean isDaily,
+            String repeat
+    ) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
+
         Intent i = new Intent(context, ReminderReceiver.class);
+        i.putExtra("requestCode", requestCode);
         i.putExtra("id", id);
         i.putExtra("title", title);
         i.putExtra("body", body);
         i.putExtra("repeat", repeat);
-        i.putExtra("triggerAt", triggerAtMs);
+        i.putExtra("isDaily", isDaily);
+        i.putExtra("triggerAt", triggerAtMillis);
 
         PendingIntent pi = PendingIntent.getBroadcast(
                 context,
-                id.hashCode(),
+                requestCode,
                 i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        long at = Math.max(triggerAtMs, System.currentTimeMillis() + 1000L);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        long at = Math.max(triggerAtMillis, System.currentTimeMillis() + 1000L);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (am.canScheduleExactAlarms()) {
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                } catch (SecurityException se) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                }
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
         } else {
-            am.set(AlarmManager.RTC_WAKEUP, at, pi);
+            am.setExact(AlarmManager.RTC_WAKEUP, at, pi);
         }
     }
 
     public static void cancelAlarm(Context context, String id) {
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (id == null) return;
+        if (context == null || id == null) return;
         dismissNotification(context, id, -1L);
+        cancelNativeAlert(context, computeRequestCode(id));
+    }
+
+    public static void cancelNativeAlert(Context context, int requestCode) {
+        if (context == null) return;
+        removeMirroredAlarm(context, requestCode);
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(requestCode);
+        } catch (Exception ignored) {}
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         Intent i = new Intent(context, ReminderReceiver.class);
         PendingIntent pi = PendingIntent.getBroadcast(
                 context,
-                id.hashCode(),
+                requestCode,
                 i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         am.cancel(pi);
+    }
+
+    private static synchronized void saveMirroredAlarm(
+            Context context,
+            int requestCode,
+            String id,
+            String title,
+            String body,
+            long triggerAtMillis,
+            boolean isDaily,
+            String repeat
+    ) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            JSONObject root = new JSONObject(prefs.getString(ALARMS_PREFS_KEY, "{}"));
+            JSONObject item = new JSONObject();
+            item.put("requestCode", requestCode);
+            item.put("id", id);
+            item.put("title", title);
+            item.put("body", body);
+            item.put("triggerAtMillis", triggerAtMillis);
+            item.put("isDaily", isDaily);
+            item.put("repeat", repeat);
+            root.put(String.valueOf(requestCode), item);
+            prefs.edit().putString(ALARMS_PREFS_KEY, root.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private static synchronized void removeMirroredAlarm(Context context, int requestCode) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            JSONObject root = new JSONObject(prefs.getString(ALARMS_PREFS_KEY, "{}"));
+            root.remove(String.valueOf(requestCode));
+            prefs.edit().putString(ALARMS_PREFS_KEY, root.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized void rescheduleStoredAlarmsOnBoot(Context context) {
+        if (context == null) return;
+        ensureNotificationChannel(context);
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            JSONObject root = new JSONObject(prefs.getString(ALARMS_PREFS_KEY, "{}"));
+            long now = System.currentTimeMillis();
+            List<String> keysToRemove = new ArrayList<>();
+            boolean mutated = false;
+
+            Iterator<String> it = root.keys();
+            while (it.hasNext()) {
+                String key = it.next();
+                JSONObject item = root.optJSONObject(key);
+                if (item == null) {
+                    keysToRemove.add(key);
+                    mutated = true;
+                    continue;
+                }
+                int requestCode = item.optInt("requestCode", -1);
+                String id = item.optString("id", "");
+                String title = item.optString("title", "Pocket PDA Reminder");
+                String body = item.optString("body", "Tap to open Pocket PDA");
+                long triggerAtMillis = item.optLong("triggerAtMillis", 0L);
+                boolean isDaily = item.optBoolean("isDaily", false);
+                String repeat = item.optString("repeat", isDaily ? "daily" : "none");
+                if (requestCode < 0 || triggerAtMillis <= 0L) {
+                    keysToRemove.add(key);
+                    mutated = true;
+                    continue;
+                }
+
+                if (isDaily || "daily".equals(repeat)) {
+                    while (triggerAtMillis <= now) {
+                        triggerAtMillis += ONE_DAY_MS;
+                    }
+                    item.put("triggerAtMillis", triggerAtMillis);
+                    mutated = true;
+                    armAlarm(context, requestCode, id, title, body, triggerAtMillis, true, "daily");
+                } else if ("weekly".equals(repeat)) {
+                    while (triggerAtMillis <= now) {
+                        triggerAtMillis += ONE_WEEK_MS;
+                    }
+                    item.put("triggerAtMillis", triggerAtMillis);
+                    mutated = true;
+                    armAlarm(context, requestCode, id, title, body, triggerAtMillis, false, "weekly");
+                } else {
+                    if (triggerAtMillis < now - OVERDUE_BOOT_GRACE_MS) {
+                        // Skip stale one-off alarms (>15 minutes overdue) so reboot never fires a stale burst
+                        keysToRemove.add(key);
+                        mutated = true;
+                        continue;
+                    }
+                    long armAt = Math.max(triggerAtMillis, now + 2000L);
+                    armAlarm(context, requestCode, id, title, body, armAt, false, "none");
+                }
+            }
+
+            for (String k : keysToRemove) {
+                root.remove(k);
+            }
+            if (mutated) {
+                prefs.edit().putString(ALARMS_PREFS_KEY, root.toString()).apply();
+            }
+        } catch (Exception ignored) {}
     }
 }

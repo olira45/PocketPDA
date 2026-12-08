@@ -3562,44 +3562,45 @@ export default function Pda() {
 
         {tab === 'contacts' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                <label className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-xs">
-                  <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
-                  <input
-                    type="search"
-                    value={contactQuery}
-                    onChange={e => setContactQuery(e.target.value)}
-                    placeholder={t('searchContacts')}
-                    className={`w-full rounded-full border py-2 pl-9 pr-4 text-xs outline-none ${inputCls}`}
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setFavoritesOnly(f => !f)}
-                  className={`inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold ${
-                    favoritesOnly ? 'bg-[#45695a] text-white' : `border ${cardCls}`
-                  }`}
-                >
-                  <Star size={13} /> Favorites
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2">
+            <div className="space-y-2.5">
+              <label className="relative block w-full">
+                <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
+                <input
+                  type="search"
+                  value={contactQuery}
+                  onChange={e => setContactQuery(e.target.value)}
+                  placeholder={t('searchContacts')}
+                  className={`w-full rounded-full border py-2.5 pl-9 pr-4 text-xs outline-none ${inputCls}`}
+                />
+              </label>
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   disabled={importingContacts}
                   onClick={() => void importPhoneContacts()}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${cardCls}`}
+                  className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full border px-2.5 py-2 text-[11px] font-semibold disabled:opacity-50 sm:text-xs ${cardCls}`}
                 >
-                  <Users size={14} /> {importingContacts ? 'Importing…' : t('importFromPhone')}
+                  <Users size={14} className="shrink-0" />
+                  <span className="truncate">{importingContacts ? 'Importing…' : t('importFromPhone')}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="button-new-contact"
                   onClick={() => setContactModal({ name: '', phone: '', email: '', org: '', roleTag: 'Study Partner', notes: '', favorite: false })}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
+                  className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#45695a] px-2.5 py-2 text-[11px] font-semibold text-white sm:text-xs"
                 >
-                  <UserPlus size={15} /> {t('addContact')}
+                  <UserPlus size={14} className="shrink-0" />
+                  <span className="truncate">{t('addContact')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFavoritesOnly(f => !f)}
+                  className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-2.5 py-2 text-[11px] font-semibold sm:text-xs ${
+                    favoritesOnly ? 'bg-[#45695a] text-white' : `border ${cardCls}`
+                  }`}
+                >
+                  <Star size={13} className="shrink-0" />
+                  <span className="truncate">Favorites</span>
                 </button>
               </div>
             </div>
