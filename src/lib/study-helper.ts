@@ -14,7 +14,7 @@ import {
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
 
-export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'] as const;
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'] as const;
 
 export type WednesdayBrainMode = 'strict-local' | 'offline-no-key' | 'hybrid-gemini';
 
@@ -131,6 +131,7 @@ export async function verifyGeminiConnection(
     return { ok: false, message: 'Enter a Gemini API key (AIza… or AQ.…) first.' };
   }
   let lastErr = 'Could not reach Gemini.';
+  let firstErr = '';
   for (const model of GEMINI_MODELS) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 12000);
@@ -155,7 +156,7 @@ export async function verifyGeminiConnection(
           message: `Connected cleanly to ${model}. Hybrid Brain is ready.`,
         };
       }
-      lastErr = data.error?.message || `HTTP ${res.status}`;
+      lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`; if (!firstErr) firstErr = lastErr;
       if (isInvalidKeyError(res.status, lastErr)) break;
     } catch (e) {
       lastErr =
@@ -166,7 +167,7 @@ export async function verifyGeminiConnection(
       window.clearTimeout(timer);
     }
   }
-  return { ok: false, message: `Verification failed: ${lastErr}` };
+  return { ok: false, message: `Verification failed: ${firstErr || lastErr}` };
 }
 
 export async function callStudyGemini(apiKey: string, prompt: string): Promise<string> {
