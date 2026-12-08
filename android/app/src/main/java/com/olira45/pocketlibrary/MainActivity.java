@@ -244,7 +244,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-            @Override public void onPermissionRequestCanceled(PermissionRequest r){runOnUiThread(()=>{if(pendingWebAudioRequest==r)pendingWebAudioRequest=null;});}
+            @Override public void onPermissionRequestCanceled(PermissionRequest r){runOnUiThread(() -> { if (pendingWebAudioRequest == r) pendingWebAudioRequest = null; });}
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
