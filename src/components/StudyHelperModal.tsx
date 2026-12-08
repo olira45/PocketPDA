@@ -21,10 +21,13 @@ import type { Book } from '../lib/library-db';
 import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import {
+  getEducationStageMeta,
+  loadEducationStage,
   loadGeminiApiKey,
   loadStudyPrefs,
   saveGeminiApiKey,
   saveStudyPrefs,
+  type EducationStage,
   type PdaStore,
   type StudyContextScopes,
   type StudyHelperPrefs,
@@ -88,6 +91,7 @@ import {
 import WednesdayParlor, { type ParlorGameId } from './WednesdayParlor';
 
 interface StudyHelperModalProps {
+  educationStage?: EducationStage;
   store: PdaStore;
   books: Book[];
   initialTab?: 'companion' | 'memory' | 'controls' | 'games';
@@ -128,12 +132,14 @@ export default function StudyHelperModal({
   gameClosetOpen,
   onToggleGameCloset,
   onClose,
+  educationStage: propEducationStage,
   onSaveAsNote,
 }: StudyHelperModalProps) {
   const { isDark } = useTheme();
   const { lang, setLang, t } = useI18n();
   const [modalTab, setModalTab] = useState<'companion' | 'memory' | 'controls' | 'games'>(initialTab);
   const [prefs, setPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
+  const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
   const [memories, setMemories] = useState<MemoryEntry[]>(loadWednesdayMemory);
   const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
@@ -157,6 +163,12 @@ export default function StudyHelperModal({
   const [cardChecks, setCardChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [savedCardMsgIds, setSavedCardMsgIds] = useState<Record<string, boolean>>({});
 
+  useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
+  useEffect(() => {
+    const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); };
+    window.addEventListener('pocket-education-stage-changed', fn);
+    return () => window.removeEventListener('pocket-education-stage-changed', fn);
+  }, []);
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
   useEffect(() => subscribeDeskThread(setThread), []);
   useEffect(() => subscribeActiveDesk(setDeskSnap), []);
@@ -268,6 +280,7 @@ export default function StudyHelperModal({
           lastActiveTopic: thread.lastActiveTopic,
           lastReferencedSource: thread.lastReferencedSource,
           testMyGraspPending: thread.testMyGraspPending,
+          educationStage,
         });
         appendDeskTurn(promptText, {
           text: res.text,
@@ -299,7 +312,7 @@ export default function StudyHelperModal({
 
       const canUseAi = !prefs.localOnly && Boolean(apiKey.trim());
       if (!canUseAi) {
-        const localOut = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes);
+        const localOut = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes, educationStage);
         appendDeskTurn(labelForTurn, {
           text: localOut,
           usedAi: false,
@@ -318,7 +331,7 @@ export default function StudyHelperModal({
             : 'Write 4 short self-test study questions (with brief answers) drawn from my recent notes, journal, and books.';
 
       const langName = APP_LANG_LABELS[lang].name;
-      const formationSpec = getFormationPromptBlock(taskPrompt, langName);
+      const formationSpec = getFormationPromptBlock(taskPrompt, langName, store, books, educationStage);
       const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA.\n${formationSpec}\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
       const result = await callStudyGemini(apiKey, fullPrompt);
       appendDeskTurn(labelForTurn, {
@@ -331,7 +344,7 @@ export default function StudyHelperModal({
     } catch (e) {
       const msg = (e as Error).message || 'Could not reach Gemini; switched to local view.';
       setError(msg);
-      const fallback = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes);
+      const fallback = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes, educationStage);
       appendDeskTurn(kind, {
         text: fallback,
         usedAi: false,
@@ -393,6 +406,7 @@ export default function StudyHelperModal({
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
   const brain = getWednesdayBrainState(prefs.localOnly, apiKey);
+  const stageMeta = getEducationStageMeta(educationStage);
 
   return (
     <SpatialRoomShell
@@ -408,7 +422,7 @@ export default function StudyHelperModal({
         }`}
       >
         <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={11} /> : <Lock size={11} />}</span>
-        <span>{brain.label}</span>
+        <span>{brain.label} · LEVEL: {stageMeta.shortLabel}</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -457,7 +471,7 @@ export default function StudyHelperModal({
                 <p className="font-semibold text-[#45695a]">At your service! I am Wednesday.</p>
                 <p className="mt-0.5 text-[11px] font-medium leading-relaxed">{WEDNESDAY_IDENTITY_LINE}</p>
                 <p className={`mt-1 text-[10px] leading-relaxed ${subText}`}>
-                  Guided by {describeActiveMemoryFocus(memories)}. Device: {getDeviceCapabilitiesSummary()}.
+                  Study level: {stageMeta.label} ({stageMeta.description}). Guided by {describeActiveMemoryFocus(memories)}. Device: {getDeviceCapabilitiesSummary()}.
                   {deskSnap.readerBook
                     ? ` · Active Reader: ${deskSnap.readerBook.title} (p. ${deskSnap.readerBook.currentPage})`
                     : deskSnap.activeNote

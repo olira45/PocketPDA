@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Pause, Play, Square, Trash2 } from 'lucide-react';
 import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
-import { stopSpeaking } from '../lib/voice-service';
+import { stopListening, stopSpeaking } from '../lib/voice-service';
 
 interface AudioRecorderBarProps {
   audioDataUrl?: string;
@@ -59,17 +59,16 @@ export default function AudioRecorderBar({
     }
     try {
       // Stop any active TTS utterance and allow Android audio focus to settle before opening the mic
-      stopSpeaking();
-      await new Promise<void>(resolve => window.setTimeout(resolve, 150));
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/mp4')
-          ? 'audio/mp4'
-          : '';
-      const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      if(mediaRecRef.current&&(mediaRecRef.current.state==='recording'||mediaRecRef.current.state==='paused')){try{mediaRecRef.current.stop();}catch{}}
+      mediaRecRef.current=null;streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;stopSpeaking();stopListening();
+      try{(window as unknown as {AndroidBridge?:{prepareAudioCapture?:()=>void}}).AndroidBridge?.prepareAudioCapture?.();}catch{}
+      await new Promise<void>(r=>window.setTimeout(r,220));
+      let stream:MediaStream;
+      try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}
+      catch(e1){const ei=`${(e1 as Error)?.name||''} ${(e1 as Error)?.message||''}`;if(/NotReadable|Abort|audio source|TrackStart/i.test(ei)){await new Promise<void>(r=>window.setTimeout(r,250));stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}else throw e1;}
+      streamRef.current=stream;
+      const mimeType=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>{try{return typeof MediaRecorder.isTypeSupported==='function'&&MediaRecorder.isTypeSupported(t);}catch{return false;}})||'';
+      let rec:MediaRecorder;try{rec=mimeType?new MediaRecorder(stream,{mimeType}):new MediaRecorder(stream);}catch{rec=new MediaRecorder(stream);}
       chunksRef.current = [];
       rec.ondataavailable = ev => {
         if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
@@ -110,6 +109,9 @@ export default function AudioRecorderBar({
         onRecordingTick?.(true, ms);
       }, 250);
     } catch (err) {
+      if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+      streamRef.current?.getTracks().forEach(t => t.stop()); streamRef.current = null; mediaRecRef.current = null;
+      setRecording(false); onRecordingTick?.(false, 0);
       const msg = (err as Error)?.message || '';
       if (/denied|permission|notallowed/i.test(msg)) {
         setStatus('Microphone permission was denied. Enable Microphone access for Pocket PDA in device settings and try again.');

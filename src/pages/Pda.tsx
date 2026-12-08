@@ -128,6 +128,11 @@ import {
   type ReminderKind,
   type ReminderRepeat,
   type TaskPriority,
+  EDUCATION_STAGES,
+  getEducationStageMeta,
+  loadEducationStage,
+  saveEducationStage,
+  type EducationStage,
 } from '../lib/pda-db';
 import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
 import { readPdf } from '../lib/pdf-tools';
@@ -224,6 +229,8 @@ export default function Pda() {
   const [store, setStore] = useState<PdaStore>(loadPdaStore);
   const [books, setBooks] = useState<Book[]>([]);
   const [displayPrefs, setDisplayPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
+  const [educationStage, setEducationStage] = useState<EducationStage>(loadEducationStage);
+  useEffect(() => { const fn=(e:Event)=>{const v=(e as CustomEvent<EducationStage>).detail;if(v)setEducationStage(v);}; window.addEventListener('pocket-education-stage-changed',fn); return ()=>window.removeEventListener('pocket-education-stage-changed',fn); }, []);
   const [showBackup, setShowBackup] = useState(false);
   const [showBible, setShowBible] = useState(false);
   const [bibleProgressTick, setBibleProgressTick] = useState(0);
@@ -1926,6 +1933,7 @@ export default function Pda() {
                 </option>
               ))}
             </select>
+            <label title={`Study Level: ${getEducationStageMeta(educationStage).label}`} className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold transition sm:h-9 sm:px-2.5 sm:text-xs ${isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'}`}><GraduationCap size={13} className="shrink-0" /><span className="max-w-[70px] truncate sm:max-w-none">{getEducationStageMeta(educationStage).shortLabel}</span><ChevronDown size={11} className="shrink-0 opacity-70" /><select aria-label="Education stage" data-testid="select-education-stage" value={educationStage} onChange={e => { const next = e.target.value as EducationStage; setEducationStage(next); saveEducationStage(next); setToast(`Study level: ${getEducationStageMeta(next).label}`); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">{EDUCATION_STAGES.map(st => (<option key={st.id} value={st.id}>{st.label}</option>))}</select></label>
             <button
               type="button"
               data-testid="button-quiet-focus"
@@ -4046,6 +4054,7 @@ export default function Pda() {
         <StudyHelperModal
           store={store}
           books={books}
+          educationStage={educationStage}
           initialTab={wednesdayTab}
           initialPrompt={wednesdayPrompt}
           activeGame={activeParlorGame}
@@ -4162,6 +4171,7 @@ export default function Pda() {
       {showLearningHub && (
         <LearningHubModal
           initialSubject={learningSubject}
+          educationStage={educationStage}
           initialView={learningView}
           books={books}
           notes={store.notes}
@@ -4198,6 +4208,7 @@ export default function Pda() {
       {showAcademicStudio && (
         <AcademicStudioModal
           initialTab={academicTab}
+          educationStage={educationStage}
           books={books}
           events={store.events}
           onClose={() => stepBackUi(() => setShowAcademicStudio(false))}

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { BookOpen, ExternalLink, NotebookPen, Plus, Sparkles } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
+import { getEducationStageMeta, loadEducationStage, type EducationStage } from '../lib/pda-db';
 import {
   SUBJECT_CENTERS,
   assignBookToSubject,
@@ -20,6 +21,7 @@ import SourceNotebookPanel from './SourceNotebookPanel';
 
 interface LearningHubModalProps {
   initialSubject?: SubjectId;
+  educationStage?: EducationStage;
   initialView?: 'guide' | 'notebook';
   books: Book[];
   notes: PdaNote[];
@@ -32,6 +34,7 @@ interface LearningHubModalProps {
 
 export default function LearningHubModal({
   initialSubject,
+  educationStage: propEducationStage,
   initialView = 'guide',
   books,
   notes,
@@ -44,6 +47,13 @@ export default function LearningHubModal({
   const { isDark } = useTheme();
   const [, setLocation] = useLocation();
   const [activeId, setActiveId] = useState<SubjectId>(initialSubject || 'math');
+  const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
+  useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
+  useEffect(() => {
+    const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); };
+    window.addEventListener('pocket-education-stage-changed', fn);
+    return () => window.removeEventListener('pocket-education-stage-changed', fn);
+  }, []);
   const [centerView, setCenterView] = useState<'guide' | 'notebook'>(initialView);
   const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
   const [drillNote, setDrillNote] = useState('');
@@ -107,7 +117,7 @@ export default function LearningHubModal({
     <SpatialRoomShell
       breadcrumbs={['Home', 'Learning Hub', active.shortTitle]}
       title="Learning Hub · Six Subject Centers"
-      subtitle="Open-access OER texts, study guides, assigned books & Wednesday drills"
+      subtitle={`Level: ${getEducationStageMeta(educationStage).shortLabel} • Open-access OER texts, study guides & Wednesday drills`}
       onBack={onClose}
       rightActions={
         onOpenAcademicStudio ? (
@@ -238,7 +248,7 @@ export default function LearningHubModal({
                       key={p}
                       type="button"
                       onClick={() => {
-                        onAskWednesday(`[${active.title}] ${p}`);
+                        onAskWednesday(`[${active.title} · ${getEducationStageMeta(educationStage).label}] ${p}`);
                         onClose();
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-left text-xs font-medium hover:bg-black/5"

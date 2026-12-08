@@ -244,6 +244,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r){runOnUiThread(()=>{if(pendingWebAudioRequest==r)pendingWebAudioRequest=null;});}
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -869,6 +870,8 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void releaseSpeechRecognizer() { if (speechRecognizer != null) { try { speechRecognizer.cancel(); } catch (Exception ignored) {} try { speechRecognizer.destroy(); } catch (Exception ignored) {} speechRecognizer = null; } }
+
     private void startVoiceRecognitionNow(String reqId, String bcp47Lang) {
         runOnUiThread(() -> {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -894,6 +897,7 @@ public class MainActivity extends Activity {
                     public void onError(int error) {
                         if (finished) return;
                         finished = true;
+                        releaseSpeechRecognizer();
                         String msg = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                                 ? "I did not catch speech. Tap again or type your request."
                                 : "Voice recognition interrupted (code " + error + ").";
@@ -919,7 +923,7 @@ public class MainActivity extends Activity {
                             resolveJs(reqId, obj.toString());
                         } catch (JSONException e) {
                             resolveJs(reqId, jsonError("Could not package transcript."));
-                        }
+                        } finally { releaseSpeechRecognizer(); }
                     }
                 });
                 Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -1474,15 +1478,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void stopVoiceListen() {
-            runOnUiThread(() -> {
-                if (speechRecognizer != null) {
-                    try {
-                        speechRecognizer.cancel();
-                    } catch (Exception ignored) {}
-                }
-            });
-        }
+        public void stopVoiceListen() { runOnUiThread(() -> releaseSpeechRecognizer()); }
+
+        @JavascriptInterface
+        public void prepareAudioCapture() { if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} } runOnUiThread(() -> releaseSpeechRecognizer()); }
 
         @JavascriptInterface
         public String consumePendingIncomingFile() {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarClock,
@@ -42,7 +42,7 @@ import {
 } from '../lib/academic-db';
 import { downloadIcsCalendarEvent, importCalendarFromText } from '../lib/importers';
 import type { SheetData, SlideItem } from '../lib/office-suite';
-import { exportBinaryFile, exportDownloadFile, loadGeminiApiKey, type PdaEvent, type PdaTask } from '../lib/pda-db';
+import { exportBinaryFile, exportDownloadFile, getEducationStageMeta, loadEducationStage, loadGeminiApiKey, type EducationStage, type PdaEvent, type PdaTask } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
 import { dispatchWednesdayAction } from '../lib/wednesday';
 import { extractPdfTextFromFile } from '../lib/pdf-tools';
@@ -53,6 +53,7 @@ export type AcademicTab = 'flashcards' | 'syllabus' | 'exams' | 'citations';
 
 interface AcademicStudioModalProps {
   initialTab?: AcademicTab;
+  educationStage?: EducationStage;
   books: Book[];
   events: PdaEvent[];
   onImportEventsAndTasks: (events: PdaEvent[], tasks: PdaTask[]) => void;
@@ -62,6 +63,7 @@ interface AcademicStudioModalProps {
 
 export default function AcademicStudioModal({
   initialTab = 'flashcards',
+  educationStage: propEducationStage,
   books,
   events,
   onImportEventsAndTasks,
@@ -70,6 +72,13 @@ export default function AcademicStudioModal({
 }: AcademicStudioModalProps) {
   const { isDark } = useTheme();
   const [tab, setTab] = useState<AcademicTab>(initialTab);
+  const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
+  useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
+  useEffect(() => {
+    const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); };
+    window.addEventListener('pocket-education-stage-changed', fn);
+    return () => window.removeEventListener('pocket-education-stage-changed', fn);
+  }, []);
   const [banner, setBanner] = useState('');
 
   // Flashcards SM-2 state
@@ -272,7 +281,8 @@ export default function AcademicStudioModal({
     setPackBusy(true);
     try {
       const slides: SlideItem[] = [
-        { id: 's1', title: courseName || 'Course Lecture', bullets: [`Instructor: ${instructor}`, slideTopic, 'Review key learning objectives before next session'], notes: '' },
+        { id: 's1', title: courseName || 'Course Lecture', bullets: [`Instructor: ${instructor}`,
+        `Study Level: ${getEducationStageMeta(educationStage).label} — ${getEducationStageMeta(educationStage).description}`, slideTopic, 'Review key learning objectives before next session'], notes: '' },
         { id: 's2', title: 'Reading & Deadlines', bullets: examGoals.slice(0, 4).map(e => `${e.title} — ${e.examDate}`).concat(examGoals.length ? [] : ['Complete assigned readings and flashcard review']), notes: '' },
       ];
       const sheet: SheetData = {
@@ -347,7 +357,7 @@ export default function AcademicStudioModal({
     <SpatialRoomShell
       breadcrumbs={['Home', 'Academic Studio']}
       title="Academic Studio"
-      subtitle="Flashcards (SM-2) • Syllabus Auto-Planner • Exam Pace • Citations & Class Packs"
+      subtitle={`Level: ${getEducationStageMeta(educationStage).shortLabel} • Flashcards (SM-2) • Syllabus Auto-Planner • Exam Pace • Citations`} rightActions={<span className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold">{getEducationStageMeta(educationStage).shortLabel}</span>}
       onBack={() => {
         stopSpeaking();
         stopListening();

@@ -1,6 +1,6 @@
 import type { Book } from './library-db';
 import { formatDeskContextForSystemPrompt } from './desk-context-digest';
-import { loadEducationStage, toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db';
+import { getEducationStageMeta, loadEducationStage, toLocalDateIso, type EducationStage, type PdaStore, type StudyContextScopes } from './pda-db';
 import {
   buildFormationLessonReply,
   buildFormationSystemInstruction,
@@ -130,8 +130,8 @@ export async function verifyGeminiConnection(
   if (!cleanKey) {
     return { ok: false, message: 'Enter a Gemini API key (AIza… or AQ.…) first.' };
   }
-  let lastErr = 'Could not reach Gemini.';
   let firstErr = '';
+  let lastErr = 'Could not reach Gemini.';
   for (const model of GEMINI_MODELS) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 12000);
@@ -175,6 +175,7 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
   if (!cleanKey) {
     throw new Error('Add a Gemini API key in Study Helper Settings or switch to Local-Only Mode.');
   }
+  let firstErr = '';
   let lastErr = 'Could not reach Gemini.';
   for (const model of GEMINI_MODELS) {
     const ctrl = new AbortController();
@@ -195,20 +196,20 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
       };
       if (res.ok) {
         const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-        if (out) return out;
-      }
-      lastErr = data.error?.message || `Error ${res.status}`;
+        if (out) return out; lastErr = `[${model}] Empty response.`; if (firstErr === '') firstErr = lastErr; }
+      lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`; if (firstErr === '') firstErr = lastErr;
       if (isInvalidKeyError(res.status, lastErr)) break;
     } catch (e) {
       lastErr =
         (e as Error).name === 'AbortError'
           ? 'Request timed out. Check your connection or use Local-Only Mode.'
           : (e as Error).message || 'Network error.';
+      if (firstErr === '') firstErr = `[${model}] ${lastErr}`;
     } finally {
       window.clearTimeout(timer);
     }
   }
-  throw new Error(lastErr);
+  throw new Error(firstErr || lastErr);
 }
 
 export function buildCrossAppContext(
@@ -331,7 +332,7 @@ export function formatNoteLocally(rawText: string, mode: NoteFormatMode): string
 export async function formatNoteWithHelper(
   rawText: string,
   mode: NoteFormatMode,
-  options: { localOnly: boolean; apiKey: string }
+  options: { localOnly: boolean; apiKey: string; educationStage?: EducationStage }
 ): Promise<{ text: string; usedAi: boolean }> {
   const clean = rawText.trim();
   if (!clean) return { text: '', usedAi: false };
@@ -350,7 +351,7 @@ export async function formatNoteWithHelper(
   try {
     const out = await callStudyGemini(
       options.apiKey,
-      `${instructions[mode]}\nReturn ONLY the formatted result without extra preamble.\n\nNotes:\n${clean.slice(0, 6000)}`
+      `${instructions[mode]}\nMatch vocabulary and depth to ${getEducationStageMeta(options.educationStage ?? loadEducationStage()).label}. Return ONLY the formatted result without extra preamble.\n\nNotes:\n${clean.slice(0, 6000)}`
     );
     return { text: out, usedAi: true };
   } catch {
@@ -362,10 +363,11 @@ export function getFormationPromptBlock(
   sampleInput: string,
   langName: string,
   store?: PdaStore,
-  books?: Book[]
+  books?: Book[],
+  educationStage?: EducationStage
 ): string {
   const gear = discernConversationGear(sampleInput);
-  const stage = loadEducationStage();
+  const stage = educationStage ?? loadEducationStage();
   const digest = store ? `\n${formatDeskContextForSystemPrompt({ store, books, educationStage: stage })}` : '';
   return [
     buildFormationSystemInstruction(gear, stage),
@@ -378,13 +380,15 @@ export function runLocalStudyAssistant(
   customQuestion: string,
   store: PdaStore,
   books: Book[],
-  scopes: StudyContextScopes
+  scopes: StudyContextScopes,
+  educationStage?: EducationStage
 ): string {
+  const stageMeta = getEducationStageMeta(educationStage ?? loadEducationStage());
   const today = toLocalDateIso();
   const lines: string[] = [];
 
   if (action === 'today-plan') {
-    lines.push(`LOCAL STUDY PLAN (${today})`);
+    lines.push(`LOCAL STUDY PLAN (${today} · ${stageMeta.shortLabel})`);
     if (scopes.tasks) {
       const due = store.tasks.filter(t => !t.completed && (!t.dueDate || t.dueDate <= today));
       lines.push(`\nPriority Tasks (${due.length}):`);
@@ -411,7 +415,7 @@ export function runLocalStudyAssistant(
   }
 
   if (action === 'cross-summary') {
-    lines.push('LOCAL CROSS-APP SNAPSHOT');
+    lines.push(`LOCAL CROSS-APP SNAPSHOT (${stageMeta.shortLabel})`);
     if (scopes.books) {
       const total = books.length;
       const done = books.filter(b => b.currentPage >= b.totalPages).length;
@@ -452,7 +456,7 @@ export function runLocalStudyAssistant(
       return `${buildOfflineQuizQuestions(combinedNotes, 'Recent Notes & Desk', 4)}\n\n${buildFormationLessonReply({
         sourceText: combinedNotes,
         label: 'Your Desk Review',
-        simplifyMode: true,
+        simplifyMode: (educationStage ?? loadEducationStage()) === 'elementary' || (educationStage ?? loadEducationStage()) === 'middle_school', educationStage: educationStage ?? loadEducationStage(),
       })
         .split('\n')
         .filter(l => l.startsWith('**Everyday Analogy'))
