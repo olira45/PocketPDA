@@ -1,3 +1,4 @@
+import { getEducationStageMeta, type EducationStage } from './pda-db';
 import { extractRankedSentences, extractKeyTermsNlp } from './wednesday-offline-nlp';
 
 export type FormationGear = 'errand' | 'lesson' | 'volley' | 'pastoral_brother';
@@ -632,6 +633,7 @@ export function buildFormationLessonReply(params: {
   userQuery?: string;
   simplifyMode?: boolean;
   excludeAnalogyIds?: string[];
+  educationStage?: EducationStage;
 }): string {
   return buildFormationLessonReplyWithMeta(params).text;
 }
@@ -643,17 +645,20 @@ export function buildFormationLessonReplyWithMeta(params: {
   userQuery?: string;
   simplifyMode?: boolean;
   excludeAnalogyIds?: string[];
+  educationStage?: EducationStage;
 }): { text: string; analogyId: string; keyPoints: string[] } {
-  const { sourceText, label, citation, userQuery, simplifyMode, excludeAnalogyIds } = params;
+  const { sourceText, label, citation, userQuery, simplifyMode, excludeAnalogyIds, educationStage = 'undergraduate' } = params;
+  const stageMeta = getEducationStageMeta(educationStage);
   const cleanText = sourceText.trim();
   const title = label ? label : userQuery ? userQuery.slice(0, 60) : 'Current Desk Topic';
-  const ranked = extractRankedSentences(cleanText, 3);
+  const sentenceLimit = educationStage === 'elementary' ? 2 : educationStage === 'post_graduate' ? 4 : 3;
+  const ranked = extractRankedSentences(cleanText, sentenceLimit);
   const terms = extractKeyTermsNlp(cleanText, 4);
   const analogy = selectEverydayAnalogy(`${userQuery || ''} ${cleanText.slice(0, 600)}`, 'lesson', excludeAnalogyIds);
   const keyPoints = ranked.map(r => r.text);
 
   const lines: string[] = [
-    `**${simplifyMode ? 'Plain-Language Breakdown' : 'Guided Lesson'}: ${title}**${citation ? ` ${citation}` : ''}`,
+    `**${simplifyMode ? 'Plain-Language Breakdown' : 'Guided Lesson'} (${stageMeta.shortLabel}): ${title}**${citation ? ` ${citation}` : ''}`,
     '',
   ];
 
@@ -699,6 +704,7 @@ export function buildFormationVolleyReply(params: {
   deskSources?: string[];
   memoryLine?: string;
   excludeAnalogyIds?: string[];
+  educationStage?: EducationStage;
 }): string {
   return buildFormationVolleyReplyWithMeta(params).text;
 }
@@ -709,13 +715,15 @@ export function buildFormationVolleyReplyWithMeta(params: {
   deskSources?: string[];
   memoryLine?: string;
   excludeAnalogyIds?: string[];
+  educationStage?: EducationStage;
 }): { text: string; analogyId: string } {
-  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds } = params;
+  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds, educationStage } = params;
+  const stageMeta = educationStage ? getEducationStageMeta(educationStage) : null;
   const analogy = selectEverydayAnalogy(`${query} ${deskEvidenceText || ''}`, 'volley', excludeAnalogyIds);
   const extremes = checkPairedExtremes(`${query} ${deskEvidenceText || ''}`);
 
   const lines: string[] = [
-    `Let us unpack this thoughtfully from the ground up—setting jargon aside so the main idea stands clearly on the table.`,
+    `Let us unpack this thoughtfully from the ground up${stageMeta ? ` (${stageMeta.shortLabel} Lens)` : ''}—setting jargon aside so the main idea stands clearly on the table.`,
   ];
 
   if (deskEvidenceText) {
@@ -745,7 +753,11 @@ export function buildFormationVolleyReplyWithMeta(params: {
   return { text: lines.join('\n'), analogyId: analogy.id };
 }
 
-export function buildFormationSystemInstruction(gear: FormationGear): string {
+export function buildFormationSystemInstruction(
+  gear: FormationGear,
+  educationStage: EducationStage = 'undergraduate'
+): string {
+  const stageMeta = getEducationStageMeta(educationStage);
   const gearLine: Record<FormationGear, string> = {
     errand:
       'Active Gear — ERRAND: Give a crisp, warm 1–2 sentence confirmation with zero lecturing or filler.',
@@ -769,6 +781,7 @@ export function buildFormationSystemInstruction(gear: FormationGear): string {
     '- Direct-to-God Prayer Rule: Honor De La Salle strictly as a historical Christian educator; NEVER invoke him or any saint in prayer. Address all prayers directly to Almighty God / Jesus Christ.',
     '- Anti-Caricature Rule: Never use fake British slang ("old chap", "cheerio"), archaic French, or theatrical roleplay. Keep modern PG-13 gentleman clarity.',
     '- Conversational Closing Rule: Never end your reply by peppering the user with unsolicited questions; close with a grounded takeaway, analogy insight, or calm readiness.',
+    `Active Learner Lens — ${stageMeta.label}: ${stageMeta.description}.`,
     gearLine[gear],
   ].join('\n');
 }

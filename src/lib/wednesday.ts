@@ -17,6 +17,7 @@ import {
   loadPrayerLocation,
 } from './bible-prayer';
 import { getLastExternalBackupLabel } from './cloud-sync';
+import { buildDeskContextDigest } from './desk-context-digest';
 import { lookupWordOffline } from './dictionary';
 import { formatLastSyncedLabel, loadCachedWeather } from './weather-service';
 import { APP_LANG_LABELS, type AppLang } from './i18n';
@@ -31,12 +32,14 @@ import {
 import {
   cancelNativeReminder,
   isRunningInAndroidApp,
+  loadEducationStage,
   loadGeminiApiKey,
   loadPdaStore,
   loadStudyPrefs,
   savePdaStore,
   syncNativeReminder,
   toLocalDateIso,
+  type EducationStage,
   type PdaEvent,
   type PdaNote,
   type PdaReminder,
@@ -101,7 +104,10 @@ export type WednesdayActionType =
   | { type: 'open-settings' }
   | { type: 'open-system-check' }
   | { type: 'open-usage' }
-  | { type: 'open-calculator' }
+  | {
+      type: 'open-calculator';
+      mode?: 'standard' | 'scientific' | 'graphing' | 'engineering' | 'business' | 'programmer';
+    }
   | { type: 'open-weather' }
   | { type: 'open-memory' }
   | { type: 'open-book-page'; bookId: string; page: number }
@@ -885,6 +891,7 @@ export async function runWednesdayCommand(
     lastActiveTopic?: string;
     lastReferencedSource?: string;
     testMyGraspPending?: boolean;
+    educationStage?: EducationStage;
     now?: Date;
   }
 ): Promise<WednesdayReply> {
@@ -896,7 +903,9 @@ export async function runWednesdayCommand(
   const store = options?.store ?? loadPdaStore();
   const now = options?.now ?? new Date();
   const today = toLocalDateIso(now);
+  const educationStage: EducationStage = options?.educationStage ?? loadEducationStage();
   const deskSnapshot = options?.deskSnapshot ?? getActiveDeskSnapshot();
+  const deskDigest = buildDeskContextDigest({ store, books, deskSnapshot, educationStage, now });
   const thread = getDeskThreadState();
   const recentTurns = options?.recentTurns ?? thread.messages;
   const lastActiveTopic = options?.lastActiveTopic ?? thread.lastActiveTopic;
@@ -1023,7 +1032,8 @@ export async function runWednesdayCommand(
       try {
         const prompt = [
           `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm older-brother study partner.`,
-          buildFormationSystemInstruction('lesson'),
+          buildFormationSystemInstruction('lesson', educationStage),
+          deskDigest.summaryText,
           `Teach-It-Back Posture: Affirm what landed clearly FIRST, then point out at most 1–2 specific blind spots labeled clearly as (1) Jargon Swap, (2) Silent Logical Leap, or (3) Borrowed Example.`,
           activeSrc.text ? `SOURCE CONTEXT (${activeSrc.label}):\n${activeSrc.text.slice(0, 2600)}` : '',
           `USER EXPLANATION:\n${inlineExplanation}`,
@@ -1042,7 +1052,7 @@ export async function runWednesdayCommand(
       } catch {}
     }
     if (isTeachBack) {
-      const tb = evaluateTeachItBackOffline(inlineExplanation, activeSrc.label, activeSrc.text);
+      const tb = evaluateTeachItBackOffline(inlineExplanation, activeSrc.label, activeSrc.text, educationStage);
       return finalize({
         text: tb.replyText,
         spokenText: tb.replyText,
@@ -1884,7 +1894,7 @@ export async function runWednesdayCommand(
     }
     const prevWedMsg = [...recentTurns].reverse().find(m => m.role === 'wednesday');
     if (/teach it back/i.test(lastActiveTopic) || /teach it back/i.test(prevWedMsg?.text || '')) {
-      const tb = evaluateTeachItBackOffline(q, activeSrc.label, activeSrc.text);
+      const tb = evaluateTeachItBackOffline(q, activeSrc.label, activeSrc.text, educationStage);
       return finalize({
         text: tb.replyText,
         spokenText: tb.replyText,
@@ -1912,6 +1922,22 @@ export async function runWednesdayCommand(
     });
   }
 
+  // 8f. Unified House Algorithm — Desk Context Digest query ("what's on my desk", "desk digest", "where did I leave off")
+  if (/\b(what(?:'s| is) on my desk|desk digest|desk summary|where did i leave off|my desk briefing)\b/i.test(lower)) {
+    const reply = [
+      'Here is your unified live desk briefing across rooms (preserving full privacy on note/journal contents):',
+      '',
+      deskDigest.summaryText,
+    ].join('\n');
+    return finalize({
+      text: reply,
+      spokenText: reply,
+      usedAi: false,
+      modeLabel: 'Mark II · Desk Context Digest',
+      topic: 'Desk Context Digest',
+    });
+  }
+
   // 9. Hybrid Brain (Gemini 3.5 + On-Device Nano fallback) with 20-Turn Context + Spatial Desk Awareness
   const adviceMode = isAdviceRequest(q);
   const memFocus = describeActiveMemoryFocus();
@@ -1926,7 +1952,7 @@ export async function runWednesdayCommand(
     const langName = APP_LANG_LABELS[lang].name;
     const systemRules = [
       `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentleman study partner inside Pocket PDA. Your everyday name is "Wednesday".`,
-      buildFormationSystemInstruction(gear),
+      buildFormationSystemInstruction(gear, educationStage),
       adviceMode
         ? `Advice / Counsel Rule: Anchor your counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), honoring the unified redemptive arc across both Testaments (Matthew 5:17).`
         : `If the user asks a follow-up ("unpack that second part", "stress-test that"), resolve it naturally using the conversation history and active topic.`,
@@ -1935,6 +1961,7 @@ export async function runWednesdayCommand(
 
     return [
       systemRules,
+      deskDigest.summaryText,
       `ACTIVE DESK SNAPSHOT:\n${deskBlock}`,
       lastActiveTopic ? `LAST ACTIVE TOPIC: ${lastActiveTopic}${lastReferencedSource ? ` (Source: ${lastReferencedSource})` : ''}` : '',
       historyBlock ? `RECENT CONVERSATION:\n${historyBlock}` : '',
@@ -2190,6 +2217,7 @@ export async function runWednesdayCommand(
             userQuery: q,
             simplifyMode: true,
             excludeAnalogyIds: recentAnalogyIds,
+            educationStage,
           });
           return finalize({
             text: lMeta.text,

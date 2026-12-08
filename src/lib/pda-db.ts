@@ -2,6 +2,58 @@ export type TaskPriority = 'low' | 'medium' | 'high';
 export type EventCategory = 'reading' | 'study' | 'personal' | 'work';
 export type ReminderRepeat = 'none' | 'daily' | 'weekly';
 export type ReminderKind = 'reading' | 'task' | 'event' | 'custom' | 'prayer';
+export type EducationStage =
+  | 'elementary'
+  | 'middle_school'
+  | 'high_school'
+  | 'undergraduate'
+  | 'post_graduate';
+
+export interface EducationStageMeta {
+  id: EducationStage;
+  label: string;
+  shortLabel: string;
+  description: string;
+  jargonMaxLetters: number;
+}
+
+export const EDUCATION_STAGES: ReadonlyArray<EducationStageMeta> = [
+  {
+    id: 'elementary',
+    label: 'Elementary (K–5)',
+    shortLabel: 'Elementary',
+    description: 'Concrete everyday pictures, short plain words, gentle step-by-step scaffolding',
+    jargonMaxLetters: 7,
+  },
+  {
+    id: 'middle_school',
+    label: 'Middle School (6–8)',
+    shortLabel: 'Middle',
+    description: 'Clear cause-and-effect bridges and familiar analogies',
+    jargonMaxLetters: 8,
+  },
+  {
+    id: 'high_school',
+    label: 'High School (9–12)',
+    shortLabel: 'High School',
+    description: 'Structured reasoning with plain-word translations for technical terms',
+    jargonMaxLetters: 9,
+  },
+  {
+    id: 'undergraduate',
+    label: 'Undergraduate / Trade',
+    shortLabel: 'Undergrad',
+    description: 'College and skilled-trade precision anchored in working examples',
+    jargonMaxLetters: 10,
+  },
+  {
+    id: 'post_graduate',
+    label: 'Post-Graduate / Seminary',
+    shortLabel: 'Post-Grad',
+    description: 'Primary-source nuance, subtle distinctions & seminar synthesis',
+    jargonMaxLetters: 12,
+  },
+];
 
 export interface PrayerReminderMeta {
   key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
@@ -201,6 +253,7 @@ declare global {
 
 export const PDA_STORAGE_KEY = 'pocket-library-pda-v1';
 export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
+export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark II';
@@ -277,6 +330,35 @@ export function saveStudyPrefs(prefs: StudyHelperPrefs): void {
   try {
     localStorage.setItem(STUDY_PREFS_KEY, JSON.stringify(prefs));
   } catch {}
+}
+
+export function loadEducationStage(): EducationStage {
+  try {
+    const raw = localStorage.getItem(EDUCATION_STAGE_KEY);
+    if (
+      raw === 'elementary' ||
+      raw === 'middle_school' ||
+      raw === 'high_school' ||
+      raw === 'undergraduate' ||
+      raw === 'post_graduate'
+    ) {
+      return raw;
+    }
+  } catch {}
+  return 'undergraduate';
+}
+
+export function saveEducationStage(stage: EducationStage): void {
+  try {
+    localStorage.setItem(EDUCATION_STAGE_KEY, stage);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pocket-education-stage-changed', { detail: stage }));
+    }
+  } catch {}
+}
+
+export function getEducationStageMeta(stage: EducationStage): EducationStageMeta {
+  return EDUCATION_STAGES.find(s => s.id === stage) ?? EDUCATION_STAGES[3];
 }
 
 export function loadGeminiApiKey(): string {

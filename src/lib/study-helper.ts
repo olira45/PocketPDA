@@ -1,5 +1,6 @@
 import type { Book } from './library-db';
-import { toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db';
+import { formatDeskContextForSystemPrompt } from './desk-context-digest';
+import { loadEducationStage, toLocalDateIso, type PdaStore, type StudyContextScopes } from './pda-db';
 import {
   buildFormationLessonReply,
   buildFormationSystemInstruction,
@@ -356,11 +357,18 @@ export async function formatNoteWithHelper(
   }
 }
 
-export function getFormationPromptBlock(sampleInput: string, langName: string): string {
+export function getFormationPromptBlock(
+  sampleInput: string,
+  langName: string,
+  store?: PdaStore,
+  books?: Book[]
+): string {
   const gear = discernConversationGear(sampleInput);
+  const stage = loadEducationStage();
+  const digest = store ? `\n${formatDeskContextForSystemPrompt({ store, books, educationStage: stage })}` : '';
   return [
-    buildFormationSystemInstruction(gear),
-    `Respond naturally in ${langName}.`,
+    buildFormationSystemInstruction(gear, stage),
+    `Respond naturally in ${langName}.${digest}`,
   ].join('\n');
 }
 

@@ -1,4 +1,5 @@
 import { createFlashcard, type Flashcard } from './academic-db';
+import { getEducationStageMeta, type EducationStage } from './pda-db';
 
 const STOP_WORDS = new Set([
   'about', 'above', 'after', 'again', 'against', 'all', 'also', 'although', 'among', 'and',
@@ -432,8 +433,10 @@ export interface TeachItBackEvaluation {
 export function evaluateTeachItBackOffline(
   explanation: string,
   sourceLabel: string,
-  sourceText: string
+  sourceText: string,
+  educationStage: EducationStage = 'undergraduate'
 ): TeachItBackEvaluation {
+  const stageMeta = getEducationStageMeta(educationStage);
   const expClean = cleanNlpWhitespace(explanation);
   const expLow = expClean.toLowerCase();
   const keyTerms = extractKeyTermsNlp(sourceText || explanation, 6);
@@ -448,19 +451,21 @@ export function evaluateTeachItBackOffline(
   } else {
     affirmedPoints.push('You stepped back from the page and started building the idea in your own voice.');
   }
-  if (expClean.split(/\s+/).length >= 12) {
+  const minBreathWords = educationStage === 'elementary' ? 8 : educationStage === 'middle_school' ? 10 : 12;
+  if (expClean.split(/\s+/).length >= minBreathWords) {
     affirmedPoints.push('Your explanation has enough breathing room to connect the cause and outcome cleanly.');
   }
 
   const blindSpots: TeachItBackEvaluation['blindSpots'] = [];
 
-  // 1. Jargon Swap check: heavy 8+ letter source words dropped verbatim without plain-speech translation markers
-  const heavyUsed = matched.filter(w => w.length >= 8);
+  // 1. Jargon Swap check: scales threshold with global 5-stage Learner Lens
+  const jargonLen = stageMeta.jargonMaxLetters;
+  const heavyUsed = matched.filter(w => w.length >= jargonLen);
   const hasPlainBridge = /\b(means|basically|in plain words|like|picture|for example|works by|so that)\b/i.test(expClean);
   if (heavyUsed.length > 0 && !hasPlainBridge) {
     blindSpots.push({
       kind: 'Jargon Swap',
-      detail: `You used "${heavyUsed[0]}" accurately—translate it once into everyday words as if explaining it across a kitchen table.`,
+      detail: `At ${stageMeta.shortLabel} level, translate "${heavyUsed[0]}" once into everyday kitchen-table words instead of leaving the textbook word alone.`,
     });
   } else if (missing.length > 0) {
     blindSpots.push({
@@ -474,7 +479,10 @@ export function evaluateTeachItBackOffline(
   if (!hasCausalLink && blindSpots.length < 2) {
     blindSpots.push({
       kind: 'Silent Logical Leap',
-      detail: 'Add one clear "because..." or "which leads to..." link showing why the first step produces the outcome.',
+      detail:
+        educationStage === 'post_graduate'
+          ? 'Trace the explicit hinge premise ("because..." or "since...") so the inference step is fully defensible.'
+          : 'Add one clear "because..." or "which leads to..." link showing why the first step produces the outcome.',
     });
   }
 
@@ -483,12 +491,15 @@ export function evaluateTeachItBackOffline(
   if (!hasExample && blindSpots.length < 2) {
     blindSpots.push({
       kind: 'Borrowed Example',
-      detail: 'Pair the idea with one ordinary everyday example of your own rather than relying on the textbook phrasing.',
+      detail:
+        educationStage === 'elementary' || educationStage === 'middle_school'
+          ? 'Give one quick picture from home, shop, or daily life in your own words.'
+          : 'Pair the idea with one ordinary everyday example of your own rather than relying on the textbook phrasing.',
     });
   }
 
   const lines = [
-    `**Teach It Back Review${sourceLabel ? ` — ${sourceLabel}` : ''}**`,
+    `**Teach It Back Review (${stageMeta.shortLabel})${sourceLabel ? ` — ${sourceLabel}` : ''}**`,
     '',
     `**What Landed Clearly:** ${affirmedPoints.join(' ')}`,
   ];

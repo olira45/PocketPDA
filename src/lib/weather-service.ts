@@ -347,6 +347,15 @@ export async function saveCachedWeather(snapshot: WeatherSnapshot): Promise<void
   } catch {}
 }
 
+export function loadCachedWeatherSync(): WeatherSnapshot | null {
+  try {
+    const raw = localStorage.getItem(WEATHER_MEM_FALLBACK_KEY);
+    return raw ? (JSON.parse(raw) as WeatherSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCachedWeather(): Promise<WeatherSnapshot | null> {
   if (typeof indexedDB !== 'undefined') {
     try {
