@@ -139,11 +139,14 @@ export function CompactWeatherBubble({ isDark, onOpenWeather }: CompactWeatherBu
               </span>
             )}
           </div>
-          <p className="truncate text-[11px] opacity-75">
-            {cur
-              ? `${cur.conditionLabel} · Feels like ${cur.feelsLikeF}°F · H ${cur.highF}° · L ${cur.lowF}°`
-              : 'Tap for 10-day forecast, AQI, pollen & NEXRAD radar'}
-          </p>
+          {cur ? (
+            <div className="text-[11px] leading-snug opacity-75">
+              <p>{cur.conditionLabel} · Feels {cur.feelsLikeF}°</p>
+              <p className="font-medium">H {cur.highF}° · L {cur.lowF}°</p>
+            </div>
+          ) : (
+            <p className="text-[11px] opacity-75">Tap for 10-day forecast, AQI, pollen &amp; NEXRAD radar</p>
+          )}
         </div>
       </div>
       <div className="shrink-0 text-right">

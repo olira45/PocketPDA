@@ -1893,7 +1893,7 @@ export default function Pda() {
           isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'
         }`}
       >
-        <div className={`mx-auto flex ${containerWidth} items-center justify-between gap-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
+        <div className={`mx-auto flex ${containerWidth} flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
           <button
             type="button"
             onClick={() => setTab('today')}
@@ -1910,7 +1910,7 @@ export default function Pda() {
               </span>
             </span>
           </button>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
             <select
               aria-label="App language"
               data-testid="select-app-language"
@@ -2380,7 +2380,7 @@ export default function Pda() {
                     </span>
                     <div className="min-w-0">
                       <span className="block text-sm font-semibold">Settings &amp; Sync</span>
-                      <span className={`block truncate text-[11px] ${subText}`}>Keys · Drive / iCloud Backup · Recovery Points · Prayer Alerts · Updates</span>
+                      <span className={`block truncate text-[11px] ${subText}`}>Keys · Backup · Alerts · Updates</span>
                     </div>
                   </div>
                   <ChevronRight size={17} className="shrink-0 opacity-55" />

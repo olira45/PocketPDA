@@ -561,7 +561,7 @@ export default function StudyHelperModal({
                   placeholder={
                     thread.testMyGraspPending
                       ? 'Explain the concept in plain words…'
-                      : "Ask Wednesday, follow up ('unpack that second part'), or command…"
+                      : 'Ask Wednesday anything…'
                   }
                   className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
                 />

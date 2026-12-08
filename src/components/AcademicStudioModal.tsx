@@ -356,7 +356,7 @@ export default function AcademicStudioModal({
       contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
 
-        <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+        <div className="mb-3 flex flex-wrap gap-1.5">
           {([
             ['flashcards', `Flashcards (${dueQueue.length} due)`, Layers],
             ['syllabus', 'Syllabus Planner', CalendarPlus],

@@ -18,7 +18,8 @@ export interface SpatialRoomShellProps {
 /**
  * Full-screen spatial room shell with GPU-only 200ms doorway glide,
  * `overflow: clip` outer frame (preserving nested position: sticky),
- * consistent doorway back bar, and non-truncated breadcrumb header.
+ * spacious 2-row header, and generous bottom clearance above the
+ * floating Wednesday button.
  */
 export function SpatialRoomShell({
   breadcrumbs,
@@ -54,8 +55,8 @@ export function SpatialRoomShell({
           isDark ? 'border-white/12 bg-[#1a2822]/95' : 'border-[#e3e0d3] bg-[#fffdf7]/95'
         }`}
       >
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onBack}
@@ -66,23 +67,29 @@ export function SpatialRoomShell({
               <ArrowLeft size={14} />
               <span>{backLabel}</span>
             </button>
-            <div className="min-w-0 flex-1">
-              {breadcrumbs.length > 0 && (
-                <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wider opacity-65">
-                  {breadcrumbs.map((crumb, idx) => (
-                    <span key={`${crumb}-${idx}`} className="inline-flex items-center gap-1">
-                      {idx > 0 && <ChevronRight size={10} className="opacity-60" />}
-                      <span>{crumb}</span>
-                    </span>
-                  ))}
-                </nav>
-              )}
-              <h1 className="font-display text-base leading-snug sm:text-xl">{title}</h1>
-              {subtitle && <p className="text-[11px] opacity-75">{subtitle}</p>}
-            </div>
+
+            {rightActions && (
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">{rightActions}</div>
+            )}
           </div>
 
-          {rightActions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">{rightActions}</div>}
+          <div className="min-w-0">
+            {breadcrumbs.length > 0 && (
+              <nav
+                aria-label="Breadcrumb"
+                className="mb-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wider opacity-60"
+              >
+                {breadcrumbs.map((crumb, idx) => (
+                  <span key={`${crumb}-${idx}`} className="inline-flex items-center gap-1">
+                    {idx > 0 && <ChevronRight size={10} className="opacity-60" />}
+                    <span>{crumb}</span>
+                  </span>
+                ))}
+              </nav>
+            )}
+            <h1 className="font-display text-lg leading-snug sm:text-xl">{title}</h1>
+            {subtitle && <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-70">{subtitle}</p>}
+          </div>
         </div>
       </header>
 
@@ -90,7 +97,9 @@ export function SpatialRoomShell({
         <div className="flex min-h-0 flex-1 flex-col overflow-x-clip">{children}</div>
       ) : (
         <div className="flex-1 overflow-y-auto overflow-x-clip">
-          <div className={contentClassName}>{children}</div>
+          <div className="pb-28">
+            <div className={contentClassName}>{children}</div>
+          </div>
         </div>
       )}
     </div>
@@ -157,7 +166,7 @@ export function SlideOutCloset({ open, title, subtitle, onClose, children }: Sli
             <X size={14} /> Done
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overflow-x-clip p-4 text-xs">{children}</div>
+        <div className="flex-1 overflow-y-auto overflow-x-clip p-4 pb-12 text-xs">{children}</div>
       </aside>
     </div>
   );
