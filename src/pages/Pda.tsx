@@ -56,6 +56,7 @@ import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
 import BibleModal from '../components/BibleModal';
 import CalculatorModal from '../components/CalculatorModal';
+import { CalendarRoom } from '../components/CalendarRoom';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
 import LearningHubModal from '../components/LearningHubModal';
@@ -93,9 +94,6 @@ import type { Book } from '../lib/library-db';
 import { getBooks, saveBook } from '../lib/library-db';
 import {
   cancelTaskNativeAlarm,
-  getMonthDayMarkers,
-  getUnscheduledTasks,
-  projectUnifiedDayItems,
   syncTaskNativeAlarm,
 } from '../lib/schedule-unified';
 import {
@@ -996,33 +994,37 @@ export default function Pda() {
     if (updatedTask) syncTaskNativeAlarm(updatedTask);
   }
 
-  function saveTaskModal(e: FormEvent) {
-    e.preventDefault();
-    if (!taskModal) return;
-    const title = (taskModal.title || '').trim();
+  function saveTaskRecord(taskData: Partial<PdaTask>) {
+    const title = (taskData.title || '').trim();
     if (!title) return;
-    const taskId = taskModal.id || crypto.randomUUID();
+    const taskId = taskData.id || crypto.randomUUID();
     const item: PdaTask = {
       id: taskId,
       title,
-      notes: (taskModal.notes || '').trim(),
-      dueDate: taskModal.dueDate || '',
-      dueTime: taskModal.dueTime || '',
-      priority: taskModal.priority || 'medium',
-      completed: Boolean(taskModal.completed),
-      bookId: taskModal.bookId || undefined,
+      notes: (taskData.notes || '').trim(),
+      dueDate: taskData.dueDate || '',
+      dueTime: taskData.dueTime || '',
+      priority: taskData.priority || 'medium',
+      completed: Boolean(taskData.completed),
+      bookId: taskData.bookId || undefined,
       layer: 'task',
-      alarmRequestCode: taskModal.alarmRequestCode ?? computeAlarmRequestCode(`task-${taskId}`),
-      createdAt: taskModal.createdAt || Date.now(),
-      completedAt: taskModal.completedAt ?? null,
+      alarmRequestCode: taskData.alarmRequestCode ?? computeAlarmRequestCode(`task-${taskId}`),
+      createdAt: taskData.createdAt || Date.now(),
+      completedAt: taskData.completedAt ?? null,
     };
     updateStore(s => ({
       ...s,
-      tasks: taskModal.id ? s.tasks.map(t => (t.id === item.id ? item : t)) : [item, ...s.tasks],
+      tasks: taskData.id ? s.tasks.map(t => (t.id === item.id ? item : t)) : [item, ...s.tasks],
     }));
     syncTaskNativeAlarm(item);
-    setTaskModal(null);
     setToast('Task saved.');
+  }
+
+  function saveTaskModal(e: FormEvent) {
+    e.preventDefault();
+    if (!taskModal) return;
+    saveTaskRecord(taskModal);
+    setTaskModal(null);
   }
 
   function deleteTask(id: string) {
@@ -1032,30 +1034,28 @@ export default function Pda() {
     setToast('Task deleted.');
   }
 
-  function saveEventModal(e: FormEvent) {
-    e.preventDefault();
-    if (!eventModal) return;
-    const title = (eventModal.title || '').trim();
+  function saveEventRecord(eventData: Partial<PdaEvent>, withReminder: boolean) {
+    const title = (eventData.title || '').trim();
     if (!title) return;
-    const eventId = eventModal.id || crypto.randomUUID();
+    const eventId = eventData.id || crypto.randomUUID();
     const item: PdaEvent = {
       id: eventId,
       title,
-      date: eventModal.date || selectedDate,
-      startTime: eventModal.startTime || '09:00',
-      endTime: eventModal.endTime || '10:00',
-      category: eventModal.category || 'study',
-      location: (eventModal.location || '').trim(),
-      notes: (eventModal.notes || '').trim(),
+      date: eventData.date || selectedDate,
+      startTime: eventData.startTime || '09:00',
+      endTime: eventData.endTime || '10:00',
+      category: eventData.category || 'study',
+      location: (eventData.location || '').trim(),
+      notes: (eventData.notes || '').trim(),
       layer: 'schedule',
-      dueTime: eventModal.startTime || '09:00',
-      alarmRequestCode: eventModal.alarmRequestCode ?? computeAlarmRequestCode(`evt-${eventId}`),
-      createdAt: eventModal.createdAt || Date.now(),
+      dueTime: eventData.startTime || '09:00',
+      alarmRequestCode: eventData.alarmRequestCode ?? computeAlarmRequestCode(`evt-${eventId}`),
+      createdAt: eventData.createdAt || Date.now(),
     };
     let linkedRem: PdaReminder | null = null;
     const triggerAt = parseDateTimeToMs(item.date, item.startTime);
     const existingLinkedRem = store.reminders.find(r => r.id === `evt-${item.id}`);
-    if ((eventWithReminder || existingLinkedRem) && triggerAt > Date.now()) {
+    if ((withReminder || existingLinkedRem) && triggerAt > Date.now()) {
       linkedRem = {
         id: `evt-${item.id}`,
         title: item.title,
@@ -1072,7 +1072,7 @@ export default function Pda() {
     }
     updateStore(s => ({
       ...s,
-      events: eventModal.id ? s.events.map(ev => (ev.id === item.id ? item : ev)) : [...s.events, item],
+      events: eventData.id ? s.events.map(ev => (ev.id === item.id ? item : ev)) : [...s.events, item],
       reminders: linkedRem
         ? existingLinkedRem
           ? s.reminders.map(r => (r.id === linkedRem!.id ? linkedRem! : r))
@@ -1080,8 +1080,14 @@ export default function Pda() {
         : s.reminders,
     }));
     if (linkedRem) syncNativeReminder(linkedRem);
-    setEventModal(null);
     setToast(linkedRem ? 'Event & alarm saved.' : 'Event saved.');
+  }
+
+  function saveEventModal(e: FormEvent) {
+    e.preventDefault();
+    if (!eventModal) return;
+    saveEventRecord(eventModal, eventWithReminder);
+    setEventModal(null);
   }
 
   function deleteEvent(id: string) {
@@ -1324,38 +1330,50 @@ export default function Pda() {
     setToast('Note deleted.');
   }
 
-  function saveReminderModal(e: FormEvent) {
-    e.preventDefault();
-    if (!remModal) return;
-    const title = remModal.title.trim();
+  function saveReminderRecord(remData: {
+    id?: string;
+    title: string;
+    body: string;
+    date: string;
+    time: string;
+    repeat: ReminderRepeat;
+    kind: ReminderKind;
+  }) {
+    const title = remData.title.trim();
     if (!title) return;
     void ensureAndroidNotifOptIn();
-    let triggerAt = parseDateTimeToMs(remModal.date || today, remModal.time || '20:00');
-    if (triggerAt <= Date.now() && remModal.repeat !== 'none') {
-      const step = remModal.repeat === 'daily' ? 86400000 : 7 * 86400000;
+    let triggerAt = parseDateTimeToMs(remData.date || today, remData.time || '20:00');
+    if (triggerAt <= Date.now() && remData.repeat !== 'none') {
+      const step = remData.repeat === 'daily' ? 86400000 : 7 * 86400000;
       while (triggerAt <= Date.now()) triggerAt += step;
     }
-    const remId = remModal.id || crypto.randomUUID();
+    const remId = remData.id || crypto.randomUUID();
     const item: PdaReminder = {
       id: remId,
       title,
-      body: remModal.body.trim(),
+      body: remData.body.trim(),
       triggerAt,
-      repeat: remModal.repeat,
+      repeat: remData.repeat,
       enabled: true,
-      kind: remModal.kind,
+      kind: remData.kind,
       layer: 'reminder',
-      dueTime: remModal.time || '20:00',
+      dueTime: remData.time || '20:00',
       alarmRequestCode: computeAlarmRequestCode(remId),
       createdAt: Date.now(),
     };
     updateStore(s => ({
       ...s,
-      reminders: remModal.id ? s.reminders.map(r => (r.id === item.id ? item : r)) : [item, ...s.reminders],
+      reminders: remData.id ? s.reminders.map(r => (r.id === item.id ? item : r)) : [item, ...s.reminders],
     }));
     syncNativeReminder(item);
-    setRemModal(null);
     setToast('Reminder scheduled.');
+  }
+
+  function saveReminderModal(e: FormEvent) {
+    e.preventDefault();
+    if (!remModal) return;
+    saveReminderRecord(remModal);
+    setRemModal(null);
   }
 
   function addPresetReminder(preset: 'daily-reading' | 'gentle-nudge' | 'focus-break' | 'hydrate-break') {
@@ -2706,755 +2724,63 @@ export default function Pda() {
         )}
 
         {tab === 'calendar' && (
-          <SpatialRoomShell
-            breadcrumbs={['Home', 'Calendar']}
-            title="Calendar & Schedule"
-            subtitle="Unified Calendar, Tasks & Reminders"
+          <CalendarRoom
+            store={store}
+            todayIso={today}
+            selectedDate={selectedDate}
+            initialSubTab={scheduleSubTab}
+            onSelectDate={setSelectedDate}
             onBack={() => stepBackUi(() => setTab('today'))}
-            contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3.5 py-4 sm:px-6 sm:py-5"
-          >
-            {/* Three clean schedule tabs */}
-            <div className="flex flex-wrap items-center gap-2">
-              {([
-                ['calendar', 'Calendar', CalendarIcon, todayEvents.length],
-                ['tasks', 'Tasks', CheckSquare, activeTasks.length],
-                ['reminders', 'Reminders', Bell, upcomingReminders.length],
-              ] as const).map(([subId, label, Icon, count]) => (
-                <button
-                  key={subId}
-                  type="button"
-                  data-testid={`schedule-tab-${subId}`}
-                  onClick={() => setScheduleSubTab(subId)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    scheduleSubTab === subId ? 'bg-[#45695a] text-white shadow-sm' : `border ${cardCls}`
-                  }`}
-                >
-                  <Icon size={13} />
-                  <span>{label}</span>
-                  {count > 0 && !quietFocus && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                        scheduleSubTab === subId ? 'bg-white/20 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {scheduleSubTab === 'tasks' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {(['active', 'high', 'all', 'done'] as const).map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setTaskFilter(f)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize ${
-                          taskFilter === f ? 'bg-[#45695a] text-white' : `border ${cardCls}`
-                        }`}
-                      >
-                        {f === 'high' ? 'High Priority' : f}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <input
-                      ref={taskImportRef}
-                      type="file"
-                      accept=".ics,.csv,.txt,.json,text/csv,text/calendar,text/plain,application/json"
-                      className="hidden"
-                      onChange={e => void handleTasksImportFile(e.target.files)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => taskImportRef.current?.click()}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
-                    >
-                      <Upload size={14} /> {t('importFile')}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="button-new-task"
-                      onClick={() => setTaskModal({ title: '', notes: '', dueDate: today, dueTime: '', priority: 'medium' })}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
-                    >
-                      <Plus size={15} /> {t('newTask')}
-                    </button>
-                  </div>
-                </div>
-
-                {visibleTasks.length === 0 ? (
-                  <div className={`rounded-2xl border p-10 text-center ${cardCls}`}>
-                    <CheckSquare size={26} className="mx-auto opacity-50" />
-                    <p className="mt-2 font-display text-xl">No tasks here</p>
-                    <p className={`mt-1 text-xs ${subText}`}>Tap &ldquo;New Task&rdquo; to add a to-do or study goal.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {visibleTasks.map(t => (
-                      <div key={t.id} className={`flex items-start gap-3 rounded-2xl border p-3.5 ${cardCls}`}>
-                        <button
-                          type="button"
-                          onClick={() => toggleTask(t.id)}
-                          aria-label={t.completed ? 'Mark incomplete' : 'Mark complete'}
-                          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border ${
-                            t.completed ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-[#45695a]'
-                          }`}
-                        >
-                          {t.completed && <Check size={13} />}
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-sm font-semibold ${t.completed ? 'line-through opacity-55' : ''}`}>
-                              {t.title}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                isDark ? PRIORITY_BADGE[t.priority].dark : PRIORITY_BADGE[t.priority].light
-                              }`}
-                            >
-                              {PRIORITY_BADGE[t.priority].label}
-                            </span>
-                          </div>
-                          {t.notes && <p className={`mt-1 text-xs ${subText}`}>{t.notes}</p>}
-                          <div className={`mt-1.5 flex flex-wrap items-center gap-3 text-[11px] ${subText}`}>
-                            {t.dueDate && (
-                              <span className="inline-flex items-center gap-1">
-                                <CalendarIcon size={11} />
-                                {formatShortDate(t.dueDate)}
-                                {t.dueTime ? ` · ${t.dueTime}` : ''}
-                              </span>
-                            )}
-                            {t.bookId && bookTitleMap.get(t.bookId) && (
-                              <Link href={`/read/${t.bookId}`} className="inline-flex items-center gap-1 text-[#45695a] underline">
-                                <BookOpen size={11} />
-                                {bookTitleMap.get(t.bookId)}
-                              </Link>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {t.dueDate && (
-                            <button
-                              type="button"
-                              title="Add to Phone Calendar / Alarm (.ics)"
-                              aria-label="Add to Phone Calendar / Alarm (.ics)"
-                              onClick={() => {
-                                downloadIcsCalendarEvent(
-                                  {
-                                    title: t.title,
-                                    description: t.notes || 'Pocket PDA Task',
-                                    date: t.dueDate,
-                                    timeHHMM: t.dueTime || '09:00',
-                                    durationMinutes: 30,
-                                    alarmMinutesBefore: 15,
-                                  },
-                                  `task-${t.dueDate}.ics`
-                                );
-                                setToast('Downloaded .ics alarm for your phone calendar.');
-                              }}
-                              className="rounded-full p-2 opacity-70 hover:bg-black/5 hover:opacity-100"
-                            >
-                              <CalendarPlus size={14} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            aria-label="Remind me"
-                            onClick={() => {
-                              setRemModal({
-                                title: t.title,
-                                body: t.notes || 'Task reminder',
-                                date: t.dueDate || today,
-                                time: t.dueTime || '09:00',
-                                repeat: 'none',
-                                kind: 'task',
-                              });
-                            }}
-                            className="rounded-full p-2 opacity-70 hover:bg-black/5 hover:opacity-100"
-                          >
-                            <Bell size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Edit task"
-                            onClick={() => setTaskModal(t)}
-                            className="rounded-full p-2 opacity-70 hover:bg-black/5 hover:opacity-100"
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Delete task"
-                            onClick={() => deleteTask(t.id)}
-                            className="rounded-full p-2 text-[#b24b3a] opacity-75 hover:bg-black/5 hover:opacity-100"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {scheduleSubTab === 'calendar' && (() => {
-              const monthMarkers = getMonthDayMarkers(store, calMonth.year, calMonth.month);
-              const unifiedItems = projectUnifiedDayItems(store, selectedDate);
-              const unscheduledTasks = getUnscheduledTasks(store);
-              return (
-                <div className="space-y-4">
-                  <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
-                    <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
-                      <div className="mb-3 flex items-center justify-between">
-                        <button
-                          type="button"
-                          aria-label="Previous month"
-                          onClick={() =>
-                            setCalMonth(m => (m.month === 0 ? { year: m.year - 1, month: 11 } : { year: m.year, month: m.month - 1 }))
-                          }
-                          className="rounded-full p-2 hover:bg-black/5"
-                        >
-                          <ChevronLeft size={16} />
-                        </button>
-                        <h2 className="font-display text-lg">
-                          {new Date(calMonth.year, calMonth.month, 1).toLocaleDateString(undefined, {
-                            month: 'long',
-                            year: 'numeric',
-                          })}
-                        </h2>
-                        <button
-                          type="button"
-                          aria-label="Next month"
-                          onClick={() =>
-                            setCalMonth(m => (m.month === 11 ? { year: m.year + 1, month: 0 } : { year: m.year, month: m.month + 1 }))
-                          }
-                          className="rounded-full p-2 hover:bg-black/5"
-                        >
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-                      <div className={`mb-2 grid grid-cols-7 text-center text-[10px] font-bold uppercase ${subText}`}>
-                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
-                          <span key={d}>{d}</span>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-7 gap-1">
-                        {calendarCells.map((cell, idx) => {
-                          if (!cell.iso || !cell.day) return <div key={`empty-${idx}`} className="h-11" />;
-                          const iso = cell.iso;
-                          const markers = monthMarkers.get(iso);
-                          const hasEvent = Boolean(markers?.events);
-                          const hasTask = Boolean(markers?.tasks);
-                          const hasReminder = Boolean(markers?.reminders);
-                          const isSelected = selectedDate === iso;
-                          const isToday = iso === today;
-                          return (
-                            <button
-                              key={iso}
-                              type="button"
-                              onClick={() => setSelectedDate(iso)}
-                              className={`relative flex h-11 flex-col items-center justify-center rounded-xl text-xs font-semibold transition ${
-                                isSelected
-                                  ? 'bg-[#45695a] text-white'
-                                  : isToday
-                                    ? 'border border-[#45695a] text-[#45695a]'
-                                    : 'hover:bg-black/5'
-                              }`}
-                            >
-                              <span>{cell.day}</span>
-                              {(hasEvent || hasTask || hasReminder) && (
-                                <span className="mt-0.5 flex gap-0.5">
-                                  {hasEvent && <span className={`h-1 w-1 rounded-full ${isSelected ? 'bg-white' : 'bg-[#45695a]'}`} />}
-                                  {hasTask && <span className={`h-1 w-1 rounded-full ${isSelected ? 'bg-[#fef08a]' : 'bg-[#d97706]'}`} />}
-                                  {hasReminder && <span className={`h-1 w-1 rounded-full ${isSelected ? 'bg-[#fecaca]' : 'bg-[#a66854]'}`} />}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h2 className="font-display text-lg">{formatShortDate(selectedDate)}</h2>
-                          <p className={`text-[11px] ${subText}`}>
-                            {dayEvents.length} event{dayEvents.length === 1 ? '' : 's'} · {dayTasks.length} task
-                            {dayTasks.length === 1 ? '' : 's'}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <input
-                            ref={calImportRef}
-                            type="file"
-                            accept=".ics,.json,.txt,text/calendar,application/json,text/plain"
-                            className="hidden"
-                            onChange={e => void handleCalendarImportFile(e.target.files)}
-                          />
-                          {isAndroid && (
-                            <button
-                              type="button"
-                              disabled={importingCal}
-                              onClick={() => void importPhoneCalendar()}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${cardCls}`}
-                            >
-                              <Upload size={12} /> {importingCal ? '…' : 'Device'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => calImportRef.current?.click()}
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-semibold ${cardCls}`}
-                          >
-                            <Upload size={12} /> .ics
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setTaskModal({ title: '', notes: '', dueDate: selectedDate, dueTime: '', priority: 'medium' })}
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-semibold ${cardCls}`}
-                          >
-                            <Plus size={12} /> Task
-                          </button>
-                          <button
-                            type="button"
-                            data-testid="button-new-event"
-                            onClick={() => {
-                              setEventWithReminder(true);
-                              setEventModal({
-                                title: '',
-                                date: selectedDate,
-                                startTime: '09:00',
-                                endTime: '10:00',
-                                category: 'study',
-                                location: '',
-                                notes: '',
-                              });
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-xs font-semibold text-white"
-                          >
-                            <Plus size={13} /> {t('newEvent')}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        {unifiedItems.map(item => {
-                          if (item.layer === 'schedule' && item.eventRef) {
-                            const ev = item.eventRef;
-                            return (
-                              <div key={item.key} className="rounded-xl border border-current/10 p-3 text-xs">
-                                <div className="flex items-start justify-between gap-2">
-                                  <div>
-                                    <span
-                                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                        isDark ? CATEGORY_BADGE[ev.category].dark : CATEGORY_BADGE[ev.category].light
-                                      }`}
-                                    >
-                                      {CATEGORY_BADGE[ev.category].label}
-                                    </span>
-                                    <p className="mt-1 text-sm font-semibold">{ev.title}</p>
-                                    <p className={`mt-0.5 flex items-center gap-1 ${subText}`}>
-                                      <Clock size={11} /> {ev.startTime} – {ev.endTime}
-                                    </p>
-                                    {ev.location && (
-                                      <p className={`mt-0.5 flex items-center gap-1 ${subText}`}>
-                                        <MapPin size={11} /> {ev.location}
-                                      </p>
-                                    )}
-                                    {ev.notes && <p className="mt-1 opacity-80">{ev.notes}</p>}
-                                  </div>
-                                  <div className="flex gap-1">
-                                    <button type="button" onClick={() => setEventModal(ev)} className="rounded-full p-1.5 hover:bg-black/5">
-                                      <Pencil size={13} />
-                                    </button>
-                                    <button type="button" onClick={() => deleteEvent(ev.id)} className="rounded-full p-1.5 text-[#b24b3a] hover:bg-black/5">
-                                      <Trash2 size={13} />
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-                          if (item.layer === 'task' && item.taskRef) {
-                            const tItem = item.taskRef;
-                            return (
-                              <div key={item.key} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleTask(tItem.id)}
-                                    className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
-                                      tItem.completed ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-[#45695a]'
-                                    }`}
-                                  >
-                                    {tItem.completed && <Check size={11} />}
-                                  </button>
-                                  <div className="min-w-0">
-                                    <p className={`truncate font-semibold ${tItem.completed ? 'line-through opacity-55' : ''}`}>
-                                      {tItem.title}
-                                    </p>
-                                    <p className={`text-[10px] ${subText}`}>Task · {item.timeLabel}</p>
-                                  </div>
-                                </div>
-                                <span
-                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    isDark ? PRIORITY_BADGE[tItem.priority].dark : PRIORITY_BADGE[tItem.priority].light
-                                  }`}
-                                >
-                                  {PRIORITY_BADGE[tItem.priority].label}
-                                </span>
-                              </div>
-                            );
-                          }
-                          if (item.layer === 'reminder' && item.reminderRef) {
-                            const rem = item.reminderRef;
-                            return (
-                              <div key={item.key} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
-                                <button type="button" onClick={() => setDetailReminder(rem)} className="min-w-0 flex-1 text-left">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="rounded-full bg-[#a66854]/15 px-2 py-0.5 text-[10px] font-bold text-[#a66854]">
-                                      {item.isPrayer ? 'Prayer Alert' : 'Reminder'}
-                                    </span>
-                                    <span className="truncate font-semibold">{rem.title}</span>
-                                  </div>
-                                  <p className={`mt-0.5 text-[10px] ${subText}`}>{item.timeLabel}{item.subtitle ? ` · ${item.subtitle}` : ''}</p>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleReminder(rem.id)}
-                                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                                    rem.enabled ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-65'
-                                  }`}
-                                >
-                                  {rem.enabled ? 'On' : 'Off'}
-                                </button>
-                              </div>
-                            );
-                          }
-                          return null;
-                        })}
-
-                        {unifiedItems.length === 0 && (
-                          <p className={`py-8 text-center text-xs ${subText}`}>Nothing scheduled on this day yet.</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Collapsible Anytime / Unscheduled Tasks Strip */}
-                  <div className={`rounded-2xl border p-3.5 ${cardCls}`}>
-                    <button
-                      type="button"
-                      data-testid="toggle-anytime-tasks"
-                      onClick={() => setAnytimeTasksOpen(v => !v)}
-                      className="flex w-full items-center justify-between gap-2 text-left"
-                    >
-                      <div>
-                        <span className="text-xs font-bold">Anytime / Unscheduled Tasks ({unscheduledTasks.length})</span>
-                        <span className={`ml-2 text-[11px] ${subText}`}>Tasks without a fixed calendar date</span>
-                      </div>
-                      <ChevronDown size={16} className={`transition-transform ${anytimeTasksOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {anytimeTasksOpen && (
-                      <div className="mt-3 space-y-2 border-t border-current/10 pt-3">
-                        {unscheduledTasks.length === 0 ? (
-                          <p className={`text-xs ${subText}`}>No undated tasks right now.</p>
-                        ) : (
-                          unscheduledTasks.map(tItem => (
-                            <div key={tItem.id} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleTask(tItem.id)}
-                                  className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
-                                    tItem.completed ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-[#45695a]'
-                                  }`}
-                                >
-                                  {tItem.completed && <Check size={11} />}
-                                </button>
-                                <span className={`truncate font-medium ${tItem.completed ? 'line-through opacity-55' : ''}`}>
-                                  {tItem.title}
-                                </span>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1">
-                                <button type="button" onClick={() => setTaskModal(tItem)} className="rounded-full p-1 opacity-70 hover:opacity-100">
-                                  <Pencil size={12} />
-                                </button>
-                                <button type="button" onClick={() => deleteTask(tItem.id)} className="rounded-full p-1 text-[#b24b3a] opacity-75 hover:opacity-100">
-                                  <Trash2 size={12} />
-                                </button>
-                              </div>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {scheduleSubTab === 'reminders' && (
-              <div className="space-y-4">
-                <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${cardCls}`}>
-                  <div>
-                    <p className="text-sm font-semibold">
-                      {isAndroid ? 'Pixel Native Alarms Active' : 'Browser & In-App Reminders'}
-                    </p>
-                    <p className={`text-xs ${subText}`}>
-                      {isAndroid
-                        ? 'Scheduled reminders trigger real Android notifications on your Pixel even when the app is closed.'
-                        : 'Enable browser notifications for background alerts while Pocket PDA is open.'}
-                    </p>
-                  </div>
-                  {isAndroid ? (
-                    <button
-                      type="button"
-                      onClick={() => void requestNotifications()}
-                      className="rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
-                    >
-                      Check Notification Permission
-                    </button>
-                  ) : (
-                    notifPerm !== 'granted' && (
-                      <button
-                        type="button"
-                        onClick={() => void requestNotifications()}
-                        className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
-                      >
-                        Enable Notifications
-                      </button>
-                    )
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => addPresetReminder('daily-reading')}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
-                    >
-                      <BookOpen size={14} /> + Daily Reading (8 PM)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addPresetReminder('gentle-nudge')}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
-                    >
-                      <Bell size={14} /> + 15m Gentle Nudge
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addPresetReminder('focus-break')}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
-                    >
-                      <Clock size={14} /> + 25m Focus Timer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addPresetReminder('hydrate-break')}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold ${cardCls}`}
-                    >
-                      <Clock size={14} /> + 45m Break Nudge
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="button-new-reminder"
-                    onClick={() => {
-                      const def = formatDateTimeLocal(Date.now() + 60 * 60 * 1000);
-                      setRemModal({
-                        title: '',
-                        body: '',
-                        date: def.date,
-                        time: def.time,
-                        repeat: 'none',
-                        kind: 'custom',
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    <Plus size={15} /> {t('newReminder')}
-                  </button>
-                </div>
-
-                <div className={`rounded-2xl border p-4 ${cardCls}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                        5-Minute-Prior Daily Prayer Reminders · AlAdhan + Offline Solar
-                      </p>
-                      <h2 className="font-display text-lg">Fajr, Dhuhr, Asr, Maghrib &amp; Isha Windows</h2>
-                      {prayerLocLabel && <p className={`text-[11px] ${subText}`}>Source: {prayerLocLabel}</p>}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        disabled={locBusy}
-                        onClick={() => void calculatePrayersFromLocation()}
-                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-                      >
-                        <LocateFixed size={12} /> {locBusy ? 'Loading…' : 'GPS / AlAdhan'}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="button-enable-prayer-reminders"
-                        onClick={() => enableAllPrayerReminders()}
-                        className="rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
-                      >
-                        Enable All 5 (5m Prior)
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      value={prayerCityInput}
-                      onChange={e => setPrayerCityInput(e.target.value)}
-                      placeholder="City, Country (e.g. Riverside, US)…"
-                      className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
-                    />
-                    <button
-                      type="button"
-                      disabled={locBusy}
-                      onClick={() => void fetchPrayersByCity()}
-                      className="shrink-0 rounded-xl border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 disabled:opacity-50"
-                    >
-                      Fetch AlAdhan City Times
-                    </button>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                    {PRAYER_TEMPLATES.map(tpl => (
-                      <label key={tpl.key} className="block rounded-xl border border-current/15 p-2 text-xs">
-                        <span className="block font-semibold">{tpl.name}</span>
-                        <span className={`block text-[10px] ${subText}`}>{tpl.translation}</span>
-                        <input
-                          type="time"
-                          value={prayerTimes[tpl.key]}
-                          onChange={e => updateSinglePrayerTime(tpl.key, e.target.value)}
-                          className={`mt-1 w-full min-w-0 rounded-lg border px-2 py-1 text-xs outline-none ${inputCls}`}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {store.reminders.length === 0 ? (
-                  <div className={`rounded-2xl border p-10 text-center ${cardCls}`}>
-                    <Bell size={26} className="mx-auto opacity-50" />
-                    <p className="mt-2 font-display text-xl">No reminders scheduled</p>
-                    <p className={`mt-1 text-xs ${subText}`}>Add a daily reading alarm, 5-min-prior prayer reminder, or custom reminder above.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {store.reminders
-                      .slice()
-                      .sort((a, b) => a.triggerAt - b.triggerAt)
-                      .map(r => (
-                        <div key={r.id} className={`flex items-start justify-between gap-3 rounded-2xl border p-3.5 ${cardCls}`}>
-                          <button
-                            type="button"
-                            onClick={() => setDetailReminder(r)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`text-sm font-semibold ${!r.enabled ? 'opacity-50' : ''}`}>{r.title}</span>
-                              {r.repeat !== 'none' && (
-                                <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#45695a]">
-                                  {r.repeat}
-                                </span>
-                              )}
-                            </div>
-                            {r.prayerMeta ? (
-                              <div className="mt-1.5 space-y-1 text-xs">
-                                <p>
-                                  <span className="font-semibold">1) Title:</span> {r.title}
-                                </p>
-                                <p>
-                                  <span className="font-semibold">2) Meaning:</span> {r.prayerMeta.translation}
-                                </p>
-                                <p className={subText}>
-                                  <span className="font-semibold">3) Window ({r.prayerMeta.prayerTime}):</span> {r.prayerMeta.windowMeaning}
-                                </p>
-                                <p className="italic leading-relaxed">
-                                  <span className="font-semibold not-italic">4) Prayer in Christ:</span> {r.prayerMeta.christPrayer}
-                                </p>
-                              </div>
-                            ) : (
-                              r.body && <p className={`mt-0.5 whitespace-pre-wrap text-xs ${subText}`}>{r.body}</p>
-                            )}
-                            <p className={`mt-1.5 text-[11px] ${subText}`}>
-                              Next alert:{' '}
-                              {new Date(r.triggerAt).toLocaleString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: 'numeric',
-                                minute: '2-digit',
-                              })}
-                              {!r.enabled ? ' · Paused / completed' : ''}
-                            </p>
-                          </button>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              title="Add to Phone Calendar / Alarm (.ics)"
-                              aria-label="Add to Phone Calendar / Alarm (.ics)"
-                              onClick={() => {
-                                const dt = new Date(r.triggerAt);
-                                downloadIcsCalendarEvent(
-                                  {
-                                    title: r.title,
-                                    description: r.prayerMeta
-                                      ? `${r.prayerMeta.translation} — ${r.prayerMeta.christPrayer}`
-                                      : r.body || 'Pocket PDA Reminder',
-                                    date: toLocalDateIso(dt),
-                                    timeHHMM: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
-                                    durationMinutes: 15,
-                                    alarmMinutesBefore: 5,
-                                    repeatDaily: r.repeat === 'daily',
-                                  },
-                                  `reminder-${r.id.slice(0, 8)}.ics`
-                                );
-                                setToast('Downloaded .ics calendar alarm.');
-                              }}
-                              className="rounded-full border border-current/20 px-2 py-1 text-[10px] font-semibold hover:bg-black/5"
-                            >
-                              .ics
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleReminder(r.id)}
-                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                r.enabled ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-70'
-                              }`}
-                            >
-                              {r.enabled ? 'On' : 'Off'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteReminder(r.id)}
-                              className="rounded-full p-2 text-[#b24b3a] hover:bg-black/5"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </SpatialRoomShell>
+            onSaveEvent={(ev, withRem) => saveEventRecord(ev, withRem)}
+            onDeleteEvent={deleteEvent}
+            onSaveTask={saveTaskRecord}
+            onToggleTask={toggleTask}
+            onDeleteTask={deleteTask}
+            onSaveReminder={saveReminderRecord}
+            onToggleReminder={toggleReminder}
+            onDeleteReminder={deleteReminder}
+            onAddPresetReminder={addPresetReminder}
+            onEnablePrayers={() => enableAllPrayerReminders()}
+            onSyncPrayerGps={() => void calculatePrayersFromLocation()}
+            prayerLocLabel={prayerLocLabel}
+            locBusy={locBusy}
+            isAndroid={isAndroid}
+            importingCal={importingCal}
+            onImportPhoneCal={() => void importPhoneCalendar()}
+            onImportCalFile={files => void handleCalendarImportFile(files)}
+            onImportTasksFile={files => void handleTasksImportFile(files)}
+            onDownloadIcs={item => {
+              if (item.eventRef) {
+                const ev = item.eventRef;
+                downloadIcsCalendarEvent(
+                  { title: ev.title, description: ev.notes || ev.location || 'Pocket PDA Event', date: ev.date, timeHHMM: ev.startTime || '09:00', durationMinutes: 60, alarmMinutesBefore: 15 },
+                  `event-${ev.date}.ics`
+                );
+              } else if (item.taskRef) {
+                const tk = item.taskRef;
+                downloadIcsCalendarEvent(
+                  { title: tk.title, description: tk.notes || 'Pocket PDA Task', date: tk.dueDate || today, timeHHMM: tk.dueTime || '09:00', durationMinutes: 30, alarmMinutesBefore: 15 },
+                  `task-${tk.dueDate || today}.ics`
+                );
+              } else if (item.reminderRef) {
+                const r = item.reminderRef;
+                const dt = new Date(r.triggerAt);
+                downloadIcsCalendarEvent(
+                  {
+                    title: r.title,
+                    description: r.prayerMeta ? `${r.prayerMeta.translation} — ${r.prayerMeta.christPrayer}` : r.body || 'Pocket PDA Reminder',
+                    date: toLocalDateIso(dt),
+                    timeHHMM: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
+                    durationMinutes: 15,
+                    alarmMinutesBefore: 5,
+                    repeatDaily: r.repeat === 'daily',
+                  },
+                  `reminder-${r.id.slice(0, 8)}.ics`
+                );
+              }
+              setToast('Downloaded .ics calendar alarm.');
+            }}
+          />
         )}
 
         {tab === 'notes' && (

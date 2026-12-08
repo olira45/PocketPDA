@@ -12,6 +12,7 @@ export interface SpatialRoomShellProps {
   children: ReactNode;
   zIndexClass?: string;
   contentClassName?: string;
+  fixedHeightBody?: boolean;
 }
 
 /**
@@ -29,6 +30,7 @@ export function SpatialRoomShell({
   children,
   zIndexClass = 'z-40',
   contentClassName = 'mx-auto w-full max-w-5xl px-3.5 py-4 sm:px-6 sm:py-5',
+  fixedHeightBody = false,
 }: SpatialRoomShellProps) {
   const { isDark } = useTheme();
 
@@ -84,9 +86,13 @@ export function SpatialRoomShell({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto overflow-x-clip">
-        <div className={contentClassName}>{children}</div>
-      </div>
+      {fixedHeightBody ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-x-clip">{children}</div>
+      ) : (
+        <div className="flex-1 overflow-y-auto overflow-x-clip">
+          <div className={contentClassName}>{children}</div>
+        </div>
+      )}
     </div>
   );
 }
