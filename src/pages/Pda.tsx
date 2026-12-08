@@ -3015,7 +3015,7 @@ export default function Pda() {
                   className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full border px-2.5 py-2 text-[11px] font-semibold disabled:opacity-50 sm:text-xs ${cardCls}`}
                 >
                   <Users size={14} className="shrink-0" />
-                  <span className="truncate">{importingContacts ? 'Importing…' : t('importFromPhone')}</span>
+                  <span className="truncate">{importingContacts ? 'Importing…' : 'Import'}</span>
                 </button>
                 <button
                   type="button"

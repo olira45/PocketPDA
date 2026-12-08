@@ -712,7 +712,7 @@ export default function WeatherRoom({ onBack }: WeatherRoomProps) {
               <p className="mb-2 text-[10px] font-bold uppercase tracking-wider opacity-70">
                 10-Day Forecast (tap any day for details)
               </p>
-              <div className="flex gap-2 overflow-x-auto pb-1.5">
+              <div className="flex flex-col gap-1.5">
                 {snap.daily.map((d, idx) => {
                   const active = selectedDayIdx === idx;
                   return (
@@ -720,17 +720,19 @@ export default function WeatherRoom({ onBack }: WeatherRoomProps) {
                       key={d.dateIso}
                       type="button"
                       onClick={() => setSelectedDayIdx(idx)}
-                      className={`flex min-w-[96px] shrink-0 flex-col items-center gap-1 rounded-xl border px-2.5 py-2 text-center transition ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
                         active ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/12 hover:bg-black/5'
                       }`}
                     >
-                      <span className="text-[11px] font-bold">{d.dayLabel}</span>
-                      <SkyIcon kind={d.skyKind} size={17} />
-                      <span className="text-xs font-bold">
-                        {d.highF}° / {d.lowF}°
+                      <span className="w-24 shrink-0 text-xs font-bold">{d.dayLabel}</span>
+                      <span className="flex items-center gap-1.5">
+                        <SkyIcon kind={d.skyKind} size={16} />
+                        <span className={`text-[11px] ${active ? 'text-white/85' : 'opacity-70'}`}>
+                          {d.precipProbMaxPct}%
+                        </span>
                       </span>
-                      <span className={`text-[10px] ${active ? 'text-white/85' : 'opacity-70'}`}>
-                        {d.precipProbMaxPct}% precip
+                      <span className="text-xs font-bold tabular-nums">
+                        {d.highF}° / {d.lowF}°
                       </span>
                     </button>
                   );
