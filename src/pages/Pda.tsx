@@ -1913,27 +1913,62 @@ export default function Pda() {
               <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
               <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
                 {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                <span className="hidden sm:inline"> · Mark II</span>
+                <span className="hidden sm:inline"> · Mark III</span>
               </span>
             </span>
           </button>
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
-            <select
-              aria-label="App language"
-              data-testid="select-app-language"
-              value={lang}
-              onChange={e => setLang(e.target.value as AppLang)}
-              className={`h-8 rounded-full border px-2 text-[11px] font-bold outline-none transition sm:h-9 sm:px-3 sm:text-xs ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              {(['en', 'es', 'fr'] as AppLang[]).map(code => (
-                <option key={code} value={code}>
-                  {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
-                </option>
-              ))}
-            </select>
-            <label title={`Study Level: ${getEducationStageMeta(educationStage).label}`} className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold transition sm:h-9 sm:px-2.5 sm:text-xs ${isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'}`}><GraduationCap size={13} className="shrink-0" /><span className="max-w-[70px] truncate sm:max-w-none">{getEducationStageMeta(educationStage).shortLabel}</span><ChevronDown size={11} className="shrink-0 opacity-70" /><select aria-label="Education stage" data-testid="select-education-stage" value={educationStage} onChange={e => { const next = e.target.value as EducationStage; setEducationStage(next); saveEducationStage(next); setToast(`Study level: ${getEducationStageMeta(next).label}`); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">{EDUCATION_STAGES.map(st => (<option key={st.id} value={st.id}>{st.label}</option>))}</select></label>
+          <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 sm:justify-end sm:gap-2">
+              <label
+                title={`Language: ${APP_LANG_LABELS[lang].name}`}
+                className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold whitespace-nowrap transition sm:h-9 sm:px-3 sm:text-xs ${
+                  isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+                }`}
+              >
+                <span>{APP_LANG_LABELS[lang].code}</span>
+                <span className="hidden sm:inline">· {APP_LANG_LABELS[lang].name}</span>
+                <ChevronDown size={11} className="shrink-0 opacity-70" />
+                <select
+                  aria-label="App language"
+                  data-testid="select-app-language"
+                  value={lang}
+                  onChange={e => setLang(e.target.value as AppLang)}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                >
+                  {(['en', 'es', 'fr'] as AppLang[]).map(code => (
+                    <option key={code} value={code}>
+                      {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label
+                title={`Study Level: ${getEducationStageMeta(educationStage).label}`}
+                className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold whitespace-nowrap transition sm:h-9 sm:px-2.5 sm:text-xs ${
+                  isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+                }`}
+              >
+                <GraduationCap size={13} className="shrink-0" />
+                <span>{getEducationStageMeta(educationStage).shortLabel}</span>
+                <ChevronDown size={11} className="shrink-0 opacity-70" />
+                <select
+                  aria-label="Education stage"
+                  data-testid="select-education-stage"
+                  value={educationStage}
+                  onChange={e => {
+                    const next = e.target.value as EducationStage;
+                    setEducationStage(next);
+                    saveEducationStage(next);
+                    setToast(`Study level: ${getEducationStageMeta(next).label}`);
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                >
+                  {EDUCATION_STAGES.map(st => (
+                    <option key={st.id} value={st.id}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             <button
               type="button"
               data-testid="button-quiet-focus"
@@ -1958,7 +1993,7 @@ export default function Pda() {
                 setShowGlobalSearch(true);
                 window.setTimeout(() => globalSearchInputRef.current?.focus(), 40);
               }}
-              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
@@ -1969,7 +2004,7 @@ export default function Pda() {
               data-testid="button-pda-backup"
               aria-label="Backup and restore"
               onClick={() => setShowBackup(true)}
-              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition sm:h-9 sm:px-3 ${
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-full border text-xs font-semibold transition sm:h-9 sm:w-auto sm:px-3 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
@@ -1982,7 +2017,7 @@ export default function Pda() {
               aria-label="System Check Diagnostic"
               title="System Check Diagnostic"
               onClick={() => setShowSystemCheck(true)}
-              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
@@ -1993,7 +2028,7 @@ export default function Pda() {
               data-testid="button-pda-settings"
               aria-label="Settings"
               onClick={() => setShowSettings(true)}
-              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
@@ -2008,7 +2043,7 @@ export default function Pda() {
                 setThemeMode(next);
                 setToast(`Theme: ${next === 'auto' ? 'Automatic Day/Night' : next === 'dark' ? 'Dark' : 'Light'}`);
               }}
-              className={`grid h-8 w-8 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
                 isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >

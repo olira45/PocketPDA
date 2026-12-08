@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, ExternalLink, NotebookPen, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronDown, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
-import { getEducationStageMeta, loadEducationStage, type EducationStage } from '../lib/pda-db';
 import {
-  SUBJECT_CENTERS,
+  EDUCATION_STAGES,
+  getEducationStageMeta,
+  loadEducationStage,
+  saveEducationStage,
+  type EducationStage,
+  type PdaNote,
+} from '../lib/pda-db';
+import {
   assignBookToSubject,
+  getSubjectForStage,
+  getSubjectsForStage,
   loadSubjectBookMap,
   type SubjectId,
 } from '../lib/learning-hub';
 import { getOfflineSubjectPrimer, type OfflineSubjectPrimer } from '../lib/offline-packs';
-import type { PdaNote } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
 import { useTheme } from '../lib/theme';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
@@ -47,38 +54,67 @@ export default function LearningHubModal({
   const { isDark } = useTheme();
   const [, setLocation] = useLocation();
   const [activeId, setActiveId] = useState<SubjectId>(initialSubject || 'math');
-  const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
-  useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
-  useEffect(() => {
-    const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); };
-    window.addEventListener('pocket-education-stage-changed', fn);
-    return () => window.removeEventListener('pocket-education-stage-changed', fn);
-  }, []);
+  const [educationStage, setEducationStage] = useState<EducationStage>(
+    () => propEducationStage ?? loadEducationStage()
+  );
   const [centerView, setCenterView] = useState<'guide' | 'notebook'>(initialView);
   const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
   const [drillNote, setDrillNote] = useState('');
   const [primer, setPrimer] = useState<OfflineSubjectPrimer | null>(null);
+  const [peekOpen, setPeekOpen] = useState(false);
+  const [peekStage, setPeekStage] = useState<EducationStage>('high_school');
+
+  useEffect(() => {
+    if (propEducationStage) setEducationStage(propEducationStage);
+  }, [propEducationStage]);
+
+  useEffect(() => {
+    const fn = (e: Event) => {
+      const v = (e as CustomEvent<EducationStage>).detail;
+      if (v) setEducationStage(v);
+    };
+    window.addEventListener('pocket-education-stage-changed', fn);
+    return () => window.removeEventListener('pocket-education-stage-changed', fn);
+  }, []);
+
+  const stageMeta = getEducationStageMeta(educationStage);
+  const stageSubjects = getSubjectsForStage(educationStage);
+  const active = stageSubjects.find(s => s.id === activeId) ?? stageSubjects[0];
 
   useEffect(() => {
     let cancelled = false;
-    void getOfflineSubjectPrimer(activeId).then(p => {
-      if (!cancelled) setPrimer(p);
-    });
-    const activeCenter = SUBJECT_CENTERS.find(s => s.id === activeId);
-    if (activeCenter) {
-      setActiveDeskSnapshot({ activeSubject: { id: activeCenter.id, title: activeCenter.title } });
+    if (active.useCollegePrimer) {
+      void getOfflineSubjectPrimer(activeId).then(p => {
+        if (!cancelled) setPrimer(p);
+      });
+    } else {
+      setPrimer(null);
     }
+    setActiveDeskSnapshot({ activeSubject: { id: active.id, title: active.title } });
     return () => {
       cancelled = true;
     };
-  }, [activeId]);
+  }, [activeId, active.title, active.useCollegePrimer]);
 
-  const active = SUBJECT_CENTERS.find(s => s.id === activeId) ?? SUBJECT_CENTERS[0];
+  const otherStages = EDUCATION_STAGES.filter(s => s.id !== educationStage);
+  const effectivePeekStage = otherStages.some(s => s.id === peekStage) ? peekStage : otherStages[0].id;
+  const peekSubject = getSubjectForStage(active.id, effectivePeekStage);
+
+  const handleSelectStage = (next: EducationStage) => {
+    setEducationStage(next);
+    saveEducationStage(next);
+  };
+
   const assignedBooks = books.filter(
-    b => bookMap[b.id] === active.id || b.genre.toLowerCase().includes(active.tagSlug) || b.tags.some(t => t.toLowerCase().includes(active.tagSlug))
+    b =>
+      bookMap[b.id] === active.id ||
+      b.genre.toLowerCase().includes(active.tagSlug) ||
+      b.tags.some(t => t.toLowerCase().includes(active.tagSlug))
   );
   const subjectNotes = notes.filter(
-    n => n.tags.some(t => t.toLowerCase() === active.tagSlug || t.toLowerCase() === active.id) || n.title.toLowerCase().includes(active.tagSlug)
+    n =>
+      n.tags.some(t => t.toLowerCase() === active.tagSlug || t.toLowerCase() === active.id) ||
+      n.title.toLowerCase().includes(active.tagSlug)
   );
   const subjectKeyTerms = extractKeyTermsNlp(
     subjectNotes.map(n => `${n.title}. ${n.body}`).join('\n'),
@@ -97,27 +133,28 @@ export default function LearningHubModal({
                 b.title.toLowerCase().includes((seg.bookTitle || '').toLowerCase()) ||
                 (seg.bookTitle || '').toLowerCase().includes(b.title.toLowerCase())
             );
-          return [
-            seg.raw,
-            { raw: seg.raw, bookId: target?.id, page: seg.page! },
-          ] as const;
+          return [seg.raw, { raw: seg.raw, bookId: target?.id, page: seg.page! }] as const;
         })
     ).values()
   );
 
-  const cardCls = isDark
-    ? 'border-white/15 bg-[#1b2923] text-[#e6e4d8]'
-    : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]';
   const inputCls = isDark
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
+  const oerHeading =
+    educationStage === 'elementary' || educationStage === 'middle_school'
+      ? `Free Kid-Safe Learning Platforms (${stageMeta.shortLabel})`
+      : educationStage === 'high_school'
+        ? 'Free High School Learning Platforms (Khan Academy, OpenStax, CK-12, CommonLit)'
+        : 'Open-Access Repositories (OpenStax, LibreTexts, MIT OCW, Scholarly Archives)';
+
   return (
     <SpatialRoomShell
       breadcrumbs={['Home', 'Learning Hub', active.shortTitle]}
       title="Learning Hub · Six Subject Centers"
-      subtitle={`Level: ${getEducationStageMeta(educationStage).shortLabel} • Open-access OER texts, study guides & Wednesday drills`}
+      subtitle={`${stageMeta.label} • Tailored topics, free learning links & Wednesday study drills`}
       onBack={onClose}
       rightActions={
         onOpenAcademicStudio ? (
@@ -135,69 +172,101 @@ export default function LearningHubModal({
       }
       contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {SUBJECT_CENTERS.map(center => (
-              <button
-                key={center.id}
-                type="button"
-                onClick={() => setActiveId(center.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  activeId === center.id ? 'text-white shadow-sm' : 'border border-current/20 opacity-80'
-                }`}
-                style={activeId === center.id ? { backgroundColor: center.color } : undefined}
-              >
-                {center.shortTitle}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-1 rounded-full border border-current/15 p-0.5 text-[11px]">
+      {/* Inline One-Tap Grade Bubble Selector */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-current/12 bg-black/[0.025] px-3 py-2 dark:bg-white/[0.03]">
+        <span className={`inline-flex items-center gap-1 pr-1 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+          <GraduationCap size={13} className="text-[#45695a]" /> Grade Level:
+        </span>
+        {EDUCATION_STAGES.map(st => {
+          const isActive = st.id === educationStage;
+          return (
             <button
+              key={st.id}
               type="button"
-              onClick={() => setCenterView('guide')}
-              className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'guide' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
+              data-testid={`hub-stage-${st.id}`}
+              onClick={() => handleSelectStage(st.id)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                isActive
+                  ? 'bg-[#45695a] text-white shadow-sm'
+                  : 'border border-current/15 opacity-80 hover:opacity-100'
+              }`}
             >
-              Guide &amp; OER
+              {st.shortLabel}
             </button>
-            <button
-              type="button"
-              data-testid="button-hub-source-notebook"
-              onClick={() => setCenterView('notebook')}
-              className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'notebook' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
-            >
-              Source Notebook
-            </button>
-          </div>
-        </div>
+          );
+        })}
+      </div>
 
-        {centerView === 'notebook' ? (
-          <div className="flex-1 overflow-y-auto pr-0.5">
-            <SourceNotebookPanel
-              key={active.id}
-              books={books}
-              defaultSelectedBookIds={assignedBooks.map(b => b.id)}
-              notes={subjectNotes.length ? subjectNotes : notes.slice(0, 12)}
-              titleHint={`${active.shortTitle} — Source Notebook`}
-              isDark={isDark}
-              onJumpToBookPage={(bookId, p) => {
-                try {
-                  sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: bookId, page: p }));
-                } catch {}
-                onClose();
-                setLocation(`/read/${bookId}`);
-              }}
-              onShare={payload => {
-                if (onShare) onShare(payload);
-              }}
-              onSaveToNotes={(title, body) => onSaveToNotes(title, body, [active.tagSlug, 'source-notebook'])}
-            />
-          </div>
-        ) : (
+      {/* Subject Tabs + Guide / Source Notebook Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {stageSubjects.map(center => (
+            <button
+              key={center.id}
+              type="button"
+              onClick={() => setActiveId(center.id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                activeId === center.id ? 'text-white shadow-sm' : 'border border-current/20 opacity-80'
+              }`}
+              style={activeId === center.id ? { backgroundColor: center.color } : undefined}
+            >
+              {center.shortTitle}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-1 rounded-full border border-current/15 p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setCenterView('guide')}
+            className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'guide' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
+          >
+            Guide &amp; OER
+          </button>
+          <button
+            type="button"
+            data-testid="button-hub-source-notebook"
+            onClick={() => setCenterView('notebook')}
+            className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'notebook' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
+          >
+            Source Notebook
+          </button>
+        </div>
+      </div>
+
+      {centerView === 'notebook' ? (
+        <div className="flex-1 overflow-y-auto pr-0.5">
+          <SourceNotebookPanel
+            key={active.id}
+            books={books}
+            defaultSelectedBookIds={assignedBooks.map(b => b.id)}
+            notes={subjectNotes.length ? subjectNotes : notes.slice(0, 12)}
+            titleHint={`${active.shortTitle} — Source Notebook`}
+            isDark={isDark}
+            onJumpToBookPage={(bookId, p) => {
+              try {
+                sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: bookId, page: p }));
+              } catch {}
+              onClose();
+              setLocation(`/read/${bookId}`);
+            }}
+            onShare={payload => {
+              if (onShare) onShare(payload);
+            }}
+            onSaveToNotes={(title, body) => onSaveToNotes(title, body, [active.tagSlug, 'source-notebook'])}
+          />
+        </div>
+      ) : (
         <div className="flex-1 space-y-4 overflow-y-auto pr-0.5 text-xs">
+          {/* Active Subject Hero Banner */}
           <div className="rounded-2xl border p-4" style={{ borderColor: `${active.color}55`, backgroundColor: `${active.color}12` }}>
-            <h3 className="font-display text-xl" style={{ color: isDark ? '#e6e4d8' : active.color }}>
-              {active.title}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-xl" style={{ color: isDark ? '#e6e4d8' : active.color }}>
+                {active.title}
+              </h3>
+              <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#36594d] dark:text-[#b7d6c6]">
+                {stageMeta.label}
+              </span>
+            </div>
             <p className={`mt-0.5 text-xs ${subText}`}>{active.tagline}</p>
             <p className="mt-2 leading-relaxed">{active.starterGuide}</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -210,15 +279,15 @@ export default function LearningHubModal({
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
-            {/* Open-Access Resources */}
+            {/* Stage-Matched Open-Access Resources */}
             <div className="space-y-2 rounded-2xl border border-current/15 p-3.5">
               <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                Open-Access Repositories (OpenStax, LibreTexts, OER, Archives)
+                {oerHeading}
               </p>
               <div className="space-y-2">
                 {active.resources.map(res => (
                   <a
-                    key={res.url}
+                    key={res.url + res.title}
                     href={res.url}
                     target="_blank"
                     rel="noreferrer"
@@ -226,7 +295,10 @@ export default function LearningHubModal({
                   >
                     <div className="min-w-0">
                       <p className="font-semibold">
-                        {res.title} <span className="ml-1 rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#45695a]">{res.provider}</span>
+                        {res.title}{' '}
+                        <span className="ml-1 rounded-full bg-[#45695a]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#45695a]">
+                          {res.provider}
+                        </span>
                       </p>
                       <p className={`mt-0.5 text-[11px] ${subText}`}>{res.summary}</p>
                     </div>
@@ -236,11 +308,11 @@ export default function LearningHubModal({
               </div>
             </div>
 
-            {/* Study Prompts & Quick Note */}
+            {/* Grade-Locked Wednesday Study Drills & Quick Note */}
             <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
               <div>
                 <p className={`mb-2 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                  Wednesday Study Drills &amp; Prompts
+                  Wednesday Study Drills ({stageMeta.shortLabel})
                 </p>
                 <div className="space-y-1.5">
                   {active.prompts.map(p => (
@@ -248,7 +320,7 @@ export default function LearningHubModal({
                       key={p}
                       type="button"
                       onClick={() => {
-                        onAskWednesday(`[${active.title} · ${getEducationStageMeta(educationStage).label}] ${p}`);
+                        onAskWednesday(`[${active.title} · ${stageMeta.label}] ${p}`);
                         onClose();
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-left text-xs font-medium hover:bg-black/5"
@@ -269,7 +341,7 @@ export default function LearningHubModal({
                     type="text"
                     value={drillNote}
                     onChange={e => setDrillNote(e.target.value)}
-                    placeholder={`Write a ${active.shortTitle} takeaway or formula…`}
+                    placeholder={`Write a ${active.shortTitle} takeaway or note…`}
                     className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
                   />
                   <button
@@ -288,12 +360,34 @@ export default function LearningHubModal({
             </div>
           </div>
 
-          {/* Offline Subject Primer (Foundational Concepts, Thinkers, Frameworks & Lenses) */}
-          {primer && (
+          {/* Stage-Matched Offline Reference Cards (K-12) OR Built-In College/Seminary Primer */}
+          {!active.useCollegePrimer && active.offlineCards.length > 0 && (
+            <div className="space-y-2.5 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/[0.05] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#36594d] dark:text-[#b7d6c6]">
+                  Offline Study Cards · {stageMeta.label}
+                </p>
+                <span className={`text-[10px] ${subText}`}>
+                  {active.offlineCards.length} plain-English essentials · 100% offline
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {active.offlineCards.map(c => (
+                  <div key={c.term} className="rounded-xl border border-current/12 bg-white/60 p-2.5 dark:bg-black/20">
+                    <p className="font-semibold">{c.term}</p>
+                    <p className={`mt-0.5 text-[11px] leading-relaxed ${subText}`}>{c.summary}</p>
+                    <p className="mt-1 text-[10px] italic opacity-75">Example: {c.example}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {active.useCollegePrimer && primer && (
             <div className="space-y-3 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/[0.05] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#36594d] dark:text-[#b7d6c6]">
-                  Offline Subject Primer · Built-In College Reference
+                  Offline Subject Primer · Built-In {stageMeta.shortLabel} Reference
                 </p>
                 <span className={`text-[10px] ${subText}`}>
                   {primer.foundationalConcepts.length} concepts · {primer.keyThinkers.length} thinkers · 100% offline
@@ -445,8 +539,73 @@ export default function LearningHubModal({
               )}
             </div>
           </div>
+
+          {/* Quiet Collapsible "Peek Other Grade Folders" Drawer */}
+          <div className="rounded-2xl border border-current/15 p-3">
+            <button
+              type="button"
+              data-testid="toggle-peek-grade-folders"
+              onClick={() => setPeekOpen(v => !v)}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <div>
+                <p className="text-xs font-bold">Peek Other Grade Folders</p>
+                <p className={`text-[11px] ${subText}`}>
+                  Preview another grade’s topics for {active.shortTitle} without changing your saved level
+                </p>
+              </div>
+              <ChevronDown size={16} className={`shrink-0 transition-transform ${peekOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {peekOpen && (
+              <div className="mt-3 space-y-3 border-t border-current/10 pt-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {otherStages.map(st => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setPeekStage(st.id)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        effectivePeekStage === st.id
+                          ? 'bg-[#45695a] text-white'
+                          : 'border border-current/20 opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-current/12 bg-black/[0.02] p-3 dark:bg-white/[0.03]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{peekSubject.title}</p>
+                      <p className={`text-[11px] ${subText}`}>{peekSubject.tagline}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectStage(effectivePeekStage);
+                        setPeekOpen(false);
+                      }}
+                      className="rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+                    >
+                      Switch to this level
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {peekSubject.topics.map(t => (
+                      <span key={t} className="rounded-full border border-current/15 px-2 py-0.5 text-[10px] font-medium">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        )}
+      )}
     </SpatialRoomShell>
   );
 }
