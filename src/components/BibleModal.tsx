@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Award, BookOpen, CalendarPlus, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
@@ -22,14 +22,17 @@ import {
 } from '../lib/bible-prayer';
 import { useI18n } from '../lib/i18n';
 import { downloadIcsCalendarEvent } from '../lib/importers';
-import { toLocalDateIso } from '../lib/pda-db';
+import { loadEducationStage, toLocalDateIso, type EducationStage } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 import { speakUtterance } from '../lib/voice-service';
+import { Torah613Tab } from './Torah613Tab';
+import { WwjdTab } from './WwjdTab';
 
 interface BibleModalProps {
   onClose: () => void;
   onSaveToNotes: (title: string, body: string) => void;
   onProgressChange?: () => void;
+  educationStage?: EducationStage;
 }
 
 const QUICK_PASSAGES = [
@@ -42,7 +45,10 @@ const QUICK_PASSAGES = [
   'Isaiah 53:4-6',
 ];
 
-export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }: BibleModalProps) {
+export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, educationStage: propStage }: BibleModalProps) {
+  const [educationStage, setEducationStage] = useState<EducationStage>(() => propStage ?? loadEducationStage());
+  useEffect(() => { if (propStage) setEducationStage(propStage); }, [propStage]);
+  useEffect(() => { const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); }; window.addEventListener('pocket-education-stage-changed', fn); return () => window.removeEventListener('pocket-education-stage-changed', fn); }, []);
   const { isDark } = useTheme();
   const { lang, t } = useI18n();
   const today = toLocalDateIso();
@@ -55,7 +61,9 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
       : getDailyVerse(today);
   const recentThread = getRecentDailyVerses(6, today);
 
-  const [tab, setTab] = useState<'thread' | 'lookup' | 'prayers'>('thread');
+  const [tab, setTab] = useState<'thread' | 'lookup' | 'prayers' | 'torah' | 'wwjd'>('thread');
+  const [returnTab, setReturnTab] = useState<'torah' | 'wwjd' | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [liturgyPrefs, setLiturgyPrefs] = useState(loadLiturgyPrefs);
   const suggestedHour = getSuggestedLiturgyHour();
   const canonBookmark = getSequentialCanonBookmark(progress);
@@ -111,8 +119,10 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
     });
   }
 
-  async function runLookup(ref: string) {
+  async function runLookup(ref: string, fromTab: 'torah' | 'wwjd' | null = null) {
+    setReturnTab(fromTab);
     setTab('lookup');
+    scrollRef.current?.scrollTo({ top: 0 });
     setRefQuery(ref);
     setBusy(true);
     setError('');
@@ -177,7 +187,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => setTab('thread')}
+              onClick={() => { setReturnTab(null); setTab('thread'); }}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 tab === 'thread' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
@@ -186,7 +196,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
             </button>
             <button
               type="button"
-              onClick={() => setTab('lookup')}
+              onClick={() => { setReturnTab(null); setTab('lookup'); }}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 tab === 'lookup' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
@@ -195,7 +205,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
             </button>
             <button
               type="button"
-              onClick={() => setTab('prayers')}
+              onClick={() => { setReturnTab(null); setTab('prayers'); }}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 tab === 'prayers' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
@@ -223,7 +233,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
           )}
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto pr-0.5 text-xs">
+        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto pr-0.5 text-xs">
           {isBibleComplete && (
             <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-[#8da078] bg-[#45695a] p-3.5 text-white shadow-sm">
               <Award size={20} className="mt-0.5 shrink-0" />

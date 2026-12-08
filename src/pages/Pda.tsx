@@ -4147,6 +4147,7 @@ export default function Pda() {
 
       {showBible && (
         <BibleModal
+          educationStage={educationStage}
           onClose={() => stepBackUi(() => setShowBible(false))}
           onProgressChange={() => setBibleProgressTick(k => k + 1)}
           onSaveToNotes={(title, body) => {
