@@ -84,6 +84,7 @@ import {
   getDeskThreadState,
   runWednesdayCommand,
 } from '../src/lib/wednesday';
+import { DEFAULT_WEATHER_LOCATION, saveCachedWeather } from '../src/lib/weather-service';
 import { createZipArchive, readZipArchive } from '../src/lib/zip-suite';
 
 test('66-book Bible canon sums to 31,102 verses (23,145 OT + 7,957 NT)', () => {
@@ -293,9 +294,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark II');
-  assert.equal(APP_VERSION, '2.3.1');
+  assert.equal(APP_VERSION, '2.4.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark II \(v2\.3\.1\)/);
+  assert.match(report, /Pocket PDA — Mark II \(v2\.4\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -444,8 +445,87 @@ test('3-layer offline router eliminates question echoing, persists 20-turn Desk 
   const layer1 = await runWednesdayCommand('what modules do you have', { lang: 'en', books: [] });
   assert.match(layer1.text, /19 integrated modules/i);
 
-  const layer2 = await runWednesdayCommand('what is the weather forecast today', { lang: 'en', books: [] });
-  assert.match(layer2.text, /do not carry a live external weather/i);
+  const layer2Uncached = await runWednesdayCommand('what is the weather forecast today', { lang: 'en', books: [] });
+  assert.match(layer2Uncached.text, /No weather forecast is cached on-device yet/i);
+  assert.deepEqual(layer2Uncached.actionChips?.[0]?.actionType, { type: 'open-weather' });
+
+  await saveCachedWeather({
+    location: DEFAULT_WEATHER_LOCATION,
+    syncedAt: Date.now(),
+    current: {
+      tempF: 44,
+      feelsLikeF: 39,
+      highF: 52,
+      lowF: 35,
+      humidityPct: 68,
+      dewPointF: 34,
+      pressureHpa: 1016,
+      pressureInHg: 30,
+      visibilityMeters: 16093.44,
+      visibilityMiles: 10,
+      windMph: 9,
+      windGustsMph: 14,
+      windDirectionDeg: 225,
+      windCompass: 'SW',
+      precipIn: 0.02,
+      cloudCoverPct: 80,
+      wmoCode: 3,
+      conditionLabel: 'Overcast',
+      skyKind: 'cloud',
+      isDay: false,
+      sunriseIso: '2026-12-08T07:05',
+      sunsetIso: '2026-12-08T16:45',
+    },
+    airQuality: { usAqi: 38, aqiCategory: 'Good', pm25: 7.4, ozone: 28, uvIndex: 3 },
+    pollen: {
+      source: 'seasonal-index',
+      badgeLabel: 'Weather-Adjusted Seasonal Index',
+      rings: [
+        { kind: 'grass', label: 'Grass', valueLabel: '18/100', score: 18, level: 'Low', source: 'seasonal-index' },
+        { kind: 'tree', label: 'Tree', valueLabel: '22/100', score: 22, level: 'Low', source: 'seasonal-index' },
+        { kind: 'weed', label: 'Weed', valueLabel: '14/100', score: 14, level: 'Low', source: 'seasonal-index' },
+      ],
+    },
+    hourly: [],
+    daily: [
+      {
+        dateIso: '2026-12-08',
+        dayLabel: 'Tue',
+        wmoCode: 3,
+        conditionLabel: 'Overcast',
+        skyKind: 'cloud',
+        highF: 52,
+        lowF: 35,
+        sunriseIso: '2026-12-08T07:05',
+        sunsetIso: '2026-12-08T16:45',
+        uvMax: 3,
+        precipSumIn: 0.05,
+        precipProbMaxPct: 20,
+        windMaxMph: 12,
+      },
+    ],
+    alerts: [
+      {
+        id: 'alert-1',
+        event: 'Frost Advisory',
+        headline: 'Frost Advisory in effect overnight',
+        severity: 'Moderate',
+        urgency: 'Expected',
+        areaDesc: 'Shelby County',
+        instruction: 'Protect sensitive outdoor plants.',
+        expires: '2026-12-08T14:00:00Z',
+      },
+    ],
+  });
+
+  const layer2Cached = await runWednesdayCommand('what is the weather forecast today', { lang: 'en', books: [] });
+  assert.match(layer2Cached.text, /Parkway Village/i);
+  assert.match(layer2Cached.text, /44°F/);
+  assert.match(layer2Cached.text, /Frost Advisory/);
+  assert.deepEqual(layer2Cached.actionChips?.[0]?.actionType, { type: 'open-weather' });
+
+  const layer2External = await runWednesdayCommand('what is the traffic commute today', { lang: 'en', books: [] });
+  assert.match(layer2External.text, /do not carry a live external traffic/i);
 
   const layer3 = await runWednesdayCommand('tell me about Entry #63 Art of Love', { lang: 'en', books: [] });
   assert.match(layer3.text, /Entry #63|Irrefutables|Art of Love/i);
@@ -685,10 +765,10 @@ test('Mark II markdown parser strips raw asterisks, .ics builder formats valid V
   assert.match(restoredMsg, /Restored PDA data/i);
   assert.equal(loadPdaStore().notes[0].title, 'Recovery Check Note');
 
-  assert.equal(compareSemver('2.3.1', '2.3.0'), 1);
-  assert.equal(isNewerBuildAvailable({ version: '2.3.2' }, '2.3.1', null), true);
-  assert.equal(isNewerBuildAvailable({ version: '2.3.1', builtAt: '2026-12-07T19:30:00Z' }, '2.3.1', '2026-12-07T18:00:00Z'), true);
-  assert.match(formatUpdateBannerText('2.3.1', 'Mark II'), /Pocket PDA — Mark II \(v2\.3\.1\)/);
+  assert.equal(compareSemver('2.4.0', '2.3.1'), 1);
+  assert.equal(isNewerBuildAvailable({ version: '2.4.1' }, '2.4.0', null), true);
+  assert.equal(isNewerBuildAvailable({ version: '2.4.0', builtAt: '2026-12-07T19:30:00Z' }, '2.4.0', '2026-12-07T18:00:00Z'), true);
+  assert.match(formatUpdateBannerText('2.4.0', 'Mark II'), /Pocket PDA — Mark II \(v2\.4\.0\)/);
 });
 
 test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogies, honors Direct-to-God posture, and answers formation & acronym cleanly', async () => {

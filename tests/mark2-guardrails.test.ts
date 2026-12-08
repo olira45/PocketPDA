@@ -32,7 +32,13 @@ import {
   clearDeskThread,
   getDeskThreadState,
 } from '../src/lib/wednesday-desk';
-import { loadPdaStore } from '../src/lib/pda-db';
+import { computeAlarmRequestCode, loadPdaStore } from '../src/lib/pda-db';
+import {
+  computePollenRings,
+  degreesToCompass,
+  hpaToInHg,
+  metersToMiles,
+} from '../src/lib/weather-service';
 import { stripTrailingUnsolicitedQuestion } from '../src/lib/wednesday-formation';
 import {
   HERMETIC_CHAPTERS,
@@ -253,7 +259,7 @@ test('Utility-belt integrity v2.3.1: zero React.lazy across src/ and stamped dis
   assert.ok(fs.existsSync(distSwPath), 'dist/sw.js must exist after npm run build');
 
   const swContent = fs.readFileSync(distSwPath, 'utf8');
-  assert.match(swContent, /const CACHE_NAME\s*=\s*['"]pocket-pda-mark2-v7['"]/);
+  assert.match(swContent, /const CACHE_NAME\s*=\s*['"]pocket-pda-mark2-v8['"]/);
   const precacheMatch = swContent.match(/const PRECACHE_ASSETS\s*=\s*(\[[\s\S]*?\]);/);
   assert.ok(precacheMatch, 'dist/sw.js must declare stamped PRECACHE_ASSETS array');
   const precacheAssets = JSON.parse(precacheMatch[1]) as string[];
@@ -278,4 +284,53 @@ test('Utility-belt integrity v2.3.1: zero React.lazy across src/ and stamped dis
     !precacheAssets.some(entry => entry.startsWith('/packs/')),
     'dist/sw.js PRECACHE_ASSETS must exclude /packs/*.json to prevent iOS double storage'
   );
+});
+
+test('v2.4.0 Weather conversions, North America pollen fallback, deterministic alarm hashes, and wrangler.jsonc build config', () => {
+  assert.equal(hpaToInHg(1013.25), 29.92);
+  assert.equal(metersToMiles(16093.44), 10);
+  assert.equal(degreesToCompass(0), 'N');
+  assert.equal(degreesToCompass(225), 'SW');
+
+  const naPollen = computePollenRings({
+    lat: 35.0,
+    date: new Date('2026-05-15T12:00:00Z'),
+    tempF: 74,
+    windMph: 11,
+    humidityPct: 48,
+    precipIn: 0,
+    camsGrass: null,
+    camsTree: null,
+    camsWeed: null,
+  });
+  assert.equal(naPollen.badgeLabel, 'Weather-Adjusted Seasonal Index');
+  assert.equal(naPollen.rings.length, 3);
+  assert.deepEqual(naPollen.rings.map(r => r.kind), ['grass', 'tree', 'weed']);
+  for (const ring of naPollen.rings) {
+    assert.ok(ring.score >= 0 && ring.score <= 100);
+    assert.ok(['Low', 'Moderate', 'High', 'Very High'].includes(ring.level));
+  }
+
+  // Deterministic native alarm requestCode partitioning
+  const prayerFajr = computeAlarmRequestCode('prayer-fajr');
+  const prayerIsha = computeAlarmRequestCode('prayer-isha');
+  assert.ok(prayerFajr >= 1000 && prayerFajr <= 1099);
+  assert.ok(prayerIsha >= 1000 && prayerIsha <= 1099);
+  assert.notEqual(prayerFajr, prayerIsha);
+
+  const taskCodeA = computeAlarmRequestCode('task-chapter-4');
+  const taskCodeB = computeAlarmRequestCode('task-chapter-4');
+  const reminderCode = computeAlarmRequestCode('rem-advisor-meeting');
+  assert.equal(taskCodeA, taskCodeB);
+  assert.ok(taskCodeA >= 2000 && taskCodeA <= 999999);
+  assert.ok(reminderCode >= 2000 && reminderCode <= 999999);
+
+  // Cloudflare Workers auto-build config in wrangler.jsonc
+  const wranglerRaw = fs.readFileSync(path.resolve('wrangler.jsonc'), 'utf8');
+  const wranglerConfig = JSON.parse(wranglerRaw) as {
+    build?: { command?: string };
+    assets?: { directory?: string };
+  };
+  assert.equal(wranglerConfig.build?.command, 'npm run build');
+  assert.equal(wranglerConfig.assets?.directory, './dist');
 });

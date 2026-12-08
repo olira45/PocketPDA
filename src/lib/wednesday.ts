@@ -18,6 +18,7 @@ import {
 } from './bible-prayer';
 import { getLastExternalBackupLabel } from './cloud-sync';
 import { lookupWordOffline } from './dictionary';
+import { formatLastSyncedLabel, loadCachedWeather } from './weather-service';
 import { APP_LANG_LABELS, type AppLang } from './i18n';
 import { SUBJECT_CENTERS } from './learning-hub';
 import type { Book } from './library-db';
@@ -452,8 +453,14 @@ function buildPersonalMentorSynthesis(
   return { text: lines.join('\n'), chips, topic, analogyId: analogy.id };
 }
 
+function isWeatherFeedQuestion(norm: string): boolean {
+  return /\b(weather|forecast|temperature|humidity|rain today|snow today|will it rain|pollen|aqi|air quality|radar|nexrad|clima|pronostico|météo)\b/.test(
+    norm
+  );
+}
+
 function isExternalFeedQuestion(norm: string): boolean {
-  return /\b(weather|forecast|temperature|humidity|rain today|snow today|will it rain|traffic|commute|sports score|game score|nba|nfl|mlb|soccer score|stock price|stocks|breaking news|latest news|headlines|clima|pronostico|météo)\b/.test(
+  return /\b(traffic|commute|sports score|game score|nba|nfl|mlb|soccer score|stock price|stocks|breaking news|latest news|headlines)\b/.test(
     norm
   );
 }
@@ -1176,6 +1183,14 @@ export async function runWednesdayCommand(
         usedAi: false,
       });
     }
+    if (/weather|radar|forecast/.test(lower)) {
+      return finalize({
+        text: 'Opening the Weather & NEXRAD Radar Room.',
+        spokenText: 'Opening the Weather and Radar Room.',
+        action: { type: 'open-weather' },
+        usedAi: false,
+      });
+    }
     if (/setting|ajust|param/.test(lower)) {
       return finalize({
         text: 'Opening Settings.',
@@ -1791,7 +1806,43 @@ export async function runWednesdayCommand(
     return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Pocket PDA 19 Modules' });
   }
 
-  // 8d. Layer 2 — Honest External Boundaries (weather, news, traffic, live sports)
+  // 8d. Layer 2 — Cached Weather + Honest External Boundaries (news, traffic, live sports)
+  if (isWeatherFeedQuestion(norm)) {
+    const cached = await loadCachedWeather();
+    if (cached) {
+      const c = cached.current;
+      const locTitle = `${cached.location.name}${cached.location.admin1 ? `, ${cached.location.admin1}` : ''}`;
+      const pollenSummary = cached.pollen.rings.map(r => `${r.label}: ${r.level}`).join(' · ');
+      const aqiPart = cached.airQuality.usAqi !== null ? ` · US AQI ${cached.airQuality.usAqi} (${cached.airQuality.aqiCategory})` : '';
+      const alertLines =
+        cached.alerts.length > 0
+          ? `\n\nActive NWS Alerts:\n${cached.alerts.map(a => `• ${a.event}: ${a.headline}`).join('\n')}`
+          : '';
+      const reply = [
+        `Cached Forecast for ${locTitle} (${formatLastSyncedLabel(cached.syncedAt)}):`,
+        `• Now: ${c.tempF}°F (${c.conditionLabel}, feels like ${c.feelsLikeF}°F) · High ${c.highF}°F / Low ${c.lowF}°F`,
+        `• Wind: ${c.windMph} mph ${c.windCompass} · Humidity: ${c.humidityPct}% · Pressure: ${c.pressureInHg} inHg${aqiPart}`,
+        `• Pollen (${cached.pollen.badgeLabel}): ${pollenSummary}${alertLines}`,
+      ].join('\n');
+      return finalize({
+        text: reply,
+        spokenText: `Cached weather for ${cached.location.name}: ${c.tempF} degrees, ${c.conditionLabel}, high ${c.highF}, low ${c.lowF}.`,
+        usedAi: false,
+        topic: 'Cached Weather Forecast',
+        actionChips: [{ label: 'Open Weather Room', actionType: { type: 'open-weather' } }],
+      });
+    }
+    const loc = loadPrayerLocation();
+    const reply = `No weather forecast is cached on-device yet${loc?.label ? ` for ${loc.label}` : ''}. Open the Weather Room while online to cache the free 10-day forecast, pollen, AQI, and NWS alerts locally.`;
+    return finalize({
+      text: reply,
+      spokenText: reply,
+      usedAi: false,
+      topic: 'Cached Weather Forecast',
+      actionChips: [{ label: 'Open Weather Room', actionType: { type: 'open-weather' } }],
+    });
+  }
+
   if (isExternalFeedQuestion(norm)) {
     const loc = loadPrayerLocation();
     const fajr = store.reminders.find(r => r.kind === 'prayer' && r.prayerMeta?.key === 'fajr');
@@ -1802,7 +1853,7 @@ export async function runWednesdayCommand(
       const mTime = maghrib?.prayerMeta?.prayerTime || (maghrib ? new Date(maghrib.triggerAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
       solarNote = `\n\nHowever, I do have your local solar prayer timing cached${loc?.label ? ` (${loc.label})` : ''}: dawn window around ${fTime || '—'} and sunset window around ${mTime || '—'}.`;
     }
-    const reply = `I operate locally on-device here in Pocket PDA and do not carry a live external weather, traffic, sports, or news feed.${solarNote}`;
+    const reply = `I operate locally on-device here in Pocket PDA and do not carry a live external traffic, sports, or news feed.${solarNote}`;
     return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Offline Boundaries' });
   }
 

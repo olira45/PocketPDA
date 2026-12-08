@@ -1,11 +1,11 @@
-# Pocket PDA — Mark II (`v2.3.1`)
+# Pocket PDA — Mark II (`v2.4.0`)
 
-**Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, 6-mode offline scientific/financial/programmer calculator (with HiDPI retina graphing), 4-game Thinking Parlor, universal file workbench, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
+**Pocket PDA — Mark II** is a private, offline-first personal study companion, PDF library, academic studio, 6-mode offline scientific/financial/programmer calculator (with HiDPI retina graphing), 4-game Thinking Parlor, universal file workbench, 10-day forecast & live NEXRAD weather room, and trilingual organizer for **Android (`PocketPDA.apk`)** and modern **Web / PWA** browsers (Pixelbook Go / Chromebooks, desktops, Android phones, and iPhone/iPad).
 
 Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero developer tracking**—compiled into a 100% upfront eager utility-belt bundle (`0ms` first-tap module open, zero deferred UI chunks) paired with a dedicated off-main-thread Web Worker for smooth multi-hundred-page PDF rendering and automated exact-hash Service Worker asset precaching (excluding `/packs/*.json` from Cache Storage to prevent IndexedDB duplication).
 
 * **Live Web / PWA App:** [https://pocket-library.o-lira45.workers.dev](https://pocket-library.o-lira45.workers.dev)
-* **Android Package:** `com.olira45.pocketlibrary` (`v2.3.1`, `versionCode 9`)
+* **Android Package:** `com.olira45.pocketlibrary` (`v2.4.0`, `versionCode 10`)
 * **License:** MIT
 
 ---
@@ -18,15 +18,15 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 ---
 
-## Home Screen & Visual System
+## Home Screen & Spatial Room Architecture
 
-* **Compact, Zero-Overflow Layout:** Full-width **Holy Bible** banner across both top columns, followed by a symmetrical 2-column grid featuring **Pocket Library**, **Learning**, **Sheets & Slides**, **Tasks**, **Calendar**, **Notes & Journal**, **Reminders**, **Contacts**, centered **W.E.D.N.E.S.D.A.Y.** (*Companion · Study · Games*), **Usage**, **Academic Studio**, **Calculator**, and the full-width **Settings & Sync** footer bookend, plus Quick Add Task, Continue Reading, Study Session Timer, Word of the Day, and Today previews.
-* **Global Controls:** Instant **EN · English / ES · Español / FR · Français** language switcher, **Auto / Light / Dark** theme cycling (Auto follows both OS preference and local evening hours from 7:00 PM to 6:00 AM), **System Check** diagnostic launcher, **Backup**, and **Settings**.
-* **Portrait & Landscape Support:** Safe-area padding, compact landscape modal rules, and display toggles (`Wide Layout`, `Compact Landscape`, `Large Text`) for phones, tablets, and Chromebooks.
+* **Symmetrical `2 × 5` Main Hall:** Features the **Compact Weather Bubble** above the full-width **Holy Bible** banner at top, followed by an exact gap-free `2 × 5` (10-tile) square grid (**Pocket Library**, **Learning**, **Sheets & Slides**, **Dictionary**, **Calendar**, **Notes & Journal**, **W.E.D.N.E.S.D.A.Y.**, **Contacts**, **Academic Studio**, **Calculator**), anchored by the full-width **Settings & Sync** footer strip.
+* **Full-Screen Rooms, Side Closets & Pixel Back Stack:** All tools and all 4 **Thinking Parlor** games launch into dedicated full-screen rooms (`SpatialRoomShell`) with `← Home` doorway navigation, GPU-composited `200ms` transitions, slide-out **Side Closets** for secondary panels (chess move history/captures, dictionary definitions, poetry stanzas, cipher hints, unified `Anytime Tasks`), locked chessboard framing (`overflow-anchor: none`), and Pixel edge-swipe history synchronization (`Side Closet → Game → Parlor → W.E.D.N.E.S.D.A.Y. → Home`).
+* **Global Utility Strip:** Subtle magnifying-glass button (`Ctrl+K` / `Cmd+K` Global Search across 19 modules), instant **EN · English / ES · Español / FR · Français** language switcher, **Auto / Light / Dark** theme cycling, **System Check**, **Backup**, and **Settings**.
 
 ---
 
-## All 20 Integrated Modules + Thinking Parlor (4 Games)
+## All 19 Official Modules + Thinking Parlor (4 Games)
 
 ### 20. 6-Mode Offline Graphing, Financial, Engineering & Programmer Calculator
 * Full-expression PEMDAS evaluator with `0.1 + 0.2 = 0.3` precision rounding, **mixed-fraction conversion** (`2 1/2`), DEG/RAD switching, 50×36°–scale SVG function plotter, complex rectangular/polar arithmetic, 2×2 & 3×3 determinant/inverse linear solvers, Ohm’s Law & RLC resonance electrical formulas, temperature/length/mass/volume/energy/pressure/time converters, TVM financial solver (`PV`, `FV`, `PMT`), margin vs. markup, break-even, and 8/16/32-bit `HEX`/`DEC`/`OCT`/`BIN` programmer logic.
@@ -61,7 +61,7 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 ### 4. W.E.D.N.E.S.D.A.Y. Companion, Memory Bank & Unified Voice
 * **W.E.D.N.E.S.D.A.Y.:** *Working Everyday Data Network Engine System Designed And Yours* ("Wednesday")—a calm, observant, gentlemanly male study partner accessible from his Home tile or a **persistent, draggable 48×48px floating waveform bubble** on every screen (edge-snapping, tap to listen/stop, automatic return to standby, plus typed command fallback).
 * **20-Turn Rolling Desk Thread & Spatial Awareness:** Shares a 20-turn `DeskThread` in `IndexedDB` between the floating bubble and full Companion modal, reads active screen/PDF page/note/flashcard context (`ActiveDeskSnapshot`), offers **Test My Grasp** Socratic self-checks, provides one-tap **`[Undo]`** on write commands, and posts complete uncut replies or full threads straight into Notes & Journal.
-* **3-State Brain Banner & 3-Layer Local Router:** Displays live brain state (`STRICT LOCAL-ONLY MODE`, `OFFLINE BRAIN`, or `HYBRID BRAIN` powered by active `gemini-3.5-flash-lite` / `gemini-3.8-flash` / `gemini-2.5-flash` with `AIza…` and `AQ.…` key support and live `Test Connection`). Offline queries route through Layer 1 (19-module & live-count awareness), Layer 2 (honest external feed boundaries with cached solar dawn/sunset timing), and Layer 3 (automatic local search across Memory Bank, Notes, Learning Hub, Bible, Flashcards, and full-book Source Notebook indexes with clickable `[Book Title, p. X]` citations).
+* **3-State Brain Banner & 3-Layer Local Router:** Displays live brain state (`STRICT LOCAL-ONLY MODE`, `OFFLINE BRAIN`, or `HYBRID BRAIN` powered by active `gemini-3.5-flash-lite` / `gemini-3.8-flash` / `gemini-2.5-flash` with `AIza…` and `AQ.…` key support and live `Test Connection`). Offline queries route through Layer 1 (19-module & live-count awareness), Layer 2 (cached weather forecast/alerts summary plus honest external traffic/sports/news boundaries), and Layer 3 (automatic local search across Memory Bank, Notes, Learning Hub, Bible, Flashcards, and full-book Source Notebook indexes with clickable `[Book Title, p. X]` citations).
 * **Unified Gentleman Voice Layer:** Applies a speech-only `normalizeForSpeech` scrubber before TTS (pronouncing `W.E.D.N.E.S.D.A.Y.` as "Wednesday", expanding Scripture references like `Psalm 139:14` and `1 John 4:19`, reading citations naturally, and stripping markdown) alongside Android native TTS/STT and Apple/iOS Safari WebKit male voice prioritization (`Daniel`, `Aaron`, `Arthur`, `Reed`, `Evan`, `Alex`, `Fred`).
 * **Ethic, Scripture Counsel & Knowledge Base:** Grounded in a principled ethic inspired by the Zeroth and Three Laws (avoid harm, speak with clarity, honor human judgment), Christ-centered Scripture counsel tracing the unified redemptive arc across both Testaments, and a persistent **Memory Bank** preloaded with 7 editable pillars from Omar Lira's *A Living Faith (Version 3.4)* (Orthopraxy / 1% daily growth, The Tao & Cosmic Asymmetry, Jesus as the Living Translation & *Imago Dei*, Divine Providence & Second Causes, Kierkegaard's Neighbor-Love, Five Pillars / Four Cardinal Virtues / Guarding Chain, and The 63 Irrefutables including Entry #63).
 * **Full Action Routing:** Responds naturally to greetings and check-ins and executes commands across Pocket PDA (open Bible, Library, Learning Hub, Source Notebook, Academic Studio, System Check, Sheets/Slides/ZIP, Dictionary, Settings, Usage; add tasks, notes, calendar events, reminders, flashcards, or Memory Bank entries with `[Undo]`; toggle prayer reminders).
@@ -102,6 +102,10 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 * **Usage Insights:** Tracks active on-device study time across 12 areas (pausing when backgrounded or idle for 60s) with 35-day rolling retention and shareable text summaries.
 * **System Check Diagnostic:** Live Mark-1 self-check auditing all 19 integrated modules (`Ready`, `Available`, `Needs Permission / Online`), hardware/bridge telemetry, storage estimates, saved item counts, persistent **Mark Tested / Untested** checkboxes, `.txt` report export, and K–12 / College / Trade summary brief.
 
+### 12. 10-Day Forecast, Air Quality, 3-Ring Pollen & HTTPS NEXRAD Radar Room
+* **Compact "Now" Weather Bubble & Weather Room:** Displays current conditions (`Parkway Village` default or saved/GPS city) above the Holy Bible card and glides into a dedicated full-screen Weather Room powered 100% free and keyless by **Open-Meteo** (10-day daily + 24h hourly forecast, sunrise/sunset arc, wind compass, pressure inHg, visibility mi), **Open-Meteo Air Quality** (`us_aqi`, `pm2_5`, `ozone`, `uv_index`, plus **3-Ring Grass/Tree/Weed Pollen** using live CAMS grains/m³ in Europe and a clearly badged Weather-Adjusted Seasonal Index in North America), **National Weather Service** (`api.weather.gov` active severe alerts), and an offline/slippy `<5 kB` **HTTPS Iowa State Mesonet NEXRAD Radar** (30-minute animated 7-frame loop over OpenStreetMap tiles).
+* **Offline & Local-Only Honest Guardrails:** Caches weather payloads in `IndexedDB` (`Last synced ...`), honors **Strict Local-Only Mode** with zero network traffic, never caches cross-origin tiles/weather in Service Worker Cache Storage, and enables Wednesday's desk companion to summarize your cached forecast and NWS alerts offline.
+
 ---
 
 ## Privacy, Local Storage & Backup Architecture
@@ -126,7 +130,7 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 ## Platform Notes & Honest Limitations
 
-* **Android APK vs. Web / iOS:** Native background alarms (`AlarmManager`), on-device **ML Kit** Digital Ink & Scanned-Page OCR, and direct `ContactsContract` / `CalendarContract` imports run inside `PocketPDA.apk` on Android. On Web/PWA/iOS, reminders fire while the app is open with notification permission granted, scanned-PDF OCR uses optional Gemini Vision, and voice availability depends on the browser's Web Speech API.
+* **Android APK vs. Web / iOS:** Native background alarms (`AlarmManager` with Android 12+/14+ `canScheduleExactAlarms()` guard, `"pocket_pda_alerts"` notification channel, deterministic `requestCode` partitioning, and `SharedPreferences` + `BootReceiver` reboot recovery), WebView microphone (`RECORD_AUDIO`) and GPS (`onGeolocationPermissionsShowPrompt`) permission bridges for **Record Lecture** and **Weather GPS**, on-device **ML Kit** Digital Ink & Scanned-Page OCR, Pixel edge-swipe `OnBackInvokedCallback` navigation, and direct `ContactsContract` / `CalendarContract` imports run inside `PocketPDA.apk` on Android. On Web/PWA/iOS, reminders fire while the app is open with notification permission granted, scanned-PDF OCR uses optional Gemini Vision, and voice availability depends on the browser's Web Speech API.
 * **Cloud OAuth & School Accounts:** Direct API uploads to Google Drive or OneDrive require pasting a manual OAuth Bearer token (no client secrets are bundled). Without a token, users can export locally or share directly through Android Share Sheet / Drive / OneDrive web tabs.
 * **Offline Parsing & Storage Limits:** Offline Syllabus parsing and Source Notebook retrieval use deterministic regex and keyword/phrase scoring (no local vector database); full-book Source Notebook indexes and newly recorded Note audio/photo blobs are stored in `IndexedDB` so large 300–600+ page textbooks and lecture clips do not crowd `localStorage`. Legacy binary `.xls` and `.doc` files are inspected as raw text/metadata or handed off externally. Offline QR codes support up to 260 characters (ISO/IEC 18004 Byte-mode Versions 1–10).
 * **Backward Compatibility:** Internal storage prefixes and the Android package ID (`com.olira45.pocketlibrary`) retain their original identifiers intentionally so new APK builds install cleanly in place without wiping existing books or settings.
@@ -137,8 +141,8 @@ Built with **zero ads, zero mandatory accounts, zero subscriptions, and zero dev
 
 * **Frontend:** React 18, TypeScript, Vite 6, Tailwind CSS v4, Wouter, Lucide Icons
 * **PDF & Document Engines:** `pdfjs-dist`, pure-TypeScript ZIP (`CompressionStream`), OpenXML (`.xlsx`, `.pptx`, `.docx`), `%PDF-1.4` generator, and ISO/IEC 18004 QR encoder
-* **Android Host:** Custom `WebViewAssetLoader` (`MainActivity.java`), `ReminderReceiver.java`, `LocalFileProvider.java`, `com.google.mlkit:digital-ink-recognition:18.1.0`, `com.google.mlkit:text-recognition:16.0.1`
-* **Web Hosting:** Static PWA on Cloudflare Workers (`public/manifest.json`, `public/sw.js`)
+* **Android Host:** Custom `WebViewAssetLoader` (`MainActivity.java`), `ReminderReceiver.java`, `BootReceiver.java`, `LocalFileProvider.java`, `com.google.mlkit:digital-ink-recognition:18.1.0`, `com.google.mlkit:text-recognition:16.0.1`
+* **Web Hosting:** Static PWA on Cloudflare Workers (`wrangler.jsonc` auto-build `"npm run build"`, `public/manifest.json`, `public/sw.js`)
 
 ```bash
 # Install dependencies
@@ -147,12 +151,10 @@ npm install
 # Run local dev server
 npm run dev
 
-# Type-check & run all 10 automated unit tests (Node test runner + esbuild)
+# Type-check, build production dist/, & run all automated unit tests (Node test runner + esbuild)
 npx tsc --noEmit
-npm test
-
-# Build production web/PWA bundle (generates icons + dist/)
 npm run build
+npm test
 
 # Build Android debug APK (syncs dist/ into android assets & runs Gradle)
 ./scripts/build-apk.sh
