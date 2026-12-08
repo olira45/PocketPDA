@@ -205,6 +205,26 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
             </button>
             <button
               type="button"
+              data-testid="bible-tab-torah"
+              onClick={() => { setReturnTab(null); setTab('torah'); }}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                tab === 'torah' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+              }`}
+            >
+              Torah 613
+            </button>
+            <button
+              type="button"
+              data-testid="bible-tab-wwjd"
+              onClick={() => { setReturnTab(null); setTab('wwjd'); }}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                tab === 'wwjd' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+              }`}
+            >
+              WWJD
+            </button>
+            <button
+              type="button"
               onClick={() => { setReturnTab(null); setTab('prayers'); }}
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 tab === 'prayers' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
@@ -494,6 +514,20 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 </div>
               </div>
             </>
+          ) : tab === 'torah' ? (
+            <Torah613Tab
+              educationStage={educationStage}
+              onOpenReference={ref => void runLookup(ref, 'torah')}
+              onSaveToNotes={(title, body) => onSaveToNotes(title, body)}
+              onNotice={setNotice}
+            />
+          ) : tab === 'wwjd' ? (
+            <WwjdTab
+              educationStage={educationStage}
+              onOpenReference={ref => void runLookup(ref, 'wwjd')}
+              onSaveToNotes={(title, body) => onSaveToNotes(title, body)}
+              onNotice={setNotice}
+            />
           ) : tab === 'prayers' ? (
             <div className="space-y-4">
               <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
@@ -644,6 +678,19 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
             </div>
           ) : (
             <div className="space-y-3">
+              {returnTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dest = returnTab;
+                    setReturnTab(null);
+                    setTab(dest);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] dark:text-[#b7d6c6]"
+                >
+                  &larr; {returnTab === 'torah' ? 'Back to Torah 613' : 'Back to WWJD'}
+                </button>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_PASSAGES.map(ref => (
                   <button
