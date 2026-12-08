@@ -2060,7 +2060,7 @@ export default function Pda() {
         </div>
       )}
 
-      <section className={`relative z-10 mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
+      <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
           <div className="space-y-5">
             {/* Compact Weather Bubble right above Holy Bible */}
