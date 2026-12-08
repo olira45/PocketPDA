@@ -16,8 +16,8 @@ import {
   Trash2,
   Upload,
   Volume2,
-  X,
 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
 import {
   buildClassPackZip,
@@ -344,41 +344,17 @@ export default function AcademicStudioModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4"
-      onClick={() => {
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Academic Studio']}
+      title="Academic Studio"
+      subtitle="Flashcards (SM-2) • Syllabus Auto-Planner • Exam Pace • Citations & Class Packs"
+      onBack={() => {
         stopSpeaking();
         stopListening();
         onClose();
       }}
+      contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <GraduationCap size={20} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg leading-tight">Academic Studio</h2>
-              <p className={`truncate text-[11px] ${subText}`}>
-                Flashcards (SM-2) • Syllabus Auto-Planner • Exam Pace • Citations &amp; Class Packs
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Close Academic Studio"
-            onClick={() => {
-              stopSpeaking();
-              stopListening();
-              onClose();
-            }}
-            className="rounded-full p-1.5 hover:bg-black/5"
-          >
-            <X size={17} />
-          </button>
-        </div>
 
         <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
           {([
@@ -905,7 +881,6 @@ export default function AcademicStudioModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

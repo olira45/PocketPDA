@@ -14,6 +14,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   deleteVaultFile,
   inspectUnknownFile,
@@ -338,33 +339,25 @@ export default function UniversalSuiteModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <FolderArchive size={20} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg sm:text-xl">Sheets, Slides, ZIP &amp; Universal File Suite</h2>
-              <p className={`truncate text-[10px] ${subText}`}>.xlsx, .xls, .csv, .ods, .pptx, .odp, .zip &amp; universal inspector</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <input ref={fileInputRef} type="file" multiple accept="*/*" className="hidden" onChange={e => void handleUniversalUpload(e.target.files)} />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
-            >
-              <Upload size={13} /> Open Any File
-            </button>
-            <button type="button" aria-label="Close Universal Suite" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
-              <X size={17} />
-            </button>
-          </div>
-        </div>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Sheets, Slides & ZIP']}
+      title="Sheets, Slides, ZIP & Universal File Suite"
+      subtitle=".xlsx, .xls, .csv, .ods, .pptx, .odp, .zip & universal inspector"
+      onBack={onClose}
+      rightActions={
+        <>
+          <input ref={fileInputRef} type="file" multiple accept="*/*" className="hidden" onChange={e => void handleUniversalUpload(e.target.files)} />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
+          >
+            <Upload size={13} /> Open Any File
+          </button>
+        </>
+      }
+      contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
 
         <div className="mb-3 flex flex-wrap gap-1.5">
           {([
@@ -768,7 +761,6 @@ export default function UniversalSuiteModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

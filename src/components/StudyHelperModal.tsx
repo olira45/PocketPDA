@@ -15,8 +15,8 @@ import {
   Undo2,
   Volume2,
   Wifi,
-  X,
 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
 import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
@@ -85,13 +85,17 @@ import {
   type OfflineFlashcardCandidate,
 } from '../lib/wednesday-offline-nlp';
 
-import WednesdayParlor from './WednesdayParlor';
+import WednesdayParlor, { type ParlorGameId } from './WednesdayParlor';
 
 interface StudyHelperModalProps {
   store: PdaStore;
   books: Book[];
   initialTab?: 'companion' | 'memory' | 'controls' | 'games';
   initialPrompt?: string;
+  activeGame?: ParlorGameId;
+  onSelectGame?: (game: ParlorGameId) => void;
+  gameClosetOpen?: boolean;
+  onToggleGameCloset?: (open: boolean) => void;
   onClose: () => void;
   onSaveAsNote: (title: string, body: string) => void;
 }
@@ -119,6 +123,10 @@ export default function StudyHelperModal({
   books,
   initialTab = 'companion',
   initialPrompt,
+  activeGame,
+  onSelectGame,
+  gameClosetOpen,
+  onToggleGameCloset,
   onClose,
   onSaveAsNote,
 }: StudyHelperModalProps) {
@@ -387,33 +395,23 @@ export default function StudyHelperModal({
   const brain = getWednesdayBrainState(prefs.localOnly, apiKey);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.']}
+      title="W.E.D.N.E.S.D.A.Y. Companion"
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
       <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
+        data-testid="wednesday-brain-banner"
+        className={`flex items-start gap-1.5 rounded-xl border border-current/12 px-3 py-2 text-[10px] font-bold uppercase leading-snug tracking-wider ${
+          brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-80'
+        }`}
       >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Sparkles size={18} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg">W.E.D.N.E.S.D.A.Y. Companion</h2>
-              <p
-                data-testid="wednesday-brain-banner"
-                className={`flex items-start gap-1 whitespace-normal break-words text-[10px] font-bold uppercase leading-snug tracking-wider ${
-                  brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-75'
-                }`}
-              >
-                <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={10} /> : <Lock size={10} />}</span>
-                <span>{brain.label}</span>
-              </p>
-            </div>
-          </div>
-          <button type="button" aria-label="Close Wednesday" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
+        <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={11} /> : <Lock size={11} />}</span>
+        <span>{brain.label}</span>
+      </div>
 
-        <div className="mb-3 flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setModalTab('companion')}
@@ -452,7 +450,7 @@ export default function StudyHelperModal({
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto pr-0.5 text-xs">
+        <div className="space-y-3 text-xs">
           {modalTab === 'companion' && (
             <>
               <div className="rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3">
@@ -1064,9 +1062,16 @@ export default function StudyHelperModal({
             </div>
           )}
 
-          {modalTab === 'games' && <WednesdayParlor onSaveToNotes={onSaveAsNote} />}
+          {modalTab === 'games' && (
+            <WednesdayParlor
+              activeGame={activeGame}
+              onSelectGame={onSelectGame}
+              closetOpen={gameClosetOpen}
+              onToggleCloset={onToggleGameCloset}
+              onSaveToNotes={onSaveAsNote}
+            />
+          )}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

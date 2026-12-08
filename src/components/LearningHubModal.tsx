@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles, X } from 'lucide-react';
+import { BookOpen, ExternalLink, NotebookPen, Plus, Sparkles } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
 import {
   SUBJECT_CENTERS,
@@ -103,41 +104,28 @@ export default function LearningHubModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <GraduationCap size={20} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg sm:text-xl">Learning Hub · Six Subject Centers</h2>
-              <p className={`truncate text-[10px] ${subText}`}>
-                Open-access OER texts, study guides, assigned books &amp; Wednesday drills
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {onOpenAcademicStudio && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAcademicStudio();
-                }}
-                className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
-              >
-                <Sparkles size={12} /> Academic Studio
-              </button>
-            )}
-            <button type="button" aria-label="Close Learning Hub" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
-              <X size={17} />
-            </button>
-          </div>
-        </div>
-
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Learning Hub', active.shortTitle]}
+      title="Learning Hub · Six Subject Centers"
+      subtitle="Open-access OER texts, study guides, assigned books & Wednesday drills"
+      onBack={onClose}
+      rightActions={
+        onOpenAcademicStudio ? (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenAcademicStudio();
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            <Sparkles size={12} /> Academic Studio
+          </button>
+        ) : undefined
+      }
+      contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {SUBJECT_CENTERS.map(center => (
               <button
@@ -449,7 +437,6 @@ export default function LearningHubModal({
           </div>
         </div>
         )}
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

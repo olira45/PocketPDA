@@ -242,6 +242,11 @@ export default function FloatingWednesdayBubble() {
   }
 
   const isActive = voiceSnap.state === 'listening' || voiceSnap.state === 'speaking';
+  const hiddenInWednesdayOrCloset =
+    deskSnap.activeModal === 'wednesday' || Boolean(deskSnap.sideClosetOpen);
+  if (hiddenInWednesdayOrCloset) {
+    return null;
+  }
   const openOnLeft = typeof window !== 'undefined' && coords.x > window.innerWidth / 2;
   const openAbove = typeof window !== 'undefined' && coords.y > window.innerHeight / 2;
   const latestWedIdx = [...thread.messages].map((m, idx) => ({ m, idx })).reverse().find(x => x.m.role === 'wednesday')?.idx ?? -1;

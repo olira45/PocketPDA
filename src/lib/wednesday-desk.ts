@@ -13,6 +13,7 @@ export interface ActiveReaderContext {
 export interface ActiveDeskSnapshot {
   activeView: string;
   activeModal?: string;
+  sideClosetOpen?: boolean;
   readerBook?: ActiveReaderContext | null;
   activeNote?: { id: string; title: string; body: string } | null;
   activeSubject?: { id: SubjectId; title: string } | null;

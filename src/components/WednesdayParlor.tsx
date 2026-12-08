@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   BookmarkPlus,
   CheckCircle2,
   ChevronRight,
   Compass,
   HelpCircle,
   KeyRound,
+  PanelRightOpen,
   RefreshCw,
   RotateCcw,
   Shuffle,
@@ -14,6 +14,7 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
+import { SlideOutCloset, SpatialRoomShell } from './SpatialRoomShell';
 import { lookupWordOfflineAsync, type LexicalEntry } from '../lib/dictionary';
 import { stopSpeaking, speakPoemStanzas } from '../lib/voice-service';
 import {
@@ -57,6 +58,10 @@ import {
 export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm';
 
 interface WednesdayParlorProps {
+  activeGame?: ParlorGameId;
+  onSelectGame?: (game: ParlorGameId) => void;
+  closetOpen?: boolean;
+  onToggleCloset?: (open: boolean) => void;
   onSaveToNotes: (title: string, body: string) => void;
 }
 
@@ -151,8 +156,25 @@ function loadPoetryState(): PersistedPoetryState {
   };
 }
 
-export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
-  const [activeGame, setActiveGame] = useState<ParlorGameId>('launcher');
+export function WednesdayParlor({
+  activeGame: controlledGame,
+  onSelectGame,
+  closetOpen: controlledCloset,
+  onToggleCloset,
+  onSaveToNotes,
+}: WednesdayParlorProps) {
+  const [internalGame, setInternalGame] = useState<ParlorGameId>('launcher');
+  const [internalCloset, setInternalCloset] = useState(false);
+  const activeGame = controlledGame ?? internalGame;
+  const closetOpen = controlledCloset ?? internalCloset;
+  const setActiveGame = (g: ParlorGameId) => {
+    if (onSelectGame) onSelectGame(g);
+    else setInternalGame(g);
+  };
+  const setClosetOpen = (open: boolean) => {
+    if (onToggleCloset) onToggleCloset(open);
+    else setInternalCloset(open);
+  };
 
   // --- Shared mount guard & cleanup ---
   const mountedRef = useRef(true);
@@ -215,6 +237,7 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
     stopSpeaking();
     setPoetrySpeaking(false);
     setActiveStanzaIdx(-1);
+    setClosetOpen(false);
     setActiveGame(next);
   }, []);
 
@@ -466,7 +489,10 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
 
   const handleInspectFoundWord = async (word: string) => {
     const entry = await lookupWordOfflineAsync(word.toLowerCase(), 'en');
-    if (mountedRef.current) setInspectedEntry(entry);
+    if (mountedRef.current) {
+      setInspectedEntry(entry);
+      setClosetOpen(true);
+    }
   };
 
   const missedRackWords = useMemo(() => {
@@ -720,520 +746,641 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
     );
   }
 
-  // ======================== SHARED BACK BAR ========================
-  const renderBackHeader = (title: string, subtitle: string) => (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-current/15 pb-2.5">
-      <button
-        type="button"
-        onClick={() => switchParlorView('launcher')}
-        className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold hover:bg-black/5"
-      >
-        <ArrowLeft size={13} /> Back to Game Parlor
-      </button>
-      <div className="text-right">
-        <div className="text-xs font-bold">{title}</div>
-        <div className="text-[11px] opacity-70">{subtitle}</div>
-      </div>
-    </div>
-  );
-
   // ======================== VIEW 1: CHESS ========================
   if (activeGame === 'chess') {
     const g = chessBundle.game;
     const isGameOver = g.status === 'checkmate' || g.status === 'stalemate' || g.status === 'draw';
 
     return (
-      <div className="space-y-3">
-        {renderBackHeader(
-          'Chess vs. Wednesday',
-          chessBundle.playerColor === 'w' ? 'Playing White' : 'Playing Black'
-        )}
-
-        {/* Difficulty & Controls Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="inline-flex rounded-full border border-current/20 p-0.5">
-            <button
-              type="button"
-              disabled={wednesdayThinking}
-              onClick={() => setChessBundle(p => ({ ...p, difficulty: 'steady' }))}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                chessBundle.difficulty === 'steady' ? 'bg-[#45695a] text-white' : 'opacity-75'
-              }`}
-            >
-              Steady Brother
-            </button>
-            <button
-              type="button"
-              disabled={wednesdayThinking}
-              onClick={() => setChessBundle(p => ({ ...p, difficulty: 'tactician' }))}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                chessBundle.difficulty === 'tactician' ? 'bg-[#45695a] text-white' : 'opacity-75'
-              }`}
-            >
-              Sharp Tactician
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleChessUndo}
-              disabled={wednesdayThinking || g.historyStack.length === 0}
-              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-40"
-            >
-              <RotateCcw size={12} /> Undo Turn
-            </button>
-            <button
-              type="button"
-              onClick={handleChessFlip}
-              disabled={wednesdayThinking}
-              className="rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
-            >
-              Flip Sides
-            </button>
-            <button
-              type="button"
-              onClick={handleChessNewGame}
-              disabled={wednesdayThinking}
-              className="rounded-lg bg-[#45695a] px-2.5 py-1 text-[11px] font-semibold text-white"
-            >
-              New Game
-            </button>
-          </div>
-        </div>
-
-        {/* Status Banner */}
-        <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 px-3 py-2 text-xs">
-          {wednesdayThinking ? (
-            <span className="font-semibold text-[#263e37]">Wednesday is studying the board…</span>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium text-[#263e37]">{g.wednesdayRemark}</span>
-              <span className="text-[11px] font-bold uppercase tracking-wide opacity-75">
-                {isGameOver
-                  ? g.status
-                  : g.status === 'check'
-                    ? `${g.turn === 'w' ? 'White' : 'Black'} in Check`
+      <SpatialRoomShell
+        zIndexClass="z-50"
+        backLabel="Games Parlor"
+        breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Chess']}
+        title="Chess vs. Wednesday"
+        subtitle={`${chessBundle.playerColor === 'w' ? 'Playing White' : 'Playing Black'} · ${
+          chessBundle.difficulty === 'steady' ? 'Steady Brother' : 'Sharp Tactician'
+        }`}
+        onBack={() => switchParlorView('launcher')}
+        rightActions={
+          <button
+            type="button"
+            onClick={() => setClosetOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+          >
+            <PanelRightOpen size={13} /> Moves &amp; Captured ({g.moveHistorySan.length})
+          </button>
+        }
+      >
+        <div className="mx-auto max-w-lg space-y-3">
+          {/* Quick Board Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-[11px] font-bold uppercase tracking-wide opacity-75">
+              {isGameOver
+                ? g.status
+                : g.status === 'check'
+                  ? `${g.turn === 'w' ? 'White' : 'Black'} in Check`
+                  : wednesdayThinking
+                    ? 'Wednesday’s Turn…'
                     : g.turn === chessBundle.playerColor
                       ? 'Your Move'
                       : 'Wednesday’s Turn'}
-              </span>
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleChessUndo}
+                disabled={wednesdayThinking || g.historyStack.length === 0}
+                className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-40"
+              >
+                <RotateCcw size={12} /> Undo Turn
+              </button>
+              <button
+                type="button"
+                onClick={handleChessNewGame}
+                disabled={wednesdayThinking}
+                className="rounded-lg bg-[#45695a] px-2.5 py-1 text-[11px] font-semibold text-white"
+              >
+                New Game
+              </button>
+            </div>
+          </div>
+
+          {/* Locked 8x8 Chessboard (overflow-anchor: none; dynamic commentary lives below in fixed-height slot) */}
+          <div
+            className="chessboard-locked mx-auto w-full max-w-[380px] overflow-hidden rounded-xl border-2 border-[#263e37] shadow-md"
+            style={{ overflowAnchor: 'none' }}
+          >
+            <div className="grid grid-cols-8">
+              {chessBoardRows.flat().map(sq => {
+                const rank = Math.floor(sq / 8);
+                const file = sq % 8;
+                const isLight = (rank + file) % 2 === 0;
+                const piece = g.board[sq];
+                const isSelected = selectedSq === sq;
+                const isLast = g.lastMove && (g.lastMove.from === sq || g.lastMove.to === sq);
+                const legalDest = selectedDestinations.get(sq);
+                const isInCheckSq =
+                  g.status === 'check' && piece?.type === 'k' && piece.color === g.turn;
+
+                let bgClass = isLight ? 'bg-[#f4ecd8]' : 'bg-[#6e8c7d]';
+                if (isLast) bgClass = isLight ? 'bg-[#e6da9c]' : 'bg-[#7d9c6c]';
+                if (isSelected) bgClass = 'bg-[#d8b75c]';
+                if (isInCheckSq) bgClass = 'bg-[#d96b5b]';
+
+                return (
+                  <button
+                    key={sq}
+                    type="button"
+                    onClick={() => handleSquareTap(sq)}
+                    aria-label={`Square ${'abcdefgh'[file]}${8 - rank}`}
+                    className={`parlor-ghost-transition relative flex aspect-square items-center justify-center select-none ${bgClass}`}
+                  >
+                    {piece && (
+                      <span
+                        key={`${sq}-${piece.color}-${piece.type}`}
+                        className={`parlor-piece-enter text-2xl leading-none sm:text-[30px] ${
+                          piece.color === 'w'
+                            ? 'text-[#ffffff] [text-shadow:0_1px_2px_rgba(24,38,33,0.9)]'
+                            : 'text-[#1c2623]'
+                        }`}
+                      >
+                        {PIECE_UNICODE[piece.color][piece.type]}
+                      </span>
+                    )}
+                    {legalDest && !piece && (
+                      <span className="h-3 w-3 rounded-full bg-[#263e37]/50" />
+                    )}
+                    {legalDest && piece && (
+                      <span className="pointer-events-none absolute inset-1 rounded-full border-2 border-[#263e37]/75" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Fixed-height status & Wednesday commentary slot strictly BELOW board so squares never shift */}
+          <div className="flex h-16 items-center overflow-y-auto rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 px-3 py-2 text-xs">
+            {wednesdayThinking ? (
+              <span className="font-semibold">Wednesday is studying the board…</span>
+            ) : (
+              <span className="line-clamp-2 font-medium">{g.wednesdayRemark}</span>
+            )}
+          </div>
+
+          {/* Promotion Modal Bar */}
+          {pendingPromotion && (
+            <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#8c6d46] bg-[#f7eed7] p-2.5 text-xs text-[#263e37]">
+              <span className="font-bold">Promote pawn to:</span>
+              {pendingPromotion.map(m => (
+                <button
+                  key={m.promotion}
+                  type="button"
+                  onClick={() => executePlayerChessMove(m)}
+                  className="rounded-lg bg-[#45695a] px-3 py-1.5 text-base font-bold text-white"
+                >
+                  {PIECE_UNICODE[chessBundle.playerColor][m.promotion || 'q']} {m.promotion?.toUpperCase()}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {/* Captured Material Trays */}
-        <div className="flex items-center justify-between rounded-lg border border-current/15 bg-black/5 px-3 py-1.5 text-xs">
-          <div className="flex items-center gap-1 truncate">
-            <span className="text-[10px] font-bold uppercase opacity-65">White captures:</span>
-            <span className="text-sm tracking-tight">
-              {g.capturedByWhite.map((p, i) => (
-                <span key={i}>{PIECE_UNICODE.b[p]}</span>
-              ))}
-            </span>
-          </div>
-          <span className="px-2 text-[11px] font-bold">
-            {materialBalance === 0
-              ? 'Even'
-              : materialBalance > 0
-                ? `+${materialBalance} W`
-                : `+${Math.abs(materialBalance)} B`}
-          </span>
-          <div className="flex items-center gap-1 truncate">
-            <span className="text-[10px] font-bold uppercase opacity-65">Black captures:</span>
-            <span className="text-sm tracking-tight">
-              {g.capturedByBlack.map((p, i) => (
-                <span key={i}>{PIECE_UNICODE.w[p]}</span>
-              ))}
-            </span>
-          </div>
-        </div>
-
-        {/* 8x8 Chessboard */}
-        <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-xl border-2 border-[#263e37] shadow-md">
-          <div className="grid grid-cols-8">
-            {chessBoardRows.flat().map(sq => {
-              const rank = Math.floor(sq / 8);
-              const file = sq % 8;
-              const isLight = (rank + file) % 2 === 0;
-              const piece = g.board[sq];
-              const isSelected = selectedSq === sq;
-              const isLast = g.lastMove && (g.lastMove.from === sq || g.lastMove.to === sq);
-              const legalDest = selectedDestinations.get(sq);
-              const isInCheckSq =
-                g.status === 'check' && piece?.type === 'k' && piece.color === g.turn;
-
-              let bgClass = isLight ? 'bg-[#f4ecd8]' : 'bg-[#6e8c7d]';
-              if (isLast) bgClass = isLight ? 'bg-[#e6da9c]' : 'bg-[#7d9c6c]';
-              if (isSelected) bgClass = 'bg-[#d8b75c]';
-              if (isInCheckSq) bgClass = 'bg-[#d96b5b]';
-
-              return (
+        <SlideOutCloset
+          open={closetOpen}
+          title="Chess Side Closet"
+          subtitle="Difficulty, captured material & algebraic log"
+          onClose={() => setClosetOpen(false)}
+        >
+          <div className="space-y-4">
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Difficulty &amp; Sides</p>
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
-                  key={sq}
                   type="button"
-                  onClick={() => handleSquareTap(sq)}
-                  aria-label={`Square ${'abcdefgh'[file]}${8 - rank}`}
-                  className={`relative flex aspect-square items-center justify-center select-none ${bgClass} transition-colors`}
+                  disabled={wednesdayThinking}
+                  onClick={() => setChessBundle(p => ({ ...p, difficulty: 'steady' }))}
+                  className={`rounded-xl border py-2 text-xs font-semibold ${
+                    chessBundle.difficulty === 'steady' ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'
+                  }`}
                 >
-                  {piece && (
-                    <span
-                      className={`text-2xl leading-none sm:text-[28px] ${
-                        piece.color === 'w'
-                          ? 'text-[#ffffff] [text-shadow:0_1px_2px_rgba(24,38,33,0.9)]'
-                          : 'text-[#1c2623]'
-                      }`}
-                    >
-                      {PIECE_UNICODE[piece.color][piece.type]}
-                    </span>
-                  )}
-                  {legalDest && !piece && (
-                    <span className="h-3 w-3 rounded-full bg-[#263e37]/50" />
-                  )}
-                  {legalDest && piece && (
-                    <span className="pointer-events-none absolute inset-1 rounded-full border-2 border-[#263e37]/75" />
-                  )}
+                  Steady Brother
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Promotion Modal Bar */}
-        {pendingPromotion && (
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#8c6d46] bg-[#f7eed7] p-2.5 text-xs">
-            <span className="font-bold text-[#263e37]">Promote pawn to:</span>
-            {pendingPromotion.map(m => (
+                <button
+                  type="button"
+                  disabled={wednesdayThinking}
+                  onClick={() => setChessBundle(p => ({ ...p, difficulty: 'tactician' }))}
+                  className={`rounded-xl border py-2 text-xs font-semibold ${
+                    chessBundle.difficulty === 'tactician' ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'
+                  }`}
+                >
+                  Sharp Tactician
+                </button>
+              </div>
               <button
-                key={m.promotion}
                 type="button"
-                onClick={() => executePlayerChessMove(m)}
-                className="rounded-lg bg-[#45695a] px-3 py-1.5 text-base font-bold text-white"
+                onClick={handleChessFlip}
+                disabled={wednesdayThinking}
+                className="w-full rounded-xl border border-current/20 py-2 text-xs font-semibold hover:bg-black/5"
               >
-                {PIECE_UNICODE[chessBundle.playerColor][m.promotion || 'q']} {m.promotion?.toUpperCase()}
+                Flip Sides ({chessBundle.playerColor === 'w' ? 'Switch to Black' : 'Switch to White'})
               </button>
-            ))}
-          </div>
-        )}
+            </div>
 
-        {/* Algebraic Move Strip */}
-        {g.moveHistorySan.length > 0 && (
-          <div className="max-h-24 overflow-y-auto rounded-lg border border-current/15 bg-black/5 p-2 font-mono text-[11px]">
-            {Array.from({ length: Math.ceil(g.moveHistorySan.length / 2) }).map((_, i) => (
-              <span key={i} className="mr-2 inline-block">
-                <strong className="opacity-65">{i + 1}.</strong> {g.moveHistorySan[i * 2]}{' '}
-                {g.moveHistorySan[i * 2 + 1] || ''}
-              </span>
-            ))}
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Captured Material</p>
+                <span className="font-bold">
+                  {materialBalance === 0
+                    ? 'Even'
+                    : materialBalance > 0
+                      ? `+${materialBalance} White`
+                      : `+${Math.abs(materialBalance)} Black`}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                <div>
+                  <span className="text-[10px] font-semibold opacity-70">White captures: </span>
+                  <span className="text-base tracking-tight">
+                    {g.capturedByWhite.length === 0 ? '—' : g.capturedByWhite.map((p, i) => <span key={i}>{PIECE_UNICODE.b[p]}</span>)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold opacity-70">Black captures: </span>
+                  <span className="text-base tracking-tight">
+                    {g.capturedByBlack.length === 0 ? '—' : g.capturedByBlack.map((p, i) => <span key={i}>{PIECE_UNICODE.w[p]}</span>)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Algebraic Move Log</p>
+              {g.moveHistorySan.length === 0 ? (
+                <p className="opacity-70">No moves played yet.</p>
+              ) : (
+                <div className="max-h-60 overflow-y-auto rounded-lg bg-black/5 p-2 font-mono text-[11px] leading-relaxed">
+                  {Array.from({ length: Math.ceil(g.moveHistorySan.length / 2) }).map((_, i) => (
+                    <div key={i}>
+                      <strong className="opacity-65">{i + 1}.</strong> {g.moveHistorySan[i * 2]}{' '}
+                      {g.moveHistorySan[i * 2 + 1] || ''}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        )}
-      </div>
+        </SlideOutCloset>
+      </SpatialRoomShell>
     );
   }
 
   // ======================== VIEW 2: 7-LETTER WORD RACK ========================
   if (activeGame === 'words') {
     return (
-      <div className="space-y-3">
-        {renderBackHeader('7-Letter Word Rack', `${activeBank.playableWords.length} verified words on rack`)}
-
-        {/* Scoreboards */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 p-2.5 text-center">
-            <div className="text-[10px] font-bold uppercase opacity-70">Your Score</div>
-            <div className="text-lg font-extrabold text-[#263e37]">{wordState.playerScore}</div>
-            <div className="text-[10px] opacity-75">{wordState.playerWords.length} words</div>
+      <SpatialRoomShell
+        zIndexClass="z-50"
+        backLabel="Games Parlor"
+        breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Word Rack']}
+        title="7-Letter Word Rack"
+        subtitle={`${activeBank.playableWords.length} verified parlor words on rack`}
+        onBack={() => switchParlorView('launcher')}
+        rightActions={
+          <button
+            type="button"
+            onClick={() => setClosetOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+          >
+            <PanelRightOpen size={13} /> Definitions &amp; Missed
+          </button>
+        }
+      >
+        <div className="mx-auto max-w-xl space-y-3">
+          {/* Scoreboards */}
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 p-2.5 text-center">
+              <div className="text-[10px] font-bold uppercase opacity-70">Your Score</div>
+              <div className="text-lg font-extrabold">{wordState.playerScore}</div>
+              <div className="text-[10px] opacity-75">{wordState.playerWords.length} words</div>
+            </div>
+            <div className="rounded-xl border border-[#8c6d46]/30 bg-[#8c6d46]/10 p-2.5 text-center">
+              <div className="text-[10px] font-bold uppercase opacity-70">Wednesday</div>
+              <div className="text-lg font-extrabold">{wordState.wednesdayScore}</div>
+              <div className="text-[10px] opacity-75">{wordState.wednesdayWords.length} words</div>
+            </div>
           </div>
-          <div className="rounded-xl border border-[#8c6d46]/30 bg-[#8c6d46]/10 p-2.5 text-center">
-            <div className="text-[10px] font-bold uppercase opacity-70">Wednesday</div>
-            <div className="text-lg font-extrabold text-[#614726]">{wordState.wednesdayScore}</div>
-            <div className="text-[10px] opacity-75">{wordState.wednesdayWords.length} words</div>
+
+          <div className="rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-xs">
+            {wordState.wednesdayRemark}
           </div>
-        </div>
 
-        <div className="rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-xs">
-          {wordState.wednesdayRemark}
-        </div>
+          {/* Assembled Staging Box */}
+          <div className="flex min-h-[52px] flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#8c6d46]/45 bg-[#f7eed7]/60 px-3 py-2">
+            {pickedTileIndices.length === 0 ? (
+              <span className="text-xs text-[#263e37]/65">Tap letter tiles below to spell a word…</span>
+            ) : (
+              pickedTileIndices.map(idx => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleToggleTile(idx)}
+                  className="parlor-piece-enter parlor-ghost-transition relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-sm font-extrabold text-[#263e37] shadow-sm"
+                >
+                  {activeBank.letters[idx]}
+                  <span className="absolute bottom-0.5 right-1 text-[8px] opacity-65">
+                    {getLetterScore(activeBank.letters[idx])}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
 
-        {/* Assembled Staging Box */}
-        <div className="flex min-h-[48px] flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#8c6d46]/45 bg-[#f7eed7]/60 px-3 py-2">
-          {pickedTileIndices.length === 0 ? (
-            <span className="text-xs opacity-60">Tap letter tiles below to spell a word…</span>
-          ) : (
-            pickedTileIndices.map(idx => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleToggleTile(idx)}
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-sm font-extrabold text-[#263e37] shadow-sm"
-              >
-                {activeBank.letters[idx]}
-                <span className="absolute bottom-0.5 right-1 text-[8px] opacity-65">
-                  {getLetterScore(activeBank.letters[idx])}
-                </span>
-              </button>
-            ))
+          {/* Interactive 7-Tile Wooden Rack */}
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#7a5837]/40 bg-[#7a5837]/15 p-3">
+            {wordState.rackOrder.map(letterIdx => {
+              const ch = activeBank.letters[letterIdx];
+              const used = pickedTileIndices.includes(letterIdx);
+              return (
+                <button
+                  key={letterIdx}
+                  type="button"
+                  disabled={used}
+                  onClick={() => handleToggleTile(letterIdx)}
+                  className={`parlor-ghost-transition relative flex h-12 w-11 items-center justify-center rounded-xl border text-lg font-extrabold shadow ${
+                    used
+                      ? 'border-current/10 bg-black/5 opacity-30'
+                      : 'border-[#8c6d46] bg-[#f7eed7] text-[#263e37] hover:-translate-y-0.5'
+                  }`}
+                >
+                  {ch}
+                  <span className="absolute bottom-1 right-1.5 text-[9px] font-bold text-[#7a5837]">
+                    {getLetterScore(ch)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Action Controls */}
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={handleShuffleRack}
+              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
+            >
+              <Shuffle size={12} /> Shuffle
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPickedTileIndices([]);
+                setWordFeedback('');
+              }}
+              className="rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              disabled={pickedTileIndices.length < 3 || wordSubmitting}
+              onClick={() => void handleSubmitWord()}
+              className="rounded-lg bg-[#45695a] px-3.5 py-1.5 font-bold text-white disabled:opacity-45"
+            >
+              {wordSubmitting ? 'Checking…' : `Submit Word (${scoreWordOnRack(assembledWord)} pts)`}
+            </button>
+            <button
+              type="button"
+              onClick={handleWednesdayRackPlay}
+              className="rounded-lg border border-[#45695a]/40 bg-[#45695a]/10 px-2.5 py-1.5 font-semibold"
+            >
+              Let Wednesday Play a Word
+            </button>
+          </div>
+
+          {wordFeedback && (
+            <div className="rounded-lg border border-[#8c6d46]/35 bg-[#8c6d46]/10 px-3 py-1.5 text-center text-xs font-medium">
+              {wordFeedback}
+            </div>
+          )}
+
+          {/* Claimed Words Strip (Tap any word to open definition in Side Closet) */}
+          {(wordState.playerWords.length > 0 || wordState.wednesdayWords.length > 0) && (
+            <div className="space-y-1.5 rounded-xl border border-current/15 p-2.5 text-xs">
+              <div className="text-[11px] font-bold opacity-75">
+                Claimed Words (tap any word to read its offline definition)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {wordState.playerWords.map(w => (
+                  <button
+                    key={`p-${w}`}
+                    type="button"
+                    onClick={() => void handleInspectFoundWord(w)}
+                    className="rounded-full bg-[#45695a] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                  >
+                    {w} (+{scoreWordOnRack(w)})
+                  </button>
+                ))}
+                {wordState.wednesdayWords.map(w => (
+                  <button
+                    key={`w-${w}`}
+                    type="button"
+                    onClick={() => void handleInspectFoundWord(w)}
+                    className="rounded-full bg-[#8c6d46] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                  >
+                    {w} • W (+{scoreWordOnRack(w)})
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 
-        {/* Interactive 7-Tile Wooden Rack */}
-        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#7a5837]/40 bg-[#7a5837]/15 p-3">
-          {wordState.rackOrder.map(letterIdx => {
-            const ch = activeBank.letters[letterIdx];
-            const used = pickedTileIndices.includes(letterIdx);
-            return (
-              <button
-                key={letterIdx}
-                type="button"
-                disabled={used}
-                onClick={() => handleToggleTile(letterIdx)}
-                className={`relative flex h-12 w-11 items-center justify-center rounded-xl border text-lg font-extrabold shadow transition ${
-                  used
-                    ? 'border-current/10 bg-black/5 opacity-30'
-                    : 'border-[#8c6d46] bg-[#f7eed7] text-[#263e37] hover:-translate-y-0.5'
-                }`}
-              >
-                {ch}
-                <span className="absolute bottom-1 right-1.5 text-[9px] font-bold text-[#7a5837]">
-                  {getLetterScore(ch)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Action Controls */}
-        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={handleShuffleRack}
-            className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
-          >
-            <Shuffle size={12} /> Shuffle
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPickedTileIndices([]);
-              setWordFeedback('');
-            }}
-            className="rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
-          >
-            Clear
-          </button>
-          <button
-            type="button"
-            disabled={pickedTileIndices.length < 3 || wordSubmitting}
-            onClick={() => void handleSubmitWord()}
-            className="rounded-lg bg-[#45695a] px-3.5 py-1.5 font-bold text-white disabled:opacity-45"
-          >
-            {wordSubmitting ? 'Checking…' : `Submit Word (${scoreWordOnRack(assembledWord)} pts)`}
-          </button>
-          <button
-            type="button"
-            onClick={handleWednesdayRackPlay}
-            className="rounded-lg border border-[#45695a]/40 bg-[#45695a]/10 px-2.5 py-1.5 font-semibold text-[#263e37]"
-          >
-            Let Wednesday Play a Word
-          </button>
-        </div>
-
-        {wordFeedback && (
-          <div className="rounded-lg border border-[#8c6d46]/35 bg-[#8c6d46]/10 px-3 py-1.5 text-center text-xs font-medium">
-            {wordFeedback}
-          </div>
-        )}
-
-        {/* Found Words List (Tap for Dictionary Lookup) */}
-        {(wordState.playerWords.length > 0 || wordState.wednesdayWords.length > 0) && (
-          <div className="space-y-1.5 rounded-xl border border-current/15 p-2.5 text-xs">
-            <div className="text-[11px] font-bold opacity-75">
-              Claimed Words (tap any word to read its offline definition)
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {wordState.playerWords.map(w => (
-                <button
-                  key={`p-${w}`}
-                  type="button"
-                  onClick={() => void handleInspectFoundWord(w)}
-                  className="rounded-full bg-[#45695a] px-2.5 py-0.5 text-[11px] font-semibold text-white"
-                >
-                  {w} (+{scoreWordOnRack(w)})
-                </button>
-              ))}
-              {wordState.wednesdayWords.map(w => (
-                <button
-                  key={`w-${w}`}
-                  type="button"
-                  onClick={() => void handleInspectFoundWord(w)}
-                  className="rounded-full bg-[#8c6d46] px-2.5 py-0.5 text-[11px] font-semibold text-white"
-                >
-                  {w} • W (+{scoreWordOnRack(w)})
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {inspectedEntry && (
-          <div className="rounded-xl border border-[#45695a]/30 bg-[#f7eed7]/70 p-3 text-xs">
-            <div className="flex items-center justify-between">
-              <strong className="text-sm uppercase text-[#263e37]">{inspectedEntry.word}</strong>
-              <span className="text-[10px] opacity-70">{inspectedEntry.meanings[0]?.partOfSpeech || 'lexicon'}</span>
-            </div>
-            <p className="mt-1 opacity-90">
-              {inspectedEntry.meanings[0]?.definitions[0]?.definition || 'Offline vocabulary entry.'}
-            </p>
-          </div>
-        )}
-
-        {/* Finish / New Rack Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setWordState(p => ({ ...p, revealedMissed: true }))}
-            className="rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
-          >
-            Finish Rack &amp; Reveal Missed Words
-          </button>
-          <button
-            type="button"
-            onClick={handleNewWordRack}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#8c6d46] px-3 py-1.5 font-semibold text-white"
-          >
-            <RefreshCw size={12} /> New 7-Letter Rack
-          </button>
-        </div>
-
-        {wordState.revealedMissed && (
-          <div className="rounded-xl border border-current/15 bg-black/5 p-2.5 text-xs">
-            <div className="font-bold">
-              Curated Bonus Words Missed ({missedRackWords.length}) — 7-letter target: {activeBank.stretchWord}
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {missedRackWords.length === 0 ? (
-                <span className="opacity-75">Every curated word on this rack was discovered.</span>
+        <SlideOutCloset
+          open={closetOpen}
+          title="Word Rack Side Closet"
+          subtitle="Tap-to-define dictionary & rack controls"
+          onClose={() => setClosetOpen(false)}
+        >
+          <div className="space-y-4">
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Tap Definition</p>
+              {inspectedEntry ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <strong className="text-sm uppercase">{inspectedEntry.word}</strong>
+                    <span className="text-[10px] opacity-70">{inspectedEntry.meanings[0]?.partOfSpeech || 'lexicon'}</span>
+                  </div>
+                  <p className="leading-relaxed opacity-90">
+                    {inspectedEntry.meanings[0]?.definitions[0]?.definition || 'Offline vocabulary entry.'}
+                  </p>
+                </div>
               ) : (
-                missedRackWords.map(w => (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => void handleInspectFoundWord(w)}
-                    className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium hover:bg-black/5"
-                  >
-                    {w}
-                  </button>
-                ))
+                <p className="opacity-70">Tap any claimed or missed word to read its offline definition here.</p>
               )}
             </div>
+
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Rack Actions</p>
+              <button
+                type="button"
+                onClick={() => setWordState(p => ({ ...p, revealedMissed: true }))}
+                className="w-full rounded-xl border border-current/20 px-3 py-2 font-semibold hover:bg-black/5"
+              >
+                Finish Rack &amp; Reveal Missed Words
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleNewWordRack();
+                  setClosetOpen(false);
+                }}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#8c6d46] px-3 py-2 font-semibold text-white"
+              >
+                <RefreshCw size={12} /> Deal New 7-Letter Rack
+              </button>
+            </div>
+
+            {wordState.revealedMissed && (
+              <div className="space-y-2 rounded-xl border border-current/15 bg-black/5 p-3">
+                <div className="font-bold">
+                  Missed Words ({missedRackWords.length}) — 7-letter target: {activeBank.stretchWord}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {missedRackWords.length === 0 ? (
+                    <span className="opacity-75">Every curated word on this rack was discovered.</span>
+                  ) : (
+                    missedRackWords.map(w => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => void handleInspectFoundWord(w)}
+                        className="rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium hover:bg-black/5"
+                      >
+                        {w}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </SlideOutCloset>
+      </SpatialRoomShell>
     );
   }
 
   // ======================== VIEW 3: POETRY PARLOR ========================
   if (activeGame === 'poetry') {
     return (
-      <div className="space-y-3">
-        {renderBackHeader('Poetry Parlor', `${activePoem.author} • ${activePoem.year}`)}
-
-        {/* Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {!poetrySpeaking ? (
-              <button
-                type="button"
-                onClick={() => void handleRecitePoem()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3 py-1.5 font-semibold text-white"
-              >
-                <Volume2 size={13} /> Listen (Wednesday’s Voice)
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleStopPoem}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#9e3f32] px-3 py-1.5 font-semibold text-white"
-              >
-                <Square size={11} /> Stop Voice
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSavePoemToNotes}
-              className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1.5 font-semibold"
-            >
-              <BookmarkPlus size={13} /> {poemSavedToast ? 'Saved to Notes' : '+ Save Poem to Notes'}
-            </button>
-          </div>
+      <SpatialRoomShell
+        zIndexClass="z-50"
+        backLabel="Games Parlor"
+        breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Poetry Parlor']}
+        title={activePoem.title}
+        subtitle={`${activePoem.author} • ${activePoem.year}`}
+        onBack={() => switchParlorView('launcher')}
+        rightActions={
           <button
             type="button"
-            onClick={handleNextPoem}
-            className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1.5 font-semibold text-[#263e37]"
+            onClick={() => setClosetOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
           >
-            <RefreshCw size={12} /> Next Poem
+            <PanelRightOpen size={13} /> Stanzas &amp; Save
           </button>
-        </div>
-
-        {/* Poem Scroll Card */}
-        <div className="rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm">
-          <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
-          <div className="mb-3 text-xs font-medium text-[#7a5837]">
-            {activePoem.author} ({activePoem.year})
-          </div>
-          <div className="space-y-3 font-serif text-[13.5px] leading-relaxed text-[#222825]">
-            {activePoem.stanzas.map((stanza, idx) => (
-              <p
-                key={idx}
-                className={`whitespace-pre-line rounded-lg px-2.5 py-1.5 transition-colors ${
-                  activeStanzaIdx === idx + 1 ? 'bg-[#45695a]/15 ring-1 ring-[#45695a]/35' : ''
-                }`}
-              >
-                {stanza}
-              </p>
-            ))}
-          </div>
-        </div>
-
-        {/* Interactive Spot the Turn Round */}
-        <div className="space-y-2 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3.5 text-xs">
-          <div className="font-bold text-[#263e37]">Literature Round: Spot the Turn</div>
-          <p className="font-medium opacity-90">{activePoem.turnQuestion}</p>
-          <div className="space-y-1.5">
-            {activePoem.choices.map((choice, idx) => {
-              const isSelected = poetryState.selectedChoice === idx;
-              const isCorrect = idx === activePoem.correctIndex;
-              let btnStyle = 'border-current/20 bg-white/75 hover:bg-white';
-              if (poetryState.selectedChoice !== null) {
-                if (isCorrect) btnStyle = 'border-[#45695a] bg-[#45695a] text-white';
-                else if (isSelected) btnStyle = 'border-[#9e3f32] bg-[#9e3f32]/15 text-[#7a291f]';
-              }
-              return (
+        }
+      >
+        <div className="mx-auto max-w-2xl space-y-3">
+          {/* Primary Reading Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!poetrySpeaking ? (
                 <button
-                  key={idx}
                   type="button"
-                  onClick={() =>
-                    setPoetryState(prev => ({
-                      ...prev,
-                      selectedChoice: idx,
-                      turnSolved: idx === activePoem.correctIndex || prev.turnSolved,
-                    }))
-                  }
-                  className={`flex w-full items-start gap-2 rounded-xl border px-3 py-2 text-left transition ${btnStyle}`}
+                  onClick={() => void handleRecitePoem()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3 py-1.5 font-semibold text-white"
                 >
-                  <span className="font-bold">{String.fromCharCode(65 + idx)}.</span>
-                  <span>{choice}</span>
+                  <Volume2 size={13} /> Listen (Wednesday’s Voice)
                 </button>
-              );
-            })}
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleStopPoem}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#9e3f32] px-3 py-1.5 font-semibold text-white"
+                >
+                  <Square size={11} /> Stop Voice
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleNextPoem}
+              className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1.5 font-semibold"
+            >
+              <RefreshCw size={12} /> Next Poem
+            </button>
           </div>
 
-          {poetryState.selectedChoice !== null && (
-            <div className="mt-2 rounded-xl border border-[#45695a]/30 bg-white/80 p-2.5 leading-relaxed text-[#263e37]">
-              <strong>Wednesday’s Reflection:</strong> {activePoem.wednesdayCommentary}
+          {/* Poem Scroll Card */}
+          <div className="rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm text-[#222825]">
+            <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
+            <div className="mb-3 text-xs font-medium text-[#7a5837]">
+              {activePoem.author} ({activePoem.year})
             </div>
-          )}
+            <div className="space-y-3 font-serif text-[14px] leading-relaxed">
+              {activePoem.stanzas.map((stanza, idx) => (
+                <p
+                  key={idx}
+                  className={`parlor-ghost-transition whitespace-pre-line rounded-lg px-2.5 py-1.5 ${
+                    activeStanzaIdx === idx + 1 ? 'bg-[#45695a]/15 ring-1 ring-[#45695a]/35' : ''
+                  }`}
+                >
+                  {stanza}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          {/* Interactive Spot the Turn Round */}
+          <div className="space-y-2 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3.5 text-xs">
+            <div className="font-bold">Literature Round: Spot the Turn</div>
+            <p className="font-medium opacity-90">{activePoem.turnQuestion}</p>
+            <div className="space-y-1.5">
+              {activePoem.choices.map((choice, idx) => {
+                const isSelected = poetryState.selectedChoice === idx;
+                const isCorrect = idx === activePoem.correctIndex;
+                let btnStyle = 'border-current/20 bg-white/80 text-[#263e37] hover:bg-white';
+                if (poetryState.selectedChoice !== null) {
+                  if (isCorrect) btnStyle = 'border-[#45695a] bg-[#45695a] text-white';
+                  else if (isSelected) btnStyle = 'border-[#9e3f32] bg-[#9e3f32]/15 text-[#7a291f]';
+                }
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      setPoetryState(prev => ({
+                        ...prev,
+                        selectedChoice: idx,
+                        turnSolved: idx === activePoem.correctIndex || prev.turnSolved,
+                      }))
+                    }
+                    className={`parlor-ghost-transition flex w-full items-start gap-2 rounded-xl border px-3 py-2 text-left ${btnStyle}`}
+                  >
+                    <span className="font-bold">{String.fromCharCode(65 + idx)}.</span>
+                    <span>{choice}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {poetryState.selectedChoice !== null && (
+              <div className="mt-2 rounded-xl border border-[#45695a]/30 bg-white/85 p-2.5 leading-relaxed text-[#263e37]">
+                <strong>Wednesday’s Reflection:</strong> {activePoem.wednesdayCommentary}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+
+        <SlideOutCloset
+          open={closetOpen}
+          title="Poetry Side Closet"
+          subtitle="Stanza controls & Save to Notes"
+          onClose={() => setClosetOpen(false)}
+        >
+          <div className="space-y-4">
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Recitation &amp; Save</p>
+              {!poetrySpeaking ? (
+                <button
+                  type="button"
+                  onClick={() => void handleRecitePoem()}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#45695a] px-3 py-2 font-semibold text-white"
+                >
+                  <Volume2 size={13} /> Recite Stanza by Stanza
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleStopPoem}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#9e3f32] px-3 py-2 font-semibold text-white"
+                >
+                  <Square size={11} /> Stop Voice
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSavePoemToNotes}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 font-semibold hover:bg-black/5"
+              >
+                <BookmarkPlus size={13} /> {poemSavedToast ? 'Saved to Notes ✓' : '+ Save Poem to Notes'}
+              </button>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">
+                Stanzas ({activePoem.stanzas.length})
+              </p>
+              <div className="space-y-1.5">
+                {activePoem.stanzas.map((stanza, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                      activeStanzaIdx === idx + 1 ? 'border-[#45695a] bg-[#45695a]/15 font-semibold' : 'border-current/12 opacity-85'
+                    }`}
+                  >
+                    <span className="font-bold">Stanza {idx + 1}:</span> {stanza.split('\n')[0]}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-current/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Wednesday’s Commentary</p>
+              <p className="leading-relaxed opacity-90">{activePoem.wednesdayCommentary}</p>
+            </div>
+          </div>
+        </SlideOutCloset>
+      </SpatialRoomShell>
     );
   }
 
@@ -1242,120 +1389,204 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
   const decoderSampleOut = caesarCipher(decoderSampleInput, wheelShift);
 
   return (
-    <div className="space-y-3">
-      {renderBackHeader('The Palm Folio', `${solvedSealsCount} / 7 Seals Forged`)}
-
-      {/* 7-Seal Sequential Track */}
-      <div className="grid grid-cols-7 gap-1">
-        {HERMETIC_CHAPTERS.map(ch => {
-          const unlocked = ch.number <= palmState.unlockedUpTo;
-          const sealed = Boolean(palmState.sealKeysUnlocked[ch.number]);
-          const isCurrent = ch.number === activeChapter.number;
-          return (
-            <button
-              key={ch.number}
-              type="button"
-              disabled={!unlocked}
-              onClick={() => handleSelectPalmChapter(ch.number)}
-              className={`flex flex-col items-center justify-center rounded-xl border py-1.5 text-[11px] font-bold transition ${
-                isCurrent
-                  ? 'border-[#b88635] bg-[#b88635] text-white'
-                  : sealed
-                    ? 'border-[#45695a]/50 bg-[#45695a]/15 text-[#263e37]'
-                    : unlocked
-                      ? 'border-current/25 bg-black/5'
-                      : 'border-current/10 opacity-35'
-              }`}
-            >
-              <span>{sealed ? '✓' : ch.number}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Chapter Card */}
-      <div className="space-y-2.5 rounded-2xl border border-[#8c6d46]/35 bg-[#f7f1e1] p-3.5 text-xs">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="text-sm font-bold text-[#263e37]">{activeChapter.principle}</div>
-            <div className="font-serif italic text-[#7a5837]">{activeChapter.latinAxis}</div>
-          </div>
-          <span className="rounded-full bg-[#b88635]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
-            {activeChapter.cipherLabel}
-          </span>
+    <SpatialRoomShell
+      zIndexClass="z-50"
+      backLabel="Games Parlor"
+      breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'The Palm Folio']}
+      title="The Palm Folio"
+      subtitle={`${solvedSealsCount} / 7 Seals Forged · Chapter ${activeChapter.number}`}
+      onBack={() => switchParlorView('launcher')}
+      rightActions={
+        <button
+          type="button"
+          onClick={() => setClosetOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+        >
+          <PanelRightOpen size={13} /> Hints &amp; Wheel ({hintTier}/2)
+        </button>
+      }
+    >
+      <div className="mx-auto max-w-2xl space-y-3">
+        {/* 7-Seal Sequential Track */}
+        <div className="grid grid-cols-7 gap-1">
+          {HERMETIC_CHAPTERS.map(ch => {
+            const unlocked = ch.number <= palmState.unlockedUpTo;
+            const sealed = Boolean(palmState.sealKeysUnlocked[ch.number]);
+            const isCurrent = ch.number === activeChapter.number;
+            return (
+              <button
+                key={ch.number}
+                type="button"
+                disabled={!unlocked}
+                onClick={() => handleSelectPalmChapter(ch.number)}
+                className={`parlor-ghost-transition flex flex-col items-center justify-center rounded-xl border py-2 text-[11px] font-bold ${
+                  isCurrent
+                    ? 'border-[#b88635] bg-[#b88635] text-white'
+                    : sealed
+                      ? 'border-[#45695a]/50 bg-[#45695a]/15'
+                      : unlocked
+                        ? 'border-current/25 bg-black/5'
+                        : 'border-current/10 opacity-35'
+                }`}
+              >
+                <span>{sealed ? '✓' : ch.number}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <p className="rounded-xl border border-[#8c6d46]/25 bg-white/70 px-3 py-2 italic leading-relaxed text-[#3c3428]">
-          “{activeChapter.journalWhisper}”
-        </p>
+        {/* Chapter Card */}
+        <div className="space-y-2.5 rounded-2xl border border-[#8c6d46]/35 bg-[#f7f1e1] p-3.5 text-xs text-[#263e37]">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-sm font-bold">{activeChapter.principle}</div>
+              <div className="font-serif italic text-[#7a5837]">{activeChapter.latinAxis}</div>
+            </div>
+            <span className="rounded-full bg-[#b88635]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
+              {activeChapter.cipherLabel}
+            </span>
+          </div>
 
-        {/* Step 1: Margin Cipher Box */}
-        <div className="space-y-1.5 rounded-xl border border-current/15 bg-white/75 p-2.5">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-[#263e37]">Step 1 — Decode Margin Cipher</span>
-            {isChapterCipherDecoded && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#45695a]">
-                <CheckCircle2 size={12} /> {activeChapter.decodedCipherWord}
-              </span>
+          <p className="rounded-xl border border-[#8c6d46]/25 bg-white/70 px-3 py-2 italic leading-relaxed text-[#3c3428]">
+            “{activeChapter.journalWhisper}”
+          </p>
+
+          {/* Step 1: Margin Cipher Box */}
+          <div className="space-y-1.5 rounded-xl border border-current/15 bg-white/75 p-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold">Step 1 — Decode Margin Cipher</span>
+              {isChapterCipherDecoded && (
+                <span className="parlor-piece-enter inline-flex items-center gap-1 text-[11px] font-bold text-[#45695a]">
+                  <CheckCircle2 size={12} /> {activeChapter.decodedCipherWord}
+                </span>
+              )}
+            </div>
+            <div className="rounded-lg bg-[#263e37] px-3 py-2 font-mono text-sm font-bold tracking-wider text-[#f7eed7]">
+              {activeChapter.ciphertext}
+            </div>
+
+            {!isChapterCipherDecoded && (
+              <div className="flex gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={cipherInput}
+                  onChange={e => setCipherInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handleDecodeMarginCipher();
+                  }}
+                  placeholder="Type decoded phrase or final key word…"
+                  className="min-w-0 flex-1 rounded-lg border border-current/25 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleDecodeMarginCipher}
+                  className="rounded-lg bg-[#45695a] px-3 py-1.5 font-semibold text-white"
+                >
+                  Decode
+                </button>
+              </div>
             )}
           </div>
-          <div className="rounded-lg bg-[#263e37] px-3 py-2 font-mono text-sm font-bold tracking-wider text-[#f7eed7]">
-            {activeChapter.ciphertext}
+
+          {/* Step 2: Paradox Seal Key */}
+          <div className="space-y-1.5 rounded-xl border border-current/15 bg-white/75 p-2.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1 font-bold">
+                <KeyRound size={12} /> Step 2 — Paradox Seal Key
+              </span>
+              {isChapterSealUnlocked && (
+                <span className="parlor-piece-enter rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-bold text-white">
+                  Sealed: {palmState.sealKeysUnlocked[activeChapter.number]}
+                </span>
+              )}
+            </div>
+            <p className="opacity-90">{activeChapter.paradoxPrompt}</p>
+            {!isChapterSealUnlocked && (
+              <div className="flex gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={sealInput}
+                  onChange={e => setSealInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handleForgeSeal();
+                  }}
+                  placeholder="Enter single seal key word…"
+                  className="min-w-0 flex-1 rounded-lg border border-current/25 bg-white px-2.5 py-1.5 text-xs uppercase"
+                />
+                <button
+                  type="button"
+                  onClick={handleForgeSeal}
+                  className="rounded-lg bg-[#b88635] px-3 py-1.5 font-semibold text-white"
+                >
+                  Forge Seal
+                </button>
+              </div>
+            )}
           </div>
 
-          {!isChapterCipherDecoded && (
-            <div className="flex gap-1.5 pt-1">
-              <input
-                type="text"
-                value={cipherInput}
-                onChange={e => setCipherInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') handleDecodeMarginCipher();
-                }}
-                placeholder="Type decoded phrase or final key word…"
-                className="min-w-0 flex-1 rounded-lg border border-current/25 bg-white px-2.5 py-1.5 text-xs"
-              />
-              <button
-                type="button"
-                onClick={handleDecodeMarginCipher}
-                className="rounded-lg bg-[#45695a] px-3 py-1.5 font-semibold text-white"
-              >
-                Decode
-              </button>
+          {palmFeedback && (
+            <div className="parlor-piece-enter rounded-lg border border-[#45695a]/30 bg-[#45695a]/10 px-3 py-2 font-medium">
+              {palmFeedback}
+            </div>
+          )}
+
+          {isChapterSealUnlocked && (
+            <div className="parlor-piece-enter rounded-xl border border-[#45695a]/30 bg-white/85 p-3 leading-relaxed">
+              <strong>Wednesday’s Reflection:</strong> {activeChapter.wednesdayPhilosophicalNote}
             </div>
           )}
         </div>
+      </div>
 
-        {/* Collapsible Brass Decoder Wheel Helper */}
-        <div className="rounded-xl border border-[#8c6d46]/30 bg-white/65 p-2.5">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setShowDecoderHelper(v => !v)}
-              className="inline-flex items-center gap-1.5 font-bold text-[#614726]"
-            >
-              <Compass size={13} /> Brass Cipher Key &amp; Decoder Helper
-            </button>
-            <div className="flex items-center gap-1.5">
+      <SlideOutCloset
+        open={closetOpen}
+        title="Palm Folio Cipher Closet"
+        subtitle="2-Tier Hint Ladder & Brass Decoder Wheel"
+        onClose={() => setClosetOpen(false)}
+      >
+        <div className="space-y-4">
+          <div className="space-y-2 rounded-xl border border-[#8c6d46]/30 p-3">
+            <div className="flex items-center justify-between">
+              <p className="font-bold">2-Tier Cipher Hint Ladder</p>
               <button
                 type="button"
                 onClick={() => setHintTier(t => (t < 2 ? ((t + 1) as 0 | 1 | 2) : 0))}
-                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                className="inline-flex items-center gap-1 rounded-full bg-[#b88635] px-2.5 py-1 text-[11px] font-semibold text-white"
               >
-                <HelpCircle size={11} /> Hint ({hintTier}/2)
+                <HelpCircle size={11} /> {hintTier === 0 ? 'Reveal Hint 1' : hintTier === 1 ? 'Reveal Hint 2' : 'Hide Hints'}
               </button>
             </div>
+            {hintTier === 0 ? (
+              <p className="opacity-75">Tap above for a gentle step-by-step clue without spoiling the chapter key.</p>
+            ) : (
+              <div className="space-y-1.5 rounded-lg bg-[#8c6d46]/10 p-2.5 text-xs">
+                {hintTier >= 1 && (
+                  <div>
+                    <strong>Hint 1:</strong> {activeChapter.hints[0]}
+                  </div>
+                )}
+                {hintTier >= 2 && (
+                  <div>
+                    <strong>Hint 2:</strong> {activeChapter.hints[1]}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {hintTier > 0 && (
-            <div className="mt-2 space-y-1 rounded-lg bg-[#8c6d46]/10 p-2 text-[11px]">
-              {hintTier >= 1 && <div><strong>Hint 1:</strong> {activeChapter.hints[0]}</div>}
-              {hintTier >= 2 && <div><strong>Hint 2:</strong> {activeChapter.hints[1]}</div>}
-            </div>
-          )}
+          <div className="space-y-2 rounded-xl border border-[#8c6d46]/30 p-3">
+            <button
+              type="button"
+              onClick={() => setShowDecoderHelper(v => !v)}
+              className="flex w-full items-center justify-between font-bold"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Compass size={14} /> Brass Decoder Wheel
+              </span>
+              <span className="text-[11px] opacity-70">{showDecoderHelper ? 'Hide' : 'Expand'}</span>
+            </button>
 
-          {showDecoderHelper && (
-            <div className="mt-2.5 space-y-2 border-t border-current/10 pt-2 text-[11px]">
+            <div className="space-y-2 border-t border-current/10 pt-2 text-[11px]">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">Caesar Shift Dial: +{wheelShift}</span>
                 <div className="flex items-center gap-1.5">
@@ -1390,68 +1621,18 @@ export function WednesdayParlor({ onSaveToNotes }: WednesdayParlorProps) {
                 <div>A1Z26 Numbers: A=1, E=5, H=8, L=12, M=13, Z=26</div>
               </div>
             </div>
-          )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetPalmTrail}
+            className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-current/20 px-3 py-2 text-xs font-semibold opacity-80 hover:opacity-100"
+          >
+            <RotateCcw size={12} /> Reset Folio Trail
+          </button>
         </div>
-
-        {/* Step 2: Paradox Seal Key */}
-        <div className="space-y-1.5 rounded-xl border border-current/15 bg-white/75 p-2.5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 font-bold text-[#263e37]">
-              <KeyRound size={12} /> Step 2 — Paradox Seal Key
-            </span>
-            {isChapterSealUnlocked && (
-              <span className="rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-bold text-white">
-                Sealed: {palmState.sealKeysUnlocked[activeChapter.number]}
-              </span>
-            )}
-          </div>
-          <p className="opacity-90">{activeChapter.paradoxPrompt}</p>
-          {!isChapterSealUnlocked && (
-            <div className="flex gap-1.5 pt-1">
-              <input
-                type="text"
-                value={sealInput}
-                onChange={e => setSealInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') handleForgeSeal();
-                }}
-                placeholder="Enter single seal key word…"
-                className="min-w-0 flex-1 rounded-lg border border-current/25 bg-white px-2.5 py-1.5 text-xs uppercase"
-              />
-              <button
-                type="button"
-                onClick={handleForgeSeal}
-                className="rounded-lg bg-[#b88635] px-3 py-1.5 font-semibold text-white"
-              >
-                Forge Seal
-              </button>
-            </div>
-          )}
-        </div>
-
-        {palmFeedback && (
-          <div className="rounded-lg border border-[#45695a]/30 bg-[#45695a]/10 px-3 py-2 font-medium text-[#263e37]">
-            {palmFeedback}
-          </div>
-        )}
-
-        {isChapterSealUnlocked && (
-          <div className="rounded-xl border border-[#45695a]/30 bg-white/85 p-3 leading-relaxed text-[#263e37]">
-            <strong>Wednesday’s Reflection:</strong> {activeChapter.wednesdayPhilosophicalNote}
-          </div>
-        )}
-      </div>
-
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={handleResetPalmTrail}
-          className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold opacity-80 hover:opacity-100"
-        >
-          <RotateCcw size={11} /> Reset Folio Trail
-        </button>
-      </div>
-    </div>
+      </SlideOutCloset>
+    </SpatialRoomShell>
   );
 }
 

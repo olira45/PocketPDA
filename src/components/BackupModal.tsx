@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Download, Share2, Upload, X } from 'lucide-react';
+import { Download, Share2, Upload } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import { buildFullSnapshot, exportSnapshotLocally, restoreFullSnapshot } from '../lib/cloud-sync';
 import type { Book } from '../lib/library-db';
 import { useTheme } from '../lib/theme';
@@ -55,19 +56,16 @@ export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl ${
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Backup & Restore']}
+      title="Backup & Restore"
+      subtitle="Portable JSON snapshots & recovery"
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-xl flex-col gap-3 px-3.5 py-5 sm:px-6"
+    >
+      <div className={`rounded-2xl border p-5 ${
           isDark ? 'border-white/15 bg-[#1b2923] text-[#e6e4d8]' : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'
-        }`}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl">Backup &amp; Restore</h2>
-          <button type="button" aria-label="Close backup" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
+        }`}>
         <p className="mb-4 text-xs leading-5 opacity-75">
           Save your PDA tasks, calendar, notes, reminders, contacts, Wednesday Memory Bank, and book details/highlights into one snapshot file—or restore from Drive, OneDrive, or local storage.
         </p>
@@ -99,6 +97,6 @@ export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot
           </button>
         )}
       </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

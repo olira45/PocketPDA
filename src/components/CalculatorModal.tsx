@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Calculator as CalcIcon,
   NotebookPen,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   UNIT_FACTORS,
   analyzeGraphFeatures,
@@ -478,27 +477,15 @@ export default function CalculatorModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[93dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        {/* Header */}
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CalcIcon size={19} className="text-[#45695a]" />
-            <div>
-              <h2 className="font-display text-lg">All-in-One Offline Calculator</h2>
-              <p className={`text-[10px] ${subText}`}>Exact Decimal · Scientific · Graphing · Engineering · Business · Programmer</p>
-            </div>
-          </div>
-          <button type="button" aria-label="Close Calculator" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
-
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Calculator']}
+      title="All-in-One Offline Calculator"
+      subtitle="Exact Decimal · Scientific · Graphing · Engineering · Business · Programmer"
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
         {/* 6-Mode Switcher */}
-        <div className="mb-3 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {MODES.map(([id, label]) => (
             <button
               key={id}
@@ -514,7 +501,7 @@ export default function CalculatorModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-3 overflow-y-auto pr-0.5 text-xs">
+        <div className="space-y-3 text-xs">
           {(mode === 'standard' || mode === 'scientific') && (
             <div className="grid gap-3 md:grid-cols-[1.35fr_0.9fr]">
               <div className="space-y-2.5">
@@ -1141,7 +1128,6 @@ export default function CalculatorModal({
             <Sparkles size={13} /> Ask Wednesday to Explain
           </button>
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

@@ -15,6 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   buildFullSnapshot,
   downloadLatestFromGoogleDrive,
@@ -284,23 +285,13 @@ export default function SettingsModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Settings size={18} className="text-[#45695a]" />
-            <div>
-              <h2 className="font-display text-lg">Pocket PDA Settings &amp; Sync</h2>
-              <p className={`text-[10px] ${subText}`}>Theme, Wednesday, Memory Bank, School Drive/OneDrive &amp; Updates</p>
-            </div>
-          </div>
-          <button type="button" aria-label="Close Settings" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Settings & Sync']}
+      title="Pocket PDA Settings & Sync"
+      subtitle="Theme, Wednesday, Memory Bank, School Drive/OneDrive & Updates"
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
 
         {statusMsg && (
           <div className="mb-3 flex items-start justify-between gap-2 rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-medium text-[#45695a]">
@@ -650,7 +641,6 @@ export default function SettingsModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

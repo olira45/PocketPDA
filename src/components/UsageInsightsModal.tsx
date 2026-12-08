@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BarChart3, RotateCcw, Share2, X } from 'lucide-react';
+import { RotateCcw, Share2 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import { toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 import {
@@ -42,23 +43,13 @@ export default function UsageInsightsModal({ onClose, onShareSummary }: UsageIns
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BarChart3 size={18} className="text-[#45695a]" />
-            <div>
-              <h2 className="font-display text-lg">Usage Insights</h2>
-              <p className={`text-[10px] ${subText}`}>On-device active time tracker · pauses when idle or backgrounded</p>
-            </div>
-          </div>
-          <button type="button" aria-label="Close Usage Insights" onClick={onClose} className="rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Usage & Insights']}
+      title="Usage Insights"
+      subtitle="On-device active time tracker · pauses when idle or backgrounded"
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
 
         <div className="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
           <div className="rounded-2xl border border-current/15 p-2.5">
@@ -116,7 +107,6 @@ export default function UsageInsightsModal({ onClose, onShareSummary }: UsageIns
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

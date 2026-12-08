@@ -296,8 +296,8 @@ export function collectSystemCheckSnapshot(input: {
     mk(
       'core-pda-data',
       'Core PDA',
-      'Tasks, Calendar, Notes, Reminders & Contacts',
-      'Core offline-first productivity tabs with ICS/CSV import and device contact/calendar hooks.',
+      'Unified Schedule (Calendar, Tasks & Reminders), Notes & Contacts',
+      'Unified Calendar, Tasks & Reminders room with anytime task strip, Notes, Contacts, and native Android/ICS sync.',
       localStorageAvailable ? 'ready' : 'needs-setup',
       `${activeTasks} active task(s), ${input.store.events.length} event(s), ${input.store.notes.length} note(s), ${input.store.contacts.length} contact(s).`
     ),
@@ -362,22 +362,16 @@ export function collectSystemCheckSnapshot(input: {
       'Typography, Focus Ruler & side-by-side view ready in Reader Aa menu.'
     ),
     mk(
-      'inkpad-mlkit',
+      'inkpad-audio-sync',
       'Core PDA',
-      'Stylus InkPad & Handwriting Recognition',
-      'Pressure-friendly canvas preserves raw strokes alongside optional ML Kit Digital Ink text conversion.',
-      androidInk ? 'ready' : 'available',
+      'Stylus InkPad, ML Kit Handwriting & Lecture Audio Sync',
+      'Pressure-friendly canvas with ML Kit Digital Ink conversion and timestamped lecture audio playback (@MM:SS).',
+      androidInk ? 'ready' : micAvailable ? 'available' : 'needs-setup',
       androidInk
-        ? 'Canvas ink + Android ML Kit Digital Ink bridge ready.'
-        : 'Ink canvas saves strokes locally (text conversion runs inside Android APK).'
-    ),
-    mk(
-      'audio-ink-sync',
-      'Core PDA',
-      'Lecture Audio Recording + Ink Timestamp Sync',
-      'Records lecture audio alongside InkPad strokes so tapping timestamp pills seeks playback directly.',
-      micAvailable ? 'available' : 'needs-setup',
-      micAvailable ? 'Microphone MediaRecorder available (prompts on first record).' : 'Microphone API unavailable in this browser context.'
+        ? 'Canvas ink + Android ML Kit Digital Ink + lecture audio sync ready.'
+        : micAvailable
+          ? 'Ink canvas + microphone MediaRecorder ready (ML Kit OCR runs inside Android APK).'
+          : 'Ink canvas saves strokes locally (microphone unavailable in this context).'
     ),
     mk(
       'flashcards-sm2',
@@ -398,20 +392,12 @@ export function collectSystemCheckSnapshot(input: {
         : 'Offline regex syllabus extractor ready.'
     ),
     mk(
-      'citations-exam-pace',
+      'citations-class-pack',
       'Reading & Study',
-      'Citations Studio (MLA/APA/Chicago/BibTeX) & Exam Pace',
-      'Bibliographic book metadata, instant 4-format citations, and dynamic pages/day reading targets.',
+      'Citations Studio, Exam Pace & Professor Class Packager',
+      'MLA/APA/Chicago/BibTeX citations, dynamic pages/day exam pace trackers, and .pocketpack.zip course bundler.',
       'ready',
-      `${examGoals.length} active exam pace tracker(s) saved.`
-    ),
-    mk(
-      'professor-class-pack',
-      'Files & Sharing',
-      'Professor Mode (.pocketpack.zip Class Bundler)',
-      'Bundles lecture .pptx slides, .xlsx rubric, .ics calendar, and study guide into one shareable archive.',
-      'ready',
-      'In-app ZIP/PPTX/XLSX/ICS builder & unpacker ready offline.'
+      `${examGoals.length} active exam pace tracker(s) saved · offline ZIP/PPTX/XLSX/ICS packager ready.`
     ),
     mk(
       'learning-hub',
@@ -474,6 +460,18 @@ export function collectSystemCheckSnapshot(input: {
       'Exact decimal arithmetic, multi-curve canvas grapher, complex/matrix/vector engineering solvers, TVM finance, and HEX/BIN programmer tools.',
       'ready',
       '6 offline calculation engines + PDA Note & Wednesday bridges ready.'
+    ),
+    mk(
+      'weather-radar',
+      'Native & Sync',
+      '10-Day Weather, Pollen, AQI & HTTPS NEXRAD Radar Room',
+      'Keyless Open-Meteo 10-day forecast, EPA AQI, regional pollen index, NWS active alerts, and pure-TS slippy NEXRAD radar loop.',
+      studyPrefs.localOnly ? 'available' : online ? 'ready' : 'available',
+      studyPrefs.localOnly
+        ? 'Strict Local-Only Mode active (uses cached IndexedDB forecast only).'
+        : online
+          ? 'Open-Meteo, NWS alerts, and HTTPS IEM NEXRAD radar tiles ready.'
+          : 'Offline — shows cached IndexedDB forecast & alerts when available.'
     ),
   ];
 

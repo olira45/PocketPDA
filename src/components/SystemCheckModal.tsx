@@ -20,8 +20,8 @@ import {
   Volume2,
   Wifi,
   WifiOff,
-  X,
 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import { listVaultFiles } from '../lib/files-vault';
 import type { Book } from '../lib/library-db';
 import {
@@ -242,57 +242,40 @@ export default function SystemCheckModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        {/* Header */}
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <ShieldCheck size={20} className="shrink-0 text-[#45695a]" />
-              <div className="min-w-0">
-                <h2 className="font-display truncate text-lg leading-tight">System Check &amp; Diagnostic</h2>
-                <p className={`truncate text-[11px] ${subText}`}>
-                  {capabilities.releaseLabel} · v{capabilities.appVersion} · {capabilities.runtimeMode} · {testedCount}/{features.length} tested
-                </p>
-              </div>
-            </div>
-            <button type="button" aria-label="Close System Check" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5 sm:hidden">
-              <X size={17} />
-            </button>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTick(t => t + 1)}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
-            >
-              <RefreshCw size={11} /> Rescan
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyReport}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
-            >
-              <Copy size={11} /> Copy
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadReport}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
-            >
-              <Download size={11} /> Save .txt
-            </button>
-            <button type="button" aria-label="Close System Check" onClick={onClose} className="hidden shrink-0 rounded-full p-1.5 hover:bg-black/5 sm:inline-flex">
-              <X size={17} />
-            </button>
-          </div>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'System Check']}
+      title="System Check & Diagnostic"
+      subtitle={`${capabilities.releaseLabel} · v${capabilities.appVersion} · ${capabilities.runtimeMode} · ${testedCount}/${features.length} tested`}
+      onBack={onClose}
+      rightActions={
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTick(t => t + 1)}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+          >
+            <RefreshCw size={11} /> Rescan
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyReport}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+          >
+            <Copy size={11} /> Copy
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadReport}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+          >
+            <Download size={11} /> Save .txt
+          </button>
         </div>
-
+      }
+      contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
         {/* Section Tabs */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-1.5">
             <button
               type="button"
@@ -333,7 +316,7 @@ export default function SystemCheckModal({
           </div>
         )}
 
-        <div className="flex-1 space-y-4 overflow-y-auto pr-1 text-xs">
+        <div className="space-y-4 text-xs">
           {tab === 'diagnostic' ? (
             <>
               {/* Device & Runtime Telemetry */}
@@ -606,7 +589,6 @@ export default function SystemCheckModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

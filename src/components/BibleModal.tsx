@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Award, BookOpen, CalendarPlus, Check, ChevronLeft, ChevronRight, Plus, Search, Volume2, X } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   BIBLE_CANONS,
   DIRECT_TO_GOD_PRAYERS,
@@ -144,25 +145,13 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
   const isBibleComplete = progress.completedVerses >= totalTarget;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`landscape-compact-modal flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <BookOpen size={18} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg">Holy Bible · Full Canon Verse Tracker</h2>
-              <p className={`truncate text-[10px] ${subText}`}>
-                Anchored in Jesus Christ · {progress.completedVerses.toLocaleString()} / {totalTarget.toLocaleString()} verses ({pct}%)
-              </p>
-            </div>
-          </div>
-          <button type="button" aria-label="Close Bible" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Holy Bible']}
+      title="Holy Bible · Full Canon Verse Tracker"
+      subtitle={`Anchored in Jesus Christ · ${progress.completedVerses.toLocaleString()} / ${totalTarget.toLocaleString()} verses (${pct}%)`}
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
 
         <form onSubmit={handleSubmit} className="mb-2.5 flex gap-2">
           <label className="relative min-w-0 flex-1">
@@ -702,7 +691,6 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange }:
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookMarked, CheckSquare, History, Languages, Plus, Search, Sparkles, Volume2, X } from 'lucide-react';
+import { BookMarked, CheckSquare, History, Languages, Plus, Search, Sparkles, Volume2 } from 'lucide-react';
+import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   enrichEntryWithGemini,
   findLanguageEquivalent,
@@ -137,23 +138,13 @@ export default function DictionaryModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl sm:p-5 ${cardCls}`}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <BookMarked size={18} className="shrink-0 text-[#45695a]" />
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-lg">{t('dictTitle')}</h2>
-              <p className={`truncate text-[10px] ${subText}`}>{t('dictSubtitle')}</p>
-            </div>
-          </div>
-          <button type="button" aria-label="Close dictionary" onClick={onClose} className="shrink-0 rounded-full p-1.5 hover:bg-black/5">
-            <X size={17} />
-          </button>
-        </div>
+    <SpatialRoomShell
+      breadcrumbs={['Home', 'Dictionary & Thesaurus']}
+      title={t('dictTitle')}
+      subtitle={t('dictSubtitle')}
+      onBack={onClose}
+      contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+    >
 
         <div className="mb-2.5 flex flex-wrap gap-1.5">
           {(['en', 'es', 'fr'] as AppLang[]).map(code => (
@@ -454,7 +445,6 @@ export default function DictionaryModal({
             </div>
           ) : null}
         </div>
-      </div>
-    </div>
+    </SpatialRoomShell>
   );
 }
