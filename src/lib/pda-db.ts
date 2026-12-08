@@ -227,6 +227,11 @@ export interface AndroidBridgeApi {
   startVoiceListen?: (reqId: string, bcp47Lang: string) => void;
   stopVoiceListen?: () => void;
   consumePendingIncomingFile?: () => string;
+  getAppVersion?: () => string;
+  confirmBootOk?: () => void;
+  getOtaStatusJson?: () => string;
+  checkAndApplyOtaUpdate?: (reqId: string, remoteBaseUrl: string) => void;
+  reloadLiveApp?: () => void;
 }
 
 export interface IncomingDeviceFile {
@@ -256,8 +261,8 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark II';
-export const APP_VERSION = '2.4.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark III';
+export const APP_VERSION = '3.0.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,

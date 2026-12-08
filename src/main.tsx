@@ -6,13 +6,18 @@ import './index.css';
 
 migrateLocalStorageSchemaIfNeeded();
 
+function isAndroidLocalRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as unknown as { AndroidBridge?: { isAndroidApp?: () => boolean } }).AndroidBridge;
+  return Boolean(bridge?.isAndroidApp?.() || bridge || window.location.hostname === 'pocket-library.local');
+}
+
 async function configureRuntimeServiceWorker() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
-  const hasAndroidBridge = Boolean((window as unknown as { AndroidBridge?: unknown }).AndroidBridge);
 
-  if (hasAndroidBridge) {
-    // Inside Android APK WebView: never register sw.js and purge any legacy SW / cache buckets
-    // so in-place APK upgrades always load newly bundled APK assets immediately.
+  if (isAndroidLocalRuntime()) {
+    // Inside Android APK WebView (https://pocket-library.local): never register sw.js
+    // and purge any legacy SW / CacheStorage so APK upgrades and OTA live bundles load immediately.
     try {
       const regs = await navigator.serviceWorker.getRegistrations();
       await Promise.all(regs.map(r => r.unregister().catch(() => false)));
@@ -26,7 +31,7 @@ async function configureRuntimeServiceWorker() {
     return;
   }
 
-  // Browser / iOS Safari Home Screen PWA: register service worker cleanly
+  // Cloudflare Web / iOS Safari Home Screen PWA: keep service worker 100% active
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
@@ -53,3 +58,12 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>
 );
+
+// Confirm clean React mount to Android OTA self-healing boot watchdog
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    try {
+      (window as unknown as { AndroidBridge?: { confirmBootOk?: () => void } }).AndroidBridge?.confirmBootOk?.();
+    } catch {}
+  }, 600);
+}

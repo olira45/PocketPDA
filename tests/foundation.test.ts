@@ -293,10 +293,10 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark II');
-  assert.equal(APP_VERSION, '2.4.0');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
+  assert.equal(APP_VERSION, '3.0.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark II \(v2\.4\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.0\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);

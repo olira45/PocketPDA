@@ -1,11 +1,11 @@
 {
   "name": "pocket-library",
   "private": true,
-  "version": "2.4.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build && node scripts/stamp-sw-precache.mjs",
+    "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build && node scripts/stamp-sw-precache.mjs && node scripts/write-ota-manifest.mjs",
     "build:packs": "node scripts/build-offline-packs.mjs",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs"

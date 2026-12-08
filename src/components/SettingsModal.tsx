@@ -47,6 +47,13 @@ import {
   applyPendingAppUpdate,
   checkForAppUpdate,
   checkLiveWorkerVersion,
+  DEFAULT_OTA_ORIGIN,
+  getNativeOtaStatus,
+  loadOtaOrigin,
+  resetOtaOrigin,
+  saveOtaOrigin,
+  syncAndroidOtaUpdate,
+  type NativeOtaStatus,
 } from '../lib/update-checker';
 import {
   APP_RELEASE_LABEL,
@@ -99,6 +106,9 @@ export default function SettingsModal({
   const [vaultStatus, setVaultStatus] = useState<OfflineVaultStatus | null>(null);
   const [recoveryPoints, setRecoveryPoints] = useState<RecoveryPointEntry[]>([]);
   const [reloadingPacks, setReloadingPacks] = useState(false);
+  const [otaOrigin, setOtaOrigin] = useState<string>(loadOtaOrigin);
+  const [otaStatus, setOtaStatus] = useState<NativeOtaStatus | null>(() => getNativeOtaStatus());
+  const [otaSyncing, setOtaSyncing] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -218,20 +228,32 @@ export default function SettingsModal({
 
   async function handleCheckAppUpdate() {
     setStatusMsg('');
-    const live = await checkLiveWorkerVersion();
-    if (isRunningInAndroidApp()) {
-      const liveText = !live.online
-        ? 'Offline — connect briefly to check the latest live build.'
-        : live.liveVersion
-          ? live.updateAvailable
-            ? `Latest Live: v${live.liveVersion} — update ready via PocketPDA.apk.`
-            : `Latest Live: v${live.liveVersion} (Up to date).`
-          : 'Could not reach live version manifest.';
-      setStatusMsg(
-        `Installed: v${live.installedVersion} (${APP_RELEASE_LABEL} Android · com.olira45.pocketlibrary). ${liveText} New PocketPDA.apk builds install directly in place.`
-      );
+    if (isRunningInAndroidApp() && window.AndroidBridge?.checkAndApplyOtaUpdate) {
+      setOtaSyncing(true);
+      try {
+        const cleanUrl = saveOtaOrigin(otaOrigin);
+        setOtaOrigin(cleanUrl);
+        const res = await syncAndroidOtaUpdate(cleanUrl);
+        setOtaStatus(getNativeOtaStatus());
+        if (!res.ok) {
+          setStatusMsg(res.error || 'Could not reach live update server.');
+          return;
+        }
+        if (res.updated) {
+          const kb = Math.max(1, Math.round((res.downloadedBytes || 0) / 1024));
+          setStatusMsg(`Synced latest build v${res.remoteVersion || APP_VERSION} (${res.downloadedFiles || 0} files · ${kb} KB). Refreshing cleanly…`);
+          window.setTimeout(() => {
+            void applyPendingAppUpdate();
+          }, 900);
+          return;
+        }
+        setStatusMsg(`Up to date on v${res.activeVersion || APP_VERSION} (${res.source === 'live_www' ? 'Live OTA Bundle' : 'APK Built-In'} · ${res.activeBuiltAt ? new Date(res.activeBuiltAt).toLocaleString() : 'verified'}).`);
+      } finally {
+        setOtaSyncing(false);
+      }
       return;
     }
+    const live = await checkLiveWorkerVersion();
     const upd = await checkForAppUpdate();
     if (upd.updateReady) {
       setStatusMsg(
@@ -622,23 +644,60 @@ export default function SettingsModal({
             </p>
           </div>
 
-          {/* App Version & Friction-Free Update Check */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-3.5">
-            <div>
-              <p className="font-bold">{APP_RELEASE_LABEL} (v{APP_VERSION})</p>
-              <p className={`text-[11px] ${subText}`}>
-                {isRunningInAndroidApp()
-                  ? 'Consistent package ID allows in-place APK upgrades without data loss.'
-                  : 'Service Worker PWA bundle check & offline cache refresh.'}
-              </p>
+          {/* App Version & Seamless Over-The-Air Updates */}
+          <div className="space-y-2.5 rounded-2xl border border-current/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-bold">{APP_RELEASE_LABEL} (v{otaStatus?.version || APP_VERSION})</p>
+                <p className={`text-[11px] ${subText}`}>
+                  {isRunningInAndroidApp()
+                    ? `Bundle: ${otaStatus?.source === 'live_www' ? 'Live OTA Sync' : 'APK Built-In'}${otaStatus?.builtAt ? ` · Built ${new Date(otaStatus.builtAt).toLocaleString()}` : ''}`
+                    : 'Service Worker PWA bundle check & offline cache refresh.'}
+                </p>
+                {otaStatus?.lastError && (
+                  <p className="mt-0.5 text-[10px] font-semibold text-[#b24b3a]">Last OTA note: {otaStatus.lastError}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={otaSyncing}
+                data-testid="button-sync-ota-update"
+                onClick={() => void handleCheckAppUpdate()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 font-semibold text-white shadow-sm disabled:opacity-50"
+              >
+                <RefreshCw size={12} className={otaSyncing ? 'animate-spin' : ''} />
+                {otaSyncing ? 'Syncing…' : isRunningInAndroidApp() ? 'Sync Latest Update Now' : 'Check / Refresh Update'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleCheckAppUpdate()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-1.5 font-semibold hover:bg-black/5"
-            >
-              <RefreshCw size={12} /> Check / Refresh Update
-            </button>
+
+            {isRunningInAndroidApp() && (
+              <div className="space-y-1.5 border-t border-current/10 pt-2.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wider opacity-75">
+                  Live Cloudflare OTA Host (Auto-Syncs on Launch)
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="url"
+                    value={otaOrigin}
+                    onChange={e => setOtaOrigin(e.target.value)}
+                    onBlur={() => setOtaOrigin(saveOtaOrigin(otaOrigin))}
+                    placeholder={DEFAULT_OTA_ORIGIN}
+                    className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-[11px] outline-none ${inputCls}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const def = resetOtaOrigin();
+                      setOtaOrigin(def);
+                      setStatusMsg(`Reset live update host to ${def}`);
+                    }}
+                    className="shrink-0 rounded-xl border border-current/20 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-black/5"
+                  >
+                    Default
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
     </SpatialRoomShell>

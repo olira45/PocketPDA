@@ -64,6 +64,14 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import android.content.SharedPreferences;
+import java.io.BufferedInputStream;
+import java.io.FileInputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -79,6 +87,9 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String APP_ORIGIN = "https://pocket-library.local";
+    private static final String DEFAULT_OTA_ORIGIN = "https://pocket-library.o-lira45.workers.dev";
+    private static final String OTA_PREFS = "pocket_pda_ota_v1";
+    private final AtomicBoolean otaSyncRunning = new AtomicBoolean(false);
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_EXPORT_FILE = 1002;
     private static final int REQ_NOTIF_PERM = 1003;
@@ -184,14 +195,37 @@ public class MainActivity extends Activity {
                     path = "index.html";
                 }
 
-                String assetPath = "www/" + path;
+                if (!isSafeRelativePath(path)) {
+                    return null;
+                }
+
+                Map<String, String> noCacheHeaders = new HashMap<>();
+                noCacheHeaders.put("Cache-Control", "no-store, no-cache, must-revalidate");
+                noCacheHeaders.put("Pragma", "no-cache");
+
+                // 1. Prefer live OTA bundle in getFilesDir()/live_www/
+                File liveFile = resolveSafeLiveFile(path);
+                if (liveFile != null) {
+                    try {
+                        return new WebResourceResponse(guessMime(path), "UTF-8", 200, "OK", noCacheHeaders, new FileInputStream(liveFile));
+                    } catch (IOException ignored) {}
+                }
+
+                // 2. Fallback to baked-in APK assets/www/ (also serves unchanged packs/)
                 try {
-                    InputStream stream = getAssets().open(assetPath);
-                    return new WebResourceResponse(guessMime(path), "UTF-8", stream);
+                    InputStream stream = getAssets().open("www/" + path);
+                    return new WebResourceResponse(guessMime(path), "UTF-8", 200, "OK", noCacheHeaders, stream);
                 } catch (IOException e) {
+                    // 3. SPA route fallback (prefer live_www/index.html if active)
+                    File liveIndex = resolveSafeLiveFile("index.html");
+                    if (liveIndex != null) {
+                        try {
+                            return new WebResourceResponse("text/html", "UTF-8", 200, "OK", noCacheHeaders, new FileInputStream(liveIndex));
+                        } catch (IOException ignored) {}
+                    }
                     try {
                         InputStream fallback = getAssets().open("www/index.html");
-                        return new WebResourceResponse("text/html", "UTF-8", fallback);
+                        return new WebResourceResponse("text/html", "UTF-8", 200, "OK", noCacheHeaders, fallback);
                     } catch (IOException ignored) {
                         return null;
                     }
@@ -302,6 +336,8 @@ public class MainActivity extends Activity {
                 }
             }
         });
+
+        reconcileLiveBundleOnStartup();
 
         String startRoute = getIntent() != null ? getIntent().getStringExtra("open_route") : null;
         String openedRemId = getIntent() != null ? getIntent().getStringExtra("reminder_id") : null;
@@ -1177,10 +1213,504 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ==================== MARK III NATIVE LIVE-BUNDLE OTA ENGINE ====================
+
+    private File getLiveWwwDir() {
+        return new File(getFilesDir(), "live_www");
+    }
+
+    private File getOtaStagingDir() {
+        return new File(getFilesDir(), "ota_staging");
+    }
+
+    private static boolean isSafeRelativePath(String relPath) {
+        if (relPath == null || relPath.isEmpty()) return false;
+        if (relPath.startsWith("/") || relPath.contains("\\") || relPath.contains("\0") || relPath.contains("..")) {
+            return false;
+        }
+        String[] segments = relPath.split("/");
+        for (String seg : segments) {
+            if (seg.isEmpty() || ".".equals(seg) || "..".equals(seg)) return false;
+        }
+        return true;
+    }
+
+    private File resolveSafeLiveFile(String relPath) {
+        if (!isSafeRelativePath(relPath)) return null;
+        File liveDir = getLiveWwwDir();
+        if (!liveDir.isDirectory()) return null;
+        try {
+            File target = new File(liveDir, relPath);
+            String canonRoot = liveDir.getCanonicalPath() + File.separator;
+            String canonTarget = target.getCanonicalPath();
+            if (canonTarget.startsWith(canonRoot) && target.isFile()) {
+                return target;
+            }
+        } catch (IOException ignored) {}
+        return null;
+    }
+
+    private static void deleteRecursively(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) deleteRecursively(c);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    private static String readStreamToString(InputStream is) throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = is.read(buf)) != -1) {
+            baos.write(buf, 0, n);
+        }
+        return new String(baos.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private JSONObject readAssetJson(String assetPath) {
+        try (InputStream is = getAssets().open(assetPath)) {
+            return new JSONObject(readStreamToString(is));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private JSONObject readFileJson(File file) {
+        if (file == null || !file.isFile()) return null;
+        try (InputStream is = new FileInputStream(file)) {
+            return new JSONObject(readStreamToString(is));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static int compareSemverStrings(String a, String b) {
+        String ca = (a == null ? "0.0.0" : a.replaceFirst("^[vV]", ""));
+        String cb = (b == null ? "0.0.0" : b.replaceFirst("^[vV]", ""));
+        String[] pa = ca.split("\\.");
+        String[] pb = cb.split("\\.");
+        int len = Math.max(Math.max(pa.length, pb.length), 3);
+        for (int i = 0; i < len; i++) {
+            int va = 0;
+            int vb = 0;
+            try { if (i < pa.length) va = Integer.parseInt(pa[i].replaceAll("[^0-9].*$", "")); } catch (Exception ignored) {}
+            try { if (i < pb.length) vb = Integer.parseInt(pb[i].replaceAll("[^0-9].*$", "")); } catch (Exception ignored) {}
+            if (va > vb) return 1;
+            if (va < vb) return -1;
+        }
+        return 0;
+    }
+
+    private static boolean isFirstBuildNewerOrEqual(JSONObject first, JSONObject second) {
+        if (first == null) return false;
+        if (second == null) return true;
+        int cmp = compareSemverStrings(first.optString("version", "0.0.0"), second.optString("version", "0.0.0"));
+        if (cmp > 0) return true;
+        if (cmp < 0) return false;
+        String t1 = first.optString("builtAt", "");
+        String t2 = second.optString("builtAt", "");
+        if (!t1.isEmpty() && !t2.isEmpty()) {
+            return t1.compareTo(t2) >= 0;
+        }
+        return false;
+    }
+
+    private static boolean isRemoteStrictlyNewer(JSONObject remote, JSONObject active) {
+        if (remote == null) return false;
+        if (active == null) return true;
+        String rHash = remote.optString("bundleHash", "");
+        String aHash = active.optString("bundleHash", "");
+        if (!rHash.isEmpty() && rHash.equals(aHash)) return false;
+
+        int cmp = compareSemverStrings(remote.optString("version", "0.0.0"), active.optString("version", "0.0.0"));
+        if (cmp > 0) return true;
+        if (cmp < 0) return false;
+
+        String rt = remote.optString("builtAt", "");
+        String at = active.optString("builtAt", "");
+        if (!rt.isEmpty() && !at.isEmpty()) {
+            return rt.compareTo(at) > 0;
+        }
+        return !rHash.isEmpty() && !rHash.equals(aHash);
+    }
+
+    private void reconcileLiveBundleOnStartup() {
+        try {
+            File liveDir = getLiveWwwDir();
+            if (!liveDir.isDirectory()) return;
+
+            File liveIndex = new File(liveDir, "index.html");
+            JSONObject liveVer = readFileJson(new File(liveDir, "version.json"));
+            JSONObject apkVer = readAssetJson("www/version.json");
+
+            // Wipe live_www if incomplete or if installed APK is newer or equal
+            if (!liveIndex.isFile() || liveVer == null || isFirstBuildNewerOrEqual(apkVer, liveVer)) {
+                deleteRecursively(liveDir);
+                SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+                prefs.edit().putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply();
+                return;
+            }
+
+            // Self-healing 2-strike boot watchdog for live OTA bundles
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+            boolean pending = prefs.getBoolean("ota_boot_pending", false);
+            int fails = prefs.getInt("ota_boot_fails", 0);
+            if (pending) {
+                fails += 1;
+                if (fails >= 2) {
+                    deleteRecursively(liveDir);
+                    prefs.edit()
+                            .putBoolean("ota_boot_pending", false)
+                            .putInt("ota_boot_fails", 0)
+                            .putString("ota_last_error", "Rolled back unconfirmed OTA bundle to built-in APK.")
+                            .apply();
+                    return;
+                }
+                prefs.edit().putInt("ota_boot_fails", fails).apply();
+            } else {
+                prefs.edit().putBoolean("ota_boot_pending", true).apply();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static String sha256OfStream(InputStream is) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = is.read(buf)) != -1) {
+            md.update(buf, 0, n);
+        }
+        byte[] digest = md.digest();
+        StringBuilder sb = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            sb.append(String.format(Locale.US, "%02x", b));
+        }
+        return sb.toString();
+    }
+
+    private String sha256OfFile(File file) {
+        if (file == null || !file.isFile()) return "";
+        try (InputStream is = new FileInputStream(file)) {
+            return sha256OfStream(is);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private String sha256OfAsset(String assetPath) {
+        try (InputStream is = getAssets().open(assetPath)) {
+            return sha256OfStream(is);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static void copyStreamToFile(InputStream is, File dest) throws IOException {
+        File parent = dest.getParentFile();
+        if (parent != null && !parent.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            parent.mkdirs();
+        }
+        try (FileOutputStream fos = new FileOutputStream(dest)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) != -1) {
+                fos.write(buf, 0, n);
+            }
+        }
+    }
+
+    private static String downloadAndVerifySha256(String urlStr, File dest, String expectedSha256) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(25000);
+        conn.setUseCaches(false);
+        conn.setRequestProperty("Cache-Control", "no-cache");
+        int code = conn.getResponseCode();
+        if (code < 200 || code >= 300) {
+            conn.disconnect();
+            throw new IOException("HTTP " + code + " fetching " + urlStr);
+        }
+        File parent = dest.getParentFile();
+        if (parent != null && !parent.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            parent.mkdirs();
+        }
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream is = new BufferedInputStream(conn.getInputStream());
+             FileOutputStream fos = new FileOutputStream(dest)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) != -1) {
+                md.update(buf, 0, n);
+                fos.write(buf, 0, n);
+            }
+        } finally {
+            conn.disconnect();
+        }
+        byte[] digest = md.digest();
+        StringBuilder sb = new StringBuilder(digest.length * 2);
+        for (byte b : digest) sb.append(String.format(Locale.US, "%02x", b));
+        String actual = sb.toString();
+        if (expectedSha256 != null && !expectedSha256.isEmpty() && !expectedSha256.equalsIgnoreCase(actual)) {
+            throw new IOException("SHA-256 mismatch for " + dest.getName());
+        }
+        return actual;
+    }
+
+    private JSONObject buildActiveOtaInfo() {
+        File liveDir = getLiveWwwDir();
+        boolean hasLive = liveDir.isDirectory() && new File(liveDir, "index.html").isFile();
+        JSONObject liveVer = hasLive ? readFileJson(new File(liveDir, "version.json")) : null;
+        JSONObject liveManifest = hasLive ? readFileJson(new File(liveDir, "ota-manifest.json")) : null;
+        JSONObject apkVer = readAssetJson("www/version.json");
+        JSONObject apkManifest = readAssetJson("www/ota-manifest.json");
+
+        JSONObject activeVer = hasLive && liveVer != null ? liveVer : apkVer;
+        JSONObject activeMan = hasLive && liveManifest != null ? liveManifest : apkManifest;
+
+        SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+        JSONObject out = new JSONObject();
+        try {
+            out.put("source", hasLive ? "live_www" : "apk_assets");
+            out.put("version", activeVer != null ? activeVer.optString("version", "3.0.0") : "3.0.0");
+            out.put("codename", activeVer != null ? activeVer.optString("codename", "Mark III") : "Mark III");
+            out.put("builtAt", activeVer != null ? activeVer.optString("builtAt", "") : "");
+            out.put("bundleHash", activeMan != null ? activeMan.optString("bundleHash", "") : "");
+            out.put("apkVersion", apkVer != null ? apkVer.optString("version", "3.0.0") : "3.0.0");
+            out.put("apkBuiltAt", apkVer != null ? apkVer.optString("builtAt", "") : "");
+            out.put("remoteBaseUrl", prefs.getString("ota_remote_base_url", DEFAULT_OTA_ORIGIN));
+            out.put("lastCheckedAt", prefs.getLong("ota_last_checked_at", 0L));
+            out.put("lastUpdatedAt", prefs.getLong("ota_last_updated_at", 0L));
+            out.put("lastError", prefs.getString("ota_last_error", ""));
+        } catch (JSONException ignored) {}
+        return out;
+    }
+
+    private void runOtaSync(String reqId, String rawBaseUrl) {
+        if (!otaSyncRunning.compareAndSet(false, true)) {
+            resolveJs(reqId, jsonError("An update sync is already in progress."));
+            return;
+        }
+        new Thread(() -> {
+            File stagingDir = getOtaStagingDir();
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+            try {
+                String baseUrl = (rawBaseUrl != null && !rawBaseUrl.trim().isEmpty())
+                        ? rawBaseUrl.trim().replaceAll("/+$", "")
+                        : DEFAULT_OTA_ORIGIN;
+                if (!baseUrl.startsWith("https://") && !baseUrl.startsWith("http://")) {
+                    baseUrl = "https://" + baseUrl;
+                }
+                prefs.edit().putString("ota_remote_base_url", baseUrl).apply();
+
+                String manifestUrl = baseUrl + "/ota-manifest.json?t=" + System.currentTimeMillis();
+                HttpURLConnection conn = (HttpURLConnection) new URL(manifestUrl).openConnection();
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(20000);
+                conn.setUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache");
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    conn.disconnect();
+                    throw new IOException("Live manifest unavailable (HTTP " + code + ").");
+                }
+                String manifestBody;
+                try (InputStream is = conn.getInputStream()) {
+                    manifestBody = readStreamToString(is);
+                } finally {
+                    conn.disconnect();
+                }
+
+                JSONObject remoteManifest = new JSONObject(manifestBody);
+                JSONArray files = remoteManifest.optJSONArray("files");
+                if (files == null || files.length() == 0) {
+                    throw new IOException("Live OTA manifest has no files.");
+                }
+
+                JSONObject activeInfo = buildActiveOtaInfo();
+                long now = System.currentTimeMillis();
+                prefs.edit().putLong("ota_last_checked_at", now).putString("ota_last_error", "").apply();
+
+                if (!isRemoteStrictlyNewer(remoteManifest, activeInfo)) {
+                    JSONObject res = new JSONObject();
+                    res.put("ok", true);
+                    res.put("updated", false);
+                    res.put("upToDate", true);
+                    res.put("source", activeInfo.optString("source"));
+                    res.put("activeVersion", activeInfo.optString("version"));
+                    res.put("activeBuiltAt", activeInfo.optString("builtAt"));
+                    res.put("remoteVersion", remoteManifest.optString("version"));
+                    res.put("remoteBuiltAt", remoteManifest.optString("builtAt"));
+                    resolveJs(reqId, res.toString());
+                    return;
+                }
+
+                // Stage new bundle atomically
+                deleteRecursively(stagingDir);
+                if (!stagingDir.mkdirs()) {
+                    throw new IOException("Could not create OTA staging directory.");
+                }
+
+                int downloadedFiles = 0;
+                long downloadedBytes = 0;
+
+                // 1. Core shell + Vite assets (delta-skip identical local/APK files)
+                for (int i = 0; i < files.length(); i++) {
+                    JSONObject entry = files.getJSONObject(i);
+                    String relPath = entry.optString("path", "");
+                    String expectedSha = entry.optString("sha256", "");
+                    long expectedBytes = entry.optLong("bytes", 0L);
+                    if (!isSafeRelativePath(relPath) || expectedSha.isEmpty()) {
+                        throw new IOException("Unsafe or invalid manifest path: " + relPath);
+                    }
+                    File destFile = new File(stagingDir, relPath);
+                    File existingLive = resolveSafeLiveFile(relPath);
+                    if (existingLive != null && expectedSha.equalsIgnoreCase(sha256OfFile(existingLive))) {
+                        try (InputStream is = new FileInputStream(existingLive)) {
+                            copyStreamToFile(is, destFile);
+                        }
+                        continue;
+                    }
+                    if (expectedSha.equalsIgnoreCase(sha256OfAsset("www/" + relPath))) {
+                        try (InputStream is = getAssets().open("www/" + relPath)) {
+                            copyStreamToFile(is, destFile);
+                        }
+                        continue;
+                    }
+                    String fileUrl = baseUrl + "/" + relPath + "?h=" + expectedSha.substring(0, Math.min(10, expectedSha.length()));
+                    downloadAndVerifySha256(fileUrl, destFile, expectedSha);
+                    downloadedFiles++;
+                    downloadedBytes += (destFile.length() > 0 ? destFile.length() : expectedBytes);
+                }
+
+                // 2. Optional offline packs (only download if changed vs baked-in APK or existing live_www)
+                JSONArray packs = remoteManifest.optJSONArray("packs");
+                if (packs != null) {
+                    for (int i = 0; i < packs.length(); i++) {
+                        JSONObject entry = packs.getJSONObject(i);
+                        String relPath = entry.optString("path", "");
+                        String expectedSha = entry.optString("sha256", "");
+                        if (!isSafeRelativePath(relPath) || expectedSha.isEmpty()) continue;
+
+                        if (expectedSha.equalsIgnoreCase(sha256OfAsset("www/" + relPath))) {
+                            continue;
+                        }
+                        File destFile = new File(stagingDir, relPath);
+                        File existingLive = resolveSafeLiveFile(relPath);
+                        if (existingLive != null && expectedSha.equalsIgnoreCase(sha256OfFile(existingLive))) {
+                            try (InputStream is = new FileInputStream(existingLive)) {
+                                copyStreamToFile(is, destFile);
+                            }
+                            continue;
+                        }
+                        String fileUrl = baseUrl + "/" + relPath + "?h=" + expectedSha.substring(0, Math.min(10, expectedSha.length()));
+                        downloadAndVerifySha256(fileUrl, destFile, expectedSha);
+                        downloadedFiles++;
+                        downloadedBytes += destFile.length();
+                    }
+                }
+
+                try (FileOutputStream fos = new FileOutputStream(new File(stagingDir, "ota-manifest.json"))) {
+                    fos.write(manifestBody.getBytes(StandardCharsets.UTF_8));
+                }
+
+                if (!new File(stagingDir, "index.html").isFile()) {
+                    throw new IOException("Staged OTA bundle is missing index.html.");
+                }
+
+                File liveDir = getLiveWwwDir();
+                File prevDir = new File(getFilesDir(), "live_www_prev");
+                deleteRecursively(prevDir);
+                boolean hadLive = liveDir.exists();
+                if (hadLive && !liveDir.renameTo(prevDir)) {
+                    throw new IOException("Could not prepare live bundle swap.");
+                }
+                if (!stagingDir.renameTo(liveDir)) {
+                    if (hadLive && prevDir.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        prevDir.renameTo(liveDir);
+                    }
+                    throw new IOException("Could not commit new live bundle.");
+                }
+                deleteRecursively(prevDir);
+
+                prefs.edit()
+                        .putLong("ota_last_updated_at", System.currentTimeMillis())
+                        .putBoolean("ota_boot_pending", true)
+                        .putInt("ota_boot_fails", 0)
+                        .putString("ota_last_error", "")
+                        .apply();
+
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        webView.clearCache(true);
+                    }
+                });
+
+                JSONObject res = new JSONObject();
+                res.put("ok", true);
+                res.put("updated", true);
+                res.put("downloadedFiles", downloadedFiles);
+                res.put("downloadedBytes", downloadedBytes);
+                res.put("remoteVersion", remoteManifest.optString("version", "3.0.0"));
+                res.put("remoteBuiltAt", remoteManifest.optString("builtAt", ""));
+                res.put("codename", remoteManifest.optString("codename", "Mark III"));
+                res.put("source", "live_www");
+                resolveJs(reqId, res.toString());
+            } catch (Exception e) {
+                deleteRecursively(stagingDir);
+                String msg = e.getMessage() != null ? e.getMessage() : "OTA update failed.";
+                prefs.edit().putString("ota_last_error", msg).apply();
+                resolveJs(reqId, jsonError(msg));
+            } finally {
+                otaSyncRunning.set(false);
+            }
+        }).start();
+    }
+
     private class AndroidBridge {
         @JavascriptInterface
         public boolean isAndroidApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return buildActiveOtaInfo().optString("version", "3.0.0");
+        }
+
+        @JavascriptInterface
+        public void confirmBootOk() {
+            try {
+                SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+                prefs.edit().putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply();
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public String getOtaStatusJson() {
+            return buildActiveOtaInfo().toString();
+        }
+
+        @JavascriptInterface
+        public void checkAndApplyOtaUpdate(String reqId, String remoteBaseUrl) {
+            runOtaSync(reqId, remoteBaseUrl);
+        }
+
+        @JavascriptInterface
+        public void reloadLiveApp() {
+            runOnUiThread(() -> {
+                if (webView != null) {
+                    webView.clearCache(true);
+                    webView.loadUrl(APP_ORIGIN + "/");
+                }
+            });
         }
 
         @JavascriptInterface
