@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Calendar as CalendarIcon, Check, ChevronDown, ChevronLeft, ChevronRight,
+  Bell, Calendar as CalendarIcon, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
   Clock, Layers, LocateFixed, Pencil, Plus, Trash2, Upload, X,
 } from 'lucide-react';
 import { SpatialRoomShell, SlideOutCloset } from './SpatialRoomShell';
@@ -17,6 +17,8 @@ const HOUR_HEIGHT_PX = 52;
 const VIEW_OPTIONS: ReadonlyArray<[ScheduleViewMode, string]> = [
   ['schedule', 'Schedule'], ['day', 'Day'], ['three-day', '3-Day'], ['week', 'Week'], ['month', 'Month'],
 ];
+
+type RoomDoor = 'calendar' | 'tasks' | 'reminders';
 
 export interface CalendarRoomProps {
   store: PdaStore;
@@ -49,17 +51,32 @@ export interface CalendarRoomProps {
 export function CalendarRoom(props: CalendarRoomProps) {
   const { store, todayIso, selectedDate, initialSubTab = 'calendar', onSelectDate, onBack } = props;
   const { isDark } = useTheme();
-  const [viewMode, setViewMode] = useState<ScheduleViewMode>(() =>
-    initialSubTab === 'tasks' ? 'schedule' : 'week'
-  );
+  const [roomDoor, setRoomDoor] = useState<RoomDoor>(initialSubTab);
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>('week');
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
-  const [closetOpen, setClosetOpen] = useState(initialSubTab === 'reminders');
-  const [anytimeOpen, setAnytimeOpen] = useState(initialSubTab === 'tasks');
+  const [closetOpen, setClosetOpen] = useState(false);
+  const [anytimeOpen, setAnytimeOpen] = useState(false);
   const [allDayExpanded, setAllDayExpanded] = useState(false);
   const [enabledLayers, setEnabledLayers] = useState<Set<ScheduleFilterLayer>>(
     () => new Set(SCHEDULE_LAYER_META.map(l => l.id))
   );
   const [detailItem, setDetailItem] = useState<UnifiedDayItem | null>(null);
+
+  // Tasks Side Door inline state
+  const [taskFilter, setTaskFilter] = useState<'open' | 'completed' | 'all'>('open');
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskDate, setNewTaskDate] = useState(selectedDate);
+  const [newTaskTime, setNewTaskTime] = useState('');
+  const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
+  const [newTaskWithAlarm, setNewTaskWithAlarm] = useState(false);
+
+  // Reminders Side Door inline state
+  const [newRemTitle, setNewRemTitle] = useState('');
+  const [newRemBody, setNewRemBody] = useState('');
+  const [newRemDate, setNewRemDate] = useState(selectedDate);
+  const [newRemTime, setNewRemTime] = useState('09:00');
+  const [newRemRepeat, setNewRemRepeat] = useState<ReminderRepeat>('none');
+
   const [addSheet, setAddSheet] = useState<{
     tab: 'event' | 'task' | 'reminder';
     id?: string;
@@ -85,6 +102,10 @@ export function CalendarRoom(props: CalendarRoomProps) {
   });
 
   useEffect(() => {
+    setRoomDoor(initialSubTab);
+  }, [initialSubTab]);
+
+  useEffect(() => {
     const id = window.setInterval(() => {
       const d = new Date();
       setNowMinutes(d.getHours() * 60 + d.getMinutes());
@@ -93,7 +114,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
   }, []);
 
   useEffect(() => {
-    if (viewMode !== 'day' && viewMode !== 'three-day' && viewMode !== 'week') {
+    if (roomDoor !== 'calendar' || (viewMode !== 'day' && viewMode !== 'three-day' && viewMode !== 'week')) {
       autoScrolledViewRef.current = null;
       return;
     }
@@ -104,7 +125,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
       el.scrollTop = Math.max(0, Math.round(nowTop - 140));
       autoScrolledViewRef.current = viewMode;
     }
-  }, [viewMode, nowMinutes]);
+  }, [roomDoor, viewMode, nowMinutes]);
 
   const cardBg = isDark ? 'border-white/15 bg-[#1c2a24]' : 'border-[#e0dccb] bg-white/95';
   const surfaceBg = isDark ? '#15201b' : '#f6f4ec';
@@ -175,6 +196,32 @@ export function CalendarRoom(props: CalendarRoomProps) {
     [viewMode, store, selectedDate, enabledLayers]
   );
 
+  // Live badge counts & filtered lists for Side Doors
+  const openTasksCount = useMemo(() => store.tasks.filter(t => !t.completed).length, [store.tasks]);
+  const completedTasksCount = useMemo(() => store.tasks.filter(t => t.completed).length, [store.tasks]);
+  const activeRemindersCount = useMemo(() => store.reminders.filter(r => r.enabled).length, [store.reminders]);
+
+  const filteredTasks = useMemo(() => {
+    const priorityRank: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
+    return [...store.tasks]
+      .filter(t => (taskFilter === 'open' ? !t.completed : taskFilter === 'completed' ? t.completed : true))
+      .sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        const da = a.dueDate || '9999-12-31';
+        const db = b.dueDate || '9999-12-31';
+        if (da !== db) return da.localeCompare(db);
+        return priorityRank[a.priority] - priorityRank[b.priority];
+      });
+  }, [store.tasks, taskFilter]);
+
+  const customReminders = useMemo(
+    () =>
+      [...store.reminders]
+        .filter(r => r.kind !== 'prayer' && !r.id.startsWith('prayer-'))
+        .sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.triggerAt - b.triggerAt),
+    [store.reminders]
+  );
+
   const openUnifiedCreate = (tab: 'event' | 'task' | 'reminder' = 'event') => {
     setAddSheet({
       tab,
@@ -191,6 +238,23 @@ export function CalendarRoom(props: CalendarRoomProps) {
     });
   };
 
+  const openEditTask = (t: PdaTask) => {
+    setAddSheet({
+      tab: 'task',
+      id: t.id,
+      title: t.title,
+      date: t.dueDate || selectedDate,
+      startTime: t.dueTime || '',
+      endTime: '10:00',
+      category: 'study',
+      priority: t.priority,
+      repeat: 'none',
+      notes: t.notes || '',
+      location: '',
+      withReminder: false,
+    });
+  };
+
   const openEditFromItem = (item: UnifiedDayItem) => {
     setDetailItem(null);
     if (item.eventRef) {
@@ -201,12 +265,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
         notes: ev.notes || '', location: ev.location || '', withReminder: true,
       });
     } else if (item.taskRef) {
-      const t = item.taskRef;
-      setAddSheet({
-        tab: 'task', id: t.id, title: t.title, date: t.dueDate || selectedDate,
-        startTime: t.dueTime || '', endTime: '10:00', category: 'study',
-        priority: t.priority, repeat: 'none', notes: t.notes || '', location: '', withReminder: false,
-      });
+      openEditTask(item.taskRef);
     } else if (item.reminderRef && !item.isPrayer) {
       const r = item.reminderRef;
       const d = new Date(r.triggerAt);
@@ -245,6 +304,53 @@ export function CalendarRoom(props: CalendarRoomProps) {
     setAddSheet(null);
   };
 
+  const handleQuickAddTask = (e: FormEvent) => {
+    e.preventDefault();
+    const title = newTaskTitle.trim();
+    if (!title) return;
+    props.onSaveTask({
+      title,
+      dueDate: newTaskDate,
+      dueTime: newTaskTime,
+      priority: newTaskPriority,
+    });
+    if (newTaskWithAlarm && newTaskDate) {
+      props.onSaveReminder({
+        title: `Task Due: ${title}`,
+        body: `Priority: ${newTaskPriority}`,
+        date: newTaskDate,
+        time: newTaskTime || '09:00',
+        repeat: 'none',
+        kind: 'task',
+      });
+    }
+    setNewTaskTitle('');
+    setNewTaskTime('');
+    setNewTaskWithAlarm(false);
+  };
+
+  const handleQuickAddReminder = (e: FormEvent) => {
+    e.preventDefault();
+    const title = newRemTitle.trim();
+    if (!title) return;
+    props.onSaveReminder({
+      title,
+      body: newRemBody.trim(),
+      date: newRemDate || todayIso,
+      time: newRemTime || '09:00',
+      repeat: newRemRepeat,
+      kind: 'custom',
+    });
+    setNewRemTitle('');
+    setNewRemBody('');
+  };
+
+  const jumpToDateOnCalendar = (dateIso: string) => {
+    onSelectDate(dateIso);
+    setRoomDoor('calendar');
+    setViewMode('day');
+  };
+
   const toggleLayer = (id: ScheduleFilterLayer) => {
     setEnabledLayers(prev => {
       const next = new Set(prev);
@@ -256,11 +362,18 @@ export function CalendarRoom(props: CalendarRoomProps) {
 
   const isTimedGrid = viewMode === 'day' || viewMode === 'three-day' || viewMode === 'week';
 
+  const priorityChipCls = (p: TaskPriority) =>
+    p === 'high'
+      ? isDark ? 'bg-[#4f241d] text-[#f5b4a7]' : 'bg-[#fbede7] text-[#9b3d2c]'
+      : p === 'medium'
+        ? isDark ? 'bg-[#4a3812] text-[#f8d57e]' : 'bg-[#fef3c7] text-[#8a5b08]'
+        : isDark ? 'bg-[#293c33] text-[#c7decb]' : 'bg-[#e8eadb] text-[#557567]';
+
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Schedule Room']}
+      breadcrumbs={['Home', 'Schedule Room', roomDoor === 'calendar' ? 'Calendar' : roomDoor === 'tasks' ? 'Tasks' : 'Reminders']}
       title="Calendar & Schedule"
-      subtitle="5-View Planner · Events, Tasks & Reminders"
+      subtitle="Calendar Main Stage · Tasks & Reminders Side Doors"
       onBack={onBack}
       fixedHeightBody
       rightActions={
@@ -276,7 +389,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
           <button
             type="button"
             data-testid="button-unified-add"
-            onClick={() => openUnifiedCreate('event')}
+            onClick={() => openUnifiedCreate(roomDoor === 'tasks' ? 'task' : roomDoor === 'reminders' ? 'reminder' : 'event')}
             className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm"
           >
             <Plus size={14} /> Add
@@ -284,74 +397,498 @@ export function CalendarRoom(props: CalendarRoomProps) {
         </div>
       }
     >
-      {/* Fixed Top Navigation & View Bar */}
-      <div className="shrink-0 border-b border-current/10 px-3.5 py-2 sm:px-6">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous range" onClick={() => stepNav(-1)} className="rounded-full p-1.5 hover:bg-black/5">
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonthPickerOpen(v => !v)}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-display text-sm font-semibold hover:bg-black/5 sm:text-base"
-            >
-              <span>{monthLabel}</span>
-              <ChevronDown size={14} className={`transition-transform ${monthPickerOpen ? 'rotate-180' : ''}`} />
-            </button>
-            <button type="button" aria-label="Next range" onClick={() => stepNav(1)} className="rounded-full p-1.5 hover:bg-black/5">
-              <ChevronRight size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectDate(todayIso)}
-              className="ml-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
-            >
-              Today
-            </button>
-          </div>
+      {/* Hidden import inputs accessible from all doors */}
+      <input ref={calFileRef} type="file" accept=".ics,.json,.txt" className="hidden" onChange={e => props.onImportCalFile(e.target.files)} />
+      <input ref={taskFileRef} type="file" accept=".ics,.csv,.txt,.json" className="hidden" onChange={e => props.onImportTasksFile(e.target.files)} />
 
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            {VIEW_OPTIONS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                data-testid={`cal-view-${id}`}
-                onClick={() => setViewMode(id)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  viewMode === id ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-80 hover:opacity-100'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      {/* 3-Door Room Switcher: Calendar (Main Stage) | Tasks Side Door | Reminders Side Door */}
+      <div className="shrink-0 border-b border-current/10 px-3.5 py-2 sm:px-6">
+        <div className="mx-auto grid max-w-5xl grid-cols-3 gap-1.5 rounded-2xl border border-current/12 bg-black/[0.03] p-1 dark:bg-white/[0.04]">
+          <button
+            type="button"
+            data-testid="door-calendar"
+            onClick={() => setRoomDoor('calendar')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
+              roomDoor === 'calendar'
+                ? 'bg-[#45695a] text-white shadow-sm'
+                : 'opacity-80 hover:bg-black/5 hover:opacity-100'
+            }`}
+          >
+            <CalendarIcon size={13} />
+            <span>Calendar</span>
+          </button>
+          <button
+            type="button"
+            data-testid="door-tasks"
+            onClick={() => setRoomDoor('tasks')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
+              roomDoor === 'tasks'
+                ? 'bg-[#45695a] text-white shadow-sm'
+                : 'opacity-80 hover:bg-black/5 hover:opacity-100'
+            }`}
+          >
+            <CheckSquare size={13} />
+            <span>Tasks</span>
+            <span
+              className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                roomDoor === 'tasks' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
+              }`}
+            >
+              {openTasksCount}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="door-reminders"
+            onClick={() => setRoomDoor('reminders')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
+              roomDoor === 'reminders'
+                ? 'bg-[#45695a] text-white shadow-sm'
+                : 'opacity-80 hover:bg-black/5 hover:opacity-100'
+            }`}
+          >
+            <Bell size={13} />
+            <span>Reminders</span>
+            <span
+              className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                roomDoor === 'reminders' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
+              }`}
+            >
+              {activeRemindersCount}
+            </span>
+          </button>
         </div>
 
-        {monthPickerOpen && (
-          <div className="mx-auto mt-2 flex max-w-5xl items-center gap-1.5 overflow-x-auto pb-1">
-            {quickJumpMonths.map(m => (
-              <button
-                key={m.iso}
-                type="button"
-                onClick={() => {
-                  onSelectDate(m.iso);
-                  setMonthPickerOpen(false);
-                }}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                  m.isCurrent ? 'bg-[#45695a] text-white' : 'border border-current/15 hover:bg-black/5'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+        {/* Calendar-specific Date Navigation & 5-View Switcher */}
+        {roomDoor === 'calendar' && (
+          <>
+            <div className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                <button type="button" aria-label="Previous range" onClick={() => stepNav(-1)} className="rounded-full p-1.5 hover:bg-black/5">
+                  <ChevronLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMonthPickerOpen(v => !v)}
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-display text-sm font-semibold hover:bg-black/5 sm:text-base"
+                >
+                  <span>{monthLabel}</span>
+                  <ChevronDown size={14} className={`transition-transform ${monthPickerOpen ? 'rotate-180' : ''}`} />
+                </button>
+                <button type="button" aria-label="Next range" onClick={() => stepNav(1)} className="rounded-full p-1.5 hover:bg-black/5">
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectDate(todayIso)}
+                  className="ml-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+                >
+                  Today
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {VIEW_OPTIONS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`cal-view-${id}`}
+                    onClick={() => setViewMode(id)}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      viewMode === id ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {monthPickerOpen && (
+              <div className="mx-auto mt-2 flex max-w-5xl items-center gap-1.5 overflow-x-auto pb-1">
+                {quickJumpMonths.map(m => (
+                  <button
+                    key={m.iso}
+                    type="button"
+                    onClick={() => {
+                      onSelectDate(m.iso);
+                      setMonthPickerOpen(false);
+                    }}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                      m.isCurrent ? 'bg-[#45695a] text-white' : 'border border-current/15 hover:bg-black/5'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
 
+      {/* ==================== SIDE DOOR 1: TASKS WORKSPACE ==================== */}
+      {roomDoor === 'tasks' && (
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 pb-24 sm:px-6">
+          <div className="mx-auto max-w-5xl space-y-3">
+            {/* Inline Quick Add Task Card */}
+            <form onSubmit={handleQuickAddTask} className={`space-y-2.5 rounded-2xl border p-3.5 ${cardBg}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold">Add a Task</p>
+                <button
+                  type="button"
+                  onClick={() => taskFileRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+                >
+                  <Upload size={11} /> Import Tasks
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={newTaskTitle}
+                  onChange={e => setNewTaskTitle(e.target.value)}
+                  placeholder="What needs to get done?"
+                  className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                />
+                <button
+                  type="submit"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  <Plus size={14} /> Add
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  aria-label="Task due date"
+                  value={newTaskDate}
+                  onChange={e => setNewTaskDate(e.target.value)}
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
+                />
+                <input
+                  type="time"
+                  aria-label="Task due time"
+                  value={newTaskTime}
+                  onChange={e => setNewTaskTime(e.target.value)}
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
+                />
+                <select
+                  aria-label="Task priority"
+                  value={newTaskPriority}
+                  onChange={e => setNewTaskPriority(e.target.value as TaskPriority)}
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold outline-none ${inputCls}`}
+                >
+                  <option value="low">Low Priority</option>
+                  <option value="medium">Medium Priority</option>
+                  <option value="high">High Priority</option>
+                </select>
+              </div>
+              <label className={`inline-flex cursor-pointer items-center gap-2 text-[11px] ${subText}`}>
+                <input
+                  type="checkbox"
+                  checked={newTaskWithAlarm}
+                  onChange={e => setNewTaskWithAlarm(e.target.checked)}
+                  className="accent-[#45695a]"
+                />
+                <span>Also schedule a reminder alarm for this task</span>
+              </label>
+            </form>
+
+            {/* Open vs Completed Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-1.5">
+                {([
+                  ['open', `Open (${openTasksCount})`],
+                  ['completed', `Completed (${completedTasksCount})`],
+                  ['all', `All (${store.tasks.length})`],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTaskFilter(key)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      taskFilter === key ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tasks List */}
+            {filteredTasks.length === 0 ? (
+              <div className={`rounded-2xl border p-6 text-center text-xs ${cardBg} ${subText}`}>
+                {taskFilter === 'open'
+                  ? 'All caught up — no open tasks right now.'
+                  : taskFilter === 'completed'
+                    ? 'No completed tasks yet.'
+                    : 'No tasks yet. Add your first task above.'}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredTasks.map(t => (
+                  <div key={t.id} className={`flex items-start gap-2.5 rounded-2xl border p-3 text-xs ${cardBg}`}>
+                    <button
+                      type="button"
+                      aria-label={t.completed ? 'Mark task incomplete' : 'Mark task complete'}
+                      onClick={() => props.onToggleTask(t.id)}
+                      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${
+                        t.completed ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-[#45695a]'
+                      }`}
+                    >
+                      {t.completed && <Check size={12} />}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className={`font-semibold ${t.completed ? 'line-through opacity-55' : ''}`}>{t.title}</p>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${priorityChipCls(t.priority)}`}>
+                          {t.priority}
+                        </span>
+                      </div>
+                      <p className={`mt-0.5 text-[11px] ${subText}`}>
+                        {t.dueDate ? `Due ${t.dueDate}${t.dueTime ? ` at ${t.dueTime}` : ''}` : 'Anytime (no due date)'}
+                      </p>
+                      {t.notes && <p className={`mt-1 text-[11px] opacity-80`}>{t.notes}</p>}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {t.dueDate && (
+                        <button
+                          type="button"
+                          title="Jump to this date on Calendar"
+                          onClick={() => jumpToDateOnCalendar(t.dueDate!)}
+                          className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-1 text-[10px] font-semibold hover:bg-black/5"
+                        >
+                          <CalendarIcon size={11} /> Day
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label="Edit task"
+                        onClick={() => openEditTask(t)}
+                        className="rounded-full p-1.5 opacity-70 hover:bg-black/5 hover:opacity-100"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete task"
+                        onClick={() => props.onDeleteTask(t.id)}
+                        className="rounded-full p-1.5 text-[#b24b3a] opacity-75 hover:bg-[#b24b3a]/10 hover:opacity-100"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== SIDE DOOR 2: REMINDERS & PRAYER WINDOWS ==================== */}
+      {roomDoor === 'reminders' && (
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 pb-24 sm:px-6">
+          <div className="mx-auto max-w-5xl space-y-4">
+            {/* Create Custom Reminder Form */}
+            <form onSubmit={handleQuickAddReminder} className={`space-y-2.5 rounded-2xl border p-3.5 ${cardBg}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold">Create Custom Reminder {props.isAndroid ? '(Syncs with Pixel Alarms)' : ''}</p>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={newRemTitle}
+                  onChange={e => setNewRemTitle(e.target.value)}
+                  placeholder="Reminder title (e.g. Evening Study Review, Take Medicine)"
+                  className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                />
+                <button
+                  type="submit"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  <Plus size={14} /> Add
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  aria-label="Reminder date"
+                  value={newRemDate}
+                  onChange={e => setNewRemDate(e.target.value)}
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
+                />
+                <input
+                  type="time"
+                  aria-label="Reminder time"
+                  value={newRemTime}
+                  onChange={e => setNewRemTime(e.target.value)}
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
+                />
+                <select
+                  aria-label="Reminder repeat"
+                  value={newRemRepeat}
+                  onChange={e => setNewRemRepeat(e.target.value as ReminderRepeat)}
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold outline-none ${inputCls}`}
+                >
+                  <option value="none">One-Time</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                value={newRemBody}
+                onChange={e => setNewRemBody(e.target.value)}
+                placeholder="Optional note or detail…"
+                className={`w-full rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
+              />
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <span className={`self-center text-[10px] font-bold uppercase tracking-wider ${subText}`}>Quick Presets:</span>
+                <button type="button" onClick={() => props.onAddPresetReminder('daily-reading')} className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5">+ Daily Reading</button>
+                <button type="button" onClick={() => props.onAddPresetReminder('focus-break')} className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5">+ 25m Focus</button>
+                <button type="button" onClick={() => props.onAddPresetReminder('hydrate-break')} className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5">+ Hydrate</button>
+                <button type="button" onClick={() => props.onAddPresetReminder('gentle-nudge')} className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5">+ Gentle Nudge</button>
+              </div>
+            </form>
+
+            {/* Custom & Scheduled Reminders List */}
+            <div className="space-y-2">
+              <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                Your Reminders ({customReminders.length})
+              </p>
+              {customReminders.length === 0 ? (
+                <div className={`rounded-2xl border p-5 text-center text-xs ${cardBg} ${subText}`}>
+                  No custom reminders set yet. Add one above or tap a quick preset.
+                </div>
+              ) : (
+                customReminders.map(r => {
+                  const dt = new Date(r.triggerAt);
+                  const dateIso = localDateIsoFromDate(dt);
+                  const timeStr = dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                  return (
+                    <div key={r.id} className={`flex items-center justify-between gap-2.5 rounded-2xl border p-3 text-xs ${cardBg}`}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className={`font-semibold ${r.enabled ? '' : 'opacity-55'}`}>{r.title}</p>
+                          <span className="rounded-full border border-current/15 px-2 py-0.5 text-[10px] font-semibold capitalize">
+                            {r.repeat === 'none' ? 'Once' : r.repeat}
+                          </span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.enabled ? 'bg-[#45695a]/15 text-[#45695a]' : 'bg-black/10 opacity-60'}`}>
+                            {r.enabled ? 'Active' : 'Paused'}
+                          </span>
+                        </div>
+                        <p className={`mt-0.5 text-[11px] ${subText}`}>
+                          {dateIso} · {timeStr}{r.body ? ` · ${r.body}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => jumpToDateOnCalendar(dateIso)}
+                          title="View date on Calendar"
+                          className="rounded-full border border-current/20 px-2 py-1 text-[10px] font-semibold hover:bg-black/5"
+                        >
+                          Day
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => props.onToggleReminder(r.id)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                            r.enabled ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+                          }`}
+                        >
+                          {r.enabled ? 'On' : 'Off'}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete reminder"
+                          onClick={() => props.onDeleteReminder(r.id)}
+                          className="rounded-full p-1.5 text-[#b24b3a] opacity-75 hover:bg-[#b24b3a]/10 hover:opacity-100"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Daily Solar Prayer Windows */}
+            <div className={`space-y-2.5 rounded-2xl border p-3.5 ${cardBg}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold">Daily Prayer Windows (5-Min-Prior Direct-to-God Alerts)</p>
+                  {props.prayerLocLabel && <p className={`text-[11px] ${subText}`}>Solar Source: {props.prayerLocLabel}</p>}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={props.locBusy}
+                    onClick={props.onSyncPrayerGps}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                  >
+                    <LocateFixed size={11} /> {props.locBusy ? 'Syncing…' : 'Sync GPS Times'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={props.onEnablePrayers}
+                    className="rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
+                  >
+                    Enable All 5 Prayers
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                {PRAYER_TEMPLATES.map(p => {
+                  const active = store.reminders.find(r => r.id === `prayer-${p.key}`);
+                  return (
+                    <div key={p.key} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold">
+                          {p.name} <span className={`font-normal ${subText}`}>({p.translation})</span>
+                        </p>
+                        <p className={`text-[10px] ${subText}`}>
+                          Window: {active?.prayerMeta?.prayerTime || 'Not synced yet'}
+                        </p>
+                      </div>
+                      {active ? (
+                        <button
+                          type="button"
+                          onClick={() => props.onToggleReminder(active.id)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                            active.enabled ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                          }`}
+                        >
+                          {active.enabled ? 'On' : 'Paused'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={props.onEnablePrayers}
+                          className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold opacity-80"
+                        >
+                          Enable
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MAIN STAGE: CALENDAR 5-VIEW PLANNER ==================== */}
       {/* VIEW 1: SCHEDULE TIMELINE */}
-      {viewMode === 'schedule' && (
-        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 sm:px-6">
+      {roomDoor === 'calendar' && viewMode === 'schedule' && (
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 pb-24 sm:px-6">
           <div className="mx-auto max-w-5xl space-y-3">
             {/* Collapsible Anytime / Unscheduled Tasks pinned at top */}
             <div className={`rounded-2xl border p-3 ${cardBg}`}>
@@ -431,7 +968,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
       )}
 
       {/* VIEWS 2, 3, 4: DAY / 3-DAY / WEEK SINGLE 2D STICKY SCROLL VIEWPORT */}
-      {isTimedGrid && (() => {
+      {roomDoor === 'calendar' && isTimedGrid && (() => {
         const dayColumns = gridDays.map(dateIso => {
           const items = projectUnifiedDayItems(store, dateIso, enabledLayers);
           const allDay = items.filter(i => i.isAllDay);
@@ -575,8 +1112,8 @@ export function CalendarRoom(props: CalendarRoomProps) {
       })()}
 
       {/* VIEW 5: 7-COLUMN MONTH GRID + INSPECT AGENDA */}
-      {viewMode === 'month' && (
-        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 sm:px-6">
+      {roomDoor === 'calendar' && viewMode === 'month' && (
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 pb-24 sm:px-6">
           <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-[1.25fr_1fr]">
             <div className={`rounded-2xl border p-3 ${cardBg}`}>
               <div className={`mb-1.5 grid grid-cols-7 text-center text-[10px] font-bold uppercase ${subText}`}>
@@ -657,8 +1194,6 @@ export function CalendarRoom(props: CalendarRoomProps) {
 
           <div className="space-y-2 border-t border-current/10 pt-3">
             <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Imports</p>
-            <input ref={calFileRef} type="file" accept=".ics,.json,.txt" className="hidden" onChange={e => props.onImportCalFile(e.target.files)} />
-            <input ref={taskFileRef} type="file" accept=".ics,.csv,.txt,.json" className="hidden" onChange={e => props.onImportTasksFile(e.target.files)} />
             <div className="flex flex-wrap gap-1.5">
               {props.isAndroid && (
                 <button type="button" disabled={props.importingCal} onClick={props.onImportPhoneCal} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 font-semibold">
@@ -675,7 +1210,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
           </div>
 
           <div className="space-y-2 border-t border-current/10 pt-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Quick Presets & 5m-Prior Prayers</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider opacity-65">Quick Presets &amp; 5m-Prior Prayers</p>
             {props.prayerLocLabel && <p className={`text-[11px] ${subText}`}>Solar Source: {props.prayerLocLabel}</p>}
             <div className="flex flex-wrap gap-1.5">
               <button type="button" onClick={() => props.onAddPresetReminder('daily-reading')} className="rounded-full border border-current/20 px-2.5 py-1 font-semibold">+ Daily Reading</button>
