@@ -49,6 +49,7 @@ import {
   UserPlus,
   Users,
   Volume2,
+  Wind,
   X,
 } from 'lucide-react';
 import AcademicStudioModal, { type AcademicTab } from '../components/AcademicStudioModal';
@@ -63,6 +64,7 @@ import LearningHubModal from '../components/LearningHubModal';
 import { PhotoScanSheet } from '../components/PhotoScanSheet';
 import SettingsModal from '../components/SettingsModal';
 import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
+import StillnessStudioModal, { type StillnessDoor } from '../components/StillnessStudioModal';
 import StudyHelperModal from '../components/StudyHelperModal';
 import { SpatialRoomShell } from '../components/SpatialRoomShell';
 import SystemCheckModal from '../components/SystemCheckModal';
@@ -254,6 +256,19 @@ export default function Pda() {
   const [showSystemCheck, setShowSystemCheck] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
+  const [showStillnessStudio, setShowStillnessStudio] = useState(false);
+  const [stillnessDoor, setStillnessDoor] = useState<StillnessDoor>('meditate');
+  const [stillnessContext, setStillnessContext] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const onOpenStillness = (e: Event) => {
+      const d = (e as CustomEvent<{ door?: StillnessDoor; contextTitle?: string }>).detail || {};
+      setStillnessDoor(d.door || 'meditate');
+      setStillnessContext(d.contextTitle);
+      setShowStillnessStudio(true);
+    };
+    window.addEventListener('pocket-open-stillness', onOpenStillness);
+    return () => window.removeEventListener('pocket-open-stillness', onOpenStillness);
+  }, []);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [dictWord, setDictWord] = useState<string | null>(null);
   const [detailReminder, setDetailReminder] = useState<PdaReminder | null>(null);
@@ -707,6 +722,12 @@ export default function Pda() {
       }
       if (action.type === 'open-calculator') {
         setShowCalculator(true);
+        return;
+      }
+      if (action.type === 'open-stillness') {
+        setStillnessDoor(action.door || 'meditate');
+        setStillnessContext(action.contextTitle);
+        setShowStillnessStudio(true);
         return;
       }
       if (action.type === 'open-weather') {
@@ -2459,6 +2480,29 @@ export default function Pda() {
                   </span>
                   <span className="text-xs font-semibold">{t('calculatorTitle')}</span>
                   <span className={`text-[10px] ${subText}`}>{t('calculatorSubtitle')}</span>
+                </button>
+
+                {/* Symmetrical Stillness Studio Card */}
+                <button
+                  type="button"
+                  data-testid="app-tile-stillness"
+                  onClick={() => {
+                    setStillnessDoor('meditate');
+                    setStillnessContext(undefined);
+                    setShowStillnessStudio(true);
+                  }}
+                  className={`col-span-2 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#3d6b59] text-white shadow-sm">
+                      <Wind size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold">{t('stillnessStudioTitle')}</span>
+                      <span className={`block truncate text-[11px] ${subText}`}>{t('stillnessStudioSubtitle')}</span>
+                    </div>
+                  </div>
+                  <ChevronRight size={17} className="shrink-0 opacity-55" />
                 </button>
 
                 {/* Bottom Full-Width Settings & Sync Bookend Tile */}
@@ -4522,6 +4566,44 @@ export default function Pda() {
             setWednesdayTab('companion');
             setWednesdayPrompt(prompt);
             setShowStudyHelper(true);
+          }}
+        />
+      )}
+
+      {showStillnessStudio && (
+        <StillnessStudioModal
+          initialDoor={stillnessDoor}
+          initialContextTitle={stillnessContext}
+          onClose={() => stepBackUi(() => setShowStillnessStudio(false))}
+          onCreateTask={(title, notes = '') => {
+            const created: PdaTask = {
+              id: crypto.randomUUID(),
+              title,
+              notes,
+              dueDate: today,
+              dueTime: '',
+              priority: 'medium',
+              completed: false,
+              createdAt: Date.now(),
+            };
+            updateStore(st => ({ ...st, tasks: [created, ...st.tasks] }));
+            setToast(`Added task: ${title}`);
+          }}
+          onSaveJournalNote={(title, body, tags = ['stillness', 'psychology']) => {
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title,
+              body,
+              kind: 'journal',
+              date: today,
+              pinned: false,
+              tags,
+              createdAt: now,
+              updatedAt: now,
+            };
+            updateStore(st => ({ ...st, notes: [item, ...st.notes] }));
+            setToast(`Saved "${title}" to Notes & Journal.`);
           }}
         />
       )}

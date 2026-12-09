@@ -6,11 +6,12 @@ import type { Book } from './library-db';
 import { lookupOfflineBiblePassage, lookupOfflineLexiconPack, searchOfflineBiblePack, searchOfflineLexiconPack } from './offline-packs';
 import type { PdaStore } from './pda-db';
 import { loadIndexedBookPages } from './source-notebook';
+import { PSYCHOLOGY_CARDS, pickLoc } from './psychology-core';
 import { loadWednesdayMemory } from './wednesday-memory';
 
 export type GlobalSearchJumpTarget =
   | { type: 'tab'; tab: 'tasks' | 'calendar' | 'notes' | 'reminders' | 'contacts'; noteId?: string }
-  | { type: 'modal'; modal: 'bible' | 'dictionary' | 'learning' | 'academic' | 'office' | 'wednesday' | 'memory' | 'calculator' | 'weather' | 'settings' | 'system-check' }
+  | { type: 'modal'; modal: 'bible' | 'dictionary' | 'learning' | 'academic' | 'office' | 'wednesday' | 'memory' | 'calculator' | 'weather' | 'stillness' | 'settings' | 'system-check' }
   | { type: 'read'; bookId: string; page: number };
 
 export interface GlobalSearchHit {
@@ -30,6 +31,7 @@ const TOOL_DIRECTORY: Array<{ keywords: string; title: string; snippet: string; 
   { keywords: 'wednesday companion memory bank ai voice assistant games parlor', title: 'W.E.D.N.E.S.D.A.Y. Companion', snippet: '20-turn desk thread, voice, NLP mentor & 4-game parlor', target: { type: 'modal', modal: 'wednesday' } },
   { keywords: 'calculator math scientific graphing engineering matrix complex business financial tvm programmer hex bin units', title: '6-Mode Offline Calculator', snippet: 'Exact decimal, Sci, Graph, Eng matrix/units, Business TVM & Prog', target: { type: 'modal', modal: 'calculator' } },
   { keywords: 'weather forecast radar nexrad pollen air quality aqi alerts temperature', title: 'Weather & NEXRAD Radar Room', snippet: '10-day forecast, pollen index, AQI, NWS alerts & animated radar', target: { type: 'modal', modal: 'weather' } },
+  { keywords: 'stillness meditation breathwork box breathing physiological sigh psychology atomic habits halt shi heng yi 5 hindrances stoic taoist confucian cbt act dbt', title: 'Stillness Studio (Meditate & Psychology)', snippet: 'Guided breath, OLED haptics, 11-branch psychology & habit rewriter', target: { type: 'modal', modal: 'stillness' } },
   { keywords: 'system check diagnostic offline packs storage persistent', title: 'System Check & Vault Health', snippet: 'Offline pack telemetry & 19-module readiness', target: { type: 'modal', modal: 'system-check' } },
 ];
 
@@ -55,6 +57,21 @@ export async function runGlobalOfflineSearch(
         target: tool.target,
       });
     }
+  }
+
+  // 1b. Stillness & Psychology Vault Cards
+  for (const card of PSYCHOLOGY_CARDS) {
+    const hay = `${card.title.en} ${card.prompt.en} ${card.tradition} ${card.keywords.join(" ")}`.toLowerCase();
+    if (hay.includes(low)) {
+      hits.push({
+        id: `psy-${card.id}`,
+        badge: card.tradition,
+        title: pickLoc(card.title, lang),
+        snippet: pickLoc(card.prompt, lang).slice(0, 115),
+        target: { type: 'modal', modal: 'stillness' },
+      });
+    }
+    if (hits.length >= 16) break;
   }
 
   // 2. Notes & Journal

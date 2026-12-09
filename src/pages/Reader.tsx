@@ -1,7 +1,7 @@
 import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
 import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
-import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
+import { ArrowLeft, Brain, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
 import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
 import SourceNotebookPanel from '../components/SourceNotebookPanel';
 import type { Book } from '../lib/library-db';
@@ -12,6 +12,8 @@ import { CitationStyle, createFlashcard, formatCitation, loadFlashcards, saveFla
 import { GEMINI_MODELS, callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
+import { addParkedThought } from '../lib/psychology-core';
+import { summarizeOfflineText } from '../lib/wednesday-offline-nlp';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
 
 type FontChoice = 'serif' | 'sans' | 'readable' | 'dyslexic';
@@ -375,6 +377,9 @@ export default function Reader() {
   const [prefs, setPrefs] = useState<ReaderPrefs>(loadPrefs);
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [mindPillOpen, setMindPillOpen] = useState(false);
+  const [mindParkInput, setMindParkInput] = useState('');
+  const [mindSummary, setMindSummary] = useState('');
   const [saveState, setSaveState] = useState('Saved on this device');
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const [zoom, setZoom] = useState(1);
@@ -1090,6 +1095,7 @@ export default function Reader() {
             <button type="button" onClick={cycleRate} aria-label="Change reading speed" className={`rounded-full px-2 py-1 text-[11px] font-bold ${night?'bg-white/10 text-[#d8e6d5]':'bg-[#e6ebd9] text-[#36594d]'}`}>{prefs.speechRate}x</button>
           </>
         )}
+        <button type="button" onClick={() => { setMindPillOpen(v => !v); setMindSummary(''); }} aria-label="Park a Thought or Explain Page Plainly" title="Park a Thought or Explain Page Plainly" className={`grid h-8 w-8 place-items-center rounded-full ${night ? 'bg-white/10 text-[#d8e6dc]' : 'bg-black/5 text-[#263e37]'}`}><Brain size={15} /></button>
         <button type="button" data-testid="button-read-aloud" aria-label={isSpeaking?'Stop read-along':'Start read-along'} aria-pressed={isSpeaking} onClick={()=>void toggleSpeech()} className={`grid h-9 w-9 place-items-center rounded-full transition ${isSpeaking?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>{isSpeaking?<Square size={14} fill="currentColor"/>:<Volume2 size={18}/>}</button>
         <button type="button" data-testid="button-ai-study" aria-label="AI Study and Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
         <button type="button" data-testid="button-aa-menu" aria-label="Reading settings" aria-expanded={showAa} onClick={()=>setShowAa(s=>!s)} className={`h-9 rounded-full px-2.5 text-sm font-bold transition ${showAa?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>Aa</button>
@@ -1097,6 +1103,21 @@ export default function Reader() {
         <button data-testid="button-reader-fullscreen" aria-label="Toggle fullscreen" onClick={()=>document.fullscreenElement?void document.exitFullscreen():void document.documentElement.requestFullscreen?.()} className="hidden h-9 w-9 place-items-center rounded-full hover:bg-black/5 sm:grid"><Maximize size={17}/></button>
       </div>
     </header>
+
+    {mindPillOpen && visible && (
+      <div className={`fixed left-3 right-3 top-[64px] z-30 mx-auto max-w-xl rounded-2xl border p-3 text-xs shadow-lg ${night ? 'border-white/15 bg-[#192620] text-[#e6e4d8]' : 'border-[#d8d2bf] bg-[#fffdf7] text-[#263e37]'}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-bold">Reader Focus Guard (Park Thought / Feynman Check)</span>
+          <button type="button" onClick={() => setMindPillOpen(false)} className="opacity-65 hover:opacity-100"><X size={14} /></button>
+        </div>
+        <div className="mt-2 flex gap-1.5">
+          <input type="text" value={mindParkInput} onChange={e => setMindParkInput(e.target.value)} placeholder="Park stray thought while reading…" className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs ${night ? 'border-white/15 bg-black/25' : 'border-[#d8d2bf] bg-white'}`} />
+          <button type="button" onClick={() => { const c = addParkedThought(mindParkInput, 'reader'); if (c) { setMindParkInput(''); setMindSummary(`Parked "${c.text}" into Stillness Studio.`); } }} className="rounded-lg bg-[#45695a] px-3 py-1.5 font-semibold text-white">Park</button>
+          <button type="button" onClick={() => { const txt = getActiveParas(page).join(' '); setMindSummary(txt ? summarizeOfflineText(txt, book?.title, `p. ${page}`, 3) : 'Open text mode or a readable page first to summarize plainly.'); }} className="rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold">Explain Page</button>
+        </div>
+        {mindSummary && <p className="mt-2 whitespace-pre-line rounded-lg bg-black/5 p-2 leading-relaxed dark:bg-white/5">{mindSummary}</p>}
+      </div>
+    )}
 
     {showAa && visible && (
       <div data-testid="panel-aa-settings" className={`fixed right-3 top-[64px] z-30 max-h-[80dvh] w-72 overflow-y-auto rounded-2xl border p-4 shadow-xl ${night?'border-white/15 bg-[#1f2f29] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>

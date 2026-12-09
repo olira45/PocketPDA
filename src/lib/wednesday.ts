@@ -58,6 +58,7 @@ import {
 import { loadIndexedBookPages, retrieveGroundedPassages, type IndexedBookSource } from './source-notebook';
 import { buildCrossAppContext, callOnDeviceLanguageModel, callStudyGemini } from './study-helper';
 import { collectSystemCheckSnapshot } from './system-check';
+import { buildWednesdayPsychologyCoachSnippet, searchPsychologyCards } from './psychology-core';
 import { loadUsageStore } from './usage-tracker';
 import { hasSpeechEngine, hasSpeechRecognition, speakUtterance } from './voice-service';
 import {
@@ -119,6 +120,7 @@ export type WednesdayActionType =
     }
   | { type: 'open-weather' }
   | { type: 'open-memory' }
+  | { type: 'open-stillness'; door?: 'meditate' | 'reflect'; contextTitle?: string }
   | { type: 'open-book-page'; bookId: string; page: number }
   | { type: 'enable-prayers' }
   | { type: 'store-updated' };
@@ -1401,6 +1403,15 @@ export async function runWednesdayCommand(
         usedAi: false,
       });
     }
+    if (/stillness|meditat|breathe|breathwork|psychology|atomic habit|hindrance|calma|respirar|psicolog|méditation/.test(lower)) {
+      const wantReflect = /psycholog|habit|reflect|loop|cbt|stoic|halt/.test(lower);
+      return finalize({
+        text: wantReflect ? 'Opening Stillness Studio (Reflect & Psychology Vault).' : 'Opening Stillness Studio for guided breathing and reset.',
+        spokenText: 'Opening Stillness Studio.',
+        action: { type: 'open-stillness', door: wantReflect ? 'reflect' : 'meditate' },
+        usedAi: false,
+      });
+    }
     if (/library|books|biblioteca|bibliothèque/.test(lower)) {
       return finalize({
         text: 'Opening Pocket Library.',
@@ -2195,6 +2206,21 @@ export async function runWednesdayCommand(
       });
     }
   }
+  // 9c. Psychology, Habit Rewiring & Metacognition Coach Snippet (On-Device, Christ-Anchored)
+  if (/\b(atomic habits?|habit loop|extinction burst|procrastinat|hyperfocus|adhd|ocd|looping|h\.?a\.?l\.?t\.?|cbt|defusion|catastrophiz|cognitive shuffl|attention residue|feynman)\b/i.test(q)) {
+    const coachSnippet = buildWednesdayPsychologyCoachSnippet(q, lang);
+    if (coachSnippet) {
+      return finalize({
+        text: coachSnippet,
+        spokenText: coachSnippet,
+        usedAi: false,
+        modeLabel: 'Mark II · Psychology & Metacognition Coach',
+        topic: searchPsychologyCards(q, 1)[0]?.title.en || 'Psychology & Habits',
+        actionChips: [{ label: 'Open Stillness Studio', actionType: { type: 'open-stillness', door: 'reflect' } }],
+      });
+    }
+  }
+
   // 10. Personal Reflections & Life-Rhythm Mentor Synthesis + Scripture Counsel (On-Device)
   const mentorTheme = detectPersonalMentorTheme(q);
   if (adviceMode || mentorTheme) {

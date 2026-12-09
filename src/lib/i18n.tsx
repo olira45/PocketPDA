@@ -366,6 +366,8 @@ const EN_STRINGS = {
   approxLocationBtn: 'Approx Location',
   preciseGpsBtn: 'Precise GPS',
   reminderDueLabel: 'Reminder Due',
+  stillnessStudioTitle: 'Stillness Studio',
+  stillnessStudioSubtitle: 'Meditate · Reflect · Psychology',
 } as const;
 
 export type I18nKey = keyof typeof EN_STRINGS;
@@ -728,6 +730,8 @@ const ES_STRINGS: Partial<Record<I18nKey, string>> = {
   approxLocationBtn: 'Ubicación Aprox.',
   preciseGpsBtn: 'GPS Preciso',
   reminderDueLabel: 'Recordatorio Activo',
+  stillnessStudioTitle: 'Estudio de Calma',
+  stillnessStudioSubtitle: 'Meditar · Reflexionar · Psicología',
 };
 
 const FR_STRINGS: Partial<Record<I18nKey, string>> = {
@@ -1088,6 +1092,8 @@ const FR_STRINGS: Partial<Record<I18nKey, string>> = {
   approxLocationBtn: 'Position Approx.',
   preciseGpsBtn: 'GPS Précis',
   reminderDueLabel: 'Rappel Échu',
+  stillnessStudioTitle: 'Studio de Sérénité',
+  stillnessStudioSubtitle: 'Méditer · Réfléchir · Psychologie',
 };
 
 const DICTIONARIES: Record<AppLang, Partial<Record<I18nKey, string>>> = {

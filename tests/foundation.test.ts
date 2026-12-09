@@ -1,3 +1,17 @@
+import {
+  EVERYDAY_MOMENTS,
+  HINDRANCE_PROFILES,
+  PSYCHOLOGY_BRANCHES,
+  PSYCHOLOGY_CARDS,
+  addParkedThought,
+  castHabitIdentityVote,
+  getMountainClimbStats,
+  loadParkedThoughts,
+  recordStillnessSession,
+  resolveParkedThought,
+  searchPsychologyCards,
+  upsertHabitRewire,
+} from '../src/lib/psychology-core';
 import { readFileSync as _readFileSync } from 'node:fs';
 import {
   getLocalizedWwjdTeaching,
@@ -326,9 +340,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.4.0');
+  assert.equal(APP_VERSION, '3.5.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.4\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.5\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -917,7 +931,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   const manifestPath = nodePath.resolve('dist/ota-manifest.json');
   assert.ok(nodeFs.existsSync(manifestPath), 'dist/ota-manifest.json must exist after build');
   const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '3.4.0');
+  assert.equal(manifest.version, '3.5.0');
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
@@ -1244,4 +1258,59 @@ test('Mark III.4 Unified Threads: zero-spoiler Brass Wheel, unified .HTML export
   const frSports = await runWednesdayCommand('How do the Patriots look?', { lang: 'fr' });
   assert.match(frSports.text, /score sportif/i);
   assert.ok(Array.isArray(frSports.actionChips) && frSports.actionChips.length > 0);
+});
+
+
+test('Mark III.5 Stillness Studio: 11-branch Psychology Core, Imago-Dei-safe RAIN, Parked Thoughts, Habit Votes, Mountain Climb & Wednesday routing', async () => {
+  assert.equal(EVERYDAY_MOMENTS.length, 4);
+  assert.equal(PSYCHOLOGY_BRANCHES.length, 11);
+  assert.equal(HINDRANCE_PROFILES.length, 5);
+  assert.ok(PSYCHOLOGY_CARDS.length >= 20);
+
+  // Imago Dei boundary check on R.A.I.N. Step 4
+  for (const h of HINDRANCE_PROFILES) {
+    assert.ok(!/i am not the body/i.test(h.rainStep4Safe.en), 'Step 4 must preserve Imago Dei body-soul dignity');
+  }
+
+  // Parked thoughts round-trip
+  localStorage.removeItem('pocket-library-parked-thoughts-v1');
+  const pt = addParkedThought('Email advisor Friday', 'reader');
+  assert.ok(pt);
+  assert.equal(loadParkedThoughts().length, 1);
+  assert.equal(resolveParkedThought(pt!.id, 'tasked')[0].status, 'tasked');
+  assert.equal(resolveParkedThought(pt!.id, 'released').length, 0);
+
+  // Atomic Habits rewriter & identity votes
+  localStorage.removeItem('pocket-library-habits-v1');
+  const created = upsertHabitRewire({
+    mode: 'build',
+    title: 'Morning 2-Min Reading',
+    cue: 'After coffee',
+    craving: 'Focus',
+    response: 'Read 2 pages',
+    reward: 'Calm clarity',
+    implementationIntention: 'After coffee, I will read 2 pages.',
+    identityVoteLabel: 'Steady scholar',
+  });
+  assert.equal(created.length, 1);
+  const voted = castHabitIdentityVote(created[0].id);
+  assert.equal(voted[0].votes, 1);
+
+  // Mountain climb bonus on hard/rainy days
+  localStorage.removeItem('pocket-library-stillness-log-v1');
+  recordStillnessSession({ durationSec: 300, mode: 'meditate', somaticTags: [], wasHardClimb: true });
+  recordStillnessSession({ durationSec: 180, mode: 'reflect', somaticTags: ['Found clarity'], wasHardClimb: false });
+  const climb = getMountainClimbStats();
+  assert.equal(climb.totalSessions, 2);
+  assert.equal(climb.hardClimbs, 1);
+  assert.equal(climb.elevationMeters, 250);
+
+  // Search & Wednesday Psychology Coach routing
+  assert.ok(searchPsychologyCards('extinction burst', 3).length >= 1);
+  const wedHabit = await runWednesdayCommand('How do I handle an extinction burst in Atomic Habits?');
+  assert.match(wedHabit.text, /Extinction Burst/i);
+  assert.equal(wedHabit.actionChips?.[0]?.actionType.type, 'open-stillness');
+
+  const wedOpen = await runWednesdayCommand('Open Stillness Studio');
+  assert.equal(wedOpen.action?.type, 'open-stillness');
 });

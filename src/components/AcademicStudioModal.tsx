@@ -16,6 +16,7 @@ import {
   Trash2,
   Upload,
   Volume2,
+  Wind,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
@@ -84,6 +85,7 @@ export default function AcademicStudioModal({
     return () => window.removeEventListener('pocket-education-stage-changed', fn);
   }, []);
   const [banner, setBanner] = useState('');
+  const [showRecallScience, setShowRecallScience] = useState(false);
 
   // Flashcards SM-2 state
   const [cards, setCards] = useState<Flashcard[]>(loadFlashcards);
@@ -411,6 +413,32 @@ export default function AcademicStudioModal({
             </button>
           ))}
         </div>
+
+        {tab === 'flashcards' && (
+          <div className={`rounded-xl border px-3 py-2 text-xs ${cardCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('pocket-open-stillness', { detail: { door: 'meditate', contextTitle: 'Pre-Study Attention Reset' } }))}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#3d6b59] dark:text-[#98d4b4]"
+              >
+                <Wind size={13} /> 60s Attention-Residue Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRecallScience(v => !v)}
+                className="text-[11px] font-semibold underline opacity-80 hover:opacity-100"
+              >
+                {showRecallScience ? 'Hide Learning Science' : 'Expand: Why Active Recall + SM-2 Works'}
+              </button>
+            </div>
+            {showRecallScience && (
+              <p className="mt-2 border-t border-current/10 pt-2 text-[11px] leading-relaxed opacity-85">
+                <strong>Testing Effect &amp; Spacing:</strong> Rereading feels fluent yet fades quickly. Struggling briefly to pull an answer from memory before flipping triggers synaptic consolidation, while SM-2 intervals re-test right before Ebbinghaus forgetting drops.
+              </p>
+            )}
+          </div>
+        )}
 
         {banner && (
           <div className="mb-3 rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-semibold text-[#36594d] dark:text-[#b7d6c6]">

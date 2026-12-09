@@ -1,7 +1,7 @@
 import { useI18n } from '../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Bell, Calendar as CalendarIcon, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
+  Bell, Calendar as CalendarIcon, Wind, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
   Clock, Layers, LocateFixed, Pencil, Plus, Trash2, Upload, X,
 } from 'lucide-react';
 import { SpatialRoomShell, SlideOutCloset } from './SpatialRoomShell';
@@ -399,6 +399,14 @@ export function CalendarRoom(props: CalendarRoomProps) {
       fixedHeightBody
       rightActions={
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('pocket-open-stillness', { detail: { door: 'meditate', contextTitle: 'Schedule 2m Reset' } }))}
+            className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+            title="2-minute stillness reset before an exam or block"
+          >
+            <Wind size={13} /> 2m Reset
+          </button>
           <button
             type="button"
             data-testid="button-calendar-layers"

@@ -12,6 +12,7 @@ export type TrackedFeature =
   | 'contacts'
   | 'dictionary'
   | 'wednesday'
+  | 'stillness'
   | 'settings';
 
 export const FEATURE_LABELS: Record<TrackedFeature, string> = {
@@ -26,6 +27,7 @@ export const FEATURE_LABELS: Record<TrackedFeature, string> = {
   contacts: 'Contacts',
   dictionary: 'Dictionary & Thesaurus',
   wednesday: 'Wednesday Companion',
+  stillness: 'Stillness Studio',
   settings: 'Settings & Insights',
 };
 

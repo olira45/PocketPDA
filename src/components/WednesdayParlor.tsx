@@ -13,6 +13,7 @@ import {
   Sparkles,
   Square,
   Volume2,
+  Wind,
 } from 'lucide-react';
 import { BrassDecoderWheel } from './BrassDecoderWheel';
 import { CipherMakerDrawer } from './CipherMakerDrawer';
@@ -775,13 +776,22 @@ export function WednesdayParlor({
         }`}
         onBack={() => switchParlorView('launcher')}
         rightActions={
-          <button
-            type="button"
-            onClick={() => setClosetOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
-          >
-            <PanelRightOpen size={13} /> Moves &amp; Captured ({g.moveHistorySan.length})
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('pocket-open-stillness', { detail: { door: 'meditate', contextTitle: 'Chess System-2 Pause' } }))}
+              className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1.5 text-xs font-semibold hover:bg-black/5"
+            >
+              <Wind size={12} /> System-2 Pause
+            </button>
+            <button
+              type="button"
+              onClick={() => setClosetOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+            >
+              <PanelRightOpen size={13} /> Moves &amp; Captured ({g.moveHistorySan.length})
+            </button>
+          </div>
         }
       >
         <div className="mx-auto max-w-lg space-y-3">

@@ -125,6 +125,9 @@ const EXTRA_RECOVERY_KEYS = [
   'pocket-library-poetry-game-v1',
   'pocket-library-hermetic-game-v1',
   'pocket-library-quiet-focus-v1',
+  'pocket-library-parked-thoughts-v1',
+  'pocket-library-stillness-log-v1',
+  'pocket-library-habits-v1',
 ];
 
 function collectExtraLocalState(): Record<string, string> {
