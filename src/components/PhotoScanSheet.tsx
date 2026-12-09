@@ -1,0 +1,78 @@
+import { useRef, useState } from 'react';
+import { Camera, Image as ImageIcon, Sparkles, X } from 'lucide-react';
+import { downscaleImageFileToJpeg, parseNumbersFromScannedText, scanPhotoImage } from '../lib/camera-measure';
+import { useI18n } from '../lib/i18n';
+import { loadGeminiApiKey, loadStudyPrefs } from '../lib/pda-db';
+import { useTheme } from '../lib/theme';
+
+interface PhotoScanSheetProps {
+  title?: string;
+  focus?: 'numbers-table' | 'study-notes';
+  onClose: () => void;
+  onApplyExtracted: (extractedText: string, photoDataUrl?: string) => void;
+}
+
+export function PhotoScanSheet({ title, focus = 'study-notes', onClose, onApplyExtracted }: PhotoScanSheetProps) {
+  const { isDark } = useTheme();
+  const { t } = useI18n();
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [text, setText] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function handleFile(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      const { dataUrl, base64 } = await downscaleImageFileToJpeg(file);
+      setPreviewUrl(dataUrl);
+      const prefs = loadStudyPrefs();
+      const res = await scanPhotoImage({ base64, focus, apiKey: loadGeminiApiKey(), localOnly: prefs.localOnly });
+      setStatus(res.error || res.modeLabel);
+      if (res.extractedText) setText(res.extractedText);
+    } catch (e) {
+      setStatus((e as Error).message || 'Could not scan photo.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const parsed = parseNumbersFromScannedText(text);
+  const cardCls = isDark ? 'border-white/15 bg-[#1b2923] text-[#e6e4d8]' : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]';
+  const inputCls = isDark ? 'border-white/15 bg-black/25 text-[#e6e4d8]' : 'border-[#dfd9c7] bg-white text-[#263e37]';
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose}>
+      <div onClick={e => e.stopPropagation()} className={`w-full max-w-md space-y-3 rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl ${cardCls}`}>
+        <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => void handleFile(e.target.files)} />
+        <input ref={galRef} type="file" accept="image/*" className="hidden" onChange={e => void handleFile(e.target.files)} />
+        <div className="flex items-center justify-between">
+          <p className="inline-flex items-center gap-1.5 font-display text-base font-bold"><Sparkles size={15} className="text-[#45695a]" /> {title || t('scanPhoto')}</p>
+          <button type="button" onClick={onClose}><X size={17} /></button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => camRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white">
+            <Camera size={13} /> {busy ? 'Scanning…' : 'Take Photo'}
+          </button>
+          <button type="button" disabled={busy} onClick={() => galRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3.5 py-1.5 text-xs font-semibold">
+            <ImageIcon size={13} /> Choose Photo
+          </button>
+        </div>
+        {previewUrl && <img src={previewUrl} alt="Scan preview" className="max-h-36 w-full rounded-xl border border-current/15 object-cover" />}
+        {status && <p className="text-[11px] font-semibold opacity-75">{status}</p>}
+        <textarea rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Extracted text or numbers (or type quick notes offline)…" className={`w-full rounded-xl border p-2.5 text-xs ${inputCls}`} />
+        {parsed.numbers.length > 0 && <p className="text-[11px] opacity-75">{parsed.summary}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-full border border-current/25 px-4 py-1.5 text-xs font-semibold">{t('cancel')}</button>
+          <button type="button" disabled={!text.trim() && !previewUrl} onClick={() => { onApplyExtracted(text.trim(), previewUrl || undefined); onClose(); }} className="rounded-full bg-[#45695a] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-45">
+            {t('insertIntoNote')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

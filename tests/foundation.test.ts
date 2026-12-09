@@ -1,3 +1,18 @@
+import {
+  getLocalizedWwjdTeaching,
+  getWwjdStudyNote,
+  WWJD_TEACHINGS,
+} from '../src/lib/wwjd-teachings';
+import { getBibleCornerstoneText, getLocalizedLiturgyHour, getLocalizedSolarTemplate } from '../src/lib/bible-prayer';
+import {
+  buildWednesdayHybridPromptBundle,
+  classifyWednesdayIntent,
+  enforceConciseReplyDiscipline,
+} from '../src/lib/wednesday';
+import { DEFAULT_FAVORITE_TEAMS, isSportsPrompt } from '../src/lib/favorite-teams';
+import { computeCalibratedMeasurement } from '../src/lib/camera-measure';
+import { runMonteCarloSimulation } from '../src/lib/monte-carlo';
+import { createScrambledRackOrder, isSpoilerRackOrder, PLAYABLE_RACK_BANKS } from '../src/lib/wednesday-words';
 import { BIBLE_SUITE_CORNERSTONE, PRAYER_TEMPLATES } from '../src/lib/bible-prayer';
 import { shouldIgnoreKeyboardShortcut } from '../src/lib/keyboard-hub';
 import { buildFlashcardsOfflineHtml, buildLearningHubOfflineHtml } from '../src/lib/offline-html-export';
@@ -308,9 +323,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.1.0');
+  assert.equal(APP_VERSION, '3.2.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.1\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.2\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -899,7 +914,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   const manifestPath = nodePath.resolve('dist/ota-manifest.json');
   assert.ok(nodeFs.existsSync(manifestPath), 'dist/ota-manifest.json must exist after build');
   const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '3.1.0');
+  assert.equal(manifest.version, '3.2.0');
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
@@ -1002,4 +1017,155 @@ test('Mark III.1 Portable Offline .HTML Study Packet, XSS escaping, Keyboard Hub
   assert.equal(getDeviceViewportClass(820), 'tablet');
   assert.equal(getDeviceViewportClass(1280), 'laptop');
   assert.equal(getDeviceViewportClass(1600), 'wide-desktop');
+});
+
+test('Mark III.2 EN/ES/FR propagation: WWJD Matthew 5:23-24 RV1909/LSG1910 & unmixed prayer guardrails', () => {
+  const mat5 = WWJD_TEACHINGS.find(t => t.id === 'anger-reconcile');
+  assert.ok(mat5);
+  const esMat5 = getLocalizedWwjdTeaching(mat5, 'es');
+  const frMat5 = getLocalizedWwjdTeaching(mat5, 'fr');
+  assert.match(esMat5.title, /Reconcíliate/i);
+  assert.match(esMat5.quoteText || '', /vuelve primero en amistad con tu hermano.*RV1909/i);
+  assert.match(frMat5.title, /Réconcilie/i);
+  assert.match(frMat5.quoteText || '', /va d’abord te réconcilier avec ton frère.*LSG 1910/i);
+
+  for (const item of WWJD_TEACHINGS) {
+    for (const lang of ['en', 'es', 'fr'] as const) {
+      const loc = getLocalizedWwjdTeaching(item, lang);
+      assert.ok(loc.title.length > 3);
+      assert.ok(loc.coreIdea.length > 8);
+      assert.ok(getWwjdStudyNote(item, 'high_school', lang).length > 10);
+    }
+  }
+
+  for (const lang of ['en', 'es', 'fr'] as const) {
+    const stone = getBibleCornerstoneText(lang);
+    assert.match(stone, /Jesucristo|Jésus-Christ|Jesus Christ/i);
+    assert.ok(!/st\.\s*michael|saint\s+michael|pray to saints|intercede/i.test(stone));
+    const lauds = getLocalizedLiturgyHour(LITURGY_OF_THE_HOURS[0], lang);
+    assert.ok(!/fajr|dhuhr|asr|maghrib|isha/i.test(JSON.stringify(lauds)));
+    const fajr = getLocalizedSolarTemplate(PRAYER_TEMPLATES[0], lang);
+    assert.ok(fajr.christPrayer.length > 10);
+  }
+});
+
+test('Mark III.2 Wednesday Intent Router: omits desk dump on standalone math/sports, concise truth-first & favorite teams', () => {
+  assert.equal(classifyWednesdayIntent('What are the implied odds of -110?', 'what are the implied odds of 110'), 'standalone-math-prob');
+  assert.equal(classifyWednesdayIntent('How do the Patriots look this season?', 'how do the patriots look this season'), 'sports');
+  assert.equal(classifyWednesdayIntent('What tasks are on my desk today?', 'what tasks are on my desk today'), 'personal-desk-or-faith');
+
+  assert.equal(isSportsPrompt('Will the Dallas Mavericks make the playoffs?'), true);
+  assert.equal(isSportsPrompt('What is 25% of 80?'), false);
+  assert.ok(DEFAULT_FAVORITE_TEAMS.includes('New England Patriots'));
+  assert.ok(DEFAULT_FAVORITE_TEAMS.includes('Club América'));
+  assert.ok(DEFAULT_FAVORITE_TEAMS.includes('Mexico National Team'));
+
+  const mathBundle = buildWednesdayHybridPromptBundle({
+    query: 'What is the house edge on -110 odds?',
+    lang: 'en',
+    gear: 'volley',
+    educationStage: 'undergraduate',
+    adviceMode: false,
+    deskDigestSummary: 'SECRET DESK SUMMARY',
+    deskBlock: 'SECRET DESK BLOCK',
+    pdaContext: 'SECRET PDA CONTEXT',
+    memFocus: 'SECRET MEM FOCUS',
+    memBlock: 'SECRET MEM BLOCK',
+    recentTurns: [],
+  });
+  assert.equal(mathBundle.includeDeskDump, false);
+  assert.equal(mathBundle.includeTeams, false);
+  assert.ok(!mathBundle.prompt.includes('SECRET DESK SUMMARY'));
+  assert.ok(!mathBundle.prompt.includes('New England Patriots'));
+
+  const sportsBundle = buildWednesdayHybridPromptBundle({
+    query: 'Give me an honest breakdown of the Patriots offense.',
+    lang: 'en',
+    gear: 'volley',
+    educationStage: 'undergraduate',
+    adviceMode: false,
+    deskDigestSummary: 'SECRET DESK SUMMARY',
+    deskBlock: 'SECRET DESK BLOCK',
+    pdaContext: 'SECRET PDA CONTEXT',
+    memFocus: 'SECRET MEM FOCUS',
+    memBlock: 'SECRET MEM BLOCK',
+    recentTurns: [],
+  });
+  assert.equal(sportsBundle.includeDeskDump, false);
+  assert.equal(sportsBundle.includeTeams, true);
+  assert.ok(!sportsBundle.prompt.includes('SECRET PDA CONTEXT'));
+  assert.ok(sportsBundle.prompt.includes('New England Patriots'));
+
+  const sixSentences = 'One. Two. Three. Four. Five. Six.';
+  const capped = enforceConciseReplyDiscipline(sixSentences, { intent: 'standalone-math-prob', deepDive: false });
+  assert.ok(!capped.includes('Six.'));
+});
+
+test('Mark III.2 Camera Measure calibration math, Monte Carlo Sim Lab (1,000+ trials) & Word Rack anti-spoiler', () => {
+  // 100 px reference = US Quarter (24.26 mm), 200 px target => exact 48.52 mm
+  const qMeasure = computeCalibratedMeasurement({
+    refA: { x: 0, y: 0 },
+    refB: { x: 100, y: 0 },
+    refLengthMm: 24.26,
+    targetA: { x: 0, y: 50 },
+    targetB: { x: 200, y: 50 },
+    targetMode: 'circle',
+  });
+  assert.equal(qMeasure.diameterMm, 48.52);
+  assert.equal(qMeasure.radiusMm, 24.26);
+  assert.ok(qMeasure.toleranceBandMm >= 0.05);
+
+  // 85.60 mm ID-1 Card reference
+  const cardMeasure = computeCalibratedMeasurement({
+    refA: { x: 0, y: 0 },
+    refB: { x: 85.6, y: 0 },
+    refLengthMm: 85.6,
+    targetA: { x: 0, y: 0 },
+    targetB: { x: 53.98, y: 0 },
+    targetMode: 'line',
+  });
+  assert.equal(cardMeasure.lengthMm, 53.98);
+
+  const fan = runMonteCarloSimulation({
+    preset: 'fantasy',
+    trials: 2000,
+    teamAName: 'Team A',
+    teamBName: 'Team B',
+    teamASlots: [{ name: 'QB', floor: 15, proj: 24, ceil: 34 }],
+    teamBSlots: [{ name: 'QB', floor: 12, proj: 18, ceil: 25 }],
+    seed: 42,
+  });
+  assert.equal(fan.trials, 2000);
+  assert.ok(fan.primaryPct > 55 && fan.primaryPct <= 100);
+  assert.ok(fan.p10 <= fan.median && fan.median <= fan.p90);
+
+  const chess = runMonteCarloSimulation({
+    preset: 'chess',
+    trials: 1500,
+    lineLabel: 'Solid Positional',
+    evalEdgePawns: 0.4,
+    tacticalBlunderPct: 10,
+    opponentPrecisionPct: 80,
+    clockPressurePct: 15,
+    seed: 7,
+  });
+  assert.equal(chess.trials, 1500);
+  assert.ok(Math.abs(chess.primaryPct + (chess.secondaryPct || 0) + (chess.tertiaryPct || 0) - 100) <= 0.3);
+
+  const tol = runMonteCarloSimulation({
+    preset: 'tolerance',
+    trials: 1500,
+    nominalMm: qMeasure.diameterMm,
+    toleranceMm: qMeasure.toleranceBandMm,
+    minSpecMm: qMeasure.diameterMm - 2,
+    maxSpecMm: qMeasure.diameterMm + 2,
+    shape: 'circle',
+    seed: 99,
+  });
+  assert.ok(tol.primaryPct > 90);
+
+  for (const bank of PLAYABLE_RACK_BANKS) {
+    const order = createScrambledRackOrder(bank);
+    assert.equal(isSpoilerRackOrder(order, bank), false);
+  }
 });

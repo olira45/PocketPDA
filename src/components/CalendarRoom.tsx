@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Bell, Calendar as CalendarIcon, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
@@ -379,6 +380,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const { t } = useI18n();
   const isTimedGrid = viewMode === 'day' || viewMode === 'three-day' || viewMode === 'week';
 
   const priorityChipCls = (p: TaskPriority) =>
@@ -390,9 +392,9 @@ export function CalendarRoom(props: CalendarRoomProps) {
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Schedule Room', roomDoor === 'calendar' ? 'Calendar' : roomDoor === 'tasks' ? 'Tasks' : 'Reminders']}
-      title="Calendar & Schedule"
-      subtitle="Calendar Main Stage · Tasks & Reminders Side Doors"
+      breadcrumbs={[t('home'), t('scheduleRoomBreadcrumb'), roomDoor === 'calendar' ? t('calendar') : roomDoor === 'tasks' ? t('tasks') : t('reminders')]}
+      title={t('scheduleTitle')}
+      subtitle={t('scheduleSubtitle')}
       onBack={onBack}
       fixedHeightBody
       rightActions={
@@ -403,7 +405,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             onClick={() => setClosetOpen(true)}
             className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
           >
-            <Layers size={13} /> Layers
+            <Layers size={13} /> {t('layersLabel')}
           </button>
           <button
             type="button"
@@ -411,7 +413,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             onClick={() => openUnifiedCreate(roomDoor === 'tasks' ? 'task' : roomDoor === 'reminders' ? 'reminder' : 'event')}
             className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm"
           >
-            <Plus size={14} /> Add
+            <Plus size={14} /> {t('add')}
           </button>
         </div>
       }
@@ -434,7 +436,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             }`}
           >
             <CalendarIcon size={13} />
-            <span>Calendar</span>
+            <span>{t('calendar')}</span>
           </button>
           <button
             type="button"
@@ -447,7 +449,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             }`}
           >
             <CheckSquare size={13} />
-            <span>Tasks</span>
+            <span>{t('tasks')}</span>
             <span
               className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                 roomDoor === 'tasks' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
@@ -467,7 +469,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             }`}
           >
             <Bell size={13} />
-            <span>Reminders</span>
+            <span>{t('reminders')}</span>
             <span
               className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                 roomDoor === 'reminders' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a]'

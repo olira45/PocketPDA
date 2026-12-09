@@ -175,3 +175,25 @@ export function pickWednesdayRackWord(
       : `Playing ${pick} for ${pts} points—saving plenty of letter combinations on the tray.`;
   return { word: pick, points: pts, remark };
 }
+
+export function isSpoilerRackOrder(order: number[], bank: WordRackBank): boolean {
+  if (order.length !== bank.letters.length) return true;
+  if (order.every((v, idx) => v === idx)) return true;
+  const word = order.map(idx => bank.letters[idx] || '').join('').toUpperCase();
+  return bank.playableWords.some(w => w.length === 7 && w.toUpperCase() === word);
+}
+
+export function createScrambledRackOrder(bank: WordRackBank): number[] {
+  const base = [0, 1, 2, 3, 4, 5, 6];
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const candidate = base.slice();
+    for (let i = candidate.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidate[i], candidate[j]] = [candidate[j], candidate[i]];
+    }
+    if (!isSpoilerRackOrder(candidate, bank)) return candidate;
+  }
+  // Guaranteed deterministic non-spoiler fallback permutation
+  const fallback = [3, 6, 1, 5, 0, 4, 2];
+  return isSpoilerRackOrder(fallback, bank) ? [6, 4, 2, 0, 5, 3, 1] : fallback;
+}

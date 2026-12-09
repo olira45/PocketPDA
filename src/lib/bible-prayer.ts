@@ -1,3 +1,4 @@
+import type { AppLang } from './i18n';
 import { lookupOfflineBiblePassage } from './offline-packs';
 import { loadStudyPrefs, toLocalDateIso, type PdaReminder, type PrayerReminderMeta } from './pda-db';
 
@@ -967,4 +968,48 @@ export function buildPrayerReminder(
     prayerMeta: meta,
     createdAt: Date.now(),
   };
+}
+
+export function getBibleCornerstoneText(lang: AppLang = 'en'): string {
+  if (lang === 'es') return 'Pocket PDA se afirma abiertamente en la fe en el único Dios verdadero, Jesucristo como Señor y Salvador, y el Espíritu Santo como guía. Toda oración se dirige directamente al Dios Todopoderoso y a Jesucristo, manteniendo cada sala respetuosa y sin mezclas.';
+  if (lang === 'fr') return 'Pocket PDA repose ouvertement sur la foi en un seul vrai Dieu, Jésus-Christ comme Seigneur et Sauveur, et le Saint-Esprit comme guide. Chaque prière est adressée directement à Dieu Tout-Puissant et à Jésus-Christ, sans aucun mélange de traditions.';
+  return BIBLE_SUITE_CORNERSTONE;
+}
+
+const LITURGY_ES: Record<LiturgyHourItem['id'], Partial<LiturgyHourItem>> = {
+  lauds: { name:'Mañana — Laudes', subtitle:'Alabanza al amanecer y consagración del día', canonicalTime:'Vigilia Matutina · Amanecer', openingVersicle:'Señor, abre mis labios, y publicará mi boca tu alabanza. (Salmo 51:15)', appointedPsalmRef:'Salmo 63:1-3', appointedPsalmExcerpt:'Dios, Dios mío eres tú; de madrugada te buscaré; mi alma tiene sed de ti.', shortReadingRef:'Lamentaciones 3:22-23', shortReadingText:'Nuevas son cada mañana tus misericordias; grande es tu fidelidad.', prayerText:'Dios Todopoderoso, Padre de nuestro Señor Jesucristo, nuevas son tus misericordias esta mañana. Guíame por tu Espíritu Santo para honrar a Jesucristo. Amén.' },
+  midday: { name:'Mediodía — Oración del Día', subtitle:'Renovación, sabiduría y firmeza en el trabajo', canonicalTime:'Mediodía · Hora Sexta', openingVersicle:'Oh Dios, acude a librarme; oh Señor, apresúrate a socorrerme. (Salmo 70:1)', appointedPsalmRef:'Salmo 119:105-106', appointedPsalmExcerpt:'Lámpara es a mis pies tu palabra, y lumbrera a mi camino.', shortReadingRef:'Isaías 40:31', shortReadingText:'Los que esperan a Jehová tendrán nuevas fuerzas; correrán y no se cansarán.', prayerText:'Señor Jesucristo, en medio del trabajo de hoy renueva mis fuerzas por tu Espíritu Santo y guarda mi paciencia. Amén.' },
+  vespers: { name:'Tarde — Vísperas', subtitle:'Acción de gracias al atardecer', canonicalTime:'Vigilia Vespertina · Atardecer', openingVersicle:'Suba mi oración delante de ti como el incienso. (Salmo 141:2)', appointedPsalmRef:'Salmo 104:24, 33', appointedPsalmExcerpt:'¡Cuán innumerables son tus obras, oh Jehová! Todas las hiciste con sabiduría.', shortReadingRef:'Colosenses 3:17', shortReadingText:'Todo lo que hacéis, hacedlo en el nombre del Señor Jesús, dando gracias a Dios Padre.', prayerText:'Padre Celestial, al caer el día te doy gracias por cada verdad aprendida y te pido paz en Jesucristo. Amén.' },
+  compline: { name:'Noche — Completas', subtitle:'Paz nocturna y descanso en el Señor', canonicalTime:'Oración Nocturna · Antes de Dormir', openingVersicle:'En tu mano encomiendo mi espíritu; tú me has redimido, oh Jehová. (Salmo 31:5)', appointedPsalmRef:'Salmo 4:8', appointedPsalmExcerpt:'En paz me acostaré, y asimismo dormiré; porque solo tú, Jehová, me haces vivir confiado.', shortReadingRef:'Mateo 11:28-29', shortReadingText:'Venid a mí todos los que estáis trabajados y cargados, y yo os haré descansar.', prayerText:'Señor Jesucristo, en tus manos entrego mi descanso esta noche. Guarda nuestra casa con tu Espíritu Santo. Amén.' },
+};
+const LITURGY_FR: Record<LiturgyHourItem['id'], Partial<LiturgyHourItem>> = {
+  lauds: { name:'Matin — Laudes', subtitle:'Louange de l’aube et consécration du jour', canonicalTime:'Veille du Matin · Lever du Soleil', openingVersicle:'Seigneur, ouvre mes lèvres, et ma bouche publiera ta louange. (Psaume 51:15)', appointedPsalmRef:'Psaume 63:1-3', appointedPsalmExcerpt:'Ô Dieu ! tu es mon Dieu, je te cherche ; mon âme a soif de toi.', shortReadingRef:'Lamentations 3:22-23', shortReadingText:'Les bontés de l’Éternel se renouvellent chaque matin. Oh ! que ta fidélité est grande !', prayerText:'Dieu Tout-Puissant, Père de notre Seigneur Jésus-Christ, conduis-moi par ton Saint-Esprit afin que ce jour honore Jésus-Christ. Amen.' },
+  midday: { name:'Midi — Prière du Jour', subtitle:'Renouvellement, sagesse et persévérance', canonicalTime:'Midi · Sixième Heure', openingVersicle:'Ô Dieu, hâte-toi de me délivrer ! Éternel, hâte-toi de me secourir ! (Psaume 70:1)', appointedPsalmRef:'Psaume 119:105-106', appointedPsalmExcerpt:'Ta parole est une lampe à mes pieds, et une lumière sur mon sentier.', shortReadingRef:'Ésaïe 40:31', shortReadingText:'Ceux qui se confient en l’Éternel renouvellent leur force.', prayerText:'Seigneur Jésus-Christ, au milieu du travail d’aujourd’hui, renouvelle mes forces par ton Saint-Esprit et garde ma patience. Amen.' },
+  vespers: { name:'Soir — Vêpres', subtitle:'Action de grâces du soir', canonicalTime:'Veille du Soir · Crépuscule', openingVersicle:'Que ma prière soit devant ta face comme l’encens ! (Psaume 141:2)', appointedPsalmRef:'Psaume 104:24, 33', appointedPsalmExcerpt:'Que tes œuvres sont en grand nombre, ô Éternel ! Tu les as toutes faites avec sagesse.', shortReadingRef:'Colossiens 3:17', shortReadingText:'Faites tout au nom du Seigneur Jésus, en rendant grâce à Dieu le Père.', prayerText:'Père Céleste, au déclin du jour je te remercie et te demande ta paix en Jésus-Christ. Amen.' },
+  compline: { name:'Nuit — Complies', subtitle:'Paix nocturne et repos en Christ', canonicalTime:'Prière de la Nuit · Avant le Sommeil', openingVersicle:'Je remets mon esprit entre tes mains ; tu me délivreras, Éternel ! (Psaume 31:5)', appointedPsalmRef:'Psaume 4:8', appointedPsalmExcerpt:'Je me couche et je m’endors en paix, car toi seul, ô Éternel ! tu me donnes la sécurité.', shortReadingRef:'Matthieu 11:28-29', shortReadingText:'Venez à moi, vous tous qui êtes fatigués et chargés, et je vous donnerai du repos.', prayerText:'Seigneur Jésus-Christ, je remets mon repos entre tes mains cette nuit par ton Saint-Esprit. Amen.' },
+};
+export function getLocalizedLiturgyHour(item: LiturgyHourItem, lang: AppLang = 'en'): LiturgyHourItem {
+  if (lang === 'es') return { ...item, ...(LITURGY_ES[item.id] || {}) };
+  if (lang === 'fr') return { ...item, ...(LITURGY_FR[item.id] || {}) };
+  return item;
+}
+
+const SOLAR_ES: Record<PrayerKey, { translation: string; windowMeaning: string; preparationFocus: string; scriptureReflection: string; christPrayer: string }> = {
+  fajr: { translation:'Oración del Alba', windowMeaning:'Primer resplandor antes del amanecer.', preparationFocus:'Respira en calma y entrega el día a Dios.', scriptureReflection:'Salmo 5:3 — «Oh Jehová, de mañana oirás mi voz.»', christPrayer:'Señor Dios, en el nombre de Jesucristo, guía mis pasos por tu Espíritu Santo hoy. Amén.' },
+  dhuhr: { translation:'Oración del Mediodía', windowMeaning:'Pausa tras el cenit solar.', preparationFocus:'Suelta la prisa y pide sabiduría.', scriptureReflection:'Salmo 55:17 — «Tarde y mañana y a mediodía oraré.»', christPrayer:'Señor Jesucristo, renueva mi rectitud y paz al mediodía. Amén.' },
+  asr: { translation:'Oración de la Tarde', windowMeaning:'Ventana de media tarde.', preparationFocus:'Haz una pausa ante el cansancio.', scriptureReflection:'Gálatas 6:9 — «No nos cansemos de hacer bien.»', christPrayer:'Dios Todopoderoso, fortalece mis manos esta tarde en Cristo Jesús. Amén.' },
+  maghrib: { translation:'Oración del Ocaso', windowMeaning:'Puesta del sol y gratitud.', preparationFocus:'Agradece el día y suelta preocupaciones.', scriptureReflection:'Salmo 141:2 — «Suba mi oración como la ofrenda de la tarde.»', christPrayer:'Padre Celestial, al caer el sol te doy gracias en el nombre de Jesús. Amén.' },
+  isha: { translation:'Oración Nocturna', windowMeaning:'Cierre tranquilo de la noche.', preparationFocus:'Descansa bajo el cuidado de Dios.', scriptureReflection:'Salmo 4:8 — «En paz me acostaré, y asimismo dormiré.»', christPrayer:'Señor Jesucristo, vela sobre nuestro descanso esta noche. Amén.' },
+};
+const SOLAR_FR: Record<PrayerKey, { translation: string; windowMeaning: string; preparationFocus: string; scriptureReflection: string; christPrayer: string }> = {
+  fajr: { translation:'Prière de l’Aube', windowMeaning:'Première lueur avant le lever du soleil.', preparationFocus:'Respire calmement et confie la journée à Dieu.', scriptureReflection:'Psaume 5:3 — « Éternel ! le matin tu entends ma voix. »', christPrayer:'Seigneur Dieu, au nom de Jésus-Christ, conduis mes pas par ton Saint-Esprit. Amen.' },
+  dhuhr: { translation:'Prière de Midi', windowMeaning:'Pause après le zénith solaire.', preparationFocus:'Relâche la hâte et demande la sagesse.', scriptureReflection:'Psaume 55:17 — « Le soir, le matin, et à midi, je prie. »', christPrayer:'Seigneur Jésus-Christ, renouvelle ma droiture et ma paix à midi. Amen.' },
+  asr: { translation:'Prière de l’Après-Midi', windowMeaning:'Milieu d’après-midi.', preparationFocus:'Prends une pause malgré la fatigue.', scriptureReflection:'Galates 6:9 — « Ne nous lassons pas de faire le bien. »', christPrayer:'Dieu Tout-Puissant, affermis mes mains cet après-midi en Jésus-Christ. Amen.' },
+  maghrib: { translation:'Prière du Crépuscule', windowMeaning:'Coucher du soleil et gratitude.', preparationFocus:'Remercie Dieu pour la journée.', scriptureReflection:'Psaume 141:2 — « Que ma prière monte comme l’offrande du soir. »', christPrayer:'Père Céleste, au coucher du soleil je te rends grâce au nom de Jésus. Amen.' },
+  isha: { translation:'Prière de la Nuit', windowMeaning:'Clôture paisible de la nuit.', preparationFocus:'Repose sous la garde du Seigneur.', scriptureReflection:'Psaume 4:8 — « Je me couche et je m’endors en paix. »', christPrayer:'Seigneur Jésus-Christ, veille sur notre sommeil cette nuit. Amen.' },
+};
+export function getLocalizedSolarTemplate(tpl: PrayerTemplate, lang: AppLang = 'en'): PrayerTemplate {
+  if (lang === 'es') return { ...tpl, ...(SOLAR_ES[tpl.key] || {}) };
+  if (lang === 'fr') return { ...tpl, ...(SOLAR_FR[tpl.key] || {}) };
+  return tpl;
 }

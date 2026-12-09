@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { SlideOutCloset, SpatialRoomShell } from './SpatialRoomShell';
 import { lookupWordOfflineAsync, type LexicalEntry } from '../lib/dictionary';
+import { useI18n } from '../lib/i18n';
 import { stopSpeaking, speakPoemStanzas } from '../lib/voice-service';
 import {
   applyChessMove,
@@ -40,7 +41,9 @@ import {
 } from '../lib/wednesday-hermetic-game';
 import { pickNextPoem, POETRY_ANTHOLOGY, type PoemEntry } from '../lib/wednesday-poetry';
 import {
+  createScrambledRackOrder,
   dealWordRack,
+  isSpoilerRackOrder,
   getLetterScore,
   PLAYABLE_RACK_BANKS,
   pickWednesdayRackWord,
@@ -120,7 +123,11 @@ function loadWordState(): PersistedWordState {
     const raw = localStorage.getItem(WORDS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedWordState;
-      if (parsed?.bankId && PLAYABLE_RACK_BANKS.some(b => b.id === parsed.bankId)) {
+      const matchedBank = PLAYABLE_RACK_BANKS.find(b => b.id === parsed?.bankId);
+      if (parsed && matchedBank) {
+        if (parsed.playerWords.length === 0 && parsed.wednesdayWords.length === 0 && isSpoilerRackOrder(parsed.rackOrder || [], matchedBank)) {
+          return { ...parsed, rackOrder: createScrambledRackOrder(matchedBank) };
+        }
         return parsed;
       }
     }
@@ -128,7 +135,7 @@ function loadWordState(): PersistedWordState {
   const first = PLAYABLE_RACK_BANKS[0];
   return {
     bankId: first.id,
-    rackOrder: [0, 1, 2, 3, 4, 5, 6],
+    rackOrder: createScrambledRackOrder(first),
     playerWords: [],
     wednesdayWords: [],
     playerScore: 0,
@@ -176,6 +183,7 @@ export function WednesdayParlor({
     else setInternalCloset(open);
   };
 
+  const { t } = useI18n();
   // --- Shared mount guard & cleanup ---
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -476,7 +484,7 @@ export function WednesdayParlor({
     setInspectedEntry(null);
     setWordState({
       bankId: nextBank.id,
-      rackOrder: [0, 1, 2, 3, 4, 5, 6],
+      rackOrder: createScrambledRackOrder(nextBank),
       playerWords: [],
       wednesdayWords: [],
       playerScore: 0,
@@ -642,10 +650,10 @@ export function WednesdayParlor({
         <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 px-3.5 py-3 text-xs leading-relaxed">
           <div className="flex items-center gap-2 font-bold text-[#263e37]">
             <Sparkles size={14} className="text-[#45695a]" />
-            Wednesday’s Offline Thinking Parlor
+            {t('parlorTitle')}
           </div>
           <p className="mt-1 opacity-85">
-            Four quiet desk diversions—chess at your own pace, balanced seven-letter word racks, stanza-by-stanza poetry, and a classical cipher folio. Every move saves locally when you switch tabs.
+            {t('parlorSubtitle')}
           </p>
         </div>
 
@@ -663,7 +671,7 @@ export function WednesdayParlor({
               </span>
             </div>
             <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">Chess vs. Wednesday</div>
+              <div className="text-sm font-bold text-[#263e37]">{t('chessVsWednesday')}</div>
               <p className="mt-0.5 text-xs text-[#45504a]">
                 Full legal chess with Steady Brother or Sharp Tactician depth and turn-pair undo.
               </p>
@@ -982,7 +990,7 @@ export function WednesdayParlor({
         zIndexClass="z-50"
         backLabel="Games Parlor"
         breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Word Rack']}
-        title="7-Letter Word Rack"
+        title={t('wordRackTitle')}
         subtitle={`${activeBank.playableWords.length} verified parlor words on rack`}
         onBack={() => switchParlorView('launcher')}
         rightActions={
@@ -999,7 +1007,7 @@ export function WednesdayParlor({
           {/* Scoreboards */}
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 p-2.5 text-center">
-              <div className="text-[10px] font-bold uppercase opacity-70">Your Score</div>
+              <div className="text-[10px] font-bold uppercase opacity-70">{t('yourScore')}</div>
               <div className="text-lg font-extrabold">{wordState.playerScore}</div>
               <div className="text-[10px] opacity-75">{wordState.playerWords.length} words</div>
             </div>
@@ -1068,7 +1076,7 @@ export function WednesdayParlor({
               onClick={handleShuffleRack}
               className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
             >
-              <Shuffle size={12} /> Shuffle
+              <Shuffle size={12} /> {t('shuffleLabel')}
             </button>
             <button
               type="button"
@@ -1078,7 +1086,7 @@ export function WednesdayParlor({
               }}
               className="rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold"
             >
-              Clear
+              {t('clearLabel')}
             </button>
             <button
               type="button"
@@ -1093,7 +1101,7 @@ export function WednesdayParlor({
               onClick={handleWednesdayRackPlay}
               className="rounded-lg border border-[#45695a]/40 bg-[#45695a]/10 px-2.5 py-1.5 font-semibold"
             >
-              Let Wednesday Play a Word
+              {t('letWednesdayPlayWord')}
             </button>
           </div>
 
@@ -1107,7 +1115,7 @@ export function WednesdayParlor({
           {(wordState.playerWords.length > 0 || wordState.wednesdayWords.length > 0) && (
             <div className="space-y-1.5 rounded-xl border border-current/15 p-2.5 text-xs">
               <div className="text-[11px] font-bold opacity-75">
-                Claimed Words (tap any word to read its offline definition)
+                {t('claimedWordsLabel')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {wordState.playerWords.map(w => (

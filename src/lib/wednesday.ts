@@ -16,7 +16,16 @@ import {
   loadBibleProgress,
   loadPrayerLocation,
 } from './bible-prayer';
+import { evaluateMathExpression, formatCleanNumber } from './calculator-engine';
 import { getLastExternalBackupLabel } from './cloud-sync';
+import {
+  buildSportsPersonalityRule,
+  isSportsPrompt,
+  loadFavoriteTeams,
+  parseFavoriteTeamsCommand,
+  resetFavoriteTeams,
+  saveFavoriteTeams,
+} from './favorite-teams';
 import { buildDeskContextDigest } from './desk-context-digest';
 import { lookupWordOffline } from './dictionary';
 import { formatLastSyncedLabel, loadCachedWeather } from './weather-service';
@@ -465,10 +474,148 @@ function isWeatherFeedQuestion(norm: string): boolean {
   );
 }
 
+export type WednesdayIntent =
+  | 'standalone-math-prob'
+  | 'sports'
+  | 'trivia-general'
+  | 'personal-desk-or-faith';
+
+export function isDeepDiveRequest(raw: string): boolean {
+  return /\b(go deeper|explain step by step|step[-\s]by[-\s]step|full breakdown|detailed breakdown|walk me through|long version|show your work|unpack that|elaborate)\b/i.test(raw);
+}
+
+export function classifyWednesdayIntent(
+  rawQuery: string,
+  norm: string,
+  hasActiveSource = false
+): WednesdayIntent {
+  const q = rawQuery.trim();
+  const personalOrFaith =
+    /\b(my tasks?|my schedule|my calendar|my notes?|my books?|my library|my flashcards?|my reminders?|my desk|on my desk|today'?s verse|daily verse|verse of the day|liturgy|prayer|pray|god|jesus|christ|holy spirit|bible|scripture|gospel|torah|mitzvot|sermon|advice|counsel|struggl|anxious|anxiety|worry|forgiv|forgive|overwhelmed|tired|exhausted|burned out|memory bank|test my grasp|teach it back|this page|this chapter|this note|study plan|exam goal)\b/i.test(q) ||
+    (hasActiveSource && /\b(summarize this|explain this|quiz me on this|this book|this reading)\b/i.test(q));
+  if (personalOrFaith) return 'personal-desk-or-faith';
+  if (isSportsPrompt(q)) return 'sports';
+
+  const mathOrProb =
+    /\b(odds|probability|implied|house edge|expected value|\bev\b|vig|juice|parlay|moneyline|spread|monte carlo|percent|percentage|calculate|compute|solve|equation|integral|derivative|average|median|percentile|variance|standard deviation|margin|markup|break[-\s]?even|roi|mm to in|convert)\b/i.test(q) ||
+    /(?:^|\s)[+-]?\d+(?:\.\d+)?\s*[*\/\+\-\^]\s*[+-]?\d+|^[+-]\d{3}$/.test(q) ||
+    /\bwhat is\s+\d+(?:\.\d+)?\s*(?:%|percent|times|plus|minus|divided by)\s*\d+/i.test(norm);
+  if (mathOrProb) return 'standalone-math-prob';
+  return 'trivia-general';
+}
+
+export function buildWednesdayHybridPromptBundle(params: {
+  query: string;
+  lang: AppLang;
+  gear: FormationGear;
+  educationStage: EducationStage;
+  adviceMode: boolean;
+  deskDigestSummary: string;
+  deskBlock: string;
+  pdaContext: string;
+  memFocus: string;
+  memBlock: string;
+  recentTurns: DeskTurnMessage[];
+  lastActiveTopic?: string;
+  lastReferencedSource?: string;
+  hasActiveSource?: boolean;
+}): { intent: WednesdayIntent; deepDive: boolean; includeDeskDump: boolean; includeTeams: boolean; prompt: string } {
+  const norm = normalizeQueryForMatch(params.query);
+  const intent = params.adviceMode
+    ? 'personal-desk-or-faith'
+    : classifyWednesdayIntent(params.query, norm, params.hasActiveSource);
+  const deepDive = isDeepDiveRequest(params.query);
+  const includeDeskDump = intent === 'personal-desk-or-faith';
+  const includeTeams = intent === 'sports';
+  const teams = includeTeams ? loadFavoriteTeams() : [];
+  const langName = APP_LANG_LABELS[params.lang].name;
+
+  const historyBlock = params.recentTurns
+    .slice(includeDeskDump ? -8 : -4)
+    .map(m => `${m.role === 'user' ? 'USER' : 'W.E.D.N.E.S.D.A.Y.'}: ${m.text}`)
+    .join('\n');
+
+  const concisenessRule = deepDive
+    ? 'Response Length: The user asked to go deeper—give a clear step-by-step plain-English breakdown without filler.'
+    : 'Anti-Ramble Discipline: Answer the exact prompt directly in sentence 1. Cap default replies to 3-5 crisp plain-English sentences. Zero warm-up fluff, zero preachy lectures, zero trailing unsolicited questions, and zero unrelated desk recaps.';
+
+  const truthRule =
+    'Truth-First Backbone: Always state objective facts, exact math, true odds, and real house edge honestly with zero wishful distortion.';
+
+  const systemRules = [
+    `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, direct, truth-first partner inside Pocket PDA.`,
+    concisenessRule,
+    truthRule,
+    includeTeams ? buildSportsPersonalityRule(teams) : 'Do NOT mention sports teams unless the user brings up sports.',
+    includeDeskDump ? buildFormationSystemInstruction(params.gear, params.educationStage) : '',
+    params.adviceMode
+      ? 'Advice / Counsel Rule: Anchor counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), direct-to-God posture, zero saint invocation.'
+      : '',
+    `Respond in ${langName}.`,
+  ].filter(Boolean).join('\n');
+
+  const prompt = [
+    systemRules,
+    includeDeskDump ? params.deskDigestSummary : '',
+    includeDeskDump ? `ACTIVE DESK SNAPSHOT:\n${params.deskBlock}` : '',
+    includeDeskDump && params.lastActiveTopic
+      ? `LAST ACTIVE TOPIC: ${params.lastActiveTopic}${params.lastReferencedSource ? ` (Source: ${params.lastReferencedSource})` : ''}`
+      : '',
+    historyBlock ? `RECENT CONVERSATION:\n${historyBlock}` : '',
+    includeDeskDump ? `MEMORY BANK (${params.memFocus}):\n${params.memBlock || '(None)'}` : '',
+    includeDeskDump ? `POCKET PDA CONTEXT:\n${params.pdaContext}` : '',
+    `USER: ${params.query}`,
+  ].filter(Boolean).join('\n\n');
+
+  return { intent, deepDive, includeDeskDump, includeTeams, prompt };
+}
+
+export function enforceConciseReplyDiscipline(
+  text: string,
+  options: { intent: WednesdayIntent; deepDive: boolean }
+): string {
+  const clean = text.trim();
+  if (options.deepDive || options.intent === 'personal-desk-or-faith') return clean;
+  const sentences = clean.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+  if (sentences.length <= 5) return clean;
+  return sentences.slice(0, 5).join(' ');
+}
+
+function tryOfflineStandaloneMathOrSports(q: string, intent: WednesdayIntent, deepDive: boolean): string | null {
+  if (intent === 'standalone-math-prob') {
+    const oddsM = q.match(/(?:odds|moneyline|implied|house edge|vig)\D*([+-]\d{3,4})\b/i);
+    if (oddsM) {
+      const odds = Number(oddsM[1]);
+      if (Number.isFinite(odds) && odds !== 0) {
+        const implied = odds < 0 ? (-odds / (-odds + 100)) * 100 : (100 / (odds + 100)) * 100;
+        const win100 = odds < 0 ? (100 / -odds) * 100 : odds;
+        return `At ${odds > 0 ? '+' : ''}${odds}, implied break-even win probability is ${implied.toFixed(2)}% (a $100 stake nets ${win100.toFixed(2)} profit). Standard -110/-110 markets imply 52.38% per side (104.76% total), yielding ~4.55% sportsbook house edge.${deepDive ? ' Formula: negative odds use |O|/(|O|+100); positive odds use 100/(O+100).' : ''}`;
+      }
+    }
+    const pctM = q.match(/(\d+(?:\.\d+)?)\s*%\s*(?:of|\*)\s*(\d+(?:\.\d+)?)/i);
+    if (pctM) return `${pctM[1]}% of ${pctM[2]} is ${formatCleanNumber((Number(pctM[1]) / 100) * Number(pctM[2]))}.`;
+    const exprCandidate = q.replace(/^(?:what is|what's|calculate|compute|solve|eval)\s+/i, '').replace(/[?]+$/g, '').trim();
+    if (/^[0-9pi().+\-*/^%\s]+$/i.test(exprCandidate) && /\d/.test(exprCandidate)) {
+      try {
+        const ev = evaluateMathExpression(exprCandidate, { deg: true });
+        return `${exprCandidate} = ${ev.formatted}.`;
+      } catch {}
+    }
+    if (/house edge|roulette|blackjack|parlay/i.test(q)) {
+      return 'American double-zero roulette has a 5.26% house edge (2/38), European single-zero roulette has 2.70% (1/37), and basic-strategy blackjack is ~0.5%. Multi-leg parlays compound the sportsbook hold across every leg, lowering expected value versus single bets.';
+    }
+  }
+  if (intent === 'sports') {
+    const teams = loadFavoriteTeams();
+    const matchedTeam = teams.find(t => q.toLowerCase().includes(t.toLowerCase().split(' ').slice(-1)[0]));
+    const teamTag = matchedTeam ? ` (noting ${matchedTeam} on your favorite teams list)` : '';
+    return `I do not have a live sports scoreboard feed while offline${teamTag}, so I will not guess current scores or injuries. Paste matchup stats or odds here—or run the Fantasy Matchup Monte Carlo Sim inside Calculator—for an objective breakdown without hype.`;
+  }
+  return null;
+}
+
 function isExternalFeedQuestion(norm: string): boolean {
-  return /\b(traffic|commute|sports score|game score|nba|nfl|mlb|soccer score|stock price|stocks|breaking news|latest news|headlines)\b/.test(
-    norm
-  );
+  return /\b(traffic|commute|live score|current score|today'?s score|box score|stock price|stocks|breaking news|latest news|headlines)\b/.test(norm);
 }
 
 function isSelfAppCapabilityQuestion(norm: string): boolean {
@@ -986,6 +1133,31 @@ export async function runWednesdayCommand(
       usedAi: false,
       topic: 'Identity of W.E.D.N.E.S.D.A.Y.',
     });
+  }
+
+  // 0a-teams. Favorite Teams Profile command
+  const teamCmd = parseFavoriteTeamsCommand(q);
+  if (teamCmd) {
+    if (teamCmd.action === 'list') {
+      const list = loadFavoriteTeams();
+      const reply = `Your active Favorite Teams profile: ${list.join(', ')}. Say "set favorite teams: Team A, Team B" or "reset favorite teams" anytime.`;
+      return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Favorite Teams' });
+    }
+    if (teamCmd.action === 'reset') {
+      const list = resetFavoriteTeams();
+      const reply = `Favorite Teams reset to defaults: ${list.join(', ')}.`;
+      return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Favorite Teams' });
+    }
+    if (teamCmd.action === 'set' && teamCmd.teams) {
+      const list = saveFavoriteTeams(teamCmd.teams);
+      const reply = `Updated Favorite Teams: ${list.join(', ')}.`;
+      return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Favorite Teams' });
+    }
+    if (teamCmd.action === 'add' && teamCmd.teams) {
+      const list = saveFavoriteTeams([...loadFavoriteTeams(), ...teamCmd.teams]);
+      const reply = `Added to Favorite Teams. Active list: ${list.join(', ')}.`;
+      return finalize({ text: reply, spokenText: reply, usedAi: false, topic: 'Favorite Teams' });
+    }
   }
 
   // 0a. Formation, Training & Historical Pedagogy Question (always honest offline & online)
@@ -1938,59 +2110,64 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 9. Hybrid Brain (Gemini 3.5 + On-Device Nano fallback) with 20-Turn Context + Spatial Desk Awareness
+  // 9. Hybrid Brain (Intent-Routed: omits desk dump on math/sports/trivia, concise 3-5 sentences, truth-first)
   const adviceMode = isAdviceRequest(q);
   const memFocus = describeActiveMemoryFocus();
-  const buildHybridPrompt = () => {
-    const pdaContext = buildCrossAppContext(store, books, studyPrefs.scopes);
-    const memBlock = buildMemoryContextBlock();
-    const deskBlock = buildSystemDeskContextString(deskSnapshot);
-    const historyBlock = recentTurns
-      .slice(-10)
-      .map(m => `${m.role === 'user' ? 'USER' : 'W.E.D.N.E.S.D.A.Y.'}: ${m.text}`)
-      .join('\n');
-    const langName = APP_LANG_LABELS[lang].name;
-    const systemRules = [
-      `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentleman study partner inside Pocket PDA. Your everyday name is "Wednesday".`,
-      buildFormationSystemInstruction(gear, educationStage),
-      adviceMode
-        ? `Advice / Counsel Rule: Anchor your counsel in Scripture centered on Jesus Christ (Lord, Savior, and Redeemer), honoring the unified redemptive arc across both Testaments (Matthew 5:17).`
-        : `If the user asks a follow-up ("unpack that second part", "stress-test that"), resolve it naturally using the conversation history and active topic.`,
-      `Respond in ${langName}.`,
-    ].join('\n');
-
-    return [
-      systemRules,
-      deskDigest.summaryText,
-      `ACTIVE DESK SNAPSHOT:\n${deskBlock}`,
-      lastActiveTopic ? `LAST ACTIVE TOPIC: ${lastActiveTopic}${lastReferencedSource ? ` (Source: ${lastReferencedSource})` : ''}` : '',
-      historyBlock ? `RECENT CONVERSATION:\n${historyBlock}` : '',
-      `MEMORY BANK (${memFocus}):\n${memBlock || '(None)'}`,
-      `POCKET PDA CONTEXT:\n${pdaContext}`,
-      `USER: ${q}`,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-  };
+  const hybridBundle = buildWednesdayHybridPromptBundle({
+    query: q,
+    lang,
+    gear,
+    educationStage,
+    adviceMode,
+    deskDigestSummary: deskDigest.summaryText,
+    deskBlock: buildSystemDeskContextString(deskSnapshot),
+    pdaContext: buildCrossAppContext(store, books, studyPrefs.scopes),
+    memFocus,
+    memBlock: buildMemoryContextBlock(),
+    recentTurns,
+    lastActiveTopic,
+    lastReferencedSource,
+    hasActiveSource: Boolean(deskSnapshot.readerBook || deskSnapshot.activeNote),
+  });
 
   if (canUseAi) {
     try {
-      const answer = await callStudyGemini(apiKey, buildHybridPrompt());
+      const rawAnswer = await callStudyGemini(apiKey, hybridBundle.prompt);
+      const answer = enforceConciseReplyDiscipline(rawAnswer, {
+        intent: hybridBundle.intent,
+        deepDive: hybridBundle.deepDive,
+      });
       return finalize({
         text: answer,
         spokenText: answer,
         usedAi: true,
-        modeLabel: 'Hybrid Brain · Gemini 3.5',
-        topic: lastActiveTopic || q.slice(0, 60),
-        referencedSource: deskSnapshot.readerBook
-          ? `[${deskSnapshot.readerBook.title}, p. ${deskSnapshot.readerBook.currentPage}]`
-          : lastReferencedSource,
+        modeLabel: hybridBundle.intent === 'personal-desk-or-faith' ? 'Hybrid Brain · Gemini 3.5' : 'Hybrid Brain · Focused Direct',
+        topic: hybridBundle.includeDeskDump ? lastActiveTopic || q.slice(0, 60) : q.slice(0, 60),
+        referencedSource:
+          hybridBundle.includeDeskDump && deskSnapshot.readerBook
+            ? `[${deskSnapshot.readerBook.title}, p. ${deskSnapshot.readerBook.currentPage}]`
+            : hybridBundle.includeDeskDump
+              ? lastReferencedSource
+              : undefined,
       });
     } catch {
-      // Fall through gracefully to local 3-layer brain
+      // Fall through gracefully to local brain
     }
   }
 
+  // 9b. Offline Standalone Math / Odds / Truth-First Sports Router
+  if (!adviceMode && (hybridBundle.intent === 'standalone-math-prob' || hybridBundle.intent === 'sports')) {
+    const directOffline = tryOfflineStandaloneMathOrSports(q, hybridBundle.intent, hybridBundle.deepDive);
+    if (directOffline) {
+      return finalize({
+        text: directOffline,
+        spokenText: directOffline,
+        usedAi: false,
+        modeLabel: hybridBundle.intent === 'sports' ? 'Mark II · Sports Truth-First' : 'Mark II · Direct Math/Odds',
+        topic: q.slice(0, 60),
+      });
+    }
+  }
   // 10. Personal Reflections & Life-Rhythm Mentor Synthesis + Scripture Counsel (On-Device)
   const mentorTheme = detectPersonalMentorTheme(q);
   if (adviceMode || mentorTheme) {
@@ -2014,7 +2191,7 @@ export async function runWednesdayCommand(
   // 10b. Zero-Key Built-In Browser LanguageModel (when online/browser supports Gemini Nano & not strict localOnly)
   if (!studyPrefs.localOnly && !apiKey) {
     try {
-      const nanoOut = await callOnDeviceLanguageModel(buildHybridPrompt());
+      const nanoOut = await callOnDeviceLanguageModel(hybridBundle.prompt);
       if (nanoOut) {
         return finalize({
           text: nanoOut,

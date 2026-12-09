@@ -3,7 +3,9 @@ import { Award, BookOpen, CalendarPlus, Check, ChevronLeft, ChevronRight, Locate
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   BIBLE_CANONS,
-  BIBLE_SUITE_CORNERSTONE,
+  getBibleCornerstoneText,
+  getLocalizedLiturgyHour,
+  getLocalizedSolarTemplate,
   DIRECT_TO_GOD_PRAYERS,
   LITURGY_OF_THE_HOURS,
   PRAYER_TEMPLATES,
@@ -164,9 +166,9 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Holy Bible']}
-      title="Holy Bible · Full Canon Verse Tracker"
-      subtitle={`Anchored in Jesus Christ · ${progress.completedVerses.toLocaleString()} / ${totalTarget.toLocaleString()} verses (${pct}%)`}
+      breadcrumbs={[t('home'), t('bibleBreadcrumb')]}
+      title={t('bibleTitle')}
+      subtitle={`${t('bibleSubtitlePrefix')} · ${progress.completedVerses.toLocaleString()} / ${totalTarget.toLocaleString()} (${pct}%)`}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
@@ -178,7 +180,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
               type="search"
               value={refQuery}
               onChange={e => setRefQuery(e.target.value)}
-              placeholder="Read passage (e.g. John 3:16, Isaiah 53, Psalm 23)…"
+              placeholder={t('searchPassagePlaceholder')}
               className={`w-full rounded-full border py-2 pl-9 pr-3 text-xs outline-none ${inputCls}`}
             />
           </label>
@@ -187,13 +189,13 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
             disabled={busy || !refQuery.trim()}
             className="shrink-0 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
-            {busy ? '…' : 'Open'}
+            {busy ? '…' : t('openBtn')}
           </button>
         </form>
 
         <div className="mb-2.5 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/[0.06] px-3 py-2 text-[11px] leading-relaxed">
-          <span className="font-bold text-[#2f5d4b] dark:text-[#9ad4b5]">Christ-Centered Cornerstone: </span>
-          <span>{BIBLE_SUITE_CORNERSTONE}</span>
+          <span className="font-bold text-[#2f5d4b] dark:text-[#9ad4b5]">{t('christCornerstoneLabel')} </span>
+          <span>{getBibleCornerstoneText(lang)}</span>
         </div>
 
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -205,7 +207,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 tab === 'thread' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              Verse Progress
+              {t('tabVerseProgress')}
             </button>
             <button
               type="button"
@@ -214,7 +216,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 tab === 'lookup' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              Passage Reader
+              {t('tabPassageReader')}
             </button>
             <button
               type="button"
@@ -224,7 +226,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 tab === 'torah' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              Torah 613
+              {t('tabTorah613')}
             </button>
             <button
               type="button"
@@ -234,7 +236,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 tab === 'wwjd' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              WWJD
+              {t('tabWwjd')}
             </button>
             <button
               type="button"
@@ -244,7 +246,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 tab === 'liturgy' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              Liturgy of the Hours
+              {t('tabLiturgy')}
             </button>
             <button
               type="button"
@@ -254,7 +256,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 tab === 'solar' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
               }`}
             >
-              5 Daily Solar Prayers
+              {t('tabSolarPrayers')}
             </button>
           </div>
           {tab === 'thread' && (
@@ -408,10 +410,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                       onClick={() =>
                         speakUtterance({
                           text: `${dailyVerse.reference}. ${dailyVerse.text}`,
-                          lang: 'en',
-                          rate: 1,
-                          preferMale: true,
-                          source: 'bible',
+                          lang, rate: 1, preferMale: true, source: 'bible',
                         })
                       }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
@@ -454,10 +453,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                       onClick={() =>
                         speakUtterance({
                           text: dailyVerse.prayerOfTheDay,
-                          lang: 'en',
-                          rate: 1,
-                          preferMale: true,
-                          source: 'bible',
+                          lang, rate: 1, preferMale: true, source: 'bible',
                         })
                       }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
@@ -556,13 +552,14 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
             <div className="space-y-4">
               <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
-                  Liturgy of the Hours · Christian Canonical Hours (Direct to God)
+                  {t('liturgyTitle')} (Direct to God)
                 </p>
                 <p className={`mt-0.5 text-[11px] ${subText}`}>
-                  Classic four-hour Christian cadence — Morning (Lauds), Midday (Daytime Prayer), Evening (Vespers), and Night (Compline) — with Opening Versicle, Appointed Psalm, Short Reading, and Direct-to-God Collect anchored in Jesus Christ.
+                  {t('liturgySubtitle')}
                 </p>
                 <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                  {LITURGY_OF_THE_HOURS.map(hour => {
+                  {LITURGY_OF_THE_HOURS.map(rawHour => {
+                    const hour = getLocalizedLiturgyHour(rawHour, lang);
                     const isCurrent = hour.id === suggestedHour.id;
                     const isPreferred = hour.id === liturgyPrefs.preferredHourId;
                     const fullSpoken = `${hour.name}. ${hour.openingVersicle} ${hour.appointedPsalmRef}: ${hour.appointedPsalmExcerpt} ${hour.shortReadingRef}: ${hour.shortReadingText} ${hour.prayerText}`;
@@ -577,7 +574,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                           <span className="font-bold">{hour.name}</span>
                           {isCurrent && (
                             <span className="rounded-full bg-[#45695a] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
-                              Current Hour
+                              {t('currentHourBadge')}
                             </span>
                           )}
                         </div>
@@ -586,18 +583,18 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                         </p>
                         <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed">
                           <p>
-                            <strong className="opacity-80">Opening Versicle:</strong> {hour.openingVersicle}
+                            <strong className="opacity-80">{t('openingVersicleLabel')}</strong> {hour.openingVersicle}
                           </p>
                           <p>
-                            <strong className="opacity-80">Appointed Psalm ({hour.appointedPsalmRef}):</strong>{' '}
+                            <strong className="opacity-80">{t('appointedPsalmLabel')} ({hour.appointedPsalmRef}):</strong>{' '}
                             <em>&ldquo;{hour.appointedPsalmExcerpt}&rdquo;</em>
                           </p>
                           <p>
-                            <strong className="opacity-80">Short Reading ({hour.shortReadingRef}):</strong>{' '}
+                            <strong className="opacity-80">{t('shortReadingLabel')} ({hour.shortReadingRef}):</strong>{' '}
                             {hour.shortReadingText}
                           </p>
                           <p className="rounded-lg bg-black/[0.03] p-2 dark:bg-white/[0.04]">
-                            <strong className="opacity-85">Collect (Direct to God):</strong> {hour.prayerText}
+                            <strong className="opacity-85">{t('collectLabel')}</strong> {hour.prayerText}
                           </p>
                         </div>
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -606,10 +603,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                             onClick={() =>
                               speakUtterance({
                                 text: fullSpoken,
-                                lang: 'en',
-                                rate: 1,
-                                preferMale: true,
-                                source: 'bible',
+                                lang, rate: 1, preferMale: true, source: 'bible',
                               })
                             }
                             className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
@@ -640,7 +634,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                               isPreferred ? 'border-[#45695a] text-[#45695a]' : 'border-current/20 opacity-75'
                             }`}
                           >
-                            {isPreferred ? 'Preferred ✓' : 'Pin Hour'}
+                            {isPreferred ? t('preferredCheck') : t('pinHour')}
                           </button>
                           <button
                             type="button"
@@ -692,10 +686,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                           onClick={() =>
                             speakUtterance({
                               text: prayer.prayerText,
-                              lang: 'en',
-                              rate: 1,
-                              preferMale: true,
-                              source: 'bible',
+                              lang, rate: 1, preferMale: true, source: 'bible',
                             })
                           }
                           className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"
@@ -725,14 +716,14 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
-                      5 Daily Solar Prayers · Five-Window Rhythm (Direct to God)
+                      {t('solarTitle')}
                     </p>
                     <p className={`mt-0.5 text-[11px] ${subText}`}>
-                      Dedicated five-window solar discipline (Dawn, Midday, Afternoon, Sunset, Nightfall) with 5-minute-prior alarms synced directly with Calendar &amp; Schedule &rarr; Reminders.
+                      {t('solarSubtitle')}
                     </p>
                     {prayerLocLabel && (
                       <p className="mt-1 text-[11px] font-semibold text-[#36594d] dark:text-[#b7d6c6]">
-                        Solar Location: {prayerLocLabel}
+                        {t('solarLocationLabel')} {prayerLocLabel}
                       </p>
                     )}
                   </div>
@@ -744,7 +735,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                         onClick={onSyncPrayerGps}
                         className="inline-flex items-center gap-1 rounded-full border border-current/20 bg-white/60 px-3 py-1 text-[11px] font-semibold hover:bg-white dark:bg-black/25 disabled:opacity-50"
                       >
-                        <LocateFixed size={11} /> {locBusy ? 'Syncing…' : 'Sync GPS Times'}
+                        <LocateFixed size={11} /> {locBusy ? t('syncingEllipsis') : t('syncGpsTimes')}
                       </button>
                     )}
                     {onEnablePrayers && (
@@ -756,7 +747,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                         }}
                         className="rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
                       >
-                        Enable All 5 Prayers
+                        {t('enableAll5Prayers')}
                       </button>
                     )}
                   </div>
@@ -764,7 +755,8 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
               </div>
 
               <div className="space-y-2.5">
-                {PRAYER_TEMPLATES.map(tpl => {
+                {PRAYER_TEMPLATES.map(rawTpl => {
+                  const tpl = getLocalizedSolarTemplate(rawTpl, lang);
                   const activeRem = reminders.find(r => r.id === `prayer-${tpl.key}`);
                   const displayTime = activeRem?.prayerMeta?.prayerTime || tpl.defaultTime;
                   const isEnabled = Boolean(activeRem?.enabled);
@@ -798,20 +790,20 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                                 : 'border border-current/20 opacity-80 hover:opacity-100'
                             }`}
                           >
-                            {isEnabled ? 'Alarm On' : activeRem ? 'Paused' : 'Enable'}
+                            {isEnabled ? t('alarmOn') : activeRem ? t('paused') : t('enable')}
                           </button>
                         </div>
                       </div>
 
                       <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed">
                         <p>
-                          <strong className="opacity-80">Stillness &amp; Focus:</strong> {tpl.preparationFocus}
+                          <strong className="opacity-80">{t('stillnessFocusLabel')}</strong> {tpl.preparationFocus}
                         </p>
                         <p>
-                          <strong className="opacity-80">Scripture Reflection:</strong> <em>{tpl.scriptureReflection}</em>
+                          <strong className="opacity-80">{t('scriptureReflectionLabel')}</strong> <em>{tpl.scriptureReflection}</em>
                         </p>
                         <p className="rounded-lg bg-black/[0.03] p-2 dark:bg-white/[0.04]">
-                          <strong className="opacity-85">Direct-to-God Devotion:</strong> {tpl.christPrayer}
+                          <strong className="opacity-85">{t('directToGodDevotionLabel')}</strong> {tpl.christPrayer}
                         </p>
                       </div>
 
@@ -821,10 +813,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                           onClick={() =>
                             speakUtterance({
                               text: `${tpl.name}, ${tpl.translation}. ${tpl.scriptureReflection}. ${tpl.christPrayer}`,
-                              lang: 'en',
-                              rate: 1,
-                              preferMale: true,
-                              source: 'bible',
+                              lang, rate: 1, preferMale: true, source: 'bible',
                             })
                           }
                           className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold"

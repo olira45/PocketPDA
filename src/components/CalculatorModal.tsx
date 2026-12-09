@@ -33,7 +33,10 @@ import {
   vectorOps,
   type UnitCategory,
 } from '../lib/calculator-engine';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
+import { CameraMeasurePanel } from './CameraMeasurePanel';
+import { MonteCarloSimPanel } from './MonteCarloSimPanel';
 
 export type CalcMode =
   | 'standard'
@@ -73,6 +76,9 @@ export default function CalculatorModal({
   onAskWednesday,
 }: CalculatorModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
+  const [workbenchTab, setWorkbenchTab] = useState<'calc' | 'measure' | 'sim'>('calc');
+  const [incomingSimTol, setIncomingSimTol] = useState<{ nominalMm: number; toleranceMm: number; shape: 'circle' | 'length' } | null>(null);
   const [mode, setMode] = useState<CalcMode>('standard');
 
   // Shared Standard / Scientific expression state
@@ -478,12 +484,56 @@ export default function CalculatorModal({
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Calculator']}
-      title="All-in-One Offline Calculator"
-      subtitle="Exact Decimal · Scientific · Graphing · Engineering · Business · Programmer"
+      breadcrumbs={[t('home'), t('calcBreadcrumb')]}
+      title={t('calcRoomTitle')}
+      subtitle={t('calcRoomSubtitle')}
       onBack={onClose}
-      contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
+      contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
+        {/* Shared 3-Tab Workbench Switcher */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-current/15 bg-black/[0.03] p-1 dark:bg-white/[0.04]">
+          <button type="button" onClick={() => setWorkbenchTab('calc')} className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${workbenchTab === 'calc' ? 'bg-[#45695a] text-white shadow-sm' : 'opacity-80 hover:opacity-100'}`}>
+            {t('tabStandardCalc')}
+          </button>
+          <button type="button" onClick={() => setWorkbenchTab('measure')} className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${workbenchTab === 'measure' ? 'bg-[#45695a] text-white shadow-sm' : 'opacity-80 hover:opacity-100'}`}>
+            {t('tabCameraMeasure')}
+          </button>
+          <button type="button" onClick={() => setWorkbenchTab('sim')} className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${workbenchTab === 'sim' ? 'bg-[#45695a] text-white shadow-sm' : 'opacity-80 hover:opacity-100'}`}>
+            {t('tabMonteCarloSim')}
+          </button>
+        </div>
+
+        {workbenchTab === 'measure' ? (
+          <CameraMeasurePanel
+            onSendToCalculator={(valStr) => {
+              setMode('standard');
+              setWorkbenchTab('calc');
+              setExpr(valStr);
+              setResult(valStr);
+              const n = Number(valStr);
+              if (Number.isFinite(n)) setAns(n);
+            }}
+            onSendToSim={(diameterMm, toleranceMm, shape) => {
+              setIncomingSimTol({ nominalMm: diameterMm, toleranceMm, shape });
+              setWorkbenchTab('sim');
+            }}
+            onPostToNotes={onPostToNotes}
+          />
+        ) : workbenchTab === 'sim' ? (
+          <MonteCarloSimPanel
+            incomingTolerance={incomingSimTol}
+            onSendToCalculator={(valStr) => {
+              setMode('standard');
+              setWorkbenchTab('calc');
+              setExpr(valStr);
+              setResult(valStr);
+              const n = Number(valStr);
+              if (Number.isFinite(n)) setAns(n);
+            }}
+            onPostToNotes={onPostToNotes}
+          />
+        ) : (
+        <>
         {/* 6-Mode Switcher */}
         <div className="flex flex-wrap gap-1.5">
           {MODES.map(([id, label]) => (
@@ -1128,6 +1178,8 @@ export default function CalculatorModal({
             <Sparkles size={13} /> Ask Wednesday to Explain
           </button>
         </div>
+        </>
+        )}
     </SpatialRoomShell>
   );
 }

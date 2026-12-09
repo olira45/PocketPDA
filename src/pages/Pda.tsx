@@ -60,6 +60,7 @@ import { CalendarRoom } from '../components/CalendarRoom';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
 import LearningHubModal from '../components/LearningHubModal';
+import { PhotoScanSheet } from '../components/PhotoScanSheet';
 import SettingsModal from '../components/SettingsModal';
 import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
 import StudyHelperModal from '../components/StudyHelperModal';
@@ -321,6 +322,7 @@ export default function Pda() {
   const globalSearchInputRef = useRef<HTMLInputElement>(null);
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
   const [showInkPad, setShowInkPad] = useState(true);
+  const [showNotePhotoScan, setShowNotePhotoScan] = useState(false);
   const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
   const photoGalleryRef = useRef<HTMLInputElement>(null);
   const photoCameraRef = useRef<HTMLInputElement>(null);
@@ -3700,6 +3702,13 @@ export default function Pda() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setShowNotePhotoScan(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#45695a] px-2.5 py-1 text-[11px] font-semibold text-[#45695a]"
+                >
+                  <Sparkles size={12} /> {t('scanPhoto')}
+                </button>
+                <button
+                  type="button"
                   disabled={locBusy}
                   onClick={() => void handleTagLocation('note', 'coarse')}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
@@ -4548,6 +4557,34 @@ export default function Pda() {
             </div>
           </div>
         </div>
+      )}
+
+      {showNotePhotoScan && noteModal && (
+        <PhotoScanSheet
+          title={t('scanPhoto')}
+          focus="study-notes"
+          onClose={() => setShowNotePhotoScan(false)}
+          onApplyExtracted={(extractedText, photoDataUrl) => {
+            if (photoDataUrl) {
+              void saveNoteMediaBlob('photo', photoDataUrl)
+                .catch(() => photoDataUrl)
+                .then(mediaRef => {
+                  setNoteModal(prev =>
+                    prev
+                      ? {
+                          ...prev,
+                          photoAttachment: mediaRef,
+                          body: extractedText ? `${prev.body ? `${prev.body}\n\n` : ''}${extractedText}` : prev.body,
+                        }
+                      : prev
+                  );
+                });
+            } else if (extractedText) {
+              setNoteModal(prev => (prev ? { ...prev, body: `${prev.body ? `${prev.body}\n\n` : ''}${extractedText}` } : prev));
+            }
+            setToast('Photo scan added to note.');
+          }}
+        />
       )}
 
       {showBackup && (

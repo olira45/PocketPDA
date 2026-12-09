@@ -22,7 +22,10 @@ import {
 } from '../lib/learning-hub';
 import { getOfflineSubjectPrimer, type OfflineSubjectPrimer } from '../lib/offline-packs';
 import { parseTextWithCitations } from '../lib/source-notebook';
+import { useI18n } from '../lib/i18n';
+import { loadPdaStore, savePdaStore, toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
+import { PhotoScanSheet } from './PhotoScanSheet';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
 import { extractKeyTermsNlp } from '../lib/wednesday-offline-nlp';
 import type { SharePayload } from './ShareSheetModal';
@@ -54,6 +57,8 @@ export default function LearningHubModal({
   onOpenAcademicStudio,
 }: LearningHubModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
+  const [showHubPhotoScan, setShowHubPhotoScan] = useState(false);
   const [, setLocation] = useLocation();
   const [activeId, setActiveId] = useState<SubjectId>(initialSubject || 'math');
   const [educationStage, setEducationStage] = useState<EducationStage>(
@@ -159,18 +164,27 @@ export default function LearningHubModal({
       subtitle={`${stageMeta.label} • Tailored topics, free learning links & Wednesday study drills`}
       onBack={onClose}
       rightActions={
-        onOpenAcademicStudio ? (
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              onClose();
-              onOpenAcademicStudio();
-            }}
-            className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-xs font-semibold text-white"
+            onClick={() => setShowHubPhotoScan(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
           >
-            <Sparkles size={12} /> Academic Studio
+            <Sparkles size={12} /> {t('scanPhoto')}
           </button>
-        ) : undefined
+          {onOpenAcademicStudio && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAcademicStudio();
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <Sparkles size={12} /> Academic Studio
+            </button>
+          )}
+        </div>
       }
       contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
@@ -624,6 +638,31 @@ export default function LearningHubModal({
             )}
           </div>
         </div>
+      )}
+      {showHubPhotoScan && (
+        <PhotoScanSheet
+          title={t('scanPhoto')}
+          focus="study-notes"
+          onClose={() => setShowHubPhotoScan(false)}
+          onApplyExtracted={extractedText => {
+            if (!extractedText) return;
+            const st = loadPdaStore();
+            const now = Date.now();
+            const item: PdaNote = {
+              id: crypto.randomUUID(),
+              title: `Photo Scan (${activeId})`,
+              body: extractedText,
+              kind: 'note',
+              date: toLocalDateIso(),
+              pinned: false,
+              tags: ['learning-hub', activeId],
+              createdAt: now,
+              updatedAt: now,
+            };
+            savePdaStore({ ...st, notes: [item, ...st.notes] });
+            window.dispatchEvent(new CustomEvent('pocket-wednesday-action', { detail: { type: 'store-updated' } }));
+          }}
+        />
       )}
     </SpatialRoomShell>
   );
