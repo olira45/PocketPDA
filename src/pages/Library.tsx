@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, ArrowLeft } from 'lucide-react';
+import { loadShelfBookmarks } from '../lib/desk-sync';
 import type { Book } from '../lib/library-db';
 import { deleteBook, getBooks, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf, readPdf } from '../lib/pdf-tools';
@@ -104,6 +105,11 @@ export default function Library() {
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
+  const shelfBookmarks = useMemo(() => loadShelfBookmarks(), [books.length]);
+  const unlinkedBookmarks = useMemo(
+    () => shelfBookmarks.filter(bm => !books.some(b => b.title.trim().toLowerCase() === bm.title.trim().toLowerCase())),
+    [shelfBookmarks, books]
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -224,11 +230,10 @@ export default function Library() {
     return result;
   }, [books, query, author, genre, tag, filter, sort]);
 
-  async function importFiles(files: FileList | null, fromFolder = false) {
-    if (!files?.length) return;
-    const allFiles = Array.from(files);
-    const pdfFiles = allFiles.filter(
-      (file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+  async function importFiles(files: FileList | File[] | null, fromFolder = false) {
+    if (!files || files.length === 0) return;
+    const pdfFiles = Array.from(files).filter(
+      f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
     );
 
     if (pdfFiles.length === 0) {
@@ -300,6 +305,33 @@ export default function Library() {
     if (folderRef.current) folderRef.current.value = '';
   }
 
+  async function handleSmartFolderLink() {
+    const w = window as unknown as { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> };
+    if (typeof w.showDirectoryPicker === 'function') {
+      try {
+        const dir = await w.showDirectoryPicker();
+        const collected: File[] = [];
+        const walkDir = async (handle: FileSystemDirectoryHandle) => {
+          for await (const entry of (handle as unknown as { values: () => AsyncIterable<FileSystemHandle> }).values()) {
+            if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.pdf')) {
+              collected.push(await (entry as FileSystemFileHandle).getFile());
+            } else if (entry.kind === 'directory') {
+              await walkDir(entry as FileSystemDirectoryHandle);
+            }
+          }
+        };
+        await walkDir(dir);
+        if (collected.length > 0) {
+          await importFiles(collected);
+          return;
+        }
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+      }
+    }
+    folderRef.current?.click();
+  }
+
   async function updateBook(book: Book) { try { await saveBook(book); await refresh(); setToast('Details saved on this device.'); } catch (e) { throw new Error(storageMessage(e)); } }
   async function removeBook(book: Book) { await deleteBook(book.id); await refresh(); setToast('Book removed from this device.'); }
 
@@ -334,8 +366,8 @@ export default function Library() {
       <div className="flex flex-col justify-between gap-7 md:flex-row md:items-end">
         <div className="fade-in max-w-2xl">
           <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#71817a]"><span className="h-px w-7 bg-[#a4b098]"/> A quieter kind of library</p>
-          <h1 className="font-display text-[43px] leading-[1.05] tracking-[-.035em] text-[#263e37] sm:text-[58px]">A little room<br className="hidden sm:block"/> for your <em className="text-[#788d64]">books.</em></h1>
-          <p className="mt-4 max-w-lg text-[15px] leading-7 text-[#71817a]">Keep the PDFs you love close. Your books, notes of progress, and reading place stay right here on this device.</p>
+          <h1 className="font-display text-[43px] leading-[1.05] tracking-[-.035em] text-[#263e37] sm:text-[58px]">{t('libraryHeroTitle')}</h1>
+          <p className="mt-4 max-w-lg text-[15px] leading-7 text-[#71817a]">{t('libraryHeroSub')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" data-testid="input-import-pdfs" onChange={e => void importFiles(e.target.files, false)}/>
@@ -379,6 +411,42 @@ export default function Library() {
       </div>
       <div className="mb-4 flex flex-wrap gap-1.5 sm:hidden">{filters.map(f=><button key={f} data-testid={`mobile-filter-${f.toLowerCase().replaceAll(' ','-')}`} onClick={()=>setFilter(f)} className={`rounded-full px-3.5 py-2 text-xs font-semibold ${filter===f?'bg-[#45695a] text-white':'border border-[#e4e2d8] bg-[#fbfaf4] text-[#71817a]'}`}>{f}</button>)}</div>
 
+      {unlinkedBookmarks.length > 0 && (
+        <div className="mb-6 rounded-2xl border border-[#45695a]/30 bg-[#45695a]/[0.07] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-bold">{t('syncedShelfTitle')} ({unlinkedBookmarks.length})</h3>
+              <p className="text-xs opacity-80">{t('syncedShelfSub')}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void handleSmartFolderLink()} className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white">
+                <FolderOpen size={13} /> {t('linkFolderBtn')}
+              </button>
+              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold">
+                <Plus size={13} /> {t('attachPdfBtn')}
+              </button>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {unlinkedBookmarks.slice(0, 12).map((bm, i) => {
+              const pct = Math.min(100, Math.round((bm.currentPage / Math.max(1, bm.totalPages)) * 100));
+              return (
+                <div key={`bm-${i}`} className="rounded-xl border border-current/15 bg-black/[0.03] px-3 py-2 text-xs dark:bg-white/[0.04]">
+                  <div className="truncate font-semibold">{bm.title}</div>
+                  <div className="truncate text-[10px] opacity-70">{bm.author || '—'} · p. {bm.currentPage}/{bm.totalPages} ({pct}%)</div>
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-current/15">
+                    <div className="h-full rounded-full bg-[#45695a]" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {unlinkedBookmarks.length > 12 && (
+            <p className="mt-2 text-[11px] opacity-70">+{unlinkedBookmarks.length - 12} more synced bookmarks ready to auto-link.</p>
+          )}
+        </div>
+      )}
+
       {loading ? <div data-testid="status-library-loading" className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{[0,1,2,3,4].map(i=><div key={i} className="animate-pulse"><div className="aspect-[.72] rounded-[18px] bg-[#e8e6dc]"/><div className="mt-3 h-4 w-3/4 rounded bg-[#e8e6dc]"/><div className="mt-2 h-3 w-1/2 rounded bg-[#e8e6dc]"/></div>)}</div>
       : books.length===0 ? <div data-testid="empty-library" className="relative overflow-hidden rounded-[28px] border border-[#e1e1d3] bg-[#eeefe1] px-6 py-12 text-center sm:py-16"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full border border-[#d2d9bb]"/><div className="absolute -left-12 bottom-[-78px] h-52 w-52 rounded-full border border-[#d2d9bb]"/><span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-[#dce3c5] text-[#597362]"><FolderOpen size={28}/></span><p className="relative mt-5 text-[11px] font-bold uppercase tracking-[.18em] text-[#758071]">A shelf, waiting</p><h3 className="relative mt-2 font-display text-3xl">Bring a book along.</h3><p className="relative mx-auto mt-2 max-w-sm text-sm leading-6 text-[#71817a]">Choose PDFs or import a whole folder from your device. They’ll stay in this browser, ready whenever you are.</p><div className="relative mt-6 flex flex-wrap items-center justify-center gap-3"><button data-testid="button-empty-import" onClick={()=>fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white"><Upload size={16}/>Choose PDFs</button><button data-testid="button-empty-import-folder" onClick={()=>folderRef.current?.click()} className="inline-flex items-center gap-2 rounded-full border border-[#c8ccb9] bg-[#fbfaf4] px-5 py-3 text-sm font-semibold text-[#36594d]"><FolderOpen size={16}/>Import Folder</button></div><p className="relative mx-auto mt-4 max-w-xs text-[11px] text-[#7b877e]">Tip: Press &amp; hold or Shift-click to select multiple PDFs at once.</p></div>
       : visible.length===0 ? <div data-testid="empty-search-results" className="rounded-[26px] border border-dashed border-[#d9d9ca] bg-[#fbfaf4] px-6 py-12 text-center"><Search size={25} className="mx-auto text-[#8c998b]"/><h3 className="mt-3 font-display text-2xl">Nothing on this shelf.</h3><p className="mt-1 text-sm text-[#71817a]">Try another search or loosen your filters.</p><button data-testid="button-clear-filters" onClick={()=>{setQuery('');setAuthor('All authors');setGenre('All genres');setTag('All folders');setFilter('Everything');}} className="mt-4 text-sm font-semibold text-[#45695a] underline underline-offset-4">Clear search & filters</button></div>
@@ -415,7 +483,7 @@ export default function Library() {
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowFullSearch(false)}>
         <div onClick={e=>e.stopPropagation()} className={`flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl ${isDark?'border-white/15 bg-[#1b2923] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="min-w-0"><h2 className="font-display text-lg">Search Inside Books</h2><p className="text-[11px] opacity-70">{indexedCount} of {books.length} book{books.length===1?'':'s'} indexed for full-text search</p></div>
+            <div className="min-w-0"><h2 className="font-display text-lg">{t('searchInsideBooks')}</h2><p className="text-[11px] opacity-70">{indexedCount} of {books.length} book{books.length===1?'':'s'} indexed for full-text search</p></div>
             <button type="button" aria-label="Close full-text search" onClick={()=>setShowFullSearch(false)} className="shrink-0 rounded-full p-1.5 hover:bg-black/5"><X size={17}/></button>
           </div>
           {indexedCount < books.length && (

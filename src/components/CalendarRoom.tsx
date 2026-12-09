@@ -452,7 +452,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             <span>{t('tasks')}</span>
             <span
               className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                roomDoor === 'tasks' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
+                roomDoor === 'tasks' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a] dark:text-[#9ad4b5]'
               }`}
             >
               {openTasksCount}
@@ -472,7 +472,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             <span>{t('reminders')}</span>
             <span
               className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                roomDoor === 'reminders' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a]'
+                roomDoor === 'reminders' ? 'bg-white/25 text-white' : 'bg-[#45695a]/15 text-[#45695a] dark:text-[#9ad4b5]'
               }`}
             >
               {activeRemindersCount}
@@ -555,7 +555,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
             {/* Inline Quick Add Task Card */}
             <form onSubmit={handleQuickAddTask} className={`space-y-2.5 rounded-2xl border p-3.5 ${cardBg}`}>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold">Add a Task</p>
+                <p className="text-xs font-bold">{t('addTaskTitle')}</p>
                 <button
                   type="button"
                   onClick={() => taskFileRef.current?.click()}
@@ -570,7 +570,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
                   required
                   value={newTaskTitle}
                   onChange={e => setNewTaskTitle(e.target.value)}
-                  placeholder="What needs to get done?"
+                  placeholder={t('taskTitlePh')}
                   className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
                 />
                 <button
@@ -582,7 +582,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <label className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
-                  <span className={`text-[10px] font-semibold ${subText}`}>Due Date</span>
+                  <span className={`text-[10px] font-semibold ${subText}`}>{t('dueDateLabel')}</span>
                   <input
                     type="date"
                     aria-label="Task due date"
@@ -593,7 +593,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
                 </label>
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center justify-between">
-                    <span className={`text-[10px] font-semibold ${subText}`}>Optional Time</span>
+                    <span className={`text-[10px] font-semibold ${subText}`}>{t('optionalTimeLabel')}</span>
                     {newTaskTime && (
                       <button
                         type="button"
@@ -620,16 +620,16 @@ export function CalendarRoom(props: CalendarRoomProps) {
                   </div>
                 </div>
                 <label className="flex flex-col gap-0.5">
-                  <span className={`text-[10px] font-semibold ${subText}`}>Priority</span>
+                  <span className={`text-[10px] font-semibold ${subText}`}>{t('priorityLabel')}</span>
                   <select
                     aria-label="Task priority"
                     value={newTaskPriority}
                     onChange={e => setNewTaskPriority(e.target.value as TaskPriority)}
                     className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs font-semibold outline-none ${inputCls}`}
                   >
-                    <option value="low">Low Priority</option>
-                    <option value="medium">Medium Priority</option>
-                    <option value="high">High Priority</option>
+                    <option value="low">{t('lowPriority')}</option>
+                    <option value="medium">{t('mediumPriority')}</option>
+                    <option value="high">{t('highPriority')}</option>
                   </select>
                 </label>
               </div>
@@ -835,7 +835,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
                           <span className="rounded-full border border-current/15 px-2 py-0.5 text-[10px] font-semibold capitalize">
                             {r.repeat === 'none' ? 'Once' : r.repeat}
                           </span>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.enabled ? 'bg-[#45695a]/15 text-[#45695a]' : 'bg-black/10 opacity-60'}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.enabled ? 'bg-[#45695a]/15 text-[#45695a] dark:text-[#9ad4b5]' : 'bg-black/10 opacity-60'}`}>
                             {r.enabled ? 'Active' : 'Paused'}
                           </span>
                         </div>

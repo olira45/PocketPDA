@@ -85,7 +85,9 @@ import {
   type PrayerKey,
 } from '../lib/bible-prayer';
 import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord } from '../lib/dictionary';
-import { saveDailyRecoveryPointIfNeeded } from '../lib/cloud-sync';
+import { restoreFullSnapshot, saveDailyRecoveryPointIfNeeded } from '../lib/cloud-sync';
+import { importCarryAnywhereSyncCode } from '../lib/desk-sync';
+import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import { saveVaultFile, type VaultFile } from '../lib/files-vault';
 import { runGlobalOfflineSearch, type GlobalSearchHit, type GlobalSearchJumpTarget } from '../lib/global-search';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
@@ -528,6 +530,41 @@ export default function Pda() {
       })
       .catch(() => {});
   }, []);
+
+  // Global Drag-and-Drop Switch Dock: drop .json snapshot or PPDA3 sync code file anywhere
+  useEffect(() => {
+    const onDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      if (!name.endsWith('.json') && !name.endsWith('.txt') && !name.endsWith('.pocketpda')) return;
+      e.preventDefault();
+      void file.text().then(async raw => {
+        const trimmed = raw.trim();
+        let msg = '';
+        if (trimmed.startsWith('PPDA3')) {
+          msg = await importCarryAnywhereSyncCode(trimmed, books);
+        } else if (trimmed.startsWith('{') && (trimmed.includes('"pda"') || trimmed.includes('"books"'))) {
+          msg = await restoreFullSnapshot(trimmed, books);
+        }
+        if (msg) {
+          setStore(loadPdaStore());
+          setDisplayPrefs(loadDisplayPrefs());
+          setBooks(await getBooks().catch(() => books));
+          setToast(`Switch Dock: ${msg}`);
+        }
+      }).catch(() => {});
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [books]);
 
   useEffect(() => {
     if (!toast) return;
@@ -2081,7 +2118,7 @@ export default function Pda() {
             <div className="flex min-w-0 items-start gap-3">
               <BellRing size={20} className="mt-0.5 shrink-0" />
               <div className="min-w-0 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">Reminder Due</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">{t('reminderDueLabel')}</p>
                 <p className="text-sm font-semibold">{dueAlert.reminder.title}</p>
                 {dueAlert.reminder.prayerMeta ? (
                   <div className="space-y-1 text-xs opacity-95">
@@ -3691,14 +3728,14 @@ export default function Pda() {
                   onClick={() => void handleAttachPhoto('gallery')}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
                 >
-                  <ImageIcon size={12} /> Attach Photo
+                  <ImageIcon size={12} /> {t('attachPhotoBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleAttachPhoto('camera')}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
                 >
-                  <Camera size={12} /> Take Photo
+                  <Camera size={12} /> {t('takePhotoBtn')}
                 </button>
                 <button
                   type="button"
@@ -3713,7 +3750,7 @@ export default function Pda() {
                   onClick={() => void handleTagLocation('note', 'coarse')}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
                 >
-                  <LocateFixed size={12} /> Approx Location
+                  <LocateFixed size={12} /> {t('approxLocationBtn')}
                 </button>
                 <button
                   type="button"
@@ -3721,14 +3758,31 @@ export default function Pda() {
                   onClick={() => void handleTagLocation('note', 'precise')}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
                 >
-                  <MapPin size={12} /> Precise GPS
+                  <MapPin size={12} /> {t('preciseGpsBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDictWord('')}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
                 >
-                  <BookMarked size={12} /> Dictionary
+                  <BookMarked size={12} /> {t('dictionary')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const html = buildDocumentOfflineHtml({
+                      eyebrow: `Pocket PDA · ${noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')}`,
+                      title: noteModal.title || 'Untitled Note',
+                      subtitle: noteModal.date || today,
+                      badgeText: Array.isArray(noteModal.tags) && noteModal.tags.length ? noteModal.tags.map(x => '#' + x).join(' ') : undefined,
+                      sections: [{ heading: noteModal.title || 'Notes', body: noteModal.body || '(Empty)' }],
+                    });
+                    downloadOfflineHtmlFile('pocket-pda-note.html', html);
+                    setToast('Exported note as standalone .html');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  <Download size={12} /> {t('exportHtmlBtn')}
                 </button>
               </div>
 
@@ -4203,6 +4257,11 @@ export default function Pda() {
 
       {showBible && (
         <BibleModal
+          onReflectInNotes={(title, body, tags) => {
+            setShowBible(false);
+            setTab('notes');
+            setNoteModal({ title, body, kind: 'journal', date: today, pinned: false, tags, displayMode: 'both', inkStrokes: [] });
+          }}
           educationStage={educationStage}
           reminders={store.reminders}
           onToggleReminder={toggleReminder}

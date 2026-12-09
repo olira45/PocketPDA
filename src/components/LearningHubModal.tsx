@@ -160,7 +160,7 @@ export default function LearningHubModal({
   return (
     <SpatialRoomShell
       breadcrumbs={['Home', 'Learning Hub', active.shortTitle]}
-      title="Learning Hub · Six Subject Centers"
+      title={t('learningHubHeader')}
       subtitle={`${stageMeta.label} • Tailored topics, free learning links & Wednesday study drills`}
       onBack={onClose}
       rightActions={
@@ -236,7 +236,7 @@ export default function LearningHubModal({
             onClick={() => setCenterView('guide')}
             className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'guide' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
           >
-            Guide &amp; OER
+            {t('guideAndOer')}
           </button>
           <button
             type="button"
@@ -244,7 +244,7 @@ export default function LearningHubModal({
             onClick={() => setCenterView('notebook')}
             className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'notebook' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
           >
-            Source Notebook
+            {t('sourceNotebookLabel')}
           </button>
         </div>
       </div>
@@ -582,7 +582,7 @@ export default function LearningHubModal({
               className="flex w-full items-center justify-between gap-2 text-left"
             >
               <div>
-                <p className="text-xs font-bold">Peek Other Grade Folders</p>
+                <p className="text-xs font-bold">{t('peekOtherGrades')}</p>
                 <p className={`text-[11px] ${subText}`}>
                   Preview another grade’s topics for {active.shortTitle} without changing your saved level
                 </p>

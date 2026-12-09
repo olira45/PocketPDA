@@ -26,6 +26,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { callAndroidAsync, isRunningInAndroidApp, loadStudyPrefs } from '../lib/pda-db';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import {
   RADAR_LOOP_FRAMES,
@@ -429,6 +430,7 @@ interface WeatherRoomProps {
 
 export default function WeatherRoom({ onBack }: WeatherRoomProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const [loc, setLoc] = useState<WeatherLocation>(loadSavedWeatherLocation);
   const [snap, setSnap] = useState<WeatherSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -555,7 +557,7 @@ export default function WeatherRoom({ onBack }: WeatherRoomProps) {
     <SpatialRoomShell
       breadcrumbs={['Home', 'Weather & Radar']}
       title={`${loc.name}${loc.admin1 ? `, ${loc.admin1}` : ''}`}
-      subtitle={snap ? formatLastSyncedLabel(snap.syncedAt) : 'Free 10-Day Forecast · AQI · Pollen · NWS · NEXRAD'}
+      subtitle={snap ? formatLastSyncedLabel(snap.syncedAt) : t('weatherSubtitle')}
       onBack={onBack}
       rightActions={
         <div className="flex items-center gap-1.5">
@@ -587,7 +589,7 @@ export default function WeatherRoom({ onBack }: WeatherRoomProps) {
               type="search"
               value={cityQuery}
               onChange={e => setCityQuery(e.target.value)}
-              placeholder="Search city or zip (e.g. Parkway Village, Riverside, London)…"
+              placeholder={t('searchCityPh')}
               className={`w-full rounded-full border py-2 pl-9 pr-4 text-xs outline-none ${inputCls}`}
             />
           </label>

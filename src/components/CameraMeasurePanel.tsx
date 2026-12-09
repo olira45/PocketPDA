@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CircleDot, Image as ImageIcon, NotebookPen, RotateCcw, Ruler, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, CircleDot, Download, Image as ImageIcon, NotebookPen, RotateCcw, Ruler, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import {
   CALIBRATION_PRESETS,
   computeCalibratedMeasurement,
@@ -38,6 +39,8 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
   const [refPts, setRefPts] = useState<[Point2D, Point2D]>([{ x: 70, y: 190 }, { x: 145, y: 190 }]);
   const [targetPts, setTargetPts] = useState<[Point2D, Point2D]>([{ x: 220, y: 110 }, { x: 340, y: 110 }]);
   const [dragState, setDragState] = useState<{ kind: 'ref' | 'target' | 'pan'; idx?: 0 | 1; start: Point2D; origPan: Point2D } | null>(null);
+  const [activePin, setActivePin] = useState<{ kind: 'ref' | 'target'; idx: 0 | 1 }>({ kind: 'target', idx: 1 });
+  const [nudgeStep, setNudgeStep] = useState<1 | 5>(1);
 
   const [scanBusy, setScanBusy] = useState(false);
   const [scanModeLabel, setScanModeLabel] = useState('');
@@ -113,7 +116,42 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
     });
 
     ctx.restore();
-  }, [photoUrl, zoom, pan, refPts, targetPts, targetMode, isDark]);
+
+    // 3x Corner Magnifier Loupe around active pin so thumb never hides edges
+    const focusPt = activePin.kind === 'ref' ? refPts[activePin.idx] : targetPts[activePin.idx];
+    const loupeSize = 86;
+    const lx = W - loupeSize - 8;
+    const ly = 8;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(lx, ly, loupeSize, loupeSize);
+    ctx.clip();
+    ctx.fillStyle = isDark ? '#121c17' : '#f4efe3';
+    ctx.fillRect(lx, ly, loupeSize, loupeSize);
+    ctx.translate(lx + loupeSize / 2, ly + loupeSize / 2);
+    ctx.scale(3, 3);
+    ctx.translate(-focusPt.x, -focusPt.y);
+    if (imgRef.current && photoUrl) {
+      const im = imgRef.current;
+      const scale = Math.min(W / im.width, H / im.height);
+      const dw = im.width * scale, dh = im.height * scale;
+      ctx.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } else {
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(38,62,55,0.12)';
+      for (let gx = 0; gx <= W; gx += 26) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+      for (let gy = 0; gy <= H; gy += 26) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    }
+    ctx.restore();
+    ctx.strokeStyle = activePin.kind === 'ref' ? '#f59e0b' : '#10b981';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(lx, ly, loupeSize, loupeSize);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx + loupeSize / 2 - 10, ly + loupeSize / 2); ctx.lineTo(lx + loupeSize / 2 + 10, ly + loupeSize / 2);
+    ctx.moveTo(lx + loupeSize / 2, ly + loupeSize / 2 - 10); ctx.lineTo(lx + loupeSize / 2, ly + loupeSize / 2 + 10);
+    ctx.stroke();
+  }, [photoUrl, zoom, pan, refPts, targetPts, targetMode, isDark, activePin]);
 
   const handlePointerDown = (clientX: number, clientY: number) => {
     const loc = toCanvasLocal(clientX, clientY);
@@ -130,9 +168,9 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
     const rHit = checkPts(refPts);
     const tHit = checkPts(targetPts);
     const threshold = 22 / zoom;
-    if (activeLayer === 'ref' && rHit.d <= threshold) setDragState({ kind: 'ref', idx: rHit.idx, start: loc, origPan: pan });
-    else if (tHit.d <= threshold) setDragState({ kind: 'target', idx: tHit.idx, start: loc, origPan: pan });
-    else if (rHit.d <= threshold) setDragState({ kind: 'ref', idx: rHit.idx, start: loc, origPan: pan });
+    if (activeLayer === 'ref' && rHit.d <= threshold) { setActivePin({ kind: 'ref', idx: rHit.idx }); setDragState({ kind: 'ref', idx: rHit.idx, start: loc, origPan: pan }); }
+    else if (tHit.d <= threshold) { setActivePin({ kind: 'target', idx: tHit.idx }); setDragState({ kind: 'target', idx: tHit.idx, start: loc, origPan: pan }); }
+    else if (rHit.d <= threshold) { setActivePin({ kind: 'ref', idx: rHit.idx }); setDragState({ kind: 'ref', idx: rHit.idx, start: loc, origPan: pan }); }
     else setDragState({ kind: 'pan', start: loc, origPan: pan });
   };
 
@@ -246,6 +284,33 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
             )}
             <span className="text-[11px] opacity-75">Scale: {metrics.pxPerMm} px/mm</span>
           </div>
+          {/* Precision Micro-Nudge Pad */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-current/15 px-2.5 py-1.5 text-[11px]">
+            <div className="flex items-center gap-1">
+              <span className="font-semibold opacity-75">Pin:</span>
+              {([['target', 0, 'T1'], ['target', 1, 'T2'], ['ref', 0, 'R1'], ['ref', 1, 'R2']] as const).map(([k, i, lbl]) => (
+                <button key={lbl} type="button" onClick={() => setActivePin({ kind: k, idx: i })} className={`rounded-full px-2 py-0.5 font-bold ${activePin.kind === k && activePin.idx === i ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'}`}>{lbl}</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => setNudgeStep(s => (s === 1 ? 5 : 1))} className="rounded-lg border border-current/20 px-2 py-0.5 font-mono font-bold">{nudgeStep}px</button>
+              {([['L', -1, 0, ArrowLeft], ['U', 0, -1, ArrowUp], ['D', 0, 1, ArrowDown], ['R', 1, 0, ArrowRight]] as const).map(([id, dx, dy, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={`Nudge ${id}`}
+                  onClick={() => {
+                    const move = (p: Point2D) => ({ x: Math.max(4, Math.min(516, p.x + dx * nudgeStep)), y: Math.max(4, Math.min(276, p.y + dy * nudgeStep)) });
+                    if (activePin.kind === 'ref') setRefPts(p => activePin.idx === 0 ? [move(p[0]), p[1]] : [p[0], move(p[1])]);
+                    else setTargetPts(p => activePin.idx === 0 ? [move(p[0]), p[1]] : [p[0], move(p[1])]);
+                  }}
+                  className="rounded-lg border border-current/20 p-1 hover:bg-black/5"
+                >
+                  <Icon size={12} />
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="space-y-2.5">
@@ -285,9 +350,38 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
                 ))}
               </div>
             )}
-            <button type="button" onClick={() => onPostToNotes('Camera Measure & Scan', `Measured: ${metrics.diameterMm} mm (±${metrics.toleranceBandMm} mm), Area: ${metrics.areaMm2} mm²${scanText ? `\n\nScanned:\n${scanText}` : ''}`)} className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold">
-              <NotebookPen size={11} /> + Post to Notes
-            </button>
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => onPostToNotes('Camera Measure & Scan', `Measured: ${metrics.diameterMm} mm (±${metrics.toleranceBandMm} mm), Area: ${metrics.areaMm2} mm²${scanText ? `\n\nScanned:\n${scanText}` : ''}`)} className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold">
+                <NotebookPen size={11} /> + Post to Notes
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const html = buildDocumentOfflineHtml({
+                    eyebrow: 'Pocket PDA · Camera Measure & Scan Report',
+                    title: targetMode === 'circle' ? `Diameter: ${metrics.diameterMm} mm` : `Length: ${metrics.lengthMm} mm`,
+                    subtitle: `Calibration: ${CALIBRATION_PRESETS[preset].label} (${metrics.pxPerMm} px/mm)`,
+                    badgeText: `Tolerance ±${metrics.toleranceBandMm} mm`,
+                    sections: [
+                      {
+                        heading: 'Calibrated Geometry',
+                        body: '',
+                        bullets: [
+                          `Diameter / Length: ${metrics.diameterMm} mm (${metrics.diameterIn} in)`,
+                          `Radius: ${metrics.radiusMm} mm · Circumference: ${metrics.circumferenceMm} mm`,
+                          `Area: ${metrics.areaMm2} mm²`,
+                        ],
+                      },
+                      ...(scanText ? [{ heading: 'Extracted Photo Numbers / Text', body: scanText }] : []),
+                    ],
+                  });
+                  downloadOfflineHtmlFile('camera-measure-report.html', html);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold"
+              >
+                <Download size={11} /> .HTML
+              </button>
+            </div>
           </div>
         </div>
       </div>

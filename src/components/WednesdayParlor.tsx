@@ -15,6 +15,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { BrassDecoderWheel } from './BrassDecoderWheel';
+import { CipherMakerDrawer } from './CipherMakerDrawer';
 import { SlideOutCloset, SpatialRoomShell } from './SpatialRoomShell';
 import { lookupWordOfflineAsync, type LexicalEntry } from '../lib/dictionary';
 import { useI18n } from '../lib/i18n';
@@ -238,7 +239,9 @@ export function WednesdayParlor({
   const [sealInput, setSealInput] = useState('');
   const [palmFeedback, setPalmFeedback] = useState('');
   const [showDecoderHelper, setShowDecoderHelper] = useState(false);
-  const [wheelShift, setWheelShift] = useState(3);
+  const [wheelShift, setWheelShift] = useState(0);
+  const [showPalmWheel, setShowPalmWheel] = useState(true);
+  const [showCipherMaker, setShowCipherMaker] = useState(false);
   const [hintTier, setHintTier] = useState<0 | 1 | 2>(0);
 
   // Stop voice cleanly when switching parlor views
@@ -585,6 +588,7 @@ export function WednesdayParlor({
     setSealInput('');
     setPalmFeedback('');
     setHintTier(0);
+    setWheelShift(0);
     const updated: HermeticProgressState = { ...palmState, activeChapter: num };
     setPalmState(updated);
     saveHermeticProgress(updated);
@@ -763,7 +767,7 @@ export function WednesdayParlor({
     return (
       <SpatialRoomShell
         zIndexClass="z-50"
-        backLabel="Games Parlor"
+        backLabel={t('gamesParlor')}
         breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Chess']}
         title="Chess vs. Wednesday"
         subtitle={`${chessBundle.playerColor === 'w' ? 'Playing White' : 'Playing Black'} · ${
@@ -989,7 +993,7 @@ export function WednesdayParlor({
     return (
       <SpatialRoomShell
         zIndexClass="z-50"
-        backLabel="Games Parlor"
+        backLabel={t('gamesParlor')}
         breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Word Rack']}
         title={t('wordRackTitle')}
         subtitle={`${activeBank.playableWords.length} · ${t('wordRackLangBadge')}`}
@@ -1223,7 +1227,7 @@ export function WednesdayParlor({
     return (
       <SpatialRoomShell
         zIndexClass="z-50"
-        backLabel="Games Parlor"
+        backLabel={t('gamesParlor')}
         breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Poetry Parlor']}
         title={activePoem.title}
         subtitle={`${activePoem.author} • ${activePoem.year}`}
@@ -1297,7 +1301,7 @@ export function WednesdayParlor({
               {activePoem.choices.map((choice, idx) => {
                 const isSelected = poetryState.selectedChoice === idx;
                 const isCorrect = idx === activePoem.correctIndex;
-                let btnStyle = 'border-current/20 bg-white/80 text-[#263e37] hover:bg-white';
+                let btnStyle = 'surface-locked-ink border-current/20 bg-white/90 text-[#1f2f28] hover:bg-white';
                 if (poetryState.selectedChoice !== null) {
                   if (isCorrect) btnStyle = 'border-[#45695a] bg-[#45695a] text-white';
                   else if (isSelected) btnStyle = 'border-[#9e3f32] bg-[#9e3f32]/15 text-[#7a291f]';
@@ -1400,7 +1404,7 @@ export function WednesdayParlor({
   return (
     <SpatialRoomShell
       zIndexClass="z-50"
-      backLabel="Games Parlor"
+      backLabel={t('gamesParlor')}
       breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'The Palm Folio']}
       title="The Palm Folio"
       subtitle={`${solvedSealsCount} / 7 Seals Forged · Chapter ${activeChapter.number}`}
@@ -1474,26 +1478,29 @@ export function WednesdayParlor({
               {activeChapter.ciphertext}
             </div>
 
-            {!isChapterCipherDecoded && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowPalmWheel(v => !v)}
+                className="rounded-full border border-[#8c6d46]/45 bg-white/85 px-2.5 py-0.5 text-[10px] font-bold text-[#5b411d]"
+              >
+                {showPalmWheel ? 'Hide Brass Wheel' : 'Open Brass Wheel'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCipherMaker(v => !v)}
+                className="rounded-full border border-[#45695a]/45 bg-white/85 px-2.5 py-0.5 text-[10px] font-bold text-[#2f5d4b]"
+              >
+                {showCipherMaker ? 'Close Cipher Maker' : 'Maker’s Cipher Bench'}
+              </button>
+            </div>
+
+            {showPalmWheel && (
               <BrassDecoderWheel
                 cipherMethod={activeChapter.cipherMethod}
                 cipherLabel={activeChapter.cipherLabel}
-                ciphertext={activeChapter.ciphertext}
                 shift={wheelShift}
                 onShiftChange={setWheelShift}
-                onLockInDecoded={decoded => {
-                  setCipherInput(decoded);
-                  if (verifyCipherDecode(activeChapter, decoded)) {
-                    const next: HermeticProgressState = {
-                      ...palmState,
-                      cipherSolvedByChapter: { ...palmState.cipherSolvedByChapter, [activeChapter.number]: true },
-                    };
-                    setPalmState(next);
-                    saveHermeticProgress(next);
-                    setPalmFeedback(`Margin cipher decoded cleanly: "${activeChapter.decodedCipherWord}". Now enter the Seal Key below.`);
-                  }
-                }}
-                disabled={isChapterCipherDecoded}
               />
             )}
 
@@ -1569,6 +1576,8 @@ export function WednesdayParlor({
           )}
         </div>
       </div>
+
+      {showCipherMaker && <div className="mx-auto mt-3 max-w-2xl"><CipherMakerDrawer /></div>}
 
       <SlideOutCloset
         open={closetOpen}

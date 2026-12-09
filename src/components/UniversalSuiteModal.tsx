@@ -33,6 +33,7 @@ import {
   type SlideItem,
 } from '../lib/office-suite';
 import { exportBinaryFile, exportDownloadFile, isRunningInAndroidApp, bytesToBase64 } from '../lib/pda-db';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import { createZipArchive, readZipArchive, type ZipArchiveEntry } from '../lib/zip-suite';
 import type { SharePayload } from './ShareSheetModal';
@@ -55,6 +56,7 @@ export default function UniversalSuiteModal({
   onImportPdf,
 }: UniversalSuiteModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'sheets' | 'slides' | 'zip' | 'vault'>(initialTab);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -340,9 +342,9 @@ export default function UniversalSuiteModal({
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Sheets, Slides & ZIP']}
-      title="Sheets, Slides, ZIP & Universal File Suite"
-      subtitle=".xlsx, .xls, .csv, .ods, .pptx, .odp, .zip & universal inspector"
+      breadcrumbs={[t('home'), t('sheetsAndSlides')]}
+      title={t('suiteTitle')}
+      subtitle={t('suiteSubtitle')}
       onBack={onClose}
       rightActions={
         <>
@@ -352,7 +354,7 @@ export default function UniversalSuiteModal({
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
           >
-            <Upload size={13} /> Open Any File
+            <Upload size={13} /> {t('openAnyFile')}
           </button>
         </>
       }
@@ -361,10 +363,10 @@ export default function UniversalSuiteModal({
 
         <div className="mb-3 flex flex-wrap gap-1.5">
           {([
-            ['sheets', 'Sheets', FileSpreadsheet],
-            ['slides', 'Slides (.pptx)', Presentation],
-            ['zip', 'ZIP Archiver', Archive],
-            ['vault', `Vault & Inspector (${vaultFiles.length})`, FileText],
+            ['sheets', t('sheetsTab'), FileSpreadsheet],
+            ['slides', t('slidesTab'), Presentation],
+            ['zip', t('zipTab'), Archive],
+            ['vault', `${t('vaultTab')} (${vaultFiles.length})`, FileText],
           ] as const).map(([id, label, Icon]) => (
             <button
               key={id}

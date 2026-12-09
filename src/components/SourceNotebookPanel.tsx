@@ -18,6 +18,7 @@ import {
 } from '../lib/document-forge';
 import { saveVaultFile } from '../lib/files-vault';
 import type { Book } from '../lib/library-db';
+import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import { exportBinaryFile, loadGeminiApiKey, loadStudyPrefs, type PdaNote } from '../lib/pda-db';
 import {
   buildDocumentFromPassages,
@@ -419,6 +420,23 @@ export default function SourceNotebookPanel({
               </div>
             </div>
           ))}
+          {result && (
+            <button
+              type="button"
+              onClick={() => {
+                const html = buildDocumentOfflineHtml({
+                  eyebrow: 'Pocket PDA · Source Notebook Brief',
+                  title: result.query,
+                  subtitle: `${result.passages.length} grounded source passage(s)`,
+                  sections: [{ heading: 'Grounded Synthesis', body: result.answer, bullets: result.sources }],
+                });
+                downloadOfflineHtmlFile('source-notebook-brief.html', html);
+              }}
+              className="flex items-center justify-center gap-1 rounded-xl border border-current/20 px-2.5 py-2 text-[11px] font-semibold hover:bg-black/5"
+            >
+              <Download size={12} /> .HTML
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { exportDownloadFile } from './pda-db';
 import type { ResolvedSubjectCenter } from './learning-hub';
 import type { EducationStageMeta, PdaNote } from './pda-db';
 
@@ -240,4 +241,53 @@ export function buildFlashcardsOfflineHtml(params: {
   </script>
 </body>
 </html>`;
+}
+
+export interface OfflineHtmlSection {
+  heading: string;
+  body: string;
+  bullets?: string[];
+  codeBlock?: string;
+}
+
+export function buildDocumentOfflineHtml(params: {
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  badgeText?: string;
+  sections: OfflineHtmlSection[];
+  footerNote?: string;
+}): string {
+  const { eyebrow, title, subtitle = '', badgeText = '', sections, footerNote = 'Exported from Pocket PDA · 100% Offline Standalone Handout' } = params;
+  const secHtml = sections.map(s => `<section class="card"><h2>${escapeHtml(s.heading)}</h2>${s.body ? `<p style="white-space:pre-wrap;margin:6px 0;">${escapeHtml(s.body)}</p>` : ''}${s.codeBlock ? `<pre style="background:rgba(0,0,0,0.06);padding:12px;border-radius:10px;overflow-x:auto;font-family:monospace;font-size:0.95rem;">${escapeHtml(s.codeBlock)}</pre>` : ''}${s.bullets?.length ? `<ul>${s.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}</section>`).join('');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(title)} — Pocket PDA</title>
+  <style>${SHARED_OFFLINE_CSS}</style>
+</head>
+<body>
+  <main>
+    <header class="card">
+      <div class="eyebrow">${escapeHtml(eyebrow)}</div>
+      <h1>${escapeHtml(title)}</h1>
+      ${subtitle ? `<p class="muted">${escapeHtml(subtitle)}</p>` : ''}
+      ${badgeText ? `<div class="chips"><span class="chip">${escapeHtml(badgeText)}</span></div>` : ''}
+      <div class="chips no-print" style="margin-top:12px;">
+        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </header>
+    ${secHtml}
+    <footer class="footer">${escapeHtml(footerNote)}</footer>
+  </main>
+</body>
+</html>`;
+}
+
+export function downloadOfflineHtmlFile(filename: string, html: string): void {
+  const safeName = filename.endsWith('.html') ? filename : `${filename}.html`;
+  exportDownloadFile(safeName, 'text/html;charset=utf-8', html);
 }

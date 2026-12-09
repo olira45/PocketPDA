@@ -581,7 +581,7 @@ export function enforceConciseReplyDiscipline(
   return sentences.slice(0, 5).join(' ');
 }
 
-function tryOfflineStandaloneMathOrSports(q: string, intent: WednesdayIntent, deepDive: boolean): string | null {
+function tryOfflineStandaloneMathOrSports(q: string, intent: WednesdayIntent, deepDive: boolean, lang: AppLang = 'en'): { text: string; chips: WednesdayActionChip[] } | null {
   if (intent === 'standalone-math-prob') {
     const oddsM = q.match(/(?:odds|moneyline|implied|house edge|vig)\D*([+-]\d{3,4})\b/i);
     if (oddsM) {
@@ -589,27 +589,47 @@ function tryOfflineStandaloneMathOrSports(q: string, intent: WednesdayIntent, de
       if (Number.isFinite(odds) && odds !== 0) {
         const implied = odds < 0 ? (-odds / (-odds + 100)) * 100 : (100 / (odds + 100)) * 100;
         const win100 = odds < 0 ? (100 / -odds) * 100 : odds;
-        return `At ${odds > 0 ? '+' : ''}${odds}, implied break-even win probability is ${implied.toFixed(2)}% (a $100 stake nets ${win100.toFixed(2)} profit). Standard -110/-110 markets imply 52.38% per side (104.76% total), yielding ~4.55% sportsbook house edge.${deepDive ? ' Formula: negative odds use |O|/(|O|+100); positive odds use 100/(O+100).' : ''}`;
+        const txt =
+          lang === 'es'
+            ? `Con momio ${odds > 0 ? '+' : ''}${odds}, la probabilidad implícita de equilibrio es ${implied.toFixed(2)}% ($100 dejan ${win100.toFixed(2)} de ganancia). En un mercado -110/-110, cada lado implica 52.38% (104.76% total), dando ~4.55% de ventaja a la casa.`
+            : lang === 'fr'
+              ? `À la cote ${odds > 0 ? '+' : ''}${odds}, la probabilité implicite est de ${implied.toFixed(2)}% (100 $ rapportent ${win100.toFixed(2)} $ de gain). Sur -110/-110, chaque côté implique 52,38% (104,76% total), soit ~4,55% de marge.`
+              : `At ${odds > 0 ? '+' : ''}${odds}, implied break-even win probability is ${implied.toFixed(2)}% (a $100 stake nets ${win100.toFixed(2)} profit). Standard -110/-110 markets imply 52.38% per side (104.76% total), yielding ~4.55% sportsbook house edge.${deepDive ? ' Formula: negative odds use |O|/(|O|+100); positive odds use 100/(O+100).' : ''}`;
+        return { text: txt, chips: [{ label: lang === 'es' ? 'Abrir Simulador Monte Carlo' : lang === 'fr' ? 'Ouvrir Labo Monte-Carlo' : 'Open Monte Carlo Sim Lab', actionType: { type: 'open-calculator' } }] };
       }
     }
-    const pctM = q.match(/(\d+(?:\.\d+)?)\s*%\s*(?:of|\*)\s*(\d+(?:\.\d+)?)/i);
-    if (pctM) return `${pctM[1]}% of ${pctM[2]} is ${formatCleanNumber((Number(pctM[1]) / 100) * Number(pctM[2]))}.`;
-    const exprCandidate = q.replace(/^(?:what is|what's|calculate|compute|solve|eval)\s+/i, '').replace(/[?]+$/g, '').trim();
+    const pctM = q.match(/(\d+(?:\.\d+)?)\s*%\s*(?:of|de|\*)\s*(\d+(?:\.\d+)?)/i);
+    if (pctM) {
+      return { text: `${pctM[1]}% → ${pctM[2]} = ${formatCleanNumber((Number(pctM[1]) / 100) * Number(pctM[2]))}.`, chips: [{ label: 'Calculator', actionType: { type: 'open-calculator' } }] };
+    }
+    const exprCandidate = q.replace(/^(?:what is|what's|calculate|compute|solve|eval|cu[aá]nto es|combien fait)\s+/i, '').replace(/[?]+$/g, '').trim();
     if (/^[0-9pi().+\-*/^%\s]+$/i.test(exprCandidate) && /\d/.test(exprCandidate)) {
       try {
         const ev = evaluateMathExpression(exprCandidate, { deg: true });
-        return `${exprCandidate} = ${ev.formatted}.`;
+        return { text: `${exprCandidate} = ${ev.formatted}.`, chips: [{ label: 'Calculator', actionType: { type: 'open-calculator' } }] };
       } catch {}
     }
-    if (/house edge|roulette|blackjack|parlay/i.test(q)) {
-      return 'American double-zero roulette has a 5.26% house edge (2/38), European single-zero roulette has 2.70% (1/37), and basic-strategy blackjack is ~0.5%. Multi-leg parlays compound the sportsbook hold across every leg, lowering expected value versus single bets.';
+    if (/house edge|roulette|blackjack|parlay|ventaja de la casa/i.test(q)) {
+      const txt =
+        lang === 'es'
+          ? 'La ruleta americana (00) tiene 5.26% de ventaja de la casa (2/38), la europea (0) tiene 2.70% (1/37) y el blackjack básico ronda 0.5%. Los parlays multiplican el margen de la casa en cada selección.'
+          : lang === 'fr'
+            ? 'La roulette américaine (00) a un avantage maison de 5,26% (2/38), l’européenne (0) de 2,70% (1/37) et le blackjack de base ~0,5%. Les combinés cumulent la marge sur chaque sélection.'
+            : 'American double-zero roulette has a 5.26% house edge (2/38), European single-zero roulette has 2.70% (1/37), and basic-strategy blackjack is ~0.5%. Multi-leg parlays compound the sportsbook hold across every leg, lowering expected value versus single bets.';
+      return { text: txt, chips: [{ label: 'Monte Carlo Sim Lab', actionType: { type: 'open-calculator' } }] };
     }
   }
   if (intent === 'sports') {
     const teams = loadFavoriteTeams();
     const matchedTeam = teams.find(t => q.toLowerCase().includes(t.toLowerCase().split(' ').slice(-1)[0]));
-    const teamTag = matchedTeam ? ` (noting ${matchedTeam} on your favorite teams list)` : '';
-    return `I do not have a live sports scoreboard feed while offline${teamTag}, so I will not guess current scores or injuries. Paste matchup stats or odds here—or run the Fantasy Matchup Monte Carlo Sim inside Calculator—for an objective breakdown without hype.`;
+    const teamTag = matchedTeam ? ` (${matchedTeam})` : '';
+    const txt =
+      lang === 'es'
+        ? `No tengo marcador deportivo en vivo sin conexión${teamTag}, así que no inventaré resultados ni lesiones. Comparte estadísticas o momios aquí—o usa el Simulador Monte Carlo—para un análisis objetivo.`
+        : lang === 'fr'
+          ? `Je n’ai pas de score sportif en direct hors-ligne${teamTag}, je ne devinerai donc aucun résultat. Partage les stats ici—ou lance le Labo Monte-Carlo—pour une analyse objective.`
+          : `I do not have a live sports scoreboard feed while offline${teamTag}, so I will not guess current scores or injuries. Paste matchup stats or odds here—or run the Fantasy Matchup Monte Carlo Sim inside Calculator—for an objective breakdown without hype.`;
+    return { text: txt, chips: [{ label: lang === 'es' ? 'Abrir Simulador' : lang === 'fr' ? 'Ouvrir Labo Sim' : 'Open Monte Carlo Sim Lab', actionType: { type: 'open-calculator' } }] };
   }
   return null;
 }
@@ -2149,6 +2169,12 @@ export async function runWednesdayCommand(
             : hybridBundle.includeDeskDump
               ? lastReferencedSource
               : undefined,
+        actionChips:
+          hybridBundle.intent === 'sports' || hybridBundle.intent === 'standalone-math-prob'
+            ? [{ label: 'Calculator & Sim Lab', actionType: { type: 'open-calculator' } }]
+            : adviceMode
+              ? [{ label: 'Open Bible & WWJD', actionType: { type: 'open-bible' } }]
+              : undefined,
       });
     } catch {
       // Fall through gracefully to local brain
@@ -2157,14 +2183,15 @@ export async function runWednesdayCommand(
 
   // 9b. Offline Standalone Math / Odds / Truth-First Sports Router
   if (!adviceMode && (hybridBundle.intent === 'standalone-math-prob' || hybridBundle.intent === 'sports')) {
-    const directOffline = tryOfflineStandaloneMathOrSports(q, hybridBundle.intent, hybridBundle.deepDive);
+    const directOffline = tryOfflineStandaloneMathOrSports(q, hybridBundle.intent, hybridBundle.deepDive, lang);
     if (directOffline) {
       return finalize({
-        text: directOffline,
-        spokenText: directOffline,
+        text: directOffline.text,
+        spokenText: directOffline.text,
         usedAi: false,
         modeLabel: hybridBundle.intent === 'sports' ? 'Mark II · Sports Truth-First' : 'Mark II · Direct Math/Odds',
         topic: q.slice(0, 60),
+        actionChips: directOffline.chips,
       });
     }
   }

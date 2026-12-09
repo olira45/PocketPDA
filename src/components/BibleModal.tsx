@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Award, BookOpen, CalendarPlus, Check, ChevronLeft, ChevronRight, LocateFixed, Plus, Search, Volume2, X } from 'lucide-react';
+import { Award, BookOpen, CalendarPlus, Check, ChevronLeft, ChevronRight, Layers, LocateFixed, NotebookPen, Plus, Search, Volume2, X } from 'lucide-react';
+import { createFlashcard, loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   BIBLE_CANONS,
@@ -36,6 +37,7 @@ import { WwjdTab } from './WwjdTab';
 interface BibleModalProps {
   onClose: () => void;
   onSaveToNotes: (title: string, body: string) => void;
+  onReflectInNotes?: (title: string, body: string, tags: string[]) => void;
   onProgressChange?: () => void;
   educationStage?: EducationStage;
   reminders?: PdaReminder[];
@@ -56,7 +58,7 @@ const QUICK_PASSAGES = [
   'Isaiah 53:4-6',
 ];
 
-export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, educationStage: propStage, reminders = [], onToggleReminder, onEnablePrayers, onSyncPrayerGps, prayerLocLabel, locBusy = false }: BibleModalProps) {
+export default function BibleModal({ onClose, onSaveToNotes, onReflectInNotes, onProgressChange, educationStage: propStage, reminders = [], onToggleReminder, onEnablePrayers, onSyncPrayerGps, prayerLocLabel, locBusy = false }: BibleModalProps) {
   const [educationStage, setEducationStage] = useState<EducationStage>(() => propStage ?? loadEducationStage());
   useEffect(() => { if (propStage) setEducationStage(propStage); }, [propStage]);
   useEffect(() => { const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); }; window.addEventListener('pocket-education-stage-changed', fn); return () => window.removeEventListener('pocket-education-stage-changed', fn); }, []);
@@ -486,6 +488,30 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                   >
                     {t('readContextBtn')}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const card = createFlashcard({
+                        deck: 'Scripture Daily',
+                        front: `${dailyVerse.reference} (${dailyVerse.theme})`,
+                        back: `"${dailyVerse.text}"\n\n${dailyVerse.reflection}`,
+                      });
+                      saveFlashcards([card, ...loadFlashcards()]);
+                      setNotice(`${t('toFlashcardBtn')}: ${dailyVerse.reference}`);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
+                  >
+                    <Layers size={11} /> {t('toFlashcardBtn')}
+                  </button>
+                  {onReflectInNotes && (
+                    <button
+                      type="button"
+                      onClick={() => onReflectInNotes(`Scripture: ${dailyVerse.reference}`, `"${dailyVerse.text}"\n— ${dailyVerse.reference}\n\nMy reflection:\n`, ['bible', 'religion'])}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
+                    >
+                      <NotebookPen size={11} /> {t('reflectInNotesBtn')}
+                    </button>
+                  )}
                 </div>
 
                 {progress.mode === 'sequential' && (
@@ -540,6 +566,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
               educationStage={educationStage}
               onOpenReference={ref => void runLookup(ref, 'torah')}
               onSaveToNotes={(title, body) => onSaveToNotes(title, body)}
+              onReflectInNotes={onReflectInNotes}
               onNotice={setNotice}
             />
           ) : tab === 'wwjd' ? (
@@ -547,6 +574,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
               educationStage={educationStage}
               onOpenReference={ref => void runLookup(ref, 'wwjd')}
               onSaveToNotes={(title, body) => onSaveToNotes(title, body)}
+              onReflectInNotes={onReflectInNotes}
               onNotice={setNotice}
             />
           ) : tab === 'liturgy' ? (

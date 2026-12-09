@@ -41,6 +41,7 @@ import {
   type DiagnosticStatus,
   type FeatureDiagnosticItem,
 } from '../lib/system-check';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 
 interface SystemCheckModalProps {
@@ -63,6 +64,7 @@ export default function SystemCheckModal({
   onClose,
 }: SystemCheckModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'diagnostic' | 'positioning'>('diagnostic');
   const [filter, setFilter] = useState<DiagnosticFilter>('all');
   const [testedMap, setTestedMap] = useState<Record<string, number>>(loadTestedFeatureMap);
@@ -243,8 +245,8 @@ export default function SystemCheckModal({
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'System Check']}
-      title="System Check & Diagnostic"
+      breadcrumbs={[t('home'), t('sysCheckTitle')]}
+      title={t('sysCheckTitle')}
       subtitle={`${capabilities.releaseLabel} · v${capabilities.appVersion} · ${capabilities.runtimeMode} · ${testedCount}/${features.length} tested`}
       onBack={onClose}
       rightActions={
@@ -254,21 +256,21 @@ export default function SystemCheckModal({
             onClick={() => setTick(t => t + 1)}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
           >
-            <RefreshCw size={11} /> Rescan
+            <RefreshCw size={11} /> {t('rescanBtn')}
           </button>
           <button
             type="button"
             onClick={handleCopyReport}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
           >
-            <Copy size={11} /> Copy
+            <Copy size={11} /> {t('copyBtn')}
           </button>
           <button
             type="button"
             onClick={handleDownloadReport}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
           >
-            <Download size={11} /> Save .txt
+            <Download size={11} /> {t('saveTxtBtn')}
           </button>
         </div>
       }

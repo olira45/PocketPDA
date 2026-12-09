@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, NotebookPen, Play } from 'lucide-react';
+import { BarChart3, Download, NotebookPen, Play } from 'lucide-react';
+import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import { useI18n } from '../lib/i18n';
 import { runMonteCarloSimulation, type MonteCarloResult, type SimPresetId } from '../lib/monte-carlo';
 import { useTheme } from '../lib/theme';
@@ -212,6 +213,24 @@ export function MonteCarloSimPanel({ incomingTolerance, onSendToCalculator, onPo
             </button>
             <button type="button" onClick={() => onPostToNotes(`Monte Carlo: ${result.preset}`, [...result.summaryLines, `X-Factor: ${result.xFactor.explanation}`].join('\n'))} className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold">
               <NotebookPen size={11} /> + Post to Notes
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const html = buildDocumentOfflineHtml({
+                  eyebrow: 'Pocket PDA · Monte Carlo Simulation Lab',
+                  title: `${result.primaryPctLabel}: ${result.primaryPct}%`,
+                  subtitle: `${result.trials.toLocaleString()} client-side trials · Median ${result.median} ${result.metricUnit} (P10–P90: ${result.p10} to ${result.p90})`,
+                  badgeText: `X-Factor: ${result.xFactor.label} (${result.xFactor.impactPct}%)`,
+                  sections: [
+                    { heading: 'Simulation Summary', body: result.xFactor.explanation, bullets: result.summaryLines },
+                  ],
+                });
+                downloadOfflineHtmlFile(`monte-carlo-${result.preset}.html`, html);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold"
+            >
+              <Download size={11} /> .HTML
             </button>
           </div>
         </div>

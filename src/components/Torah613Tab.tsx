@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Plus, Search, Volume2 } from 'lucide-react';
+import { BookOpen, Layers, NotebookPen, Plus, Search, Volume2 } from 'lucide-react';
+import { createFlashcard, loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { useI18n, type AppLang } from '../lib/i18n';
 import { getEducationStageMeta, type EducationStage } from '../lib/pda-db';
 import {
@@ -13,6 +14,7 @@ interface Torah613TabProps {
   educationStage: EducationStage;
   onOpenReference: (ref: string) => void;
   onSaveToNotes: (title: string, body: string) => void;
+  onReflectInNotes?: (title: string, body: string, tags: string[]) => void;
   onNotice: (msg: string) => void;
 }
 
@@ -34,7 +36,7 @@ function explLabel(item: TorahMitzvah, stage: EducationStage, lang: AppLang): st
   return item.contextKind === 'timeless' ? `Principe moral (${c}, ${item.reference}) : règle éthique durable pour servir le prochain et honorer Dieu.` : `Contexte historique (${c}, ${item.reference}) : loi ancienne du Temple ou vie civique d'Israël.`;
 }
 
-export function Torah613Tab({ educationStage, onOpenReference, onSaveToNotes, onNotice }: Torah613TabProps) {
+export function Torah613Tab({ educationStage, onOpenReference, onSaveToNotes, onReflectInNotes, onNotice }: Torah613TabProps) {
   const { isDark } = useTheme();
   const { lang, t } = useI18n();
   const [query, setQuery] = useState('');
@@ -113,6 +115,30 @@ export function Torah613Tab({ educationStage, onOpenReference, onSaveToNotes, on
                 <button type="button" onClick={() => onOpenReference(m.reference)} className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-white"><BookOpen size={11} /> {m.reference}</button>
                 <button type="button" onClick={() => speakUtterance({ text: `${m.id}, ${m.reference}. ${m.title}. ${expl}`, lang, rate: 1, preferMale: true, source: 'bible' })} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"><Volume2 size={11} /> {t('listen')}</button>
                 <button type="button" onClick={() => { onSaveToNotes(`Torah #${m.id}: ${m.reference}`, `${m.title}\n\n${catLabel(m.category, lang)} (${ctxBadge})\n\n${expl}`); onNotice(`${t('save')}: Torah #${m.id}`); }} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"><Plus size={11} /> {t('saveToNotes')}</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const card = createFlashcard({
+                      deck: 'Torah 613',
+                      front: `Torah #${m.id} (${m.reference})`,
+                      back: `${m.title}\n\n${expl}`,
+                    });
+                    saveFlashcards([card, ...loadFlashcards()]);
+                    onNotice(`${t('toFlashcardBtn')}: #${m.id}`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"
+                >
+                  <Layers size={11} /> {t('toFlashcardBtn')}
+                </button>
+                {onReflectInNotes && (
+                  <button
+                    type="button"
+                    onClick={() => onReflectInNotes(`Torah #${m.id} (${m.reference})`, `${m.title}\n${expl}\n\nMy reflection:\n`, ['bible', 'torah', 'religion'])}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"
+                  >
+                    <NotebookPen size={11} /> {t('reflectInNotesBtn')}
+                  </button>
+                )}
               </div>
             </div>
           );

@@ -198,7 +198,7 @@ export default function AudioRecorderBar({
               <button
                 type="button"
                 onClick={togglePlayback}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#45695a]/30 bg-white px-2.5 py-1 font-semibold text-[#2b4439]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#45695a]/30 bg-white text-[#1f2f28] dark:bg-[#1e2d26] dark:text-[#e6e4d8] px-2.5 py-1 font-semibold text-[#2b4439]"
               >
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {playing ? formatAudioMs(playMs) : 'Play'}

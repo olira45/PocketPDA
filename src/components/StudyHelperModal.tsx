@@ -17,6 +17,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import { loadFavoriteTeams, resetFavoriteTeams, saveFavoriteTeams } from '../lib/favorite-teams';
 import type { Book } from '../lib/library-db';
 import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
@@ -141,6 +142,8 @@ export default function StudyHelperModal({
   const [prefs, setPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
+  const [favTeams, setFavTeams] = useState<string[]>(loadFavoriteTeams);
+  const [newTeamInput, setNewTeamInput] = useState('');
   const [memories, setMemories] = useState<MemoryEntry[]>(loadWednesdayMemory);
   const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
   const [question, setQuestion] = useState(initialPrompt || '');
@@ -527,7 +530,7 @@ export default function StudyHelperModal({
                   onClick={() => void runAction('custom', 'Teach It Back')}
                   className="rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
                 >
-                  Teach It Back
+                  {t('teachItBackBtn')}
                 </button>
                 <button
                   type="button"
@@ -535,7 +538,7 @@ export default function StudyHelperModal({
                   onClick={() => void runAction('custom', 'Test My Grasp')}
                   className="rounded-full border border-[#a66854]/40 bg-[#a66854]/10 px-3 py-1 text-[11px] font-semibold text-[#8c4b37] hover:bg-[#a66854]/15 disabled:opacity-50 dark:text-[#e3b2a3]"
                 >
-                  Test My Grasp
+                  {t('testMyGraspBtn')}
                 </button>
                 <button
                   type="button"
@@ -574,8 +577,8 @@ export default function StudyHelperModal({
                   onChange={e => setQuestion(e.target.value)}
                   placeholder={
                     thread.testMyGraspPending
-                      ? 'Explain the concept in plain words…'
-                      : 'Ask Wednesday anything…'
+                      ? t('explainPlainPh')
+                      : t('askWedPh')
                   }
                   className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
                 />
@@ -934,7 +937,7 @@ export default function StudyHelperModal({
               <div className="space-y-3 rounded-2xl border border-current/15 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold">Quiet Focus / Sabbath Mode</p>
+                    <p className="font-semibold">{t('quietFocusTitle')}</p>
                     <p className={`text-[11px] ${subText}`}>Soften task counts &amp; deadline noise while keeping Scripture, Prayers &amp; Notes bright (zero data lost)</p>
                   </div>
                   <button
@@ -950,7 +953,7 @@ export default function StudyHelperModal({
                       quietFocus ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
                     }`}
                   >
-                    {quietFocus ? 'Quiet On' : 'Normal'}
+                    {quietFocus ? t('quietOn') : t('normalLabel')}
                   </button>
                 </div>
 
@@ -974,7 +977,7 @@ export default function StudyHelperModal({
 
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold">Wednesday Voice Output</p>
+                    <p className="font-semibold">{t('voiceOutputLabel')}</p>
                     <p className={`text-[11px] ${subText}`}>Speak replies aloud via unified voice service</p>
                   </div>
                   <button
@@ -986,6 +989,47 @@ export default function StudyHelperModal({
                   >
                     {wPrefs.voiceOutputEnabled ? 'Voice On' : 'Muted'}
                   </button>
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-current/15 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold">{t('favoriteTeamsTitle')}</p>
+                    <button type="button" onClick={() => setFavTeams(resetFavoriteTeams())} className="rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold">
+                      {t('resetTeamsBtn')}
+                    </button>
+                  </div>
+                  <p className={`text-[10px] ${subText}`}>{t('favoriteTeamsDesc')}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {favTeams.map(team => (
+                      <span key={team} className="inline-flex items-center gap-1 rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#2f5d4b] dark:text-[#9ad4b5]">
+                        {team}
+                        <button type="button" aria-label={`Remove ${team}`} onClick={() => setFavTeams(saveFavoriteTeams(favTeams.filter(x => x !== team)))} className="ml-0.5 opacity-70 hover:opacity-100">×</button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={newTeamInput}
+                      onChange={e => setNewTeamInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && newTeamInput.trim()) {
+                          e.preventDefault();
+                          setFavTeams(saveFavoriteTeams([...favTeams, newTeamInput.trim()]));
+                          setNewTeamInput('');
+                        }
+                      }}
+                      placeholder={t('addTeamPh')}
+                      className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-xs outline-none ${inputCls}`}
+                    />
+                    <button
+                      type="button"
+                      disabled={!newTeamInput.trim()}
+                      onClick={() => { setFavTeams(saveFavoriteTeams([...favTeams, newTeamInput.trim()])); setNewTeamInput(''); }}
+                      className="rounded-lg bg-[#45695a] px-3 py-1 text-xs font-semibold text-white disabled:opacity-45"
+                    >
+                      {t('add')}
+                    </button>
+                  </div>
                 </div>
 
                 <div>

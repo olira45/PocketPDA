@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RotateCcw, Share2 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import { toLocalDateIso } from '../lib/pda-db';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import {
   FEATURE_LABELS,
@@ -19,6 +20,7 @@ interface UsageInsightsModalProps {
 
 export default function UsageInsightsModal({ onClose, onShareSummary }: UsageInsightsModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const [store, setStore] = useState(loadUsageStore);
   const today = toLocalDateIso();
   const todayMap = store.dailyByDate[today] || {};
@@ -44,24 +46,24 @@ export default function UsageInsightsModal({ onClose, onShareSummary }: UsageIns
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Usage & Insights']}
-      title="Usage Insights"
-      subtitle="On-device active time tracker · pauses when idle or backgrounded"
+      breadcrumbs={[t('home'), t('usageTitle')]}
+      title={t('usageTitle')}
+      subtitle={t('usageSubtitle')}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
 
         <div className="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
           <div className="rounded-2xl border border-current/15 p-2.5">
-            <p className={`text-[10px] font-bold uppercase ${subText}`}>Total Active</p>
+            <p className={`text-[10px] font-bold uppercase ${subText}`}>{t('totalActive')}</p>
             <p className="mt-0.5 font-display text-lg">{formatDurationCompact(totalAll)}</p>
           </div>
           <div className="rounded-2xl border border-current/15 p-2.5">
-            <p className={`text-[10px] font-bold uppercase ${subText}`}>Today</p>
+            <p className={`text-[10px] font-bold uppercase ${subText}`}>{t('todayLabel')}</p>
             <p className="mt-0.5 font-display text-lg">{formatDurationCompact(todayAll)}</p>
           </div>
           <div className="rounded-2xl border border-current/15 p-2.5">
-            <p className={`text-[10px] font-bold uppercase ${subText}`}>Most Used</p>
+            <p className={`text-[10px] font-bold uppercase ${subText}`}>{t('mostUsed')}</p>
             <p className="mt-1 truncate text-xs font-bold text-[#45695a]">{top && top.total > 0 ? top.label.split('&')[0].trim() : '—'}</p>
           </div>
         </div>

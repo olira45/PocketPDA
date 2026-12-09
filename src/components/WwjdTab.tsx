@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, HeartHandshake, Plus, Search, Volume2 } from 'lucide-react';
+import { BookOpen, HeartHandshake, Layers, NotebookPen, Plus, Search, Volume2 } from 'lucide-react';
+import { createFlashcard, loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { useI18n } from '../lib/i18n';
 import { getEducationStageMeta, type EducationStage } from '../lib/pda-db';
 import {
@@ -14,10 +15,11 @@ interface WwjdTabProps {
   educationStage: EducationStage;
   onOpenReference: (ref: string) => void;
   onSaveToNotes: (title: string, body: string) => void;
+  onReflectInNotes?: (title: string, body: string, tags: string[]) => void;
   onNotice: (msg: string) => void;
 }
 
-export function WwjdTab({ educationStage, onOpenReference, onSaveToNotes, onNotice }: WwjdTabProps) {
+export function WwjdTab({ educationStage, onOpenReference, onSaveToNotes, onReflectInNotes, onNotice }: WwjdTabProps) {
   const { isDark } = useTheme();
   const { lang, t } = useI18n();
   const [mode, setMode] = useState<'situations' | 'collections'>('situations');
@@ -120,6 +122,30 @@ export function WwjdTab({ educationStage, onOpenReference, onSaveToNotes, onNoti
                 <button type="button" onClick={() => onOpenReference(raw.chapterRef)} className="inline-flex items-center gap-1 rounded-full border border-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-[#2f5d4b] dark:text-[#9ad4b5]">{t('wwjdFullChapter')}</button>
                 <button type="button" onClick={() => speakUtterance({ text: `${loc.title}, ${loc.reference}. ${loc.contextNote} ${loc.quoteText || ''} ${note}`, lang, rate: 1, preferMale: true, source: 'bible' })} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"><Volume2 size={11} /> {t('listen')}</button>
                 <button type="button" onClick={() => { onSaveToNotes(`WWJD: ${loc.title} (${loc.reference})`, `${t('wwjdSettingAudience')} ${loc.contextNote}${loc.quoteText ? `\n\n"${loc.quoteText}"` : ''}\n\n${note}`); onNotice(`${t('save')}: ${loc.title}`); }} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"><Plus size={11} /> {t('saveToNotes')}</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const card = createFlashcard({
+                      deck: 'WWJD Red-Letter',
+                      front: `${loc.title} (${loc.reference})`,
+                      back: `${loc.coreIdea}${loc.quoteText ? `\n\n"${loc.quoteText}"` : ''}\n${loc.practicalStep}`,
+                    });
+                    saveFlashcards([card, ...loadFlashcards()]);
+                    onNotice(`${t('toFlashcardBtn')}: ${loc.reference}`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"
+                >
+                  <Layers size={11} /> {t('toFlashcardBtn')}
+                </button>
+                {onReflectInNotes && (
+                  <button
+                    type="button"
+                    onClick={() => onReflectInNotes(`Reflection: ${loc.title} (${loc.reference})`, `${loc.quoteText ? `"${loc.quoteText}"\n\n` : ''}${loc.coreIdea}\n\nMy reflection:\n`, ['bible', 'wwjd', 'religion'])}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[10px] font-semibold"
+                  >
+                    <NotebookPen size={11} /> {t('reflectInNotesBtn')}
+                  </button>
+                )}
               </div>
             </div>
           );

@@ -18,7 +18,7 @@ import { runMonteCarloSimulation } from '../src/lib/monte-carlo';
 import { createScrambledRackOrder, isSpoilerRackOrder, PLAYABLE_RACK_BANKS } from '../src/lib/wednesday-words';
 import { BIBLE_SUITE_CORNERSTONE, PRAYER_TEMPLATES } from '../src/lib/bible-prayer';
 import { shouldIgnoreKeyboardShortcut } from '../src/lib/keyboard-hub';
-import { buildFlashcardsOfflineHtml, buildLearningHubOfflineHtml } from '../src/lib/offline-html-export';
+import { buildDocumentOfflineHtml, buildLearningHubOfflineHtml, buildFlashcardsOfflineHtml } from '../src/lib/offline-html-export';
 import { getDeviceViewportClass } from '../src/lib/platform-bridge';
 import { getSubjectForStage } from '../src/lib/learning-hub';
 import { getEducationStageMeta } from '../src/lib/pda-db';
@@ -326,9 +326,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.3.0');
+  assert.equal(APP_VERSION, '3.4.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.3\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.4\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -917,7 +917,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   const manifestPath = nodePath.resolve('dist/ota-manifest.json');
   assert.ok(nodeFs.existsSync(manifestPath), 'dist/ota-manifest.json must exist after build');
   const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '3.3.0');
+  assert.equal(manifest.version, '3.4.0');
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
@@ -1220,4 +1220,28 @@ test('Mark III.3 Night-Mode CSS surface-locked-ink, 66-book ES/FR Bible fluency 
   assert.match(msg, /1 book bookmark/);
   assert.equal(loadShelfBookmarks().length, 1);
   assert.equal(findMatchingShelfBookmark('Mere Christianity', 227)?.currentPage, 142);
+});
+
+test('Mark III.4 Unified Threads: zero-spoiler Brass Wheel, unified .HTML export, ES/FR offline Wednesday & action chips', async () => {
+  const wheelSrc = _readFileSync('src/components/BrassDecoderWheel.tsx', 'utf8');
+  assert.ok(!wheelSrc.includes('Lock In Decoded Phrase'), 'Brass Wheel must never hand out a 1-click full-phrase auto-fill');
+  const parlorSrc = _readFileSync('src/components/WednesdayParlor.tsx', 'utf8');
+  assert.ok(parlorSrc.includes('useState(0)'), 'Palm Folio wheelShift must start neutral at 0');
+
+  const docHtml = buildDocumentOfflineHtml({
+    eyebrow: 'Cipher Card',
+    title: 'Test <script>alert(1)</script>',
+    sections: [{ heading: 'Message', body: 'Safe', codeBlock: 'JXDU' }],
+  });
+  assert.match(docHtml, /^<!doctype html>/i);
+  assert.ok(!docHtml.includes('<script>alert(1)</script>'));
+  assert.ok(!/<script\s+src=/i.test(docHtml));
+
+  const esOdds = await runWednesdayCommand('What are the implied odds of -110?', { lang: 'es' });
+  assert.match(esOdds.text, /probabilidad implícita/i);
+  assert.ok(Array.isArray(esOdds.actionChips) && esOdds.actionChips.length > 0);
+
+  const frSports = await runWednesdayCommand('How do the Patriots look?', { lang: 'fr' });
+  assert.match(frSports.text, /score sportif/i);
+  assert.ok(Array.isArray(frSports.actionChips) && frSports.actionChips.length > 0);
 });
