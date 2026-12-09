@@ -553,6 +553,17 @@ export default function Pda() {
       .catch(() => {});
   }, []);
 
+  // Live Encrypted Cloud Sync refresh: update UI immediately when another device pushes
+  useEffect(() => {
+    const onLiveSynced = () => {
+      setStore(loadPdaStore());
+      setDisplayPrefs(loadDisplayPrefs());
+      void getBooks().then(setBooks).catch(() => {});
+    };
+    window.addEventListener('pocket-live-sync-applied', onLiveSynced);
+    return () => window.removeEventListener('pocket-live-sync-applied', onLiveSynced);
+  }, []);
+
   // Global Drag-and-Drop Switch Dock: drop .json snapshot or PPDA3 sync code file anywhere
   useEffect(() => {
     const onDragOver = (e: DragEvent) => {

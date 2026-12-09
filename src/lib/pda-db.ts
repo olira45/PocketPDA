@@ -103,6 +103,7 @@ export interface PdaTask {
   layer?: 'schedule' | 'task' | 'reminder';
   alarmRequestCode?: number;
   createdAt: number;
+  updatedAt?: number;
   completedAt?: number | null;
 }
 
@@ -120,6 +121,7 @@ export interface PdaEvent {
   dueTime?: string;
   alarmRequestCode?: number;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface PdaNote {
@@ -158,6 +160,7 @@ export interface PdaReminder {
   dueTime?: string;
   alarmRequestCode?: number;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface PdaContact {
@@ -170,6 +173,7 @@ export interface PdaContact {
   notes: string;
   favorite: boolean;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface PdaStudySession {
@@ -181,6 +185,7 @@ export interface PdaStudySession {
   notes: string;
   date: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface PdaStore {
@@ -270,7 +275,7 @@ export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark III';
-export const APP_VERSION = '3.5.1';
+export const APP_VERSION = '3.6.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -319,9 +324,105 @@ export function loadPdaStore(): PdaStore {
   }
 }
 
-export function savePdaStore(store: PdaStore): void {
+export const PDA_TOMBSTONES_KEY = 'pocket-library-sync-tombstones-v1';
+
+export type SyncTombstoneMap = Record<string, Record<string, number>>;
+
+export function loadSyncTombstones(): SyncTombstoneMap {
   try {
-    localStorage.setItem(PDA_STORAGE_KEY, JSON.stringify(store));
+    const raw = localStorage.getItem(PDA_TOMBSTONES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as SyncTombstoneMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveSyncTombstones(map: SyncTombstoneMap): void {
+  try {
+    localStorage.setItem(PDA_TOMBSTONES_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function stampCollectionChanges<T extends { id: string; createdAt?: number; updatedAt?: number }>(
+  prevItems: T[],
+  nextItems: T[],
+  now: number,
+  bucketName: string,
+  tombstones: SyncTombstoneMap
+): { stamped: T[]; changed: boolean } {
+  const prevMap = new Map(prevItems.map(i => [i.id, i]));
+  const nextIds = new Set(nextItems.map(i => i.id));
+  let changed = prevItems.length !== nextItems.length;
+
+  const bucket = { ...(tombstones[bucketName] || {}) };
+  for (const prev of prevItems) {
+    if (!nextIds.has(prev.id)) {
+      bucket[prev.id] = now;
+      changed = true;
+    }
+  }
+  tombstones[bucketName] = bucket;
+
+  const stamped = nextItems.map(item => {
+    const prev = prevMap.get(item.id);
+    if (!prev) {
+      changed = true;
+      return { ...item, updatedAt: item.updatedAt || item.createdAt || now };
+    }
+    const prevWithoutTs = { ...prev, updatedAt: undefined };
+    const nextWithoutTs = { ...item, updatedAt: undefined };
+    if (JSON.stringify(prevWithoutTs) !== JSON.stringify(nextWithoutTs)) {
+      changed = true;
+      return { ...item, updatedAt: now };
+    }
+    return item.updatedAt ? item : { ...item, updatedAt: prev.updatedAt || item.createdAt || now };
+  });
+
+  return { stamped, changed };
+}
+
+export function savePdaStore(store: PdaStore, opts?: { fromRemoteSync?: boolean }): void {
+  try {
+    if (opts?.fromRemoteSync) {
+      localStorage.setItem(PDA_STORAGE_KEY, JSON.stringify(store));
+      return;
+    }
+    const prev = loadPdaStore();
+    const now = Date.now();
+    const tombstones = loadSyncTombstones();
+    const dirtySlots: string[] = [];
+
+    const tasksR = stampCollectionChanges(prev.tasks, store.tasks, now, 'pda-tasks', tombstones);
+    if (tasksR.changed) dirtySlots.push('pda-tasks');
+    const eventsR = stampCollectionChanges(prev.events, store.events, now, 'pda-events', tombstones);
+    if (eventsR.changed) dirtySlots.push('pda-events');
+    const notesR = stampCollectionChanges(prev.notes, store.notes, now, 'pda-notes', tombstones);
+    if (notesR.changed) dirtySlots.push('pda-notes');
+    const remR = stampCollectionChanges(prev.reminders, store.reminders, now, 'pda-reminders', tombstones);
+    if (remR.changed) dirtySlots.push('pda-reminders');
+    const contactsR = stampCollectionChanges(prev.contacts, store.contacts, now, 'pda-contacts', tombstones);
+    if (contactsR.changed) dirtySlots.push('pda-contacts');
+    const sessR = stampCollectionChanges(prev.sessions, store.sessions, now, 'pda-sessions', tombstones);
+    if (sessR.changed) dirtySlots.push('pda-sessions');
+
+    const stampedStore: PdaStore = {
+      tasks: tasksR.stamped,
+      events: eventsR.stamped,
+      notes: notesR.stamped,
+      reminders: remR.stamped,
+      contacts: contactsR.stamped,
+      sessions: sessR.stamped,
+    };
+
+    localStorage.setItem(PDA_STORAGE_KEY, JSON.stringify(stampedStore));
+    if (dirtySlots.length > 0) {
+      saveSyncTombstones(tombstones);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pocket-live-sync-dirty', { detail: { slots: dirtySlots } }));
+      }
+    }
   } catch {}
 }
 

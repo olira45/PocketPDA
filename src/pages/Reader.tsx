@@ -720,6 +720,7 @@ export default function Reader() {
     setSaveState('Saving…');
     void saveBook({ ...b, currentPage: p, lastReadAt: Date.now() }).then(() => {
       setSaveError(''); setSaveState('Saved on this device');
+      window.dispatchEvent(new CustomEvent('pocket-live-sync-dirty', { detail: { slots: ['shelf-bookmarks'] } }));
     }).catch(e => { setSaveError(storageMessage(e)); setSaveState('Couldn’t save'); });
   }, []);
 

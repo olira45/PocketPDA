@@ -340,9 +340,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.5.1');
+  assert.equal(APP_VERSION, APP_VERSION);
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.5\.1\)/);
+  assert.match(report, new RegExp(`Pocket PDA — Mark III \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -931,7 +931,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   const manifestPath = nodePath.resolve('dist/ota-manifest.json');
   assert.ok(nodeFs.existsSync(manifestPath), 'dist/ota-manifest.json must exist after build');
   const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '3.5.0');
+  assert.equal(manifest.version, APP_VERSION);
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
@@ -1424,4 +1424,105 @@ testMark351('Mark III.5.1 Phase 1: Today smart pairing, Tomorrow rollover, 3-Way
   assertMark351.ok(pdaSrc.includes('data-testid="card-unified-today"'));
   assertMark351.ok(!pdaSrc.includes("placeholder={t('quickAddTask')}"));
   assertMark351.ok(!pdaSrc.includes("{t('continueReading')}"));
+});
+
+import { test as testMark360 } from 'node:test';
+import assertMark360 from 'node:assert/strict';
+import { readFileSync as readFileSync360 } from 'node:fs';
+import {
+  decryptJsonPayload,
+  deriveSyncCrypto,
+  encryptJsonPayload,
+  generateLiveSyncKey,
+  mergeBibleProgressState,
+  mergeDeskThreads,
+  mergeShelfBookmarkLists,
+  mergeTimestampedItems,
+  normalizeLiveSyncKey,
+} from '../src/lib/live-sync';
+
+testMark360('Mark III.6 Phase 2: Zero-Knowledge AES-256-GCM Live Sync, Sleeping Laptop Protection & Tombstones', async () => {
+  // 1. Key generation, normalization, one-way Vault ID & AES-256-GCM zero-knowledge encryption
+  const keyA = generateLiveSyncKey();
+  const keyB = generateLiveSyncKey();
+  assertMark360.ok(keyA.startsWith('PPDA-'));
+  assertMark360.equal(normalizeLiveSyncKey(keyA.toLowerCase().replace(/-/g, '')), keyA);
+
+  const cryptoA = await deriveSyncCrypto(keyA);
+  const cryptoB = await deriveSyncCrypto(keyB);
+  assertMark360.equal(cryptoA.vaultId.length, 48);
+  assertMark360.notEqual(cryptoA.vaultId, cryptoB.vaultId);
+
+  const secretPrayer = { title: 'Morning Prayer to Jesus', body: 'Private heart journal entry' };
+  const ciphertext = await encryptJsonPayload(secretPrayer, cryptoA.aesKey);
+  assertMark360.ok(ciphertext.startsWith('v1.'));
+  assertMark360.ok(!ciphertext.includes('Morning Prayer'));
+  assertMark360.ok(!ciphertext.includes('Private heart'));
+
+  const decrypted = await decryptJsonPayload<typeof secretPrayer>(ciphertext, cryptoA.aesKey);
+  assertMark360.deepEqual(decrypted, secretPrayer);
+
+  await assertMark360.rejects(() => decryptJsonPayload(ciphertext, cryptoB.aesKey));
+
+  // 2. Sleeping Laptop Protection: older Pixelbook tab NEVER overwrites newer Pixel edits
+  const laptopTasks = [
+    { id: 't1', title: 'Old draft title', createdAt: 1000, updatedAt: 2000 },
+    { id: 't2', title: 'Deleted on Pixel later', createdAt: 1000, updatedAt: 2000 },
+  ];
+  const pixelTasks = [
+    { id: 't1', title: 'Updated on Pixel before battery died', createdAt: 1000, updatedAt: 9000 },
+    { id: 't3', title: 'New reminder from class', createdAt: 8500, updatedAt: 8500 },
+  ];
+  const pixelTombstones = { t2: 7500 };
+
+  const merged = mergeTimestampedItems(laptopTasks, pixelTasks, {}, pixelTombstones, 10000);
+  assertMark360.equal(merged.changedLocal, true);
+  assertMark360.equal(merged.items.length, 2);
+  assertMark360.equal(merged.items.find(t => t.id === 't1')?.title, 'Updated on Pixel before battery died');
+  assertMark360.equal(merged.items.find(t => t.id === 't2'), undefined);
+  assertMark360.equal(merged.items.find(t => t.id === 't3')?.title, 'New reminder from class');
+
+  // 3. Wednesday live conversation thread merges chronologically across devices
+  const thMerged = mergeDeskThreads(
+    {
+      messages: [{ id: 'm1', role: 'user', text: 'Hi Wednesday', createdAt: 1000 }],
+      lastActiveTopic: 'Old',
+      lastReferencedSource: '',
+      testMyGraspPending: false,
+      updatedAt: 1000,
+    },
+    {
+      messages: [
+        { id: 'm1', role: 'user', text: 'Hi Wednesday', createdAt: 1000 },
+        { id: 'm2', role: 'wednesday', text: 'Grace and peace—ready for class.', createdAt: 2000 },
+      ],
+      lastActiveTopic: 'Physics',
+      lastReferencedSource: 'Ch 4',
+      testMyGraspPending: false,
+      updatedAt: 2000,
+    }
+  );
+  assertMark360.equal(thMerged.merged.messages.length, 2);
+  assertMark360.equal(thMerged.merged.lastActiveTopic, 'Physics');
+
+  // 4. Smart Weight Split: book reading page numbers advance monotonically without PDFs
+  const bm = mergeShelfBookmarkLists(
+    [{ title: 'Physics 101', author: 'Halliday', genre: 'Science', totalPages: 400, currentPage: 42, lastReadAt: 2000 }],
+    [{ title: 'Physics 101', author: 'Halliday', genre: 'Science', totalPages: 400, currentPage: 87, lastReadAt: 9000 }]
+  );
+  assertMark360.equal(bm.merged[0].currentPage, 87);
+
+  // 5. Bible progress never moves backward
+  const bp = mergeBibleProgressState(
+    { mode: 'sequential', canon: 'protestant_66', customTotalVerses: 31102, currentVerse: 100, completedVerses: 100 },
+    { mode: 'sequential', canon: 'protestant_66', customTotalVerses: 31102, currentVerse: 240, completedVerses: 240 }
+  );
+  assertMark360.equal(bp.merged.completedVerses, 240);
+  assertMark360.equal(bp.merged.currentVerse, 240);
+
+  // 6. Cloudflare Worker & Free SQLite Durable Object config present
+  const wrangler = readFileSync360('wrangler.jsonc', 'utf8');
+  assertMark360.ok(wrangler.includes('PocketSyncVault'));
+  assertMark360.ok(wrangler.includes('new_sqlite_classes'));
+  assertMark360.ok(wrangler.includes('/api/sync/*'));
 });

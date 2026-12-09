@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { CarrySyncCard } from './CarrySyncCard';
+import { LiveSyncCard } from './LiveSyncCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   buildFullSnapshot,
@@ -447,7 +448,16 @@ export default function SettingsModal({
             )}
           </div>
 
-          <CarrySyncCard books={books} onRestored={msg => { setStatusMsg(msg); onSnapshotRestored(msg); }} />
+          <LiveSyncCard onSyncApplied={msg => { setStatusMsg(msg); onSnapshotRestored(msg); }} />
+
+          <details className="rounded-2xl border border-current/15 p-3">
+            <summary className="cursor-pointer select-none text-xs font-bold opacity-85">
+              Offline Manual Transfer (Sync Code / Peer-to-Peer)
+            </summary>
+            <div className="mt-2.5">
+              <CarrySyncCard books={books} onRestored={msg => { setStatusMsg(msg); onSnapshotRestored(msg); }} />
+            </div>
+          </details>
 
           {/* Prayer, Display & Usage Shortcuts */}
           <div className="grid gap-3 rounded-2xl border border-current/15 p-3.5 sm:grid-cols-2">

@@ -158,7 +158,10 @@ function openDeskDb(): Promise<IDBDatabase | null> {
   });
 }
 
-async function persistThreadToIdb(next: DeskThreadState): Promise<void> {
+async function persistThreadToIdb(next: DeskThreadState, fromRemoteSync = false): Promise<void> {
+  if (!fromRemoteSync && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('pocket-live-sync-dirty', { detail: { slots: ['wednesday-thread'] } }));
+  }
   const db = await openDeskDb();
   if (!db) return;
   try {
@@ -203,6 +206,20 @@ export async function initDeskThread(): Promise<DeskThreadState> {
 
 export function getDeskThreadState(): DeskThreadState {
   return threadState;
+}
+
+export function replaceDeskThreadState(next: DeskThreadState): void {
+  threadState = {
+    messages: next.messages.slice(-MAX_THREAD_MESSAGES),
+    lastActiveTopic: next.lastActiveTopic || '',
+    lastReferencedSource: next.lastReferencedSource || '',
+    testMyGraspPending: Boolean(next.testMyGraspPending),
+    restReminderShown: Boolean(next.restReminderShown),
+    updatedAt: next.updatedAt || Date.now(),
+  };
+  threadHydrated = true;
+  notifyThreadListeners();
+  void persistThreadToIdb(threadState, true);
 }
 
 export function subscribeDeskThread(fn: (state: DeskThreadState) => void): () => void {

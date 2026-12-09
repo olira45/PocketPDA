@@ -1,11 +1,28 @@
 {
   "name": "pocket-library",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-07",
   "build": {
     "command": "npm run build"
   },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/sync/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SYNC_VAULT",
+        "class_name": "PocketSyncVault"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PocketSyncVault"]
+    }
+  ]
 }

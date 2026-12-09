@@ -1040,10 +1040,17 @@ export function loadParkedThoughts(): ParkedThought[] {
   return [];
 }
 
-export function saveParkedThoughts(items: ParkedThought[]): void {
+function emitStillnessSyncDirty(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('pocket-live-sync-dirty', { detail: { slots: ['stillness-state'] } }));
+  }
+}
+
+export function saveParkedThoughts(items: ParkedThought[], fromRemoteSync = false): void {
   try {
     localStorage.setItem(PARKED_THOUGHTS_KEY, JSON.stringify(items.slice(0, 120)));
     notifyStillnessUpdated();
+    if (!fromRemoteSync) emitStillnessSyncDirty();
   } catch {}
 }
 
@@ -1085,10 +1092,11 @@ export function loadHabitRewires(): HabitRewireItem[] {
   return [];
 }
 
-export function saveHabitRewires(items: HabitRewireItem[]): void {
+export function saveHabitRewires(items: HabitRewireItem[], fromRemoteSync = false): void {
   try {
     localStorage.setItem(HABIT_REWIRE_KEY, JSON.stringify(items.slice(0, 80)));
     notifyStillnessUpdated();
+    if (!fromRemoteSync) emitStillnessSyncDirty();
   } catch {}
 }
 
@@ -1151,6 +1159,7 @@ export function recordStillnessSession(
   try {
     localStorage.setItem(STILLNESS_LOG_KEY, JSON.stringify(next));
     notifyStillnessUpdated();
+    emitStillnessSyncDirty();
   } catch {}
   return next;
 }

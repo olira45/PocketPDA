@@ -6,6 +6,7 @@ import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { I18nProvider } from './lib/i18n';
+import { startLiveSyncEngine } from './lib/live-sync';
 import { scheduleBackgroundVaultUnpack } from './lib/offline-packs';
 import { ThemeProvider } from './lib/theme';
 import { applyPendingAppUpdate, initUpdateChecker, subscribeAppUpdate, type AppUpdateState } from './lib/update-checker';
@@ -138,7 +139,12 @@ export default function App() {
   useEffect(() => {
     scheduleBackgroundVaultUnpack();
     initUpdateChecker();
-    return subscribeAppUpdate(setUpdateState);
+    const stopLiveSync = startLiveSyncEngine();
+    const stopUpdates = subscribeAppUpdate(setUpdateState);
+    return () => {
+      stopLiveSync();
+      stopUpdates();
+    };
   }, []);
 
   return (
