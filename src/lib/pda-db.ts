@@ -1,3 +1,11 @@
+import {
+  cancelPlatformAlarm,
+  dismissPlatformNotification,
+  isAndroidAppRuntime,
+  savePlatformBinaryFile,
+  savePlatformTextFile,
+  syncPlatformAlarm,
+} from './platform-bridge';
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type EventCategory = 'reading' | 'study' | 'personal' | 'work';
 export type ReminderRepeat = 'none' | 'daily' | 'weekly';
@@ -262,7 +270,7 @@ export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark III';
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '3.1.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -381,11 +389,7 @@ export function saveGeminiApiKey(key: string): void {
 }
 
 export function isRunningInAndroidApp(): boolean {
-  try {
-    return Boolean(window.AndroidBridge?.isAndroidApp?.());
-  } catch {
-    return false;
-  }
+  return isAndroidAppRuntime();
 }
 
 const pendingAndroidCallbacks = new Map<string, (payload: Record<string, unknown>) => void>();
@@ -451,50 +455,17 @@ export function computeAlarmRequestCode(id: string): number {
 }
 
 export function syncNativeReminder(reminder: PdaReminder): void {
-  try {
-    if (!window.AndroidBridge) return;
-    const requestCode = reminder.alarmRequestCode ?? computeAlarmRequestCode(reminder.id);
-    if (reminder.enabled) {
-      if (typeof window.AndroidBridge.scheduleNativeAlert === 'function') {
-        window.AndroidBridge.scheduleNativeAlert(
-          requestCode,
-          reminder.id,
-          reminder.title,
-          reminder.body || 'Pocket PDA Reminder',
-          reminder.triggerAt,
-          reminder.repeat === 'daily'
-        );
-      } else {
-        window.AndroidBridge.scheduleReminder?.(
-          reminder.id,
-          reminder.title,
-          reminder.body || 'Pocket PDA Reminder',
-          reminder.triggerAt,
-          reminder.repeat
-        );
-      }
-    } else if (typeof window.AndroidBridge.cancelNativeAlert === 'function') {
-      window.AndroidBridge.cancelNativeAlert(requestCode);
-    } else {
-      window.AndroidBridge.cancelReminder?.(reminder.id);
-    }
-  } catch {}
+  const requestCode = reminder.alarmRequestCode ?? computeAlarmRequestCode(reminder.id);
+  syncPlatformAlarm(reminder, requestCode);
 }
 
 export function cancelNativeReminder(id: string, explicitRequestCode?: number): void {
-  try {
-    const requestCode = explicitRequestCode ?? computeAlarmRequestCode(id);
-    if (typeof window.AndroidBridge?.cancelNativeAlert === 'function') {
-      window.AndroidBridge.cancelNativeAlert(requestCode);
-    }
-    window.AndroidBridge?.cancelReminder?.(id);
-  } catch {}
+  const requestCode = explicitRequestCode ?? computeAlarmRequestCode(id);
+  cancelPlatformAlarm(id, requestCode);
 }
 
 export function dismissNativeNotification(id: string, triggerAtMs = 0): void {
-  try {
-    window.AndroidBridge?.dismissNotification?.(id, triggerAtMs);
-  } catch {}
+  dismissPlatformNotification(id, triggerAtMs);
 }
 
 const DISMISSED_DUE_KEY = 'pocket-library-dismissed-due-v1';
@@ -533,17 +504,7 @@ export function syncAllNativeReminders(reminders: PdaReminder[]): void {
 }
 
 export function exportDownloadFile(filename: string, mimeType: string, content: string): void {
-  if (window.AndroidBridge?.saveExportFile) {
-    window.AndroidBridge.saveExportFile(filename, mimeType, content);
-    return;
-  }
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  savePlatformTextFile(filename, mimeType, content);
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -563,19 +524,7 @@ export function base64ToBytes(b64: string): Uint8Array {
 }
 
 export function exportBinaryFile(filename: string, mimeType: string, bytes: Uint8Array): void {
-  if (window.AndroidBridge?.saveBinaryFile) {
-    window.AndroidBridge.saveBinaryFile(filename, mimeType, bytesToBase64(bytes));
-    return;
-  }
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy.buffer], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  savePlatformBinaryFile(filename, mimeType, bytesToBase64(bytes), bytes);
 }
 
 export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {

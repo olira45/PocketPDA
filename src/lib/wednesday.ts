@@ -372,7 +372,7 @@ function buildPersonalMentorSynthesis(
       'It is completely understandable to feel squeezed when pressing duties fill every corner of your schedule—carrying serious responsibilities for days on end can quietly edge out unhurried stillness.';
     scriptureAnchor =
       'In Luke 5:16, Jesus Himself stepped aside into quiet places to pray even when crowds and urgent work pressed closest around Him. Daniel 2:20–21 reminds us that God holds times and seasons steady, and Matthew 11:28–29 invites the weary not to perform harder, but to exchange heavy yokes for rest.';
-    deskStep = `Right here on your desk, you already have light two-minute anchors ready: today’s Daily Verse (${dailyVerse.reference}), its Prayer of the Day, and the current Liturgy Hour (${litHour.name}, ${litHour.linkedSolarWindow}). Right now ${prayerRems.length}/5 daily 5-minute-prior Prayer Reminders are active${
+    deskStep = `Right here on your desk, you already have light two-minute anchors ready: today’s Daily Verse (${dailyVerse.reference}), its Prayer of the Day, and the current Liturgy Hour (${litHour.name}, ${litHour.canonicalTime}). Right now ${prayerRems.length}/5 daily 5-minute-prior Prayer Reminders are active${
       openTasks.length > 0 ? `, alongside ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'}${topHigh ? ` led by "${topHigh.title}"` : ''}` : ''
     }. Let prayer sit inside the hinge moments of the day rather than waiting for an empty calendar.`;
     if (prayerRems.length < 5) {
@@ -807,11 +807,11 @@ function runLayer3LocalDeskSearch(
     }
   }
   for (const h of LITURGY_OF_THE_HOURS) {
-    const s = scoreText(`${h.name} ${h.subtitle} ${h.linkedSolarWindow} ${h.prayerText} liturgy hours`);
+    const s = scoreText(`${h.name} ${h.subtitle} ${h.canonicalTime} ${h.prayerText} liturgy hours`);
     if (s > 0) {
       hits.push({
         score: s + 0.3,
-        line: `• [Liturgy of the Hours: ${h.name}] (${h.linkedSolarWindow}) — ${h.prayerText}`,
+        line: `• [Liturgy of the Hours: ${h.name}] (${h.canonicalTime}) — ${h.prayerText}`,
         source: h.name,
       });
     }
@@ -1737,7 +1737,7 @@ export async function runWednesdayCommand(
       return finalize({ text: reply, spokenText: reply, usedAi: false, topic: defense.title });
     }
     if (/liturgy/.test(lower)) {
-      const reply = `Current Liturgy Hour — ${suggested.name} (${suggested.linkedSolarWindow}):\n${suggested.prayerText}\n\nDaily cadence: Morning (Lauds), Midday, Evening (Vespers), and Night (Compline)—all addressed directly to God.`;
+      const reply = `Current Liturgy Hour — ${suggested.name} (${suggested.canonicalTime}):\n${suggested.prayerText}\n\nDaily cadence: Morning (Lauds), Midday, Evening (Vespers), and Night (Compline)—all addressed directly to God.`;
       return finalize({ text: reply, spokenText: reply, usedAi: false, topic: suggested.name });
     }
     const reply = `Prayer of the Day (${v.reference} — ${v.theme}):\n${v.prayerOfTheDay}`;

@@ -1,3 +1,9 @@
+import { BIBLE_SUITE_CORNERSTONE, PRAYER_TEMPLATES } from '../src/lib/bible-prayer';
+import { shouldIgnoreKeyboardShortcut } from '../src/lib/keyboard-hub';
+import { buildFlashcardsOfflineHtml, buildLearningHubOfflineHtml } from '../src/lib/offline-html-export';
+import { getDeviceViewportClass } from '../src/lib/platform-bridge';
+import { getSubjectForStage } from '../src/lib/learning-hub';
+import { getEducationStageMeta } from '../src/lib/pda-db';
 import * as nodeFs from 'node:fs';
 import * as nodePath from 'node:path';
 import { createHash } from 'node:crypto';
@@ -302,9 +308,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.0.0');
+  assert.equal(APP_VERSION, '3.1.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.0\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.1\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -893,7 +899,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   const manifestPath = nodePath.resolve('dist/ota-manifest.json');
   assert.ok(nodeFs.existsSync(manifestPath), 'dist/ota-manifest.json must exist after build');
   const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '3.0.0');
+  assert.equal(manifest.version, '3.1.0');
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
@@ -912,4 +918,88 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   // Verify WWJD teachings & stage note
   assert.ok(WWJD_TEACHINGS.length >= 15);
   assert.ok(getWwjdStudyNote(WWJD_TEACHINGS[0], 'elementary').length > 20);
+});
+
+
+test('Mark III.1 Holy Bible cornerstone and unmixed Liturgy of the Hours vs 5 Daily Solar Prayers', () => {
+  assert.match(BIBLE_SUITE_CORNERSTONE, /one true God/i);
+  assert.match(BIBLE_SUITE_CORNERSTONE, /Jesus Christ/i);
+  assert.match(BIBLE_SUITE_CORNERSTONE, /Holy Spirit/i);
+
+  // Liturgy of the Hours must be strictly Christian canonical hours with ZERO solar window labels mixed in
+  assert.equal(LITURGY_OF_THE_HOURS.length, 4);
+  for (const hour of LITURGY_OF_THE_HOURS) {
+    assert.ok(hour.openingVersicle.length > 10);
+    assert.ok(hour.appointedPsalmRef.length > 4);
+    assert.ok(hour.appointedPsalmExcerpt.length > 15);
+    assert.ok(hour.shortReadingRef.length > 4);
+    assert.ok(hour.shortReadingText.length > 15);
+    assert.ok(hour.prayerText.length > 20);
+    const fullCard = JSON.stringify(hour);
+    assert.ok(!/\b(fajr|dhuhr|asr|maghrib|isha)\b/i.test(fullCard), `Liturgy card ${hour.id} must not mix solar prayer labels`);
+    assert.ok(!/pray for us|intercede for us|hail mary/i.test(fullCard), 'Direct-to-God posture required');
+  }
+
+  // 5 Daily Solar Prayers must have all 5 dedicated windows with stillness, Scripture & Direct-to-God devotion
+  assert.equal(PRAYER_TEMPLATES.length, 5);
+  assert.deepEqual(
+    PRAYER_TEMPLATES.map(p => p.key),
+    ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
+  );
+  for (const tpl of PRAYER_TEMPLATES) {
+    assert.ok(tpl.preparationFocus.length > 15);
+    assert.ok(tpl.scriptureReflection.length > 15);
+    assert.match(tpl.christPrayer, /Jesus Christ/i);
+    assert.ok(!/pray for us|intercede for us/i.test(tpl.christPrayer));
+  }
+});
+
+test('Mark III.1 Portable Offline .HTML Study Packet, XSS escaping, Keyboard Hub & Viewport class', () => {
+  const elemMath = getSubjectForStage('math', 'elementary');
+  const html = buildLearningHubOfflineHtml({
+    subject: elemMath,
+    stageMeta: getEducationStageMeta('elementary'),
+    notes: [
+      {
+        id: 'n1',
+        title: 'Fractions </script><img src=x onerror=alert(1)>',
+        body: '3/4 of a pizza <script>alert(2)</script>',
+        kind: 'note',
+        date: '2026-12-08',
+        pinned: false,
+        tags: ['math'],
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+  });
+  assert.match(html, /^<!doctype html>/i);
+  assert.match(html, /Pizza-Slice Fractions/);
+  assert.ok(!/<script\s+src=/i.test(html), 'Offline packet must have zero external script CDNs');
+  assert.ok(!/<link[^>]+https?:/i.test(html), 'Offline packet must have zero external stylesheet CDNs');
+  assert.ok(!html.includes('<img src=x onerror=alert(1)>'), 'Raw HTML injection must be escaped');
+  assert.ok(!html.includes('<script>alert(2)</script>'), 'Raw script injection must be escaped');
+
+  const deckHtml = buildFlashcardsOfflineHtml({
+    deckTitle: 'Bible & Ethics',
+    stageLabel: 'Grades 9-12',
+    cards: [{ deck: 'Ethics', front: 'Test </script> escape', back: 'Safe <tag> output' }],
+  });
+  assert.match(deckHtml, /^<!doctype html>/i);
+  assert.ok(deckHtml.includes('\\u003c/script\\u003e'), 'Inline JSON must escape closing script tag safely');
+
+  // Keyboard Hub safety checks
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: 'ArrowRight', ctrlKey: true }, null), true);
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: 'Space', metaKey: true }, null), true);
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: 'ArrowLeft' }, { tagName: 'INPUT' }), true);
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: ' ' }, { tagName: 'TEXTAREA' }), true);
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: '1' }, { tagName: 'SELECT' }), true);
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: 'ArrowRight' }, { tagName: 'DIV', isContentEditable: true }), true);
+  assert.equal(shouldIgnoreKeyboardShortcut({ key: 'ArrowRight' }, { tagName: 'BODY' }), false);
+
+  // Device viewport classes
+  assert.equal(getDeviceViewportClass(412), 'mobile');
+  assert.equal(getDeviceViewportClass(820), 'tablet');
+  assert.equal(getDeviceViewportClass(1280), 'laptop');
+  assert.equal(getDeviceViewportClass(1600), 'wide-desktop');
 });

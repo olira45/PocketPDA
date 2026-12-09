@@ -1,21 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { confirmNativeBootOk, isAndroidLocalHost } from './lib/platform-bridge';
 import { migrateLocalStorageSchemaIfNeeded } from './lib/storage-migrations';
 import './index.css';
 
 migrateLocalStorageSchemaIfNeeded();
 
-function isAndroidLocalRuntime(): boolean {
-  if (typeof window === 'undefined') return false;
-  const bridge = (window as unknown as { AndroidBridge?: { isAndroidApp?: () => boolean } }).AndroidBridge;
-  return Boolean(bridge?.isAndroidApp?.() || bridge || window.location.hostname === 'pocket-library.local');
-}
-
 async function configureRuntimeServiceWorker() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
-  if (isAndroidLocalRuntime()) {
+  if (isAndroidLocalHost()) {
     // Inside Android APK WebView (https://pocket-library.local): never register sw.js
     // and purge any legacy SW / CacheStorage so APK upgrades and OTA live bundles load immediately.
     try {
@@ -62,8 +57,6 @@ createRoot(document.getElementById('root')!).render(
 // Confirm clean React mount to Android OTA self-healing boot watchdog
 if (typeof window !== 'undefined') {
   window.setTimeout(() => {
-    try {
-      (window as unknown as { AndroidBridge?: { confirmBootOk?: () => void } }).AndroidBridge?.confirmBootOk?.();
-    } catch {}
+    confirmNativeBootOk();
   }, 600);
 }

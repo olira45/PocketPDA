@@ -138,6 +138,7 @@ import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
 import { readPdf } from '../lib/pdf-tools';
 import { loadIndexedBookPagesAsync, parseTextWithCitations } from '../lib/source-notebook';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
+import { getDeviceViewportClass } from '../lib/platform-bridge';
 import { useTheme } from '../lib/theme';
 import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
 import { speakUtterance } from '../lib/voice-service';
@@ -1889,7 +1890,18 @@ export default function Pda() {
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#7f8d85]';
 
-  const containerWidth = displayPrefs.wideLayout ? 'max-w-6xl' : 'max-w-4xl';
+  const [viewportClass, setViewportClass] = useState(() => getDeviceViewportClass());
+  useEffect(() => {
+    const onResize = () => setViewportClass(getDeviceViewportClass());
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const containerWidth =
+    displayPrefs.wideLayout
+      ? viewportClass === 'wide-desktop'
+        ? 'max-w-7xl'
+        : 'max-w-6xl'
+      : 'max-w-4xl';
 
   return (
     <main className="min-h-[100dvh] w-full overflow-x-clip pb-28">
@@ -4183,6 +4195,12 @@ export default function Pda() {
       {showBible && (
         <BibleModal
           educationStage={educationStage}
+          reminders={store.reminders}
+          onToggleReminder={toggleReminder}
+          onEnablePrayers={() => enableAllPrayerReminders()}
+          onSyncPrayerGps={() => void calculatePrayersFromLocation()}
+          prayerLocLabel={prayerLocLabel}
+          locBusy={locBusy}
           onClose={() => stepBackUi(() => setShowBible(false))}
           onProgressChange={() => setBibleProgressTick(k => k + 1)}
           onSaveToNotes={(title, body) => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Pause, Play, Square, Trash2 } from 'lucide-react';
 import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
+import { prepareNativeAudioCapture } from '../lib/platform-bridge';
 import { stopListening, stopSpeaking } from '../lib/voice-service';
 
 interface AudioRecorderBarProps {
@@ -61,7 +62,7 @@ export default function AudioRecorderBar({
       // Stop any active TTS utterance and allow Android audio focus to settle before opening the mic
       if(mediaRecRef.current&&(mediaRecRef.current.state==='recording'||mediaRecRef.current.state==='paused')){try{mediaRecRef.current.stop();}catch{}}
       mediaRecRef.current=null;streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;stopSpeaking();stopListening();
-      try{(window as unknown as {AndroidBridge?:{prepareAudioCapture?:()=>void}}).AndroidBridge?.prepareAudioCapture?.();}catch{}
+      prepareNativeAudioCapture();
       await new Promise<void>(r=>window.setTimeout(r,220));
       let stream:MediaStream;
       try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}

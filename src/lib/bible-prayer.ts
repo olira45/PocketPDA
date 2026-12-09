@@ -23,11 +23,19 @@ export interface DirectPrayerItem {
   prayerText: string;
 }
 
+export const BIBLE_SUITE_CORNERSTONE =
+  'Pocket PDA stands openly on belief in the one true God, Jesus Christ as Lord and Savior, and the Holy Spirit as guide. Every prayer in this suite is directed straight to Almighty God and Jesus Christ, while each room honors its own authentic discipline without mixing traditions.';
+
 export interface LiturgyHourItem {
   id: 'lauds' | 'midday' | 'vespers' | 'compline';
   name: string;
   subtitle: string;
-  linkedSolarWindow: string;
+  canonicalTime: string;
+  openingVersicle: string;
+  appointedPsalmRef: string;
+  appointedPsalmExcerpt: string;
+  shortReadingRef: string;
+  shortReadingText: string;
   scriptureAnchor: string;
   prayerText: string;
 }
@@ -164,6 +172,8 @@ export interface PrayerTemplate {
   title: string;
   translation: string;
   windowMeaning: string;
+  preparationFocus: string;
+  scriptureReflection: string;
   christPrayer: string;
   defaultTime: string;
 }
@@ -176,6 +186,9 @@ export const PRAYER_TEMPLATES: PrayerTemplate[] = [
     translation: 'Dawn / Daybreak',
     windowMeaning:
       'Marks the first true light of dawn before sunrise, transitioning from night into a new day.',
+    preparationFocus:
+      'Begin in quiet stillness before screens or hurry; offer the first thoughts of the morning to God.',
+    scriptureReflection: 'Psalm 5:3 — O LORD, in the morning You hear my voice; in the morning I prepare a sacrifice for You and watch.',
     christPrayer:
       'Lord Jesus Christ, my Savior and Redeemer, as dawn breaks I consecrate this new day to You. Wash me in Your grace, guide my steps in Your truth, and let my life honor You as Lord. Amen.',
     defaultTime: '05:30',
@@ -187,6 +200,9 @@ export const PRAYER_TEMPLATES: PrayerTemplate[] = [
     translation: 'Noon / Midday',
     windowMeaning:
       'Marks the midday window just after the sun passes its zenith (highest point in the sky).',
+    preparationFocus:
+      'Step back for two calm minutes from midday busyness, breathe steadily, and re-center on integrity.',
+    scriptureReflection: 'Psalm 55:17 — Evening and morning and at noon I utter my complaint and moan, and He hears my voice.',
     christPrayer:
       'Lord Jesus Christ, my Savior and Redeemer, in the middle of this day I pause before Your throne of grace. Renew my strength, guard my heart and mind, and keep me faithful to You as Lord. Amen.',
     defaultTime: '12:15',
@@ -198,6 +214,9 @@ export const PRAYER_TEMPLATES: PrayerTemplate[] = [
     translation: 'Afternoon / Late Afternoon',
     windowMeaning:
       'Marks the late-afternoon window as daylight softens toward the close of the workday.',
+    preparationFocus:
+      'Pause as energy dips; release impatience and ask the Holy Spirit for steady finish in remaining work.',
+    scriptureReflection: 'Isaiah 40:31 — They who wait for the LORD shall renew their strength; they shall walk and not faint.',
     christPrayer:
       'Lord Jesus Christ, my Savior and Redeemer, as the afternoon wears on, sustain me by Your Spirit. Grant me patience, diligence, and peace in every task under Your lordship. Amen.',
     defaultTime: '15:30',
@@ -209,6 +228,9 @@ export const PRAYER_TEMPLATES: PrayerTemplate[] = [
     translation: 'Sunset / Evening',
     windowMeaning:
       'Marks the sunset window just as the sun dips below the horizon and evening begins.',
+    preparationFocus:
+      'Close the active workday with gratitude, name one mercy from today, and forgive any lingering friction.',
+    scriptureReflection: 'Psalm 113:3 — From the rising of the sun to its setting, the name of the LORD is to be praised!',
     christPrayer:
       'Lord Jesus Christ, my Savior and Redeemer, at the setting of the sun I thank You for Your mercy throughout this day. Forgive my shortcomings, be my light at dusk, and reign in my home as Lord. Amen.',
     defaultTime: '17:45',
@@ -220,6 +242,9 @@ export const PRAYER_TEMPLATES: PrayerTemplate[] = [
     translation: 'Night / Nightfall',
     windowMeaning:
       'Marks the nightfall window after evening twilight fades and darkness settles for rest.',
+    preparationFocus:
+      'Lay down unfinished worries, pray for family and neighbors, and rest under God’s faithful watch.',
+    scriptureReflection: 'Psalm 121:3–4 — He who keeps you will not slumber. Behold, He who keeps Israel will neither slumber nor sleep.',
     christPrayer:
       'Lord Jesus Christ, my Savior and Redeemer, as night settles I place my rest, my loved ones, and tomorrow into Your hands. Watch over me through the night and keep me safe in Your redeeming love. Amen.',
     defaultTime: '19:15',
@@ -359,39 +384,67 @@ export const DIRECT_TO_GOD_PRAYERS: DirectPrayerItem[] = [
 export const LITURGY_OF_THE_HOURS: LiturgyHourItem[] = [
   {
     id: 'lauds',
-    name: 'Morning (Lauds) — Praise',
-    subtitle: 'First light consecration & gratitude',
-    linkedSolarWindow: 'Dawn / Fajr window',
-    scriptureAnchor: 'Psalm 5:3 · Lamentations 3:22–23',
+    name: 'Morning — Lauds',
+    subtitle: 'First-light praise & consecration of the day',
+    canonicalTime: 'Morning Watch · Sunrise',
+    openingVersicle: 'O Lord, open my lips; and my mouth shall proclaim Your praise. (Psalm 51:15)',
+    appointedPsalmRef: 'Psalm 63:1–3',
+    appointedPsalmExcerpt:
+      'O God, You are my God; earnestly I seek You; my soul thirsts for You. Because Your steadfast love is better than life, my lips will praise You.',
+    shortReadingRef: 'Lamentations 3:22–23',
+    shortReadingText:
+      'The steadfast love of the LORD never ceases; His mercies never come to an end; they are new every morning; great is Your faithfulness.',
+    scriptureAnchor: 'Psalm 63:1–3 · Lamentations 3:22–23',
     prayerText:
-      'Almighty God and Lord Jesus Christ, Your mercies are new this morning. I praise You for breath, light, and life. Consecrate my thoughts, studies, and speech today so all I build brings honor to Your name. Amen.',
+      'Almighty God, Father of our Lord Jesus Christ, Your mercies are new this morning. I praise You for breath, light, and life. Guide me by Your Holy Spirit so every thought, study, and word honors Jesus Christ as Lord today. Amen.',
   },
   {
     id: 'midday',
-    name: 'Midday — Wisdom & Steadiness',
-    subtitle: 'Noon & afternoon renewal amid work',
-    linkedSolarWindow: 'Midday & Afternoon / Dhuhr–Asr windows',
-    scriptureAnchor: 'Psalm 119:105 · Isaiah 40:31',
+    name: 'Midday — Daytime Prayer',
+    subtitle: 'Noon renewal, wisdom & steadiness in labor',
+    canonicalTime: 'Midday · Sixth Hour',
+    openingVersicle: 'O God, make speed to save me; O Lord, make haste to help me. (Psalm 70:1)',
+    appointedPsalmRef: 'Psalm 119:105–106',
+    appointedPsalmExcerpt:
+      'Your word is a lamp to my feet and a light to my path. I have sworn an oath and confirmed it, to keep Your righteous rules.',
+    shortReadingRef: 'Isaiah 40:31',
+    shortReadingText:
+      'They who wait for the LORD shall renew their strength; they shall mount up with wings like eagles; they shall run and not be weary; they shall walk and not faint.',
+    scriptureAnchor: 'Psalm 119:105–106 · Isaiah 40:31',
     prayerText:
-      'Lord Jesus Christ, in the middle of today’s labor I turn my heart directly to You. Renew my strength, clear away mental fog, guard my patience with others, and keep my footsteps aligned with truth and love. Amen.',
+      'Lord Jesus Christ, in the middle of today’s labor I turn directly to You. Renew my strength by Your Holy Spirit, clear away mental fog, guard my patience with every neighbor, and keep my footsteps aligned with truth and love. Amen.',
   },
   {
     id: 'vespers',
-    name: 'Evening (Vespers) — Thanksgiving',
-    subtitle: 'Sunset reflection & grateful release',
-    linkedSolarWindow: 'Sunset / Maghrib window',
-    scriptureAnchor: 'Psalm 141:2 · 1 Thessalonians 5:18',
+    name: 'Evening — Vespers',
+    subtitle: 'Evening thanksgiving & peaceful reflection',
+    canonicalTime: 'Evening Watch · Close of Day',
+    openingVersicle: 'Let my prayer be counted as incense before You, and the lifting up of my hands as the evening sacrifice. (Psalm 141:2)',
+    appointedPsalmRef: 'Psalm 141:1–2',
+    appointedPsalmExcerpt:
+      'O LORD, I call upon You; hasten to me! Give ear to my voice when I call to You! Let my prayer be counted as incense before You.',
+    shortReadingRef: '1 Thessalonians 5:16–18',
+    shortReadingText:
+      'Rejoice always, pray without ceasing, give thanks in all circumstances; for this is the will of God in Christ Jesus for you.',
+    scriptureAnchor: 'Psalm 141:1–2 · 1 Thessalonians 5:16–18',
     prayerText:
-      'Heavenly Father, as daylight fades I give You thanks for every grace, lesson, and quiet mercy of this day. Forgive where I fell short, bless the work of my hands, and let evening peace rest over this home through Jesus Christ. Amen.',
+      'Heavenly Father, as daylight fades I give You thanks for every grace, lesson, and quiet mercy of this day. Forgive where I fell short, bless the work of my hands, and let Your Spirit’s peace rest over this home through Jesus Christ our Lord. Amen.',
   },
   {
     id: 'compline',
-    name: 'Night (Compline) — Peace & Rest',
-    subtitle: 'Nightfall surrender & protective rest',
-    linkedSolarWindow: 'Nightfall / Isha window',
-    scriptureAnchor: 'Psalm 4:8 · Matthew 11:28',
+    name: 'Night — Compline',
+    subtitle: 'Nightfall surrender, examination & protective rest',
+    canonicalTime: 'Night Watch · Before Rest',
+    openingVersicle: 'The Lord Almighty grant us a quiet night and a peaceful end.',
+    appointedPsalmRef: 'Psalm 4:8',
+    appointedPsalmExcerpt:
+      'In peace I will both lie down and sleep; for You alone, O LORD, make me dwell in safety.',
+    shortReadingRef: 'Matthew 11:28–29',
+    shortReadingText:
+      'Come to Me, all who labor and are heavy laden, and I will give you rest. Take My yoke upon you, and learn from Me, for I am gentle and lowly in heart.',
+    scriptureAnchor: 'Psalm 4:8 · Matthew 11:28–29',
     prayerText:
-      'Lord God Almighty, into Your faithful hands I entrust tonight’s rest, my loved ones, and tomorrow’s path. Keep watch over us through the night and let us wake refreshed in the peace of Christ Jesus our Lord. Amen.',
+      'Lord God Almighty, into Your faithful hands I entrust tonight’s rest, my loved ones, and tomorrow’s path. Keep watch over us through the night and let us wake refreshed in the peace of Jesus Christ our Savior. Amen.',
   },
 ];
 

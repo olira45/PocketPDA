@@ -42,6 +42,8 @@ import {
 } from '../lib/academic-db';
 import { downloadIcsCalendarEvent, importCalendarFromText } from '../lib/importers';
 import type { SheetData, SlideItem } from '../lib/office-suite';
+import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
+import { buildFlashcardsOfflineHtml } from '../lib/offline-html-export';
 import { exportBinaryFile, exportDownloadFile, getEducationStageMeta, loadEducationStage, loadGeminiApiKey, type EducationStage, type PdaEvent, type PdaTask } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
 import { dispatchWednesdayAction } from '../lib/wednesday';
@@ -157,6 +159,27 @@ export default function AcademicStudioModal({
       stopSpeaking();
     }
   }
+
+  // Pixelbook Go Keyboard Hub for Flashcards (Space to flip, 1-4 to grade)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (tab !== 'flashcards' || !activeCard) return;
+      if (shouldIgnoreKeyboardShortcut(e)) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        setFlipped(f => !f);
+        return;
+      }
+      if (!flipped) return;
+      if (e.key === '1') { e.preventDefault(); handleGradeCard(0); }
+      else if (e.key === '2') { e.preventDefault(); handleGradeCard(2); }
+      else if (e.key === '3') { e.preventDefault(); handleGradeCard(3); }
+      else if (e.key === '4') { e.preventDefault(); handleGradeCard(5); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab, activeCard, flipped, cards]);
+
 
   function handleVoiceQuizPrompt() {
     if (!activeCard) return;
@@ -444,6 +467,21 @@ export default function AcademicStudioModal({
                     className="inline-flex items-center gap-1 rounded-xl border border-current/20 px-2.5 py-1.5 font-semibold disabled:opacity-45"
                   >
                     <Download size={12} /> Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-export-flashcards-html"
+                    onClick={() => {
+                      const html = buildFlashcardsOfflineHtml({
+                        deckTitle: 'Pocket PDA Flashcards',
+                        stageLabel: getEducationStageMeta(educationStage).label,
+                        cards: cards.map(c => ({ deck: c.deck, front: c.front, back: c.back })),
+                      });
+                      exportDownloadFile('pocket-pda-flashcards-offline.html', 'text/html;charset=utf-8', html);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-2.5 py-1 text-[11px] font-semibold text-[#36594d] dark:text-[#b7d6c6]"
+                  >
+                    Offline .HTML
                   </button>
                 </div>
               </div>

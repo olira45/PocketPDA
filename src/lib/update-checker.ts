@@ -1,3 +1,10 @@
+import {
+  getNativeAppVersion,
+  getNativeBridge,
+  getNativeOtaStatusRaw,
+  reloadNativeLiveApp,
+  triggerNativeOtaSync,
+} from './platform-bridge';
 import { APP_VERSION, callAndroidAsync, isRunningInAndroidApp } from './pda-db';
 
 export interface RemoteVersionInfo {
@@ -111,7 +118,7 @@ export function resetOtaOrigin(): string {
 export function getNativeOtaStatus(): NativeOtaStatus | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.AndroidBridge?.getOtaStatusJson?.();
+    const raw = getNativeOtaStatusRaw();
     if (!raw) return null;
     return JSON.parse(raw) as NativeOtaStatus;
   } catch {
@@ -137,13 +144,8 @@ export async function safeFetchJson<T>(url: string, init?: RequestInit): Promise
 }
 
 export function getInstalledAppVersion(): string {
-  try {
-    const bridge = (window as unknown as { AndroidBridge?: { getAppVersion?: () => string } })?.AndroidBridge;
-    const nativeVer = bridge?.getAppVersion?.();
-    if (nativeVer && /^\d+\.\d+\.\d+/.test(nativeVer.trim())) {
-      return nativeVer.trim();
-    }
-  } catch {}
+  const nativeVer = getNativeAppVersion();
+  if (nativeVer) return nativeVer;
   return APP_VERSION;
 }
 
@@ -191,7 +193,7 @@ export function getAppUpdateState(): AppUpdateState {
 }
 
 export async function syncAndroidOtaUpdate(customOrigin?: string): Promise<OtaSyncResult> {
-  if (typeof window === 'undefined' || !isRunningInAndroidApp() || !window.AndroidBridge?.checkAndApplyOtaUpdate) {
+  if (typeof window === 'undefined' || !isRunningInAndroidApp() || !getNativeBridge()?.checkAndApplyOtaUpdate) {
     return { ok: false, error: 'Native Android OTA engine is not available in this browser.' };
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -200,7 +202,7 @@ export async function syncAndroidOtaUpdate(customOrigin?: string): Promise<OtaSy
   const origin = normalizeOtaOrigin(customOrigin || loadOtaOrigin());
   try {
     const res = await callAndroidAsync<OtaSyncResult>(
-      reqId => window.AndroidBridge?.checkAndApplyOtaUpdate?.(reqId, origin),
+      reqId => triggerNativeOtaSync(reqId, origin),
       60000
     );
     if (res.ok && res.updated) {
@@ -264,7 +266,7 @@ export async function checkForAppUpdate(): Promise<AppUpdateState> {
   if (typeof window === 'undefined') return updateState;
   const hasAndroidBridge = isRunningInAndroidApp();
 
-  if (hasAndroidBridge && window.AndroidBridge?.checkAndApplyOtaUpdate) {
+  if (hasAndroidBridge && getNativeBridge()?.checkAndApplyOtaUpdate) {
     if (typeof navigator === 'undefined' || navigator.onLine !== false) {
       await syncAndroidOtaUpdate();
     }
@@ -326,8 +328,7 @@ export async function applyPendingAppUpdate(): Promise<void> {
   window.dispatchEvent(new CustomEvent('pocket-flush-drafts'));
 
   const hasAndroidBridge = isRunningInAndroidApp();
-  if (hasAndroidBridge && window.AndroidBridge?.reloadLiveApp) {
-    window.AndroidBridge.reloadLiveApp();
+  if (hasAndroidBridge && reloadNativeLiveApp()) {
     return;
   }
 

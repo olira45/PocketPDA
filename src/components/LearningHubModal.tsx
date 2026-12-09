@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, ChevronDown, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronDown, Download, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import type { Book } from '../lib/library-db';
 import {
   EDUCATION_STAGES,
+  exportDownloadFile,
   getEducationStageMeta,
   loadEducationStage,
   saveEducationStage,
   type EducationStage,
   type PdaNote,
 } from '../lib/pda-db';
+import { buildLearningHubOfflineHtml } from '../lib/offline-html-export';
 import {
   assignBookToSubject,
   getSubjectForStage,
@@ -263,9 +265,26 @@ export default function LearningHubModal({
               <h3 className="font-display text-xl" style={{ color: isDark ? '#e6e4d8' : active.color }}>
                 {active.title}
               </h3>
-              <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#36594d] dark:text-[#b7d6c6]">
-                {stageMeta.label}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#36594d] dark:text-[#b7d6c6]">
+                  {stageMeta.label}
+                </span>
+                <button
+                  type="button"
+                  data-testid="button-export-offline-html-packet"
+                  onClick={() => {
+                    const html = buildLearningHubOfflineHtml({
+                      subject: active,
+                      stageMeta,
+                      notes: subjectNotes,
+                    });
+                    exportDownloadFile(`pocket-pda-${active.id}-${educationStage}-packet.html`, 'text/html;charset=utf-8', html);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm"
+                >
+                  <Download size={11} /> Export Offline .HTML Packet
+                </button>
+              </div>
             </div>
             <p className={`mt-0.5 text-xs ${subText}`}>{active.tagline}</p>
             <p className="mt-2 leading-relaxed">{active.starterGuide}</p>

@@ -1,3 +1,4 @@
+import { setNativeSystemTheme } from './platform-bridge';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
@@ -65,7 +66,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(LEGACY_THEME_KEY, isDark ? 'dark' : 'light');
     } catch {}
     try {
-      window.AndroidBridge?.setTheme?.(isDark);
+      setNativeSystemTheme(isDark);
     } catch {}
     try {
       const meta = document.querySelector('meta[name="theme-color"]');

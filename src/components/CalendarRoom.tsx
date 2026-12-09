@@ -11,6 +11,7 @@ import {
   getUnscheduledTasks, getWeekDates, localDateIsoFromDate, projectScheduleRange,
   projectUnifiedDayItems, type ScheduleFilterLayer, type ScheduleViewMode, type UnifiedDayItem,
 } from '../lib/schedule-unified';
+import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
 import { useTheme } from '../lib/theme';
 
 const HOUR_HEIGHT_PX = 52;
@@ -360,6 +361,24 @@ export function CalendarRoom(props: CalendarRoomProps) {
     });
   };
 
+  // CalendarRoom keyboard hub (Pixelbook Go / desktop)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (detailItem) { setDetailItem(null); e.preventDefault(); return; }
+        if (addSheet) { setAddSheet(null); e.preventDefault(); return; }
+        if (closetOpen) { setClosetOpen(false); e.preventDefault(); return; }
+        return;
+      }
+      if (shouldIgnoreKeyboardShortcut(e)) return;
+      if (roomDoor !== 'calendar' || detailItem || addSheet || closetOpen) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepNav(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepNav(1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const isTimedGrid = viewMode === 'day' || viewMode === 'three-day' || viewMode === 'week';
 
   const priorityChipCls = (p: TaskPriority) =>
@@ -559,31 +578,58 @@ export function CalendarRoom(props: CalendarRoomProps) {
                   <Plus size={14} /> Add
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="date"
-                  aria-label="Task due date"
-                  value={newTaskDate}
-                  onChange={e => setNewTaskDate(e.target.value)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
-                />
-                <input
-                  type="time"
-                  aria-label="Task due time"
-                  value={newTaskTime}
-                  onChange={e => setNewTaskTime(e.target.value)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
-                />
-                <select
-                  aria-label="Task priority"
-                  value={newTaskPriority}
-                  onChange={e => setNewTaskPriority(e.target.value as TaskPriority)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold outline-none ${inputCls}`}
-                >
-                  <option value="low">Low Priority</option>
-                  <option value="medium">Medium Priority</option>
-                  <option value="high">High Priority</option>
-                </select>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <label className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
+                  <span className={`text-[10px] font-semibold ${subText}`}>Due Date</span>
+                  <input
+                    type="date"
+                    aria-label="Task due date"
+                    value={newTaskDate}
+                    onChange={e => setNewTaskDate(e.target.value)}
+                    className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs outline-none ${inputCls}`}
+                  />
+                </label>
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[10px] font-semibold ${subText}`}>Optional Time</span>
+                    {newTaskTime && (
+                      <button
+                        type="button"
+                        onClick={() => setNewTaskTime('')}
+                        className="text-[10px] font-semibold text-[#45695a] underline"
+                      >
+                        Any time
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="time"
+                      aria-label="Task due time (optional)"
+                      value={newTaskTime}
+                      onChange={e => setNewTaskTime(e.target.value)}
+                      className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs outline-none ${inputCls} ${!newTaskTime ? 'text-transparent' : ''}`}
+                    />
+                    {!newTaskTime && (
+                      <span className={`pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-[11px] font-medium ${subText}`}>
+                        Any time
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <label className="flex flex-col gap-0.5">
+                  <span className={`text-[10px] font-semibold ${subText}`}>Priority</span>
+                  <select
+                    aria-label="Task priority"
+                    value={newTaskPriority}
+                    onChange={e => setNewTaskPriority(e.target.value as TaskPriority)}
+                    className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs font-semibold outline-none ${inputCls}`}
+                  >
+                    <option value="low">Low Priority</option>
+                    <option value="medium">Medium Priority</option>
+                    <option value="high">High Priority</option>
+                  </select>
+                </label>
               </div>
               <label className={`inline-flex cursor-pointer items-center gap-2 text-[11px] ${subText}`}>
                 <input
@@ -714,31 +760,40 @@ export function CalendarRoom(props: CalendarRoomProps) {
                   <Plus size={14} /> Add
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="date"
-                  aria-label="Reminder date"
-                  value={newRemDate}
-                  onChange={e => setNewRemDate(e.target.value)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
-                />
-                <input
-                  type="time"
-                  aria-label="Reminder time"
-                  value={newRemTime}
-                  onChange={e => setNewRemTime(e.target.value)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] outline-none ${inputCls}`}
-                />
-                <select
-                  aria-label="Reminder repeat"
-                  value={newRemRepeat}
-                  onChange={e => setNewRemRepeat(e.target.value as ReminderRepeat)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold outline-none ${inputCls}`}
-                >
-                  <option value="none">One-Time</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                </select>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <label className="col-span-2 flex flex-col gap-0.5 sm:col-span-1">
+                  <span className={`text-[10px] font-semibold ${subText}`}>Date</span>
+                  <input
+                    type="date"
+                    aria-label="Reminder date"
+                    value={newRemDate}
+                    onChange={e => setNewRemDate(e.target.value)}
+                    className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs outline-none ${inputCls}`}
+                  />
+                </label>
+                <label className="flex flex-col gap-0.5">
+                  <span className={`text-[10px] font-semibold ${subText}`}>Time</span>
+                  <input
+                    type="time"
+                    aria-label="Reminder time"
+                    value={newRemTime}
+                    onChange={e => setNewRemTime(e.target.value)}
+                    className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs outline-none ${inputCls}`}
+                  />
+                </label>
+                <label className="flex flex-col gap-0.5">
+                  <span className={`text-[10px] font-semibold ${subText}`}>Repeat</span>
+                  <select
+                    aria-label="Reminder repeat"
+                    value={newRemRepeat}
+                    onChange={e => setNewRemRepeat(e.target.value as ReminderRepeat)}
+                    className={`w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-xs font-semibold outline-none ${inputCls}`}
+                  >
+                    <option value="none">One-Time</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
+                </label>
               </div>
               <input
                 type="text"

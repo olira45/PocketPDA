@@ -1,3 +1,4 @@
+import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
 import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { ArrowLeft, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
@@ -1012,6 +1013,7 @@ export default function Reader() {
       }
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
+      if (shouldIgnoreKeyboardShortcut(e)) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown') movePage(pageRef.current + 1);
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') movePage(pageRef.current - 1);
       if (e.key.toLowerCase() === 'n') toggleTheme();
