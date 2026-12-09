@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Download, Share2, Upload } from 'lucide-react';
 import { CarrySyncCard } from './CarrySyncCard';
+import { UsbArkCard } from './UsbArkCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import { buildFullSnapshot, exportSnapshotLocally, restoreFullSnapshot } from '../lib/cloud-sync';
 import type { Book } from '../lib/library-db';
@@ -100,6 +101,7 @@ export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot
           </button>
         )}
       </div>
+      <UsbArkCard books={books} onSuccess={msg => { onClose(); onSuccess(msg); }} />
       <CarrySyncCard books={books} onRestored={msg => { onClose(); onSuccess(msg); }} />
     </SpatialRoomShell>
   );

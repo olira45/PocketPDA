@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
   Settings2,
+  Compass,
   Sparkles,
   Square,
   Trash2,
@@ -33,6 +34,7 @@ import {
   type StudyContextScopes,
   type StudyHelperPrefs,
 } from '../lib/pda-db';
+import { WednesdayVocationalSpine } from './WednesdayVocationalSpine';
 import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import {
   buildCrossAppContext,
@@ -138,7 +140,7 @@ export default function StudyHelperModal({
 }: StudyHelperModalProps) {
   const { isDark } = useTheme();
   const { lang, setLang, t } = useI18n();
-  const [modalTab, setModalTab] = useState<'companion' | 'memory' | 'controls' | 'games'>(initialTab);
+  const [modalTab, setModalTab] = useState<'companion' | 'memory' | 'vocation' | 'controls' | 'games'>(initialTab);
   const [prefs, setPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
@@ -455,6 +457,15 @@ export default function StudyHelperModal({
             }`}
           >
             <Settings2 size={12} /> {t('controls')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalTab('vocation')}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+              modalTab === 'vocation' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+            }`}
+          >
+            <Compass size={12} /> Vocation
           </button>
           <button
             type="button"
@@ -930,6 +941,17 @@ export default function StudyHelperModal({
                 ))}
               </div>
             </div>
+          )}
+
+          {modalTab === 'vocation' && (
+            <WednesdayVocationalSpine
+              educationStage={educationStage}
+              onSendToCompanion={promptText => {
+                setQuestion(promptText);
+                setModalTab('companion');
+              }}
+              onSaveToNotes={(title, body) => onSaveAsNote(title, body)}
+            />
           )}
 
           {modalTab === 'controls' && (

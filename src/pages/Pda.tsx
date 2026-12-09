@@ -53,6 +53,9 @@ import {
   X,
 } from 'lucide-react';
 import AcademicStudioModal, { type AcademicTab } from '../components/AcademicStudioModal';
+import { NotesMajorMinorScanner } from '../components/NotesMajorMinorScanner';
+import { SundaySabbathBanner } from '../components/SundaySabbathBanner';
+import { ModularEmptyFrameWidget } from '../components/ModularEmptyFrameWidget';
 import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
 import BibleModal from '../components/BibleModal';
@@ -334,7 +337,7 @@ export default function Pda() {
   const [locBusy, setLocBusy] = useState(false);
 
   // Notes / Journal state
-  const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal'>('all');
+  const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal' | 'major' | 'minor'>('all');
   const [noteQuery, setNoteQuery] = useState('');
   const [noteModal, setNoteModal] = useState<Partial<PdaNote> | null>(null);
   const [noteCardDrafts, setNoteCardDrafts] = useState<OfflineFlashcardCandidate[]>([]);
@@ -347,6 +350,7 @@ export default function Pda() {
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
   const [showInkPad, setShowInkPad] = useState(true);
   const [showNotePhotoScan, setShowNotePhotoScan] = useState(false);
+  const [showMajorMinorScanner, setShowMajorMinorScanner] = useState(false);
   const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
   const photoGalleryRef = useRef<HTMLInputElement>(null);
   const photoCameraRef = useRef<HTMLInputElement>(null);
@@ -1724,7 +1728,9 @@ export default function Pda() {
     const q = noteQuery.trim().toLowerCase();
     return store.notes
       .filter(n => {
-        if (noteFilter !== 'all' && n.kind !== noteFilter) return false;
+        if (noteFilter === 'major' || noteFilter === 'minor') {
+          if (!Array.isArray(n.tags) || !n.tags.includes(noteFilter)) return false;
+        } else if (noteFilter !== 'all' && n.kind !== noteFilter) return false;
         if (!q) return true;
         return [n.title, n.body, ...n.tags].some(v => v.toLowerCase().includes(q));
       })
@@ -2077,8 +2083,12 @@ export default function Pda() {
               type="button"
               data-testid="button-quiet-focus"
               title="Toggle Quiet Focus / Sabbath Mode"
-              onClick={() => saveQuietFocusMode(!quietFocus)}
-              className={`hidden h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition sm:inline-flex sm:h-9 ${
+              onClick={() => {
+                const next = !quietFocus;
+                setQuietFocus(next);
+                saveQuietFocusMode(next);
+              }}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition sm:h-9 ${
                 quietFocus
                   ? 'border-[#45695a] bg-[#45695a] text-white'
                   : isDark
@@ -2086,7 +2096,7 @@ export default function Pda() {
                     : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
-              <span>{quietFocus ? 'Quiet On' : 'Quiet'}</span>
+              <span>{quietFocus ? 'Sabbath On' : 'Sabbath'}</span>
             </button>
             <button
               type="button"
@@ -2212,6 +2222,15 @@ export default function Pda() {
           <div className="space-y-3.5">
             {/* Compact Weather Bubble */}
             <CompactWeatherBubble isDark={isDark} onOpenWeather={() => setShowWeather(true)} />
+            <SundaySabbathBanner
+              quietFocus={quietFocus}
+              onToggleQuietFocus={next => {
+                setQuietFocus(next);
+                saveQuietFocusMode(next);
+              }}
+              onOpenBible={() => setShowBible(true)}
+              onOpenStillness={() => setShowStillnessStudio(true)}
+            />
 
             {/* Unified Today Card — Calendar Events, Matured Reminders & Same-Day Tasks */}
             <div data-testid="card-unified-today" className={`w-full min-w-0 overflow-hidden rounded-2xl border shadow-sm ${cardCls}`}>
@@ -2974,6 +2993,34 @@ export default function Pda() {
             </div>
 
 
+            <ModularEmptyFrameWidget
+              nextTaskTitle={todayTasks.find(tsk => !tsk.completed)?.title}
+              onCompleteNextTask={() => {
+                const nextT = todayTasks.find(tsk => !tsk.completed);
+                if (nextT) toggleTask(nextT.id);
+              }}
+              onOpenTasks={() => {
+                setScheduleSubTab('tasks');
+                setTab('calendar');
+              }}
+              onOpenBible={() => setShowBible(true)}
+              onOpenPalmFolio={() => {
+                setActiveParlorGame('palm'); setWednesdayTab('games');
+                setShowStudyHelper(true);
+              }}
+              onSaveScratchAsNote={text => {
+                setTab('notes');
+                setNoteModal({
+                  title: 'Quick Desk Note',
+                  body: text,
+                  kind: 'note',
+                  date: today,
+                  pinned: false,
+                  displayMode: 'both',
+                  inkStrokes: [],
+                });
+              }}
+            />
           </div>
         )}
 
@@ -3057,7 +3104,7 @@ export default function Pda() {
                     className={`w-full rounded-full border py-2 pl-9 pr-4 text-xs outline-none ${inputCls}`}
                   />
                 </label>
-                {(['all', 'note', 'journal'] as const).map(f => (
+                {(['all', 'note', 'journal', 'major', 'minor'] as const).map(f => (
                   <button
                     key={f}
                     type="button"
@@ -3773,7 +3820,48 @@ export default function Pda() {
                   >
                     Build Flashcards / Study Sheet
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMajorMinorScanner(v => !v)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      showMajorMinorScanner
+                        ? 'border-[#b88635] bg-[#b88635] text-white'
+                        : 'border-[#b88635]/50 bg-[#b88635]/10 text-[#8a5f1d] dark:text-amber-300'
+                    }`}
+                  >
+                    Major / Minor Scanner
+                  </button>
                 </div>
+                {showMajorMinorScanner && (
+                  <NotesMajorMinorScanner
+                    title={noteModal.title || ''}
+                    body={noteModal.body || ''}
+                    tags={Array.isArray(noteModal.tags) ? noteModal.tags : []}
+                    onToggleTag={tag =>
+                      setNoteModal(prev => {
+                        if (!prev) return prev;
+                        const cur = Array.isArray(prev.tags) ? prev.tags : [];
+                        const next = cur.includes(tag) ? cur.filter(x => x !== tag) : [...cur, tag];
+                        return { ...prev, tags: next };
+                      })
+                    }
+                    onApplyOutline={outlinedText =>
+                      setNoteModal(prev => (prev ? { ...prev, body: outlinedText } : prev))
+                    }
+                    onCreateMajorFlashcards={majorText => {
+                      const drafts = buildOfflineFlashcardCandidates(
+                        majorText,
+                        noteModal.title || 'Major Pillars',
+                        noteModal.bookId,
+                        undefined,
+                        undefined,
+                        6
+                      );
+                      setNoteCardDrafts(drafts);
+                    }}
+                    onClose={() => setShowMajorMinorScanner(false)}
+                  />
+                )}
                 {noteCardDrafts.length > 0 && (
                   <div className="mt-2 space-y-1.5 rounded-xl border border-[#45695a]/25 bg-white/60 p-2 dark:bg-black/20">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[#45695a]">

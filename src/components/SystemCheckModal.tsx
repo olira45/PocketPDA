@@ -21,6 +21,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { CyberJudoShield } from './CyberJudoShield';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import { listVaultFiles } from '../lib/files-vault';
 import type { Book } from '../lib/library-db';
@@ -590,6 +591,7 @@ export default function SystemCheckModal({
               </div>
             </div>
           )}
+          <CyberJudoShield />
         </div>
     </SpatialRoomShell>
   );
