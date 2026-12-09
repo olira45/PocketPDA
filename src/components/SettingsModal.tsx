@@ -15,6 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { CarrySyncCard } from './CarrySyncCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   buildFullSnapshot,
@@ -93,7 +94,7 @@ export default function SettingsModal({
   onDisplayPrefsChange,
 }: SettingsModalProps) {
   const { isDark, themeMode, setThemeMode } = useTheme();
-  const { lang, setLang } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const [studyPrefs, setStudyPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
   const [dispPrefs, setDispPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
@@ -308,9 +309,9 @@ export default function SettingsModal({
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Settings & Sync']}
-      title="Pocket PDA Settings & Sync"
-      subtitle="Theme, Wednesday, Memory Bank, School Drive/OneDrive & Updates"
+      breadcrumbs={[t('home'), t('settingsSyncTitle')]}
+      title={t('settingsTitle')}
+      subtitle={t('settingsSubtitle')}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
@@ -326,12 +327,12 @@ export default function SettingsModal({
           {/* Theme & Language */}
           <div className="grid gap-3 rounded-2xl border border-current/15 p-3.5 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 font-bold">Theme Mode (Automatic Day/Night)</p>
+              <p className="mb-1.5 font-bold">{t('themeModeLabel')}</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {([
-                  ['auto', 'Auto', Monitor],
-                  ['light', 'Light', Sun],
-                  ['dark', 'Dark', Moon],
+                  ['auto', t('themeAuto'), Monitor],
+                  ['light', t('themeLight'), Sun],
+                  ['dark', t('themeDark'), Moon],
                 ] as Array<[ThemeMode, string, typeof Sun]>).map(([mode, label, Icon]) => (
                   <button
                     key={mode}
@@ -345,11 +346,11 @@ export default function SettingsModal({
                   </button>
                 ))}
               </div>
-              <p className={`mt-1 text-[10px] ${subText}`}>Auto shifts cleanly with system theme &amp; evening hours (7pm–6am).</p>
+              <p className={`mt-1 text-[10px] ${subText}`}>{t('themeAutoNote')}</p>
             </div>
 
             <div>
-              <p className="mb-1.5 font-bold">Universal Language</p>
+              <p className="mb-1.5 font-bold">{t('universalLanguage')}</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(['en', 'es', 'fr'] as AppLang[]).map(code => (
                   <button
@@ -370,7 +371,7 @@ export default function SettingsModal({
           {/* Wednesday & AI */}
           <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 font-bold"><Sparkles size={14} className="text-[#45695a]" /> Wednesday Companion &amp; AI</p>
+              <p className="flex items-center gap-1.5 font-bold"><Sparkles size={14} className="text-[#45695a]" /> {t('wednesdayAiTitle')}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -379,7 +380,7 @@ export default function SettingsModal({
                 }}
                 className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
               >
-                <Brain size={12} /> Open Memory Bank
+                <Brain size={12} /> {t('openMemoryBank')}
               </button>
             </div>
 
@@ -391,7 +392,7 @@ export default function SettingsModal({
                   wPrefs.voiceOutputEnabled ? 'border-[#45695a] bg-[#45695a]/10 text-[#45695a]' : 'border-current/20 opacity-75'
                 }`}
               >
-                Wednesday Voice Output: {wPrefs.voiceOutputEnabled ? 'On' : 'Muted'}
+                {t('voiceOutputLabel')}: {wPrefs.voiceOutputEnabled ? t('onLabel') : t('mutedLabel')}
               </button>
               <button
                 type="button"
@@ -401,14 +402,14 @@ export default function SettingsModal({
                 }`}
               >
                 <Shield size={12} className="mr-1 inline" />
-                Local-Only Mode: {studyPrefs.localOnly ? 'Active' : 'Off'}
+                {t('localOnlyMode')}: {studyPrefs.localOnly ? t('activeLabel') : t('offLabel')}
               </button>
             </div>
 
             {!studyPrefs.localOnly && (
               <div>
                 <label className="mb-1 block font-semibold opacity-80">
-                  Gemini API Key (AIza… or AQ.…, stored locally on device)
+                  {t('geminiKeyLabel')}
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -419,7 +420,7 @@ export default function SettingsModal({
                       saveGeminiApiKey(e.target.value);
                       setGeminiTestMsg(null);
                     }}
-                    placeholder="Paste Gemini API key…"
+                    placeholder={t('pasteGeminiPlaceholder')}
                     className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
                   />
                   <button
@@ -434,7 +435,7 @@ export default function SettingsModal({
                     }}
                     className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
                   >
-                    {testingGemini ? 'Testing…' : 'Test Connection'}
+                    {testingGemini ? t('testingEllipsis') : t('testConnection')}
                   </button>
                 </div>
                 {geminiTestMsg && (
@@ -446,16 +447,18 @@ export default function SettingsModal({
             )}
           </div>
 
+          <CarrySyncCard books={books} onRestored={msg => { setStatusMsg(msg); onSnapshotRestored(msg); }} />
+
           {/* Prayer, Display & Usage Shortcuts */}
           <div className="grid gap-3 rounded-2xl border border-current/15 p-3.5 sm:grid-cols-2">
             <div className="space-y-2">
-              <p className="font-bold">Landscape &amp; Display Options</p>
+              <p className="font-bold">{t('landscapeDisplayTitle')}</p>
               <button
                 type="button"
                 onClick={() => updateDisp({ ...dispPrefs, wideLayout: !dispPrefs.wideLayout })}
                 className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold"
               >
-                <span>Wide / Pixelbook Landscape</span>
+                <span>{t('wideLandscapeLabel')}</span>
                 <span className="text-[#45695a]">{dispPrefs.wideLayout ? 'On' : 'Off'}</span>
               </button>
               <button
@@ -463,13 +466,13 @@ export default function SettingsModal({
                 onClick={() => updateDisp({ ...dispPrefs, compactLandscape: !dispPrefs.compactLandscape })}
                 className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold"
               >
-                <span>Compact Landscape Headers</span>
+                <span>{t('compactLandscapeLabel')}</span>
                 <span className="text-[#45695a]">{dispPrefs.compactLandscape ? 'On' : 'Off'}</span>
               </button>
             </div>
 
             <div className="space-y-2">
-              <p className="font-bold">Quick Tools</p>
+              <p className="font-bold">{t('quickToolsLabel')}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -503,7 +506,7 @@ export default function SettingsModal({
                 }}
                 className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold hover:bg-black/5"
               >
-                <span>Enable 5 Prayer Reminders</span>
+                <span>{t('enable5PrayerReminders')}</span>
                 <span className="text-[#45695a]">Sync</span>
               </button>
             </div>

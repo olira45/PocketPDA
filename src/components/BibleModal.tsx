@@ -16,6 +16,7 @@ import {
   getSequentialCanonBookmark,
   getSuggestedLiturgyHour,
   getVerseForArcPosition,
+  localizeReference,
   loadBibleProgress,
   loadLiturgyPrefs,
   lookupBiblePassage,
@@ -67,16 +68,16 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
   const activePos = progress.mode === 'sequential' ? progress.currentVerse : getDayOfYear(today);
   const dailyVerse =
     progress.mode === 'sequential'
-      ? getVerseForArcPosition(activePos, totalTarget)
-      : getDailyVerse(today);
-  const recentThread = getRecentDailyVerses(6, today);
+      ? getVerseForArcPosition(activePos, totalTarget, lang)
+      : getDailyVerse(today, lang);
+  const recentThread = getRecentDailyVerses(6, today, lang);
 
   const [tab, setTab] = useState<'thread' | 'lookup' | 'torah' | 'wwjd' | 'liturgy' | 'solar'>('thread');
   const [returnTab, setReturnTab] = useState<'torah' | 'wwjd' | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [liturgyPrefs, setLiturgyPrefs] = useState(loadLiturgyPrefs);
   const suggestedHour = getSuggestedLiturgyHour();
-  const canonBookmark = getSequentialCanonBookmark(progress);
+  const canonBookmark = getSequentialCanonBookmark(progress, lang);
   const [refQuery, setRefQuery] = useState('');
   const [passage, setPassage] = useState<{ reference: string; text: string; translation: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,7 +139,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
     setError('');
     setNotice('');
     try {
-      const res = await lookupBiblePassage(ref);
+      const res = await lookupBiblePassage(ref, lang);
       setPassage(res);
     } catch (e) {
       setError((e as Error).message || 'Could not load passage.');
@@ -266,14 +267,14 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 onClick={() => updateProgress({ ...progress, mode: 'calendar' })}
                 className={`rounded-full px-2.5 py-0.5 ${progress.mode === 'calendar' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
               >
-                Calendar
+                {t('calendarMode')}
               </button>
               <button
                 type="button"
                 onClick={() => updateProgress({ ...progress, mode: 'sequential' })}
                 className={`rounded-full px-2.5 py-0.5 ${progress.mode === 'sequential' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
               >
-                Sequential
+                {t('sequentialMode')}
               </button>
             </div>
           )}
@@ -307,10 +308,10 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                      Canon Progress ({progress.completedVerses.toLocaleString()} / {totalTarget.toLocaleString()} verses)
+                      {t('canonProgressLabel')} ({progress.completedVerses.toLocaleString()} / {totalTarget.toLocaleString()})
                     </p>
                     <p className="text-[11px] font-medium">
-                      66-Book Canon: 23,145 OT + 7,957 NT = 31,102 verses
+                      {t('canon66Label')}
                     </p>
                   </div>
                   <select
@@ -364,21 +365,21 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                     onClick={() => advanceVerses(1)}
                     className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
                   >
-                    <Check size={12} /> +1 Verse
+                    <Check size={12} /> {t('plus1Verse')}
                   </button>
                   <button
                     type="button"
                     onClick={() => advanceVerses(10)}
                     className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
                   >
-                    +10 Verses
+                    {t('plus10Verses')}
                   </button>
                   <button
                     type="button"
                     onClick={() => advanceVerses(25)}
                     className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
                   >
-                    +1 Chapter (25)
+                    {t('plus25Chapter')}
                   </button>
                   {progress.completedVerses > 0 && (
                     <button
@@ -393,7 +394,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                       }
                       className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] opacity-75"
                     >
-                      Reset
+                      {t('resetBtn')}
                     </button>
                   )}
                 </div>
@@ -422,7 +423,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                       onClick={() =>
                         speakUtterance({
                           text: `${dailyVerse.reference}. ${dailyVerse.text}`,
-                          lang: 'en',
+                          lang,
                           rate: 0.7,
                           preferMale: true,
                           source: 'bible',
@@ -443,10 +444,10 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                   {dailyVerse.arcConnection}
                 </p>
 
-                <div className="mt-2.5 rounded-xl border border-[#45695a]/25 bg-white/60 p-2.5 dark:bg-black/20">
+                <div className={`mt-2.5 rounded-xl border p-2.5 ${isDark ? 'border-white/15 bg-[#14201a] text-[#e6e4d8]' : 'border-[#45695a]/25 bg-white/80 text-[#263e37]'}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
-                      Prayer of the Day (Direct to God)
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#9ad4b5]' : 'text-[#2f5d4b]'}`}>
+                      {t('prayerOfTheDayDirect')}
                     </span>
                     <button
                       type="button"
@@ -476,14 +477,14 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                     }}
                     className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
                   >
-                    <Plus size={12} /> Save to Notes
+                    <Plus size={12} /> {t('saveToNotes')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void runLookup(dailyVerse.reference)}
                     className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
                   >
-                    Read Context
+                    {t('readContextBtn')}
                   </button>
                 </div>
 
@@ -497,7 +498,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                       }
                       className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold disabled:opacity-40"
                     >
-                      <ChevronLeft size={13} /> Prev Verse
+                      <ChevronLeft size={13} /> {t('prevVerse')}
                     </button>
                     <span className="text-[11px] font-bold">
                       Verse {progress.currentVerse.toLocaleString()} / {totalTarget.toLocaleString()}
@@ -508,7 +509,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                       onClick={() => advanceVerses(1)}
                       className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
                     >
-                      Next Verse <ChevronRight size={13} />
+                      {t('nextVerse')} <ChevronRight size={13} />
                     </button>
                   </div>
                 )}
@@ -516,7 +517,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
 
               <div>
                 <p className={`mb-2 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                  Connected Daily Verse Thread
+                  {t('connectedThreadTitle')}
                 </p>
                 <div className="space-y-2">
                   {recentThread.slice(1).map(item => (
@@ -552,7 +553,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
             <div className="space-y-4">
               <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#2f5d4b] dark:text-[#9ad4b5]">
-                  {t('liturgyTitle')} (Direct to God)
+                  {t('liturgyTitle')} ({t('directToGodBadge')})
                 </p>
                 <p className={`mt-0.5 text-[11px] ${subText}`}>
                   {t('liturgySubtitle')}
@@ -851,7 +852,7 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                   }}
                   className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] dark:text-[#b7d6c6]"
                 >
-                  &larr; {returnTab === 'torah' ? 'Back to Torah 613' : 'Back to WWJD'}
+                  &larr; {returnTab === 'torah' ? t('backToTorah') : t('backToWwjd')}
                 </button>
               )}
               <div className="flex flex-wrap gap-1.5">
@@ -862,12 +863,12 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                     onClick={() => void runLookup(ref)}
                     className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
                   >
-                    {ref}
+                    {localizeReference(ref, lang)}
                   </button>
                 ))}
               </div>
               {busy ? (
-                <p className={`py-8 text-center ${subText}`}>Loading passage…</p>
+                <p className={`py-8 text-center ${subText}`}>{t('loadingPassage')}</p>
               ) : passage ? (
                 <div className="rounded-2xl border border-current/15 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -902,11 +903,11 @@ export default function BibleModal({ onClose, onSaveToNotes, onProgressChange, e
                     }}
                     className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
                   >
-                    <Plus size={13} /> Save Passage to Notes
+                    <Plus size={13} /> {t('savePassageNotes')}
                   </button>
                 </div>
               ) : (
-                <p className={`py-8 text-center ${subText}`}>Pick a quick passage above or search any chapter/verse.</p>
+                <p className={`py-8 text-center ${subText}`}>{t('pickQuickPassage')}</p>
               )}
             </div>
           )}

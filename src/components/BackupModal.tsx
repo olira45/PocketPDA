@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { Download, Share2, Upload } from 'lucide-react';
+import { CarrySyncCard } from './CarrySyncCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import { buildFullSnapshot, exportSnapshotLocally, restoreFullSnapshot } from '../lib/cloud-sync';
 import type { Book } from '../lib/library-db';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 
 interface BackupModalProps {
@@ -14,6 +16,7 @@ interface BackupModalProps {
 
 export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot }: BackupModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const [backupError, setBackupError] = useState('');
   const backupRef = useRef<HTMLInputElement>(null);
 
@@ -57,9 +60,9 @@ export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Backup & Restore']}
-      title="Backup & Restore"
-      subtitle="Portable JSON snapshots & recovery"
+      breadcrumbs={[t('home'), t('backup')]}
+      title={t('backupTitle')}
+      subtitle={t('backupSubtitle')}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-xl flex-col gap-3 px-3.5 py-5 sm:px-6"
     >
@@ -77,14 +80,14 @@ export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot
             onClick={() => void exportBackup()}
             className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#45695a] px-4 py-3 text-xs font-semibold text-white"
           >
-            <Download size={15} /> Save Snapshot
+            <Download size={15} /> {t('saveSnapshot')}
           </button>
           <button
             type="button"
             onClick={() => backupRef.current?.click()}
             className="inline-flex items-center justify-center gap-2 rounded-2xl border border-current/20 px-4 py-3 text-xs font-semibold"
           >
-            <Upload size={15} /> Restore File
+            <Upload size={15} /> {t('restoreFile')}
           </button>
         </div>
         {onShareSnapshot && (
@@ -93,10 +96,11 @@ export default function BackupModal({ onClose, onSuccess, books, onShareSnapshot
             onClick={() => void shareBackup()}
             className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-current/20 px-4 py-2.5 text-xs font-semibold"
           >
-            <Share2 size={14} /> Share to Drive / OneDrive / Email
+            <Share2 size={14} /> {t('shareToCloud')}
           </button>
         )}
       </div>
+      <CarrySyncCard books={books} onRestored={msg => { onClose(); onSuccess(msg); }} />
     </SpatialRoomShell>
   );
 }

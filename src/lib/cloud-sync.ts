@@ -226,7 +226,25 @@ export async function restoreFullSnapshot(rawJson: string, booksOverride?: Book[
   }
 
   let restoredBooks = 0;
+  let bookmarkedCount = 0;
   if (Array.isArray(parsed.books)) {
+    try {
+      const cleanMarks = parsed.books
+        .filter(item => item?.title)
+        .map(item => ({
+          title: item.title,
+          author: item.author || '',
+          genre: item.genre || '',
+          totalPages: item.totalPages || 1,
+          currentPage: item.currentPage || 1,
+          lastReadAt: item.lastReadAt ?? null,
+          notesRaw: item.notesRaw ?? null,
+        }));
+      if (cleanMarks.length > 0) {
+        localStorage.setItem('pocket-library-shelf-bookmarks-v1', JSON.stringify(cleanMarks.slice(0, 500)));
+        bookmarkedCount = cleanMarks.length;
+      }
+    } catch {}
     const shelf = booksOverride ?? (await getBooks());
     const byKey = new Map<string, FullPocketSnapshot['books'][number]>();
     const byTitle = new Map<string, FullPocketSnapshot['books'][number]>();
@@ -263,6 +281,7 @@ export async function restoreFullSnapshot(rawJson: string, booksOverride?: Book[
   if (parsed.bibleProgress) parts.push('Bible progress');
   if (Array.isArray(parsed.wednesdayMemory)) parts.push('Wednesday Memory Bank');
   if (restoredBooks > 0) parts.push(`${restoredBooks} book${restoredBooks === 1 ? '' : 's'}`);
+  else if (bookmarkedCount > 0) parts.push(`${bookmarkedCount} book bookmark(s)`);
   return parts.length > 0 ? `Restored ${parts.join(' + ')}.` : 'Snapshot imported.';
 }
 

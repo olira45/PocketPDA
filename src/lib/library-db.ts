@@ -43,10 +43,36 @@ export async function getBooks(): Promise<Book[]> {
 }
 
 export async function saveBook(book: Book): Promise<void> {
+  // Auto-relink synced shelf bookmark when a PDF is freshly imported onto a second device
+  let bookToSave = book;
+  if (book.currentPage <= 1) {
+    try {
+      const raw = localStorage.getItem('pocket-library-shelf-bookmarks-v1');
+      if (raw) {
+        const list = JSON.parse(raw) as Array<{ title: string; totalPages: number; currentPage: number; lastReadAt: number | null; notesRaw?: string | null; author?: string; genre?: string }>;
+        const match = Array.isArray(list)
+          ? list.find(b => b.title.trim().toLowerCase() === book.title.trim().toLowerCase() && b.totalPages === book.totalPages) ||
+            list.find(b => b.title.trim().toLowerCase() === book.title.trim().toLowerCase())
+          : undefined;
+        if (match) {
+          bookToSave = {
+            ...book,
+            currentPage: Math.min(book.totalPages, Math.max(1, match.currentPage || 1)),
+            lastReadAt: match.lastReadAt ?? book.lastReadAt,
+            author: book.author || match.author || '',
+            genre: book.genre === 'Imported' && match.genre ? match.genre : book.genre,
+          };
+          if (match.notesRaw && !localStorage.getItem(`pocket-library-notes-${book.id}`)) {
+            localStorage.setItem(`pocket-library-notes-${book.id}`, match.notesRaw);
+          }
+        }
+      }
+    } catch {}
+  }
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(book);
+    tx.objectStore(STORE).put(bookToSave);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);

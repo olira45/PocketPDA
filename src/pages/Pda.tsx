@@ -1680,11 +1680,11 @@ export default function Pda() {
   const bibleTotalVerses = getCanonTotalVerses(bibleProgress);
   const dailyVerse = useMemo(() => {
     void bibleProgressTick;
-    return getDailyVerse(today);
+    return getDailyVerse(today, lang);
   }, [today, bibleProgressTick]);
   const recentVerseThread = useMemo(() => {
     void bibleProgressTick;
-    return getRecentDailyVerses(4, today);
+    return getRecentDailyVerses(4, today, lang);
   }, [today, bibleProgressTick]);
 
   function enableAllPrayerReminders(timesOverride?: Record<PrayerKey, string>) {
@@ -2195,7 +2195,7 @@ export default function Pda() {
                       onClick={() => setShowBible(true)}
                       className="rounded-full bg-[#45695a] px-3.5 py-1 text-[11px] font-semibold text-white"
                     >
-                      Open Bible
+                      {t('openBibleBtn')}
                     </button>
                   </div>
 
@@ -2203,17 +2203,17 @@ export default function Pda() {
                     <p className="font-display text-sm leading-relaxed">&ldquo;{dailyVerse.text}&rdquo;</p>
                     <p className={`mt-1 text-xs ${subText}`}>{dailyVerse.reflection}</p>
                     <p className={`mt-1 text-[11px] font-medium ${subText}`}>{dailyVerse.arcConnection}</p>
-                    <div className="mt-2 rounded-lg border border-[#45695a]/20 bg-white/50 p-2 dark:bg-black/20">
+                    <div className={`mt-2 rounded-lg border p-2 ${isDark ? 'border-white/15 bg-[#14201a] text-[#e6e4d8]' : 'border-[#45695a]/25 bg-white/80 text-[#263e37]'}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#36594d] dark:text-[#b7d6c6]">
-                          Prayer of the Day (Direct to God)
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#9ad4b5]' : 'text-[#2f5d4b]'}`}>
+                          {t('prayerOfTheDayDirect')}
                         </span>
                         <button
                           type="button"
                           onClick={() =>
                             speakUtterance({
                               text: dailyVerse.prayerOfTheDay,
-                              lang: 'en',
+                              lang,
                               rate: 1,
                               preferMale: true,
                               source: 'bible',
@@ -2247,7 +2247,7 @@ export default function Pda() {
                         }}
                         className="inline-flex items-center gap-1 rounded-full border border-current/25 px-2.5 py-1 text-[10px] font-semibold"
                       >
-                        <Plus size={11} /> Save Verse
+                        <Plus size={11} /> {t('saveVerseBtn')}
                       </button>
                       <button
                         type="button"
@@ -2303,7 +2303,7 @@ export default function Pda() {
                     <GraduationCap size={20} />
                   </span>
                   <span className="text-xs font-semibold">{t('learningHub')}</span>
-                  <span className={`text-[10px] ${subText}`}>6 Subject Centers</span>
+                  <span className={`text-[10px] ${subText}`}>{t('learningHubSubtitle')}</span>
                 </button>
 
                 <button
@@ -2379,7 +2379,7 @@ export default function Pda() {
                     <Sparkles size={20} />
                   </span>
                   <span className="text-xs font-semibold tracking-wider">W.E.D.N.E.S.D.A.Y.</span>
-                  <span className={`text-[10px] ${subText}`}>Companion · Study · Games</span>
+                  <span className={`text-[10px] ${subText}`}>{t('wednesdaySubtitle')}</span>
                 </button>
 
                 <button
@@ -2392,7 +2392,7 @@ export default function Pda() {
                     <BarChart3 size={20} />
                   </span>
                   <span className="text-xs font-semibold">{t('usageInsights')}</span>
-                  <span className={`text-[10px] ${subText}`}>Time &amp; Insights</span>
+                  <span className={`text-[10px] ${subText}`}>{t('usageSubtitle')}</span>
                 </button>
 
                 <button
@@ -2407,8 +2407,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3c6e60] text-white shadow-sm">
                     <Layers size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Academic Studio</span>
-                  <span className={`text-[10px] ${subText}`}>Cards · Syllabus · Cite</span>
+                  <span className="text-xs font-semibold">{t('academicStudioTitle')}</span>
+                  <span className={`text-[10px] ${subText}`}>{t('academicStudioSubtitle')}</span>
                 </button>
 
                 <button
@@ -2420,8 +2420,8 @@ export default function Pda() {
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#47606b] text-white shadow-sm">
                     <Calculator size={20} />
                   </span>
-                  <span className="text-xs font-semibold">Calculator</span>
-                  <span className={`text-[10px] ${subText}`}>Standard · Sci · Graph · Eng</span>
+                  <span className="text-xs font-semibold">{t('calculatorTitle')}</span>
+                  <span className={`text-[10px] ${subText}`}>{t('calculatorSubtitle')}</span>
                 </button>
 
                 {/* Bottom Full-Width Settings & Sync Bookend Tile */}
@@ -2436,8 +2436,8 @@ export default function Pda() {
                       <Settings size={20} />
                     </span>
                     <div className="min-w-0">
-                      <span className="block text-sm font-semibold">Settings &amp; Sync</span>
-                      <span className={`block truncate text-[11px] ${subText}`}>Keys · Backup · Alerts · Updates</span>
+                      <span className="block text-sm font-semibold">{t('settingsSyncTitle')}</span>
+                      <span className={`block truncate text-[11px] ${subText}`}>{t('settingsSyncSubtitle')}</span>
                     </div>
                   </div>
                   <ChevronRight size={17} className="shrink-0 opacity-55" />

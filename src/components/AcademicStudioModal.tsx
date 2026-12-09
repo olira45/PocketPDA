@@ -48,6 +48,7 @@ import { exportBinaryFile, exportDownloadFile, getEducationStageMeta, loadEducat
 import { parseTextWithCitations } from '../lib/source-notebook';
 import { dispatchWednesdayAction } from '../lib/wednesday';
 import { extractPdfTextFromFile } from '../lib/pdf-tools';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import { speakUtterance, startListening, stopListening, stopSpeaking } from '../lib/voice-service';
 
@@ -73,6 +74,7 @@ export default function AcademicStudioModal({
   onClose,
 }: AcademicStudioModalProps) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const [tab, setTab] = useState<AcademicTab>(initialTab);
   const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
   useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
@@ -378,9 +380,9 @@ export default function AcademicStudioModal({
 
   return (
     <SpatialRoomShell
-      breadcrumbs={['Home', 'Academic Studio']}
-      title="Academic Studio"
-      subtitle={`Level: ${getEducationStageMeta(educationStage).shortLabel} • Flashcards (SM-2) • Syllabus Auto-Planner • Exam Pace • Citations`} rightActions={<span className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold">{getEducationStageMeta(educationStage).shortLabel}</span>}
+      breadcrumbs={[t('home'), t('academicStudioTitle')]}
+      title={t('academicStudioTitle')}
+      subtitle={`${getEducationStageMeta(educationStage).shortLabel} · ${t('acadSubtitle')}`} rightActions={<span className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold">{getEducationStageMeta(educationStage).shortLabel}</span>}
       onBack={() => {
         stopSpeaking();
         stopListening();
@@ -391,10 +393,10 @@ export default function AcademicStudioModal({
 
         <div className="mb-3 flex flex-wrap gap-1.5">
           {([
-            ['flashcards', `Flashcards (${dueQueue.length} due)`, Layers],
-            ['syllabus', 'Syllabus Planner', CalendarPlus],
-            ['exams', `Exam Pace (${examGoals.filter(g => !g.completed).length})`, CalendarClock],
-            ['citations', 'Citations & Class Pack', Quote],
+            ['flashcards', `${t('tabFlashcards')} (${dueQueue.length})`, Layers],
+            ['syllabus', t('tabSyllabus'), CalendarPlus],
+            ['exams', `${t('tabExams')} (${examGoals.filter(g => !g.completed).length})`, CalendarClock],
+            ['citations', t('tabCitations'), Quote],
           ] as const).map(([key, label, Icon]) => (
             <button
               key={key}
@@ -429,7 +431,7 @@ export default function AcademicStudioModal({
                     }}
                     className={`rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none ${inputCls}`}
                   >
-                    <option value="ALL">All Decks ({cards.length})</option>
+                    <option value="ALL">{t('allDecks')} ({cards.length})</option>
                     {decks.map(d => (
                       <option key={d} value={d}>
                         {d} ({cards.filter(c => c.deck === d).length})
@@ -442,7 +444,7 @@ export default function AcademicStudioModal({
                     onClick={handleVoiceQuizPrompt}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#45695a] px-3 py-1.5 font-semibold text-white disabled:opacity-45"
                   >
-                    <Mic size={13} /> Voice Quiz
+                    <Mic size={13} /> {t('voiceQuiz')}
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -458,7 +460,7 @@ export default function AcademicStudioModal({
                     onClick={() => csvInputRef.current?.click()}
                     className="inline-flex items-center gap-1 rounded-xl border border-current/20 px-2.5 py-1.5 font-semibold"
                   >
-                    <Upload size={12} /> Import CSV
+                    <Upload size={12} /> {t('importCsv')}
                   </button>
                   <button
                     type="button"
@@ -600,13 +602,13 @@ export default function AcademicStudioModal({
                   <input
                     value={newDeck}
                     onChange={e => setNewDeck(e.target.value)}
-                    placeholder="Deck / Course"
+                    placeholder={t('deckPlaceholder')}
                     className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                   />
                   <input
                     value={newFront}
                     onChange={e => setNewFront(e.target.value)}
-                    placeholder="Prompt / Term (Front)"
+                    placeholder={t('frontPlaceholder')}
                     className={`sm:col-span-2 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                   />
                 </div>
@@ -614,7 +616,7 @@ export default function AcademicStudioModal({
                   <input
                     value={newBack}
                     onChange={e => setNewBack(e.target.value)}
-                    placeholder="Definition / Answer (Back)"
+                    placeholder={t('backPlaceholder')}
                     className={`flex-1 rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                   />
                   <button
@@ -724,13 +726,13 @@ export default function AcademicStudioModal({
                 <input
                   value={examTitle}
                   onChange={e => setExamTitle(e.target.value)}
-                  placeholder="Exam / Milestone (e.g., Organic Chem Midterm)"
+                  placeholder={t('examTitlePlaceholder')}
                   className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
                 <input
                   value={examCourse}
                   onChange={e => setExamCourse(e.target.value)}
-                  placeholder="Course code (optional)"
+                  placeholder={t('courseCodePlaceholder')}
                   className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 />
                 <input
@@ -744,7 +746,7 @@ export default function AcademicStudioModal({
                   onChange={e => setExamBookId(e.target.value)}
                   className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                 >
-                  <option value="">Link Library Book for Pace (optional)…</option>
+                  <option value="">{t('linkBookPlaceholder')}</option>
                   {books.map(b => (
                     <option key={b.id} value={b.id}>
                       {b.title} ({b.currentPage}/{b.totalPages}p)
@@ -901,19 +903,19 @@ export default function AcademicStudioModal({
                   <input
                     value={courseName}
                     onChange={e => setCourseName(e.target.value)}
-                    placeholder="Course Name"
+                    placeholder={t('courseNamePlaceholder')}
                     className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                   />
                   <input
                     value={instructor}
                     onChange={e => setInstructor(e.target.value)}
-                    placeholder="Instructor Name"
+                    placeholder={t('instructorPlaceholder')}
                     className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                   />
                   <input
                     value={slideTopic}
                     onChange={e => setSlideTopic(e.target.value)}
-                    placeholder="Lecture Slide Topic"
+                    placeholder={t('slideTopicPlaceholder')}
                     className={`rounded-xl border px-3 py-2 outline-none ${inputCls}`}
                   />
                 </div>

@@ -1,9 +1,12 @@
+import { readFileSync as _readFileSync } from 'node:fs';
 import {
   getLocalizedWwjdTeaching,
   getWwjdStudyNote,
   WWJD_TEACHINGS,
 } from '../src/lib/wwjd-teachings';
-import { getBibleCornerstoneText, getLocalizedLiturgyHour, getLocalizedSolarTemplate } from '../src/lib/bible-prayer';
+import { getBibleCornerstoneText, getDailyVerse, getLocalizedLiturgyHour, getLocalizedSolarTemplate, lookupBiblePassage, normalizeMultilingualBibleRef } from '../src/lib/bible-prayer';
+import { encodeDeskSyncCode, decodeDeskSyncCode, findMatchingShelfBookmark, loadShelfBookmarks } from '../src/lib/desk-sync';
+import { buildFullSnapshot, restoreFullSnapshot } from '../src/lib/cloud-sync';
 import {
   buildWednesdayHybridPromptBundle,
   classifyWednesdayIntent,
@@ -323,9 +326,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.2.0');
+  assert.equal(APP_VERSION, '3.3.0');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.2\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.3\.0\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -914,7 +917,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   const manifestPath = nodePath.resolve('dist/ota-manifest.json');
   assert.ok(nodeFs.existsSync(manifestPath), 'dist/ota-manifest.json must exist after build');
   const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '3.2.0');
+  assert.equal(manifest.version, '3.3.0');
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
@@ -1168,4 +1171,53 @@ test('Mark III.2 Camera Measure calibration math, Monte Carlo Sim Lab (1,000+ tr
     const order = createScrambledRackOrder(bank);
     assert.equal(isSpoilerRackOrder(order, bank), false);
   }
+});
+
+test('Mark III.3 Night-Mode CSS surface-locked-ink, 66-book ES/FR Bible fluency & Carry-Anywhere Sync Code + Shelf Bookmarks', async () => {
+  const css = _readFileSync('src/index.css', 'utf8');
+  assert.ok(css.includes('@custom-variant dark'), 'Tailwind v4 dark variant must track .dark class');
+  assert.ok(css.includes('.surface-locked-ink'), 'Surface-locked dark ink class must exist for parchment/wood surfaces');
+
+  assert.equal(normalizeMultilingualBibleRef('Mateo 5:23-24'), 'Matthew 5:23-24');
+  assert.equal(normalizeMultilingualBibleRef('Juan 3:16'), 'John 3:16');
+  assert.equal(normalizeMultilingualBibleRef('Salmo 23'), 'Psalm 23');
+  assert.equal(normalizeMultilingualBibleRef('Matthieu 5:23-24'), 'Matthew 5:23-24');
+  assert.equal(normalizeMultilingualBibleRef('Psaume 23'), 'Psalm 23');
+
+  const esDaily = getDailyVerse('2026-12-08', 'es');
+  const frDaily = getDailyVerse('2026-12-08', 'fr');
+  assert.match(esDaily.prayerOfTheDay, /Jesucristo/);
+  assert.match(frDaily.prayerOfTheDay, /Jésus-Christ/);
+  assert.ok(!/Lord God and Savior/.test(esDaily.prayerOfTheDay));
+
+  const esMat = await lookupBiblePassage('Mateo 5:21-24', 'es');
+  assert.equal(esMat.translation, 'Reina-Valera 1909');
+  assert.match(esMat.text, /hermano/i);
+
+  const frMat = await lookupBiblePassage('Matthieu 5:21-24', 'fr');
+  assert.equal(frMat.translation, 'Louis Segond 1910');
+  assert.match(frMat.text, /réconcilier/i);
+
+  const snap = await buildFullSnapshot([
+    {
+      id: 'b-70',
+      title: 'Mere Christianity',
+      author: 'C.S. Lewis',
+      genre: 'Theology',
+      tags: ['apologetics'],
+      pdf: new Blob(),
+      cover: new Blob(),
+      totalPages: 227,
+      currentPage: 142,
+      addedAt: 1000,
+      lastReadAt: 2000,
+    },
+  ]);
+  const code = await encodeDeskSyncCode(snap);
+  assert.match(code, /^PPDA3[GR]\./);
+  const decodedJson = await decodeDeskSyncCode(code);
+  const msg = await restoreFullSnapshot(decodedJson, []);
+  assert.match(msg, /1 book bookmark/);
+  assert.equal(loadShelfBookmarks().length, 1);
+  assert.equal(findMatchingShelfBookmark('Mere Christianity', 227)?.currentPage, 142);
 });

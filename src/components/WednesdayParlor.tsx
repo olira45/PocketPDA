@@ -14,6 +14,7 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
+import { BrassDecoderWheel } from './BrassDecoderWheel';
 import { SlideOutCloset, SpatialRoomShell } from './SpatialRoomShell';
 import { lookupWordOfflineAsync, type LexicalEntry } from '../lib/dictionary';
 import { useI18n } from '../lib/i18n';
@@ -662,22 +663,22 @@ export function WednesdayParlor({
           <button
             type="button"
             onClick={() => switchParlorView('chess')}
-            className="group flex flex-col justify-between rounded-2xl border border-[#45695a]/25 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8]"
+            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#45695a]/25 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8]"
           >
             <div className="flex items-start justify-between gap-2">
               <ChessKingEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#263e37]">
-                {chessInProgress ? `Move ${chessBundle.game.fullmove}` : 'Ready'}
+                {chessInProgress ? `${t('moveLabel')} ${chessBundle.game.fullmove}` : t('readyLabel')}
               </span>
             </div>
             <div className="mt-2">
               <div className="text-sm font-bold text-[#263e37]">{t('chessVsWednesday')}</div>
               <p className="mt-0.5 text-xs text-[#45504a]">
-                Full legal chess with Steady Brother or Sharp Tactician depth and turn-pair undo.
+                {t('chessCardDesc')}
               </p>
             </div>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
-              Open Board <ChevronRight size={13} />
+              {t('openBoard')} <ChevronRight size={13} />
             </div>
           </button>
 
@@ -685,22 +686,22 @@ export function WednesdayParlor({
           <button
             type="button"
             onClick={() => switchParlorView('words')}
-            className="group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8]"
+            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8]"
           >
             <div className="flex items-start justify-between gap-2">
               <WordRackEmblem className="h-14 w-24 shrink-0" />
               <span className="rounded-full bg-[#8c6d46]/15 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {wordsInProgress ? `${wordState.playerScore} pts` : '7 Tiles'}
+                {wordsInProgress ? `${wordState.playerScore} pts` : t('tiles7Label')}
               </span>
             </div>
             <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">7-Letter Word Rack</div>
+              <div className="text-sm font-bold text-[#1f2f28]">{t('wordRackTitle')}</div>
               <p className="mt-0.5 text-xs text-[#45504a]">
-                Balanced wooden letter tiles verified against the offline dictionary with tap definitions.
+                {t('wordRackCardDesc')}
               </p>
             </div>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7a5837]">
-              Draw Tiles <ChevronRight size={13} />
+              {t('drawTiles')} <ChevronRight size={13} />
             </div>
           </button>
 
@@ -708,22 +709,22 @@ export function WednesdayParlor({
           <button
             type="button"
             onClick={() => switchParlorView('poetry')}
-            className="group flex flex-col justify-between rounded-2xl border border-[#45695a]/25 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8]"
+            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#45695a]/25 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8]"
           >
             <div className="flex items-start justify-between gap-2">
               <PoetryScrollEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#263e37]">
-                24 Classics
+                {t('classics24Label')}
               </span>
             </div>
             <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">Poetry Parlor</div>
+              <div className="text-sm font-bold text-[#1f2f28]">{t('poetryParlorTitle')}</div>
               <p className="mt-0.5 text-xs text-[#45504a]">
-                Stanza-by-stanza spoken recitation by Wednesday plus classic “Spot the Turn” rounds.
+                {t('poetryCardDesc')}
               </p>
             </div>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
-              Enter Parlor <ChevronRight size={13} />
+              {t('enterParlor')} <ChevronRight size={13} />
             </div>
           </button>
 
@@ -731,22 +732,22 @@ export function WednesdayParlor({
           <button
             type="button"
             onClick={() => switchParlorView('palm')}
-            className="group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8]"
+            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8]"
           >
             <div className="flex items-start justify-between gap-2">
               <PalmFolioEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#b88635]/20 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {solvedSealsCount}/7 Seals
+                {solvedSealsCount}/7 {t('sealsLabel')}
               </span>
             </div>
             <div className="mt-2">
               <div className="text-sm font-bold text-[#263e37]">The Palm Folio</div>
               <p className="mt-0.5 text-xs text-[#45504a]">
-                Seven sequential classical ciphers pairing Caesar, Atbash, and A1Z26 with grounded philosophy.
+                {t('palmCardDesc')}
               </p>
             </div>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7a5837]">
-              Open Folio <ChevronRight size={13} />
+              {t('openFolio')} <ChevronRight size={13} />
             </div>
           </button>
         </div>
@@ -991,7 +992,7 @@ export function WednesdayParlor({
         backLabel="Games Parlor"
         breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', 'Word Rack']}
         title={t('wordRackTitle')}
-        subtitle={`${activeBank.playableWords.length} verified parlor words on rack`}
+        subtitle={`${activeBank.playableWords.length} · ${t('wordRackLangBadge')}`}
         onBack={() => switchParlorView('launcher')}
         rightActions={
           <button
@@ -1023,16 +1024,16 @@ export function WednesdayParlor({
           </div>
 
           {/* Assembled Staging Box */}
-          <div className="flex min-h-[52px] flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#8c6d46]/45 bg-[#f7eed7]/60 px-3 py-2">
+          <div className="surface-locked-ink flex min-h-[52px] flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#8c6d46]/45 bg-[#f7eed7]/90 px-3 py-2 text-[#1f2f28]">
             {pickedTileIndices.length === 0 ? (
-              <span className="text-xs text-[#263e37]/65">Tap letter tiles below to spell a word…</span>
+              <span className="text-xs text-[#4a3a26]">{t('tapTilesHint')}</span>
             ) : (
               pickedTileIndices.map(idx => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => handleToggleTile(idx)}
-                  className="parlor-piece-enter parlor-ghost-transition relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-sm font-extrabold text-[#263e37] shadow-sm"
+                  className="parlor-piece-enter parlor-ghost-transition relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-[#1f2f28] text-sm font-extrabold text-[#263e37] shadow-sm"
                 >
                   {activeBank.letters[idx]}
                   <span className="absolute bottom-0.5 right-1 text-[8px] opacity-65">
@@ -1044,7 +1045,7 @@ export function WednesdayParlor({
           </div>
 
           {/* Interactive 7-Tile Wooden Rack */}
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#7a5837]/40 bg-[#7a5837]/15 p-3">
+          <div className="surface-locked-ink flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#7a5837]/40 bg-[#e9dcc1] p-3">
             {wordState.rackOrder.map(letterIdx => {
               const ch = activeBank.letters[letterIdx];
               const used = pickedTileIndices.includes(letterIdx);
@@ -1057,7 +1058,7 @@ export function WednesdayParlor({
                   className={`parlor-ghost-transition relative flex h-12 w-11 items-center justify-center rounded-xl border text-lg font-extrabold shadow ${
                     used
                       ? 'border-current/10 bg-black/5 opacity-30'
-                      : 'border-[#8c6d46] bg-[#f7eed7] text-[#263e37] hover:-translate-y-0.5'
+                      : 'border-[#8c6d46] bg-[#f7eed7] text-[#1f2f28] hover:-translate-y-0.5'
                   }`}
                 >
                   {ch}
@@ -1233,7 +1234,7 @@ export function WednesdayParlor({
             onClick={() => setClosetOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
           >
-            <PanelRightOpen size={13} /> Stanzas &amp; Save
+            <PanelRightOpen size={13} /> {t('stanzasAndSave')}
           </button>
         }
       >
@@ -1247,7 +1248,7 @@ export function WednesdayParlor({
                   onClick={() => void handleRecitePoem()}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3 py-1.5 font-semibold text-white"
                 >
-                  <Volume2 size={13} /> Listen (Wednesday’s Voice)
+                  <Volume2 size={13} /> {t('listenWedVoice')}
                 </button>
               ) : (
                 <button
@@ -1255,7 +1256,7 @@ export function WednesdayParlor({
                   onClick={handleStopPoem}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#9e3f32] px-3 py-1.5 font-semibold text-white"
                 >
-                  <Square size={11} /> Stop Voice
+                  <Square size={11} /> {t('stopVoice')}
                 </button>
               )}
             </div>
@@ -1264,12 +1265,12 @@ export function WednesdayParlor({
               onClick={handleNextPoem}
               className="inline-flex items-center gap-1 rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1.5 font-semibold"
             >
-              <RefreshCw size={12} /> Next Poem
+              <RefreshCw size={12} /> {t('nextPoem')}
             </button>
           </div>
 
           {/* Poem Scroll Card */}
-          <div className="rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm text-[#222825]">
+          <div className="surface-locked-ink rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm text-[#1f2f28]">
             <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
             <div className="mb-3 text-xs font-medium text-[#7a5837]">
               {activePoem.author} ({activePoem.year})
@@ -1290,7 +1291,7 @@ export function WednesdayParlor({
 
           {/* Interactive Spot the Turn Round */}
           <div className="space-y-2 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3.5 text-xs">
-            <div className="font-bold">Literature Round: Spot the Turn</div>
+            <div className="font-bold">{t('spotTheTurn')}</div>
             <p className="font-medium opacity-90">{activePoem.turnQuestion}</p>
             <div className="space-y-1.5">
               {activePoem.choices.map((choice, idx) => {
@@ -1322,8 +1323,8 @@ export function WednesdayParlor({
             </div>
 
             {poetryState.selectedChoice !== null && (
-              <div className="mt-2 rounded-xl border border-[#45695a]/30 bg-white/85 p-2.5 leading-relaxed text-[#263e37]">
-                <strong>Wednesday’s Reflection:</strong> {activePoem.wednesdayCommentary}
+              <div className="surface-locked-ink mt-2 rounded-xl border border-[#45695a]/30 bg-white/90 p-2.5 leading-relaxed text-[#1f2f28]">
+                <strong>{t('wednesdayReflection')}</strong> {activePoem.wednesdayCommentary}
               </div>
             )}
           </div>
@@ -1360,7 +1361,7 @@ export function WednesdayParlor({
                 onClick={handleSavePoemToNotes}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-current/20 px-3 py-2 font-semibold hover:bg-black/5"
               >
-                <BookmarkPlus size={13} /> {poemSavedToast ? 'Saved to Notes ✓' : '+ Save Poem to Notes'}
+                <BookmarkPlus size={13} /> {poemSavedToast ? t('savedToNotesCheck') : t('savePoemNotes')}
               </button>
             </div>
 
@@ -1444,14 +1445,14 @@ export function WednesdayParlor({
         </div>
 
         {/* Chapter Card */}
-        <div className="space-y-2.5 rounded-2xl border border-[#8c6d46]/35 bg-[#f7f1e1] p-3.5 text-xs text-[#263e37]">
+        <div className="surface-locked-ink space-y-2.5 rounded-2xl border border-[#8c6d46]/35 bg-[#f7f1e1] p-3.5 text-xs text-[#1f2f28]">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-sm font-bold">{activeChapter.principle}</div>
               <div className="font-serif italic text-[#7a5837]">{activeChapter.latinAxis}</div>
             </div>
-            <span className="rounded-full bg-[#b88635]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
-              {activeChapter.cipherLabel}
+            <span className="rounded-full bg-[#b88635]/25 px-2.5 py-0.5 text-[10px] font-bold text-[#4a3214]">
+              Cipher Lock #{activeChapter.number}
             </span>
           </div>
 
@@ -1474,6 +1475,29 @@ export function WednesdayParlor({
             </div>
 
             {!isChapterCipherDecoded && (
+              <BrassDecoderWheel
+                cipherMethod={activeChapter.cipherMethod}
+                cipherLabel={activeChapter.cipherLabel}
+                ciphertext={activeChapter.ciphertext}
+                shift={wheelShift}
+                onShiftChange={setWheelShift}
+                onLockInDecoded={decoded => {
+                  setCipherInput(decoded);
+                  if (verifyCipherDecode(activeChapter, decoded)) {
+                    const next: HermeticProgressState = {
+                      ...palmState,
+                      cipherSolvedByChapter: { ...palmState.cipherSolvedByChapter, [activeChapter.number]: true },
+                    };
+                    setPalmState(next);
+                    saveHermeticProgress(next);
+                    setPalmFeedback(`Margin cipher decoded cleanly: "${activeChapter.decodedCipherWord}". Now enter the Seal Key below.`);
+                  }
+                }}
+                disabled={isChapterCipherDecoded}
+              />
+            )}
+
+            {!isChapterCipherDecoded && (
               <div className="flex gap-1.5 pt-1">
                 <input
                   type="text"
@@ -1483,7 +1507,7 @@ export function WednesdayParlor({
                     if (e.key === 'Enter') handleDecodeMarginCipher();
                   }}
                   placeholder="Type decoded phrase or final key word…"
-                  className="min-w-0 flex-1 rounded-lg border border-current/25 bg-white px-2.5 py-1.5 text-xs"
+                  className="min-w-0 flex-1 rounded-lg border border-[#8c6d46]/45 bg-white px-2.5 py-1.5 text-xs text-[#1f2f28] placeholder:text-[#6b766f]"
                 />
                 <button
                   type="button"
@@ -1503,8 +1527,8 @@ export function WednesdayParlor({
                 <KeyRound size={12} /> Step 2 — Paradox Seal Key
               </span>
               {isChapterSealUnlocked && (
-                <span className="parlor-piece-enter rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-bold text-white">
-                  Sealed: {palmState.sealKeysUnlocked[activeChapter.number]}
+                <span className="parlor-piece-enter inline-flex items-center gap-1 rounded-full border border-[#8c6d46] bg-[#b88635] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+                  ★ SEAL #{activeChapter.number} FORGED · {palmState.sealKeysUnlocked[activeChapter.number]}
                 </span>
               )}
             </div>
@@ -1519,7 +1543,7 @@ export function WednesdayParlor({
                     if (e.key === 'Enter') handleForgeSeal();
                   }}
                   placeholder="Enter single seal key word…"
-                  className="min-w-0 flex-1 rounded-lg border border-current/25 bg-white px-2.5 py-1.5 text-xs uppercase"
+                  className="min-w-0 flex-1 rounded-lg border border-[#8c6d46]/45 bg-white px-2.5 py-1.5 text-xs uppercase text-[#1f2f28] placeholder:text-[#6b766f]"
                 />
                 <button
                   type="button"

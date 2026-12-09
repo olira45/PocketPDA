@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html, body {
@@ -177,6 +178,18 @@ html.dark .text-\[\#2c443b\],
 html.dark .text-\[\#36594d\],
 html.dark .text-\[\#52685d\] {
   color: #e6e4d8 !important;
+}
+/* Surface-locked dark ink for physical parchment, oak & brass artifacts in Night Mode */
+.surface-locked-ink,
+.surface-locked-ink .text-\[\#263e37\],
+.surface-locked-ink .text-\[\#2c443b\],
+.surface-locked-ink .text-\[\#36594d\],
+.surface-locked-ink .text-\[\#52685d\] {
+  color: #1f2f28 !important;
+}
+.surface-locked-ink .text-\[\#71817a\],
+.surface-locked-ink .text-\[\#45504a\] {
+  color: #3f4f47 !important;
 }
 html.dark .text-\[\#71817a\],
 html.dark .text-\[\#77847c\],

@@ -610,11 +610,207 @@ export function parseBibleReferenceMeta(reference: string): {
   };
 }
 
-export function buildPrayerOfTheDay(seed: Pick<VerseSeed, 'reference' | 'theme'>): string {
+const BOOK_ALIASES_TO_EN: Record<string, string> = {
+  // Spanish -> English
+  'génesis':'Genesis','genesis':'Genesis','éxodo':'Exodus','exodo':'Exodus','levítico':'Leviticus','levitico':'Leviticus','números':'Numbers','numeros':'Numbers','deuteronomio':'Deuteronomy',
+  'josué':'Joshua','josue':'Joshua','jueces':'Judges','rut':'Ruth','1 samuel':'1 Samuel','2 samuel':'2 Samuel','1 reyes':'1 Kings','2 reyes':'2 Kings','1 crónicas':'1 Chronicles','2 crónicas':'2 Chronicles',
+  'esdras':'Ezra','nehemías':'Nehemiah','nehemias':'Nehemiah','ester':'Esther','salmo':'Psalms','salmos':'Psalms','proverbios':'Proverbs','eclesiastés':'Ecclesiastes','eclesiastes':'Ecclesiastes',
+  'cantares':'Song of Solomon','isaías':'Isaiah','isaias':'Isaiah','jeremías':'Jeremiah','jeremias':'Jeremiah','lamentaciones':'Lamentations','ezequiel':'Ezekiel','oseas':'Hosea','joel':'Joel','amós':'Amos','amos':'Amos',
+  'abdías':'Obadiah','jonás':'Jonah','jonas':'Jonah','miqueas':'Micah','nahúm':'Nahum','habacuc':'Habakkuk','sofonías':'Zephaniah','hageo':'Haggai','zacarías':'Zechariah','malaquías':'Malachi',
+  'mateo':'Matthew','marcos':'Mark','lucas':'Luke','juan':'John','hechos':'Acts','romanos':'Romans','1 corintios':'1 Corinthians','2 corintios':'2 Corinthians','gálatas':'Galatians','galatas':'Galatians',
+  'efesios':'Ephesians','filipenses':'Philippians','colosenses':'Colossians','1 tesalonicenses':'1 Thessalonians','2 tesalonicenses':'2 Thessalonians','1 timoteo':'1 Timothy','2 timoteo':'2 Timothy','tito':'Titus','filemón':'Philemon',
+  'hebreos':'Hebrews','santiago':'James','1 pedro':'1 Peter','2 pedro':'2 Peter','1 juan':'1 John','2 juan':'2 John','3 juan':'3 John','judas':'Jude','apocalipsis':'Revelation',
+  // French -> English
+  'genèse':'Genesis','genese':'Genesis','exode':'Exodus','lévitique':'Leviticus','levitique':'Leviticus','nombres':'Numbers','deutéronome':'Deuteronomy','deuteronome':'Deuteronomy',
+  'juges':'Judges','1 rois':'1 Kings','2 rois':'2 Kings','1 chroniques':'1 Chronicles','2 chroniques':'2 Chronicles','néhémie':'Nehemiah','esther':'Esther',
+  'psaume':'Psalms','psaumes':'Psalms','proverbes':'Proverbs','ecclésiaste':'Ecclesiastes','cantique des cantiques':'Song of Solomon','ésaïe':'Isaiah','esaie':'Isaiah','jérémie':'Jeremiah','jeremie':'Jeremiah',
+  'ézéchiel':'Ezekiel','osée':'Hosea','michée':'Micah','michee':'Micah','sophonie':'Zephaniah','aggée':'Haggai','zacharie':'Zechariah','malachie':'Malachi',
+  'matthieu':'Matthew','marc':'Mark','luc':'Luke','jean':'John','actes':'Acts','romains':'Romans','1 corinthiens':'1 Corinthians','2 corinthiens':'2 Corinthians','galates':'Galatians',
+  'éphésiens':'Ephesians','ephesiens':'Ephesians','philippiens':'Philippians','colossiens':'Colossians','1 thessaloniciens':'1 Thessalonians','2 thessaloniciens':'2 Thessalonians','1 timothée':'1 Timothy','2 timothée':'2 Timothy',
+  'tite':'Titus','philémon':'Philemon','hébreux':'Hebrews','hebreux':'Hebrews','jacques':'James','1 pierre':'1 Peter','2 pierre':'2 Peter','1 jean':'1 John','2 jean':'2 John','3 jean':'3 John','apocalypse':'Revelation',
+};
+
+const BOOK_NAME_ES: Record<string, string> = {
+  Genesis:'Génesis',Exodus:'Éxodo',Leviticus:'Levítico',Numbers:'Números',Deuteronomy:'Deuteronomio',Psalms:'Salmos',Proverbs:'Proverbios',Isaiah:'Isaías',Jeremiah:'Jeremías',Micah:'Miqueas',Daniel:'Daniel',
+  Matthew:'Mateo',Mark:'Marcos',Luke:'Lucas',John:'Juan',Romans:'Romanos','2 Corinthians':'2 Corintios',Galatians:'Gálatas',Ephesians:'Efesios',Philippians:'Filipenses',Colossians:'Colosenses','2 Timothy':'2 Timoteo','1 Corinthians':'1 Corintios',James:'Santiago',Revelation:'Apocalipsis',
+};
+const BOOK_NAME_FR: Record<string, string> = {
+  Genesis:'Genèse',Exodus:'Exode',Leviticus:'Lévitique',Numbers:'Nombres',Deuteronomy:'Deutéronome',Psalms:'Psaumes',Proverbs:'Proverbes',Isaiah:'Ésaïe',Jeremiah:'Jérémie',Micah:'Michée',Daniel:'Daniel',
+  Matthew:'Matthieu',Mark:'Marc',Luke:'Luc',John:'Jean',Romans:'Romains','2 Corinthians':'2 Corinthiens',Galatians:'Galates',Ephesians:'Éphésiens',Philippians:'Philippiens',Colossians:'Colossiens','2 Timothy':'2 Timothée','1 Corinthians':'1 Corinthiens',James:'Jacques',Revelation:'Apocalypse',
+};
+
+export function normalizeMultilingualBibleRef(raw: string): string {
+  const trimmed = raw.trim().replace(/\s+/g, ' ');
+  const m = trimmed.match(/^([123]?\s*[\p{L}\s]+?)\s+(\d+(?::[\d–-]+)?)$/u);
+  if (!m) return trimmed;
+  const bookRaw = m[1].trim().toLowerCase();
+  const rest = m[2];
+  const mapped = BOOK_ALIASES_TO_EN[bookRaw];
+  if (!mapped) return trimmed;
+  return `${mapped === 'Psalms' ? 'Psalm' : mapped} ${rest}`;
+}
+
+function localizeBookName(enName: string, lang: AppLang): string {
+  if (lang === 'es') return BOOK_NAME_ES[enName] || enName;
+  if (lang === 'fr') return BOOK_NAME_FR[enName] || enName;
+  return enName;
+}
+
+export function localizeReference(enRef: string, lang: AppLang): string {
+  if (lang === 'en') return enRef;
+  const m = enRef.match(/^([123]?\s*[A-Za-z\s]+?)\s+(\d+(?::[\d–-]+)?)$/);
+  if (!m) return enRef;
+  const rawBook = m[1].trim() === 'Psalm' ? 'Psalms' : m[1].trim();
+  const locBook = localizeBookName(rawBook, lang);
+  const finalBook = locBook === 'Salmos' && !m[2].includes(':') ? 'Salmo' : locBook === 'Psaumes' && !m[2].includes(':') ? 'Psaume' : locBook;
+  return `${finalBook} ${m[2]}`;
+}
+
+const ARCS_ES = [
+  'Creación, Imago Dei y Promesa','Ley, Pacto y Sabiduría Viva','Profetas Señalando a Cristo',
+  'Jesús, la Palabra Viva','Cruz, Redención y Gracia','Fe Viva, Ortopraxis y Amor','Esperanza Firme y Nueva Creación',
+];
+const ARCS_FR = [
+  'Création, Imago Dei & Promesse','Loi, Alliance & Sagesse Vivante','Prophètes Annonçant Christ',
+  'Jésus, la Parole Vivante','Croix, Rédemption & Grâce','Foi Vivante, Orthopraxie & Amour','Espérance Ferme & Nouvelle Création',
+];
+
+const SEEDS_ES: Record<string, { text: string; reflection: string; theme: string }> = {
+  'Genesis 1:27': { text:'Y crió Dios al hombre á su imagen, á imagen de Dios lo crió; varón y hembra los crió. (RV1909)', reflection:'Cada ser humano lleva dignidad dada por Dios desde el inicio.', theme:'Imagen de Dios' },
+  'Genesis 1:31': { text:'Y vió Dios todo lo que había hecho, y he aquí que era bueno en gran manera. (RV1909)', reflection:'La bondad es el diseño original de la creación de Dios.', theme:'Bondad Original' },
+  'Psalm 8:4–5': { text:'Digo: ¿Qué es el hombre, para que tengas de él memoria? Pues le has hecho poco menor que los ángeles, y coronástelo de gloria y de lustre. (RV1909)', reflection:'Dios se acuerda de tu vida con propósito y cuidado.', theme:'Dignidad y Propósito' },
+  'Psalm 19:1': { text:'Los cielos cuentan la gloria de Dios, y la expansión denuncia la obra de sus manos. (RV1909)', reflection:'Cada amanecer refleja el orden fiel del Creador.', theme:'Gloria del Creador' },
+  'Psalm 139:14': { text:'Te alabaré; porque formidables, maravillosas son tus obras: estoy maravillado, y mi alma lo conoce mucho. (RV1909)', reflection:'Tu mente y vida han sido formadas con intención divina.', theme:'Diseño Maravilloso' },
+  'Genesis 12:2–3': { text:'Y haré de ti una nación grande, y bendecirte he... y serán benditas en ti todas las familias de la tierra. (RV1909)', reflection:'Desde el principio, la promesa de Dios abraza a toda familia de la tierra.', theme:'Promesa a las Naciones' },
+  'Deuteronomy 6:4–5': { text:'Oye, Israel: Jehová nuestro Dios, Jehová uno es: Y amarás á Jehová tu Dios de todo tu corazón, y de toda tu alma, y con todo tu poder. (RV1909)', reflection:'La verdadera sabiduría comienza con devoción entera a Dios.', theme:'El Shemá' },
+  'Psalm 119:105': { text:'Lámpara es á mis pies tu palabra, y lumbrera á mi camino. (RV1909)', reflection:'La Escritura ilumina el próximo paso fiel delante de ti.', theme:'Luz en el Camino' },
+  'Proverbs 3:5–6': { text:'Fíate de Jehová de todo tu corazón, y no estribes en tu prudencia. Reconócelo en todos tus caminos, y él enderezará tus veredas. (RV1909)', reflection:'Confía en la guía del Señor en cada decisión.', theme:'Confianza en Dios' },
+  'Psalm 23:1–3': { text:'Jehová es mi pastor; nada me faltará. En lugares de delicados pastos me hará yacer: junto á aguas de reposo me pastoreará. (RV1909)', reflection:'El Buen Pastor renueva tu alma en medio de días ocupados.', theme:'El Buen Pastor' },
+  'Proverbs 4:7': { text:'Sabiduría ante todo: adquiere sabiduría; y ante toda tu posesión adquiere inteligencia. (RV1909)', reflection:'El verdadero aprendizaje une claridad con rectitud.', theme:'Buscar Sabiduría' },
+  'Psalm 46:1': { text:'Dios es nuestro amparo y fortaleza, nuestro pronto auxilio en las tribulaciones. (RV1909)', reflection:'Dios es tu refugio cercano hoy.', theme:'Refugio Presente' },
+  'Isaiah 9:6': { text:'Porque un niño nos es nacido, hijo nos es dado; y el principado sobre su hombro: y llamaráse su nombre Admirable, Consejero, Dios fuerte, Padre eterno, Príncipe de paz. (RV1909)', reflection:'Los profetas señalaron al Príncipe de Paz prometido.', theme:'Príncipe de Paz' },
+  'Isaiah 40:31': { text:'Mas los que esperan á Jehová tendrán nuevas fuerzas; levantarán las alas como águilas, correrán, y no se cansarán, caminarán, y no se fatigarán. (RV1909)', reflection:'La espera confiada en Dios renueva tus fuerzas.', theme:'Fuerza Renovada' },
+  'Isaiah 53:5': { text:'Mas él herido fué por nuestras rebeliones, molido por nuestros pecados: el castigo de nuestra paz sobre él, y por su llaga fuimos nosotros curados. (RV1909)', reflection:'Cristo llevó nuestra carga para traernos paz con Dios.', theme:'Siervo Redentor' },
+  'Jeremiah 29:11': { text:'Porque yo sé los pensamientos que tengo acerca de vosotros, dice Jehová, pensamientos de paz, y no de mal, para daros el fin que esperáis. (RV1909)', reflection:'La providencia de Dios permanece firme aun en temporadas largas.', theme:'Providencia y Futuro' },
+  'Jeremiah 31:33': { text:'Daré mi ley en sus entrañas, y escribiréla en sus corazones; y seré yo á ellos por Dios, y ellos me serán por pueblo. (RV1909)', reflection:'El nuevo pacto escribe la verdad de Dios en el corazón.', theme:'Nuevo Pacto' },
+  'Micah 6:8': { text:'Oh hombre, él te ha declarado qué sea lo bueno, y qué pida de ti Jehová: solamente hacer juicio, y amar misericordia, y humillarte para andar con tu Dios. (RV1909)', reflection:'Justicia, misericordia y humildad resumen la vida fiel.', theme:'Justicia y Misericordia' },
+  'Daniel 2:20–21': { text:'Sea bendito el nombre de Dios de siglo hasta siglo: porque suya es la sabiduría y la fortaleza: Y él es el que muda los tiempos y las oportunidades. (RV1909)', reflection:'Toda sabiduría y cada tiempo descansan en Dios.', theme:'Señor de los Tiempos' },
+  'John 1:29': { text:'He aquí el Cordero de Dios, que quita el pecado del mundo. (RV1909)', reflection:'La promesa del Antiguo Testamento se cumple en Jesús.', theme:'Cordero de Dios' },
+  'John 1:14': { text:'Y aquel Verbo fué hecho carne, y habitó entre nosotros, lleno de gracia y de verdad. (RV1909)', reflection:'Cristo revela la gracia y la verdad de Dios cara a cara.', theme:'Gracia y Verdad' },
+  'Matthew 5:17': { text:'No penséis que he venido para abrogar la ley ó los profetas: no he venido para abrogar, sino á cumplir. (RV1909)', reflection:'Jesús cumple y honra plenamente toda la Escritura.', theme:'Ley Cumplida' },
+  'Matthew 11:28–29': { text:'Venid á mí todos los que estáis trabajados y cargados, que yo os haré descansar. Llevad mi yugo sobre vosotros, y aprended de mí, que soy manso y humilde de corazón. (RV1909)', reflection:'En Cristo el alma cansada halla descanso verdadero.', theme:'Descanso en Cristo' },
+  'Matthew 22:37–39': { text:'Amarás al Señor tu Dios de todo tu corazón, y de toda tu alma, y de toda tu mente... Amarás á tu prójimo como á ti mismo. (RV1909)', reflection:'Todo deber moral cuelga del amor a Dios y al prójimo.', theme:'Gran Mandamiento' },
+  'John 8:12': { text:'Yo soy la luz del mundo: el que me sigue, no andará en tinieblas, mas tendrá la lumbre de la vida. (RV1909)', reflection:'Seguir a Jesús ilumina cada paso diario.', theme:'Luz del Mundo' },
+  'John 14:6': { text:'Jesús le dice: Yo soy el camino, y la verdad, y la vida: nadie viene al Padre, sino por mí. (RV1909)', reflection:'Ancla tu vida y conciencia en Jesucristo.', theme:'Camino, Verdad y Vida' },
+  'Luke 10:27–37': { text:'El que usó con él de misericordia. Entonces Jesús le dijo: Ve, y haz tú lo mismo. (RV1909)', reflection:'La fe auténtica cruza el camino para servir con misericordia.', theme:'Amor al Prójimo' },
+  'John 3:16': { text:'Porque de tal manera amó Dios al mundo, que ha dado á su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna. (RV1909)', reflection:'La redención nace del amor fiel de Dios en Cristo.', theme:'Evangelio de Gracia' },
+  'Romans 5:8': { text:'Mas Dios encarece su caridad para con nosotros, porque siendo aún pecadores, Cristo murió por nosotros. (RV1909)', reflection:'La gracia nos alcanza antes de merecer nada.', theme:'Amor Redentor' },
+  'Romans 8:1': { text:'Ahora pues, ninguna condenación hay para los que están en Cristo Jesús. (RV1909)', reflection:'Camina hoy en la libertad y paz de Cristo.', theme:'Sin Condenación' },
+  'Romans 8:28': { text:'Y sabemos que á los que á Dios aman, todas las cosas les ayudan á bien. (RV1909)', reflection:'La providencia de Dios obra para bien en toda temporada.', theme:'Providencia' },
+  'Ephesians 2:8–9': { text:'Porque por gracia sois salvos por la fe; y esto no de vosotros, pues es don de Dios: No por obras, para que nadie se gloríe. (RV1909)', reflection:'La salvación es regalo de Dios recibido con gratitud.', theme:'Salvos por Gracia' },
+  '2 Corinthians 12:9': { text:'Bástate mi gracia; porque mi potencia en la flaqueza se perfecciona. (RV1909)', reflection:'Donde faltan nuestras fuerzas, basta la gracia de Cristo.', theme:'Gracia Suficiente' },
+  'James 1:5': { text:'Y si alguno de vosotros tiene falta de sabiduría, demándela á Dios, el cual da á todos abundantemente, y no zahiere; y le será dada. (RV1909)', reflection:'Pide sabiduría directamente a Dios antes de decidir.', theme:'Orar por Sabiduría' },
+  'James 2:17': { text:'Así también la fe, si no tuviere obras, es muerta en sí misma. (RV1909)', reflection:'La fe viva se demuestra en obras diarias fieles.', theme:'Fe Viva' },
+  'Colossians 3:23': { text:'Y todo lo que hagáis, hacedlo de ánimo, como al Señor, y no á los hombres. (RV1909)', reflection:'Tu estudio y trabajo cotidiano honran al Señor.', theme:'Fidelidad Diaria' },
+  'Philippians 4:6–7': { text:'Por nada estéis afanosos; sino sean notorias vuestras peticiones delante de Dios en toda oración y ruego, con hacimiento de gracias. Y la paz de Dios guardará vuestros corazones. (RV1909)', reflection:'Entrega tus cargas en oración directa a Dios.', theme:'Paz que Guarda' },
+  'Philippians 4:8': { text:'Todo lo que es verdadero, todo lo honesto, todo lo justo, todo lo puro, todo lo amable... en esto pensad. (RV1909)', reflection:'Cuida la mente enfocándola en lo verdadero y noble.', theme:'Mente Renovada' },
+  '2 Timothy 1:7': { text:'Porque no nos ha dado Dios el espíritu de temor, sino el de fortaleza, y de amor, y de templanza. (RV1909)', reflection:'Avanza con valor sereno, amor y dominio propio.', theme:'Dominio Propio' },
+  '1 Corinthians 13:13': { text:'Y ahora permanecen la fe, la esperanza, y la caridad, estas tres: empero la mayor de ellas es la caridad. (RV1909)', reflection:'El amor fiel corona todo principio y estudio.', theme:'El Amor Permanece' },
+  'Romans 12:21': { text:'No seas vencido de lo malo; mas vence con el bien el mal. (RV1909)', reflection:'El bien vence al mal con firmeza y verdad.', theme:'Vencer con el Bien' },
+  'Matthew 5:9': { text:'Bienaventurados los pacificadores: porque ellos serán llamados hijos de Dios. (RV1909)', reflection:'Construir paz refleja el carácter del Reino.', theme:'Pacificadores' },
+  'John 16:33': { text:'En el mundo tendréis aflicción: mas confiad, yo he vencido al mundo. (RV1909)', reflection:'Tu valentía descansa en la victoria de Cristo.', theme:'Victoria de Cristo' },
+  'Galatians 6:9': { text:'No nos cansemos, pues, de hacer bien; que á su tiempo segaremos, si no hubiéremos desmayado. (RV1909)', reflection:'Pequeños pasos fieles cada día dan fruto a su tiempo.', theme:'Perseverancia' },
+  'Revelation 21:5': { text:'Y el que estaba sentado en el trono dijo: He aquí, yo hago nuevas todas las cosas. (RV1909)', reflection:'La esperanza cristiana culmina en Cristo renovándolo todo.', theme:'Nueva Creación' },
+};
+
+const SEEDS_FR: Record<string, { text: string; reflection: string; theme: string }> = {
+  'Genesis 1:27': { text:'Dieu créa l’homme à son image, il le créa à l’image de Dieu, il créa l’homme et la femme. (LSG 1910)', reflection:'Chaque personne porte une dignité reçue de Dieu dès le commencement.', theme:'Image de Dieu' },
+  'Genesis 1:31': { text:'Dieu vit tout ce qu’il avait fait et voici, cela était très bon. (LSG 1910)', reflection:'La bonté est au fondement même de la création.', theme:'Bonté Originelle' },
+  'Psalm 8:4–5': { text:'Qu’est-ce que l’homme, pour que tu te souviennes de lui ? Tu l’as fait de peu inférieur à Dieu, et tu l’as couronné de gloire et de magnificence. (LSG 1910)', reflection:'Dieu se souvient de ta vie avec soin et dessein.', theme:'Dignité & Dessein' },
+  'Psalm 19:1': { text:'Les cieux racontent la gloire de Dieu, et l’étendue manifeste l’œuvre de ses mains. (LSG 1910)', reflection:'Chaque matin révèle l’ordre fidèle du Créateur.', theme:'Gloire du Créateur' },
+  'Psalm 139:14': { text:'Je te loue de ce que je suis une créature si merveilleuse. Tes œuvres sont admirables, et mon âme le reconnaît bien. (LSG 1910)', reflection:'Ton être a été façonné avec intention divine.', theme:'Œuvre Merveilleuse' },
+  'Genesis 12:2–3': { text:'Je te bénirai... et toutes les familles de la terre seront bénies en toi. (LSG 1910)', reflection:'Dès l’origine, la promesse de Dieu embrasse toutes les nations.', theme:'Promesse aux Nations' },
+  'Deuteronomy 6:4–5': { text:'Écoute, Israël ! l’Éternel, notre Dieu, est le seul Éternel. Tu aimeras l’Éternel, ton Dieu, de tout ton cœur, de toute ton âme et de toute ta force. (LSG 1910)', reflection:'La sagesse commence par un amour entier pour Dieu.', theme:'Le Shema' },
+  'Psalm 119:105': { text:'Ta parole est une lampe à mes pieds, et une lumière sur mon sentier. (LSG 1910)', reflection:'L’Écriture éclaire le prochain pas fidèle devant toi.', theme:'Lumière sur le Sentier' },
+  'Proverbs 3:5–6': { text:'Confie-toi en l’Éternel de tout ton cœur, et ne t’appuie pas sur ta sagesse ; reconnais-le dans toutes tes voies, et il aplanira tes sentiers. (LSG 1910)', reflection:'Remets chaque décision à la conduite de Dieu.', theme:'Confiance en Dieu' },
+  'Psalm 23:1–3': { text:'L’Éternel est mon berger : je ne manquerai de rien. Il me fait reposer dans de verts pâturages, il me dirige près des eaux paisibles. (LSG 1910)', reflection:'Le Bon Berger restaure ton âme au cœur des journées chargées.', theme:'Le Bon Berger' },
+  'Proverbs 4:7': { text:'Voici le commencement de la sagesse : acquiers la sagesse, et avec tout ce que tu possèdes acquiers l’intelligence. (LSG 1910)', reflection:'La vraie étude unit clarté d’esprit et droiture.', theme:'Chercher la Sagesse' },
+  'Psalm 46:1': { text:'Dieu est pour nous un refuge et un appui, un secours qui ne manque jamais dans la détresse. (LSG 1910)', reflection:'Dieu est ton refuge proche aujourd’hui.', theme:'Refuge Présent' },
+  'Isaiah 9:6': { text:'Car un enfant nous est né, un fils nous est donné... On l’appellera Admirable, Conseiller, Dieu puissant, Père éternel, Prince de la paix. (LSG 1910)', reflection:'Les prophètes annoncent le Prince de la Paix promis.', theme:'Prince de la Paix' },
+  'Isaiah 40:31': { text:'Mais ceux qui se confient en l’Éternel renouvellent leur force. Ils courent, et ne se lassent point. (LSG 1910)', reflection:'Attendre Dieu avec foi renouvelle les forces.', theme:'Force Renouvelée' },
+  'Isaiah 53:5': { text:'Mais il était blessé pour nos péchés, brisé pour nos iniquités ; le châtiment qui nous donne la paix est tombé sur lui. (LSG 1910)', reflection:'Christ a porté notre fardeau pour nous réconcilier avec Dieu.', theme:'Serviteur Rédempteur' },
+  'Jeremiah 29:11': { text:'Car je connais les projets que j’ai formés sur vous, dit l’Éternel, projets de paix et non de malheur, afin de vous donner un avenir et de l’espérance. (LSG 1910)', reflection:'La providence de Dieu demeure ferme même dans l’épreuve.', theme:'Providence & Espoir' },
+  'Jeremiah 31:33': { text:'Je mettrai ma loi au-dedans d’eux, je l’écrirai dans leur cœur ; et je serai leur Dieu, et ils seront mon peuple. (LSG 1910)', reflection:'La nouvelle alliance grave la vérité de Dieu dans le cœur.', theme:'Nouvelle Alliance' },
+  'Micah 6:8': { text:'On t’a fait connaître, ô homme, ce qui est bien ; et ce que l’Éternel demande de toi, c’est que tu pratiques la justice, que tu aimes la miséricorde, et que tu marches humblement avec ton Dieu. (LSG 1910)', reflection:'Justice, miséricorde et humilité résument la vie fidèle.', theme:'Justice & Miséricorde' },
+  'Daniel 2:20–21': { text:'Béni soit le nom de Dieu, d’éternité en éternité ! À lui appartiennent la sagesse et la force. C’est lui qui change les temps et les circonstances. (LSG 1910)', reflection:'Toute sagesse et chaque saison appartiennent à Dieu.', theme:'Maître des Temps' },
+  'John 1:29': { text:'Voici l’Agneau de Dieu, qui ôte le péché du monde. (LSG 1910)', reflection:'La promesse ancienne s’accomplit en Jésus.', theme:'Agneau de Dieu' },
+  'John 1:14': { text:'Et la parole a été faite chair, et elle a habité parmi nous, pleine de grâce et de vérité. (LSG 1910)', reflection:'Christ révèle la grâce et la vérité de Dieu.', theme:'Grâce & Vérité' },
+  'Matthew 5:17': { text:'Ne croyez pas que je sois venu pour abolir la loi ou les prophètes ; je suis venu non pour abolir, mais pour accomplir. (LSG 1910)', reflection:'Jésus honore et accomplit toute l’Écriture.', theme:'Loi Accomplie' },
+  'Matthew 11:28–29': { text:'Venez à moi, vous tous qui êtes fatigués et chargés, et je vous donnerai du repos. Prenez mon joug sur vous et recevez mes instructions, car je suis doux et humble de cœur. (LSG 1910)', reflection:'En Christ, l’âme fatiguée trouve le vrai repos.', theme:'Repos en Christ' },
+  'Matthew 22:37–39': { text:'Tu aimeras le Seigneur, ton Dieu, de tout ton cœur... Tu aimeras ton prochain comme toi-même. (LSG 1910)', reflection:'Toute la morale repose sur l’amour de Dieu et du prochain.', theme:'Grand Commandement' },
+  'John 8:12': { text:'Je suis la lumière du monde ; celui qui me suit ne marchera pas dans les ténèbres, mais il aura la lumière de la vie. (LSG 1910)', reflection:'Suivre Jésus éclaire chaque choix quotidien.', theme:'Lumière du Monde' },
+  'John 14:6': { text:'Jésus lui dit : Je suis le chemin, la vérité, et la vie. Nul ne vient au Père que par moi. (LSG 1910)', reflection:'Ancre ta conscience et ta paix en Jésus-Christ.', theme:'Chemin, Vérité, Vie' },
+  'Luke 10:27–37': { text:'Celui qui a exercé la miséricorde envers lui. Et Jésus lui dit : Va, et toi, fais de même. (LSG 1910)', reflection:'La foi vivante traverse la route pour secourir le prochain.', theme:'Amour du Prochain' },
+  'John 3:16': { text:'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle. (LSG 1910)', reflection:'La rédemption jaillit de l’amour de Dieu en Christ.', theme:'Évangile de Grâce' },
+  'Romans 5:8': { text:'Mais Dieu prouve son amour envers nous, en ce que, lorsque nous étions encore des pécheurs, Christ est mort pour nous. (LSG 1910)', reflection:'La grâce nous rejoint avant tout mérite.', theme:'Amour Rédempteur' },
+  'Romans 8:1': { text:'Il n’y a donc maintenant aucune condamnation pour ceux qui sont en Jésus-Christ. (LSG 1910)', reflection:'Marche aujourd’hui dans la paix de Christ.', theme:'Aucune Condamnation' },
+  'Romans 8:28': { text:'Nous savons, du reste, que toutes choses concourent au bien de ceux qui aiment Dieu. (LSG 1910)', reflection:'La providence de Dieu œuvre pour le bien en toute saison.', theme:'Providence' },
+  'Ephesians 2:8–9': { text:'Car c’est par la grâce que vous êtes sauvés, par le moyen de la foi. Et cela ne vient pas de vous, c’est le don de Dieu. (LSG 1910)', reflection:'Le salut est un don gratuit reçu avec gratitude.', theme:'Sauvés par Grâce' },
+  '2 Corinthians 12:9': { text:'Ma grâce te suffit, car ma puissance s’accomplit dans la faiblesse. (LSG 1910)', reflection:'Là où nos forces manquent, la grâce de Christ suffit.', theme:'Grâce Suffisante' },
+  'James 1:5': { text:'Si quelqu’un d’entre vous manque de sagesse, qu’il la demande à Dieu, qui donne à tous simplement et sans reproche, et elle lui sera donnée. (LSG 1910)', reflection:'Demande directement la sagesse à Dieu avant de décider.', theme:'Prier pour Sagesse' },
+  'James 2:17': { text:'Il en est ainsi de la foi : si elle n’a pas les œuvres, elle est morte en elle-même. (LSG 1910)', reflection:'La foi vivante se voit dans nos actes fidèles.', theme:'Foi Vivante' },
+  'Colossians 3:23': { text:'Tout ce que vous faites, faites-le de bon cœur, comme pour le Seigneur et non pour des hommes. (LSG 1910)', reflection:'Le travail et l’étude fidèles honorent le Seigneur.', theme:'Fidélité Quotidienne' },
+  'Philippians 4:6–7': { text:'Ne vous inquiétez de rien ; mais en toute chose faites connaître vos besoins à Dieu par des prières et des supplications, avec des actions de grâces. Et la paix de Dieu gardera vos cœurs. (LSG 1910)', reflection:'Dépose tes fardeaux directement devant Dieu.', theme:'Paix qui Garde' },
+  'Philippians 4:8': { text:'Que tout ce qui est vrai, tout ce qui est honorable, tout ce qui est juste, tout ce qui est pur... soit l’objet de vos pensées. (LSG 1910)', reflection:'Garde tes pensées tournées vers ce qui est vrai et noble.', theme:'Esprit Renouvelé' },
+  '2 Timothy 1:7': { text:'Car ce n’est pas un esprit de timidité que Dieu nous a donné, mais un esprit de force, d’amour et de sagesse. (LSG 1910)', reflection:'Avance avec courage, amour et maîtrise de soi.', theme:'Maîtrise de Soi' },
+  '1 Corinthians 13:13': { text:'Maintenant donc ces trois choses demeurent : la foi, l’espérance, la charité ; mais la plus grande de ces choses, c’est la charité. (LSG 1910)', reflection:'L’amour fidèle couronne toute connaissance.', theme:'L’Amour Demeure' },
+  'Romans 12:21': { text:'Ne te laisse pas vaincre par le mal, mais surmonte le mal par le bien. (LSG 1910)', reflection:'Le bien triomphe du mal par la vérité et la bonté.', theme:'Vaincre par le Bien' },
+  'Matthew 5:9': { text:'Heureux ceux qui procurent la paix, car ils seront appelés fils de Dieu ! (LSG 1910)', reflection:'Faire la paix reflète le caractère du Royaume.', theme:'Artisans de Paix' },
+  'John 16:33': { text:'Vous aurez des tribulations dans le monde ; mais prenez courage, j’ai vaincu le monde. (LSG 1910)', reflection:'Notre courage repose sur la victoire de Christ.', theme:'Victoire de Christ' },
+  'Galatians 6:9': { text:'Ne nous lassons pas de faire le bien ; car nous moissonnerons au temps convenable, si nous ne nous relâchons pas. (LSG 1910)', reflection:'De petits pas fidèles chaque jour portent du fruit.', theme:'Persévérance' },
+  'Revelation 21:5': { text:'Et celui qui était assis sur le trône dit : Voici, je fais toutes choses nouvelles. (LSG 1910)', reflection:'L’espérance chrétienne s’achève en Christ renouvelant toute création.', theme:'Nouvelle Création' },
+};
+
+const QUICK_ES: Record<string, { ref: string; text: string; trans: string }> = {
+  'john 3:16': { ref:'Juan 3:16', text:'Porque de tal manera amó Dios al mundo, que ha dado á su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.', trans:'Reina-Valera 1909' },
+  'psalm 23': { ref:'Salmo 23', text:'1 Jehová es mi pastor; nada me faltará.\n2 En lugares de delicados pastos me hará yacer: junto á aguas de reposo me pastoreará.\n3 Confortará mi alma; guiaráme por sendas de justicia por amor de su nombre.\n4 Aunque ande en valle de sombra de muerte, no temeré mal alguno; porque tú estarás conmigo: tu vara y tu cayado me infundirán aliento.\n5 Aderezas mesa delante de mí, en presencia de mis angustiadores: ungiste mi cabeza con aceite: mi copa está rebosando.\n6 Ciertamente el bien y la misericordia me seguirán todos los días de mi vida: y en la casa de Jehová moraré por largos días.', trans:'Reina-Valera 1909' },
+  'romans 8:1-6': { ref:'Romanos 8:1-6', text:'1 Ahora pues, ninguna condenación hay para los que están en Cristo Jesús, los que no andan conforme á la carne, mas conforme al espíritu.\n2 Porque la ley del Espíritu de vida en Cristo Jesús me ha librado de la ley del pecado y de la muerte.', trans:'Reina-Valera 1909' },
+  'proverbs 3:5-6': { ref:'Proverbios 3:5-6', text:'5 Fíate de Jehová de todo tu corazón, y no estribes en tu prudencia.\n6 Reconócelo en todos tus caminos, y él enderezará tus veredas.', trans:'Reina-Valera 1909' },
+  'matthew 11:28-30': { ref:'Mateo 11:28-30', text:'28 Venid á mí todos los que estáis trabajados y cargados, que yo os haré descansar.\n29 Llevad mi yugo sobre vosotros, y aprended de mí, que soy manso y humilde de corazón; y hallaréis descanso para vuestras almas.\n30 Porque mi yugo es fácil, y ligera mi carga.', trans:'Reina-Valera 1909' },
+  'philippians 4:6-7': { ref:'Filipenses 4:6-7', text:'6 Por nada estéis afanosos; sino sean notorias vuestras peticiones delante de Dios en toda oración y ruego, con hacimiento de gracias.\n7 Y la paz de Dios, que sobrepuja todo entendimiento, guardará vuestros corazones y vuestros entendimientos en Cristo Jesús.', trans:'Reina-Valera 1909' },
+  'isaiah 53:4-6': { ref:'Isaías 53:4-6', text:'4 Ciertamente llevó él nuestras enfermedades, y sufrió nuestros dolores...\n5 Mas él herido fué por nuestras rebeliones, molido por nuestros pecados: el castigo de nuestra paz sobre él; y por su llaga fuimos nosotros curados.', trans:'Reina-Valera 1909' },
+  'matthew 5:21-24': { ref:'Mateo 5:21-24', text:'23 Por tanto, si trajeres tu presente al altar, y allí te acordares de que tu hermano tiene algo contra ti,\n24 Deja allí tu presente delante del altar, y vete, vuelve primero en amistad con tu hermano, y entonces ven y ofrece tu presente.', trans:'Reina-Valera 1909' },
+  'matthew 22:37-40': { ref:'Mateo 22:37-40', text:'37 Jesús le dijo: Amarás al Señor tu Dios de todo tu corazón, y de toda tu alma, y de toda tu mente.\n38 Este es el primero y el grande mandamiento.\n39 Y el segundo es semejante á éste: Amarás á tu prójimo como á ti mismo.\n40 De estos dos mandamientos depende toda la ley y los profetas.', trans:'Reina-Valera 1909' },
+  'matthew 7:12': { ref:'Mateo 7:12', text:'Así que, todas las cosas que quisierais que los hombres hiciesen con vosotros, así también haced vosotros con ellos; porque ésta es la ley y los profetas.', trans:'Reina-Valera 1909' },
+};
+
+const QUICK_FR: Record<string, { ref: string; text: string; trans: string }> = {
+  'john 3:16': { ref:'Jean 3:16', text:'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle.', trans:'Louis Segond 1910' },
+  'psalm 23': { ref:'Psaume 23', text:'1 L’Éternel est mon berger : je ne manquerai de rien.\n2 Il me fait reposer dans de verts pâturages, il me dirige près des eaux paisibles.\n3 Il restaure mon âme, il me conduit dans les sentiers de la justice, à cause de son nom.\n4 Quand je marche dans la vallée de l’ombre de la mort, je ne crains aucun mal, car tu es avec moi.', trans:'Louis Segond 1910' },
+  'romans 8:1-6': { ref:'Romains 8:1-6', text:'1 Il n’y a donc maintenant aucune condamnation pour ceux qui sont en Jésus-Christ.\n2 En effet, la loi de l’Esprit de vie en Jésus-Christ m’a affranchi de la loi du péché et de la mort.', trans:'Louis Segond 1910' },
+  'proverbs 3:5-6': { ref:'Proverbes 3:5-6', text:'5 Confie-toi en l’Éternel de tout ton cœur, et ne t’appuie pas sur ta sagesse ;\n6 Reconnais-le dans toutes tes voies, et il aplanira tes sentiers.', trans:'Louis Segond 1910' },
+  'matthew 11:28-30': { ref:'Matthieu 11:28-30', text:'28 Venez à moi, vous tous qui êtes fatigués et chargés, et je vous donnerai du repos.\n29 Prenez mon joug sur vous et recevez mes instructions, car je suis doux et humble de cœur ; et vous trouverez du repos pour vos âmes.', trans:'Louis Segond 1910' },
+  'philippians 4:6-7': { ref:'Philippiens 4:6-7', text:'6 Ne vous inquiétez de rien ; mais en toute chose faites connaître vos besoins à Dieu par des prières et des supplications, avec des actions de grâces.\n7 Et la paix de Dieu, qui surpasse toute intelligence, gardera vos cœurs et vos pensées en Jésus-Christ.', trans:'Louis Segond 1910' },
+  'isaiah 53:4-6': { ref:'Ésaïe 53:4-6', text:'4 Cependant, ce sont nos souffrances qu’il a portées, c’est de nos douleurs qu’il s’est chargé...\n5 Mais il était blessé pour nos péchés, brisé pour nos iniquités ; le châtiment qui nous donne la paix est tombé sur lui, et c’est par ses meurtrissures que nous sommes guéris.', trans:'Louis Segond 1910' },
+  'matthew 5:21-24': { ref:'Matthieu 5:21-24', text:'23 Si donc tu présentes ton offrande à l’autel, et que là tu te souviennes que ton frère a quelque chose contre toi,\n24 laisse là ton offrande devant l’autel, et va d’abord te réconcilier avec ton frère; puis, viens présenter ton offrande.', trans:'Louis Segond 1910' },
+  'matthew 22:37-40': { ref:'Matthieu 22:37-40', text:'37 Jésus lui répondit : Tu aimeras le Seigneur, ton Dieu, de tout ton cœur, de toute ton âme, et de toute ta pensée.\n38 C’est le premier et le plus grand commandement.\n39 Et voici le second, qui lui est semblable : Tu aimeras ton prochain comme toi-même.', trans:'Louis Segond 1910' },
+  'matthew 7:12': { ref:'Matthieu 7:12', text:'Tout ce que vous voulez que les hommes fassent pour vous, faites-le de même pour eux, car c’est la loi et les prophètes.', trans:'Louis Segond 1910' },
+};
+
+export function buildPrayerOfTheDay(seed: Pick<VerseSeed, 'reference' | 'theme'>, lang: AppLang = 'en'): string {
+  const ref = localizeReference(seed.reference, lang);
+  if (lang === 'es') {
+    const locTheme = SEEDS_ES[seed.reference]?.theme || seed.theme;
+    return `Señor Dios y Salvador Jesucristo, gracias por ${ref} (${locTheme}). Escribe esta verdad en mi corazón hoy; dame sabiduría, valor y amor para vivir fielmente delante de ti. Amén.`;
+  }
+  if (lang === 'fr') {
+    const locTheme = SEEDS_FR[seed.reference]?.theme || seed.theme;
+    return `Seigneur Dieu et Sauveur Jésus-Christ, merci pour ${ref} (${locTheme}). Grave cette vérité dans mon cœur aujourd’hui ; donne-moi sagesse, courage et amour pour marcher fidèlement devant toi. Amen.`;
+  }
   return `Lord God and Savior Jesus Christ, thank You for ${seed.reference} (${seed.theme}). Write this truth upon my heart today—give me wisdom, courage, and love to live faithfully before You. Amen.`;
 }
 
-export function getSequentialCanonBookmark(progress = loadBibleProgress()): {
+export function getSequentialCanonBookmark(progress = loadBibleProgress(), lang: AppLang = 'en'): {
   verseNumber: number;
   completedVerses: number;
   totalVerses: number;
@@ -624,25 +820,25 @@ export function getSequentialCanonBookmark(progress = loadBibleProgress()): {
 } {
   const totalVerses = getCanonTotalVerses(progress);
   const bookInfo = getBookForVerseNumber(((progress.currentVerse - 1) % 31102) + 1);
+  const bName = localizeBookName(bookInfo.book.name, lang);
+  const prefix = lang === 'es' ? 'Marcador del Canon' : lang === 'fr' ? 'Signet du Canon' : 'Canon Bookmark';
   return {
     verseNumber: progress.currentVerse,
     completedVerses: progress.completedVerses,
     totalVerses,
     book: bookInfo.book,
     verseInBook: bookInfo.verseInBook,
-    label: `Canon Bookmark: ${progress.completedVerses.toLocaleString()} / ${totalVerses.toLocaleString()} · ${bookInfo.book.name} v. ${bookInfo.verseInBook}/${bookInfo.book.verses}`,
+    label: `${prefix}: ${progress.completedVerses.toLocaleString()} / ${totalVerses.toLocaleString()} · ${bName} v. ${bookInfo.verseInBook}/${bookInfo.book.verses}`,
   };
 }
 
-export function getVerseForArcPosition(verseNumInput: number, totalVerses = 31102): DailyVerse {
+export function getVerseForArcPosition(verseNumInput: number, totalVerses = 31102, lang: AppLang = 'en'): DailyVerse {
   const verseNumber = Math.max(1, Math.min(totalVerses, Math.round(verseNumInput)));
-  const scaledPos = Math.max(
-    1,
-    Math.min(365, Math.ceil((verseNumber / Math.max(1, totalVerses)) * 365))
-  );
+  const scaledPos = Math.max(1, Math.min(365, Math.ceil((verseNumber / Math.max(1, totalVerses)) * 365)));
   const arcIdx = REDEMPTIVE_ARCS.findIndex(a => scaledPos >= a.range[0] && scaledPos <= a.range[1]);
   const safeArcIdx = arcIdx >= 0 ? arcIdx : 0;
   const arc = REDEMPTIVE_ARCS[safeArcIdx];
+  const arcName = lang === 'es' ? ARCS_ES[safeArcIdx] : lang === 'fr' ? ARCS_FR[safeArcIdx] : arc.name;
   const arcSeeds = VERSE_SEEDS.filter(v => v.arcIndex === safeArcIdx);
   const seedPos = (verseNumber - 1) % arcSeeds.length;
   const seed = arcSeeds[seedPos] ?? VERSE_SEEDS[0];
@@ -650,54 +846,68 @@ export function getVerseForArcPosition(verseNumInput: number, totalVerses = 3110
   const nextSeed = arcSeeds[(seedPos + 1) % arcSeeds.length];
   const refMeta = parseBibleReferenceMeta(seed.reference);
 
+  const locSeed = lang === 'es' ? SEEDS_ES[seed.reference] : lang === 'fr' ? SEEDS_FR[seed.reference] : undefined;
+  const locPrev = lang === 'es' ? SEEDS_ES[prevSeed.reference] : lang === 'fr' ? SEEDS_FR[prevSeed.reference] : undefined;
+  const locNext = lang === 'es' ? SEEDS_ES[nextSeed.reference] : lang === 'fr' ? SEEDS_FR[nextSeed.reference] : undefined;
+
+  const ref = localizeReference(seed.reference, lang);
+  const prevRef = localizeReference(prevSeed.reference, lang);
+  const nextRef = localizeReference(nextSeed.reference, lang);
+  const locBook = localizeBookName(refMeta.book.name, lang);
+  const theme = locSeed?.theme || seed.theme;
+
+  const dayWord = lang === 'es' ? 'Día' : lang === 'fr' ? 'Jour' : 'Day';
+  const chWord = lang === 'es' ? 'Cap.' : lang === 'fr' ? 'Ch.' : 'Chapter';
+  const ofWord = lang === 'es' ? 'de' : lang === 'fr' ? 'sur' : 'of';
+  const ctxWord = lang === 'es' ? 'contexto' : lang === 'fr' ? 'contexte' : 'context';
+
   return {
     verseNumber,
-    arcName: arc.name,
-    arcStep: `Day ${verseNumber.toLocaleString()} · ${arc.name}`,
-    bookLocation: refMeta.bookLocation,
-    reference: seed.reference,
-    text: seed.text,
-    reflection: seed.reflection,
-    arcConnection: `${refMeta.book.name} context: ${prevSeed.reference} (${prevSeed.theme}) → ${seed.reference} (${seed.theme}) → ${nextSeed.reference} (${nextSeed.theme}).`,
-    theme: seed.theme,
-    prayerOfTheDay: buildPrayerOfTheDay(seed),
+    arcName,
+    arcStep: `${dayWord} ${verseNumber.toLocaleString()} · ${arcName}`,
+    bookLocation: `${locBook} (${refMeta.book.testament} · ${chWord} ${refMeta.chapter} ${ofWord} ${refMeta.book.chapters} · v. ${refMeta.versePart})`,
+    reference: ref,
+    text: locSeed?.text || seed.text,
+    reflection: locSeed?.reflection || seed.reflection,
+    arcConnection: `${locBook} ${ctxWord}: ${prevRef} (${locPrev?.theme || prevSeed.theme}) → ${ref} (${theme}) → ${nextRef} (${locNext?.theme || nextSeed.theme}).`,
+    theme,
+    prayerOfTheDay: buildPrayerOfTheDay(seed, lang),
   };
 }
 
-export function getDailyDevotionalVerse(dateIso = toLocalDateIso()): DailyVerse {
+export function getDailyDevotionalVerse(dateIso = toLocalDateIso(), lang: AppLang = 'en'): DailyVerse {
   const dayNum = getDayOfYear(dateIso);
   const progress = loadBibleProgress();
-  const bookmark = getSequentialCanonBookmark(progress);
-  const verse = getVerseForArcPosition(dayNum, 365);
-  return {
-    ...verse,
-    canonBookmarkLabel: bookmark.label,
-  };
+  const bookmark = getSequentialCanonBookmark(progress, lang);
+  const verse = getVerseForArcPosition(dayNum, 365, lang);
+  return { ...verse, canonBookmarkLabel: bookmark.label };
 }
 
-export function getDailyVerse(dateIso = toLocalDateIso()): DailyVerse {
+export function getDailyVerse(dateIso = toLocalDateIso(), lang: AppLang = 'en'): DailyVerse {
   const progress = loadBibleProgress();
-  const bookmark = getSequentialCanonBookmark(progress);
+  const bookmark = getSequentialCanonBookmark(progress, lang);
   if (progress.mode === 'sequential') {
-    const seqVerse = getVerseForArcPosition(progress.currentVerse, bookmark.totalVerses);
+    const seqVerse = getVerseForArcPosition(progress.currentVerse, bookmark.totalVerses, lang);
+    const vWord = lang === 'es' ? 'Versículo' : lang === 'fr' ? 'Verset' : 'Verse';
     return {
       ...seqVerse,
-      arcStep: `Verse ${progress.currentVerse.toLocaleString()} / ${bookmark.totalVerses.toLocaleString()} · ${seqVerse.arcName}`,
+      arcStep: `${vWord} ${progress.currentVerse.toLocaleString()} / ${bookmark.totalVerses.toLocaleString()} · ${seqVerse.arcName}`,
       canonBookmarkLabel: bookmark.label,
     };
   }
-  return getDailyDevotionalVerse(dateIso);
+  return getDailyDevotionalVerse(dateIso, lang);
 }
 
-export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Array<{ date: string; verse: DailyVerse }> {
+export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso(), lang: AppLang = 'en'): Array<{ date: string; verse: DailyVerse }> {
   const progress = loadBibleProgress();
   const total = getCanonTotalVerses(progress);
   if (progress.mode === 'sequential') {
     const out: Array<{ date: string; verse: DailyVerse }> = [];
+    const vWord = lang === 'es' ? 'Versículo' : lang === 'fr' ? 'Verset' : 'Verse';
     for (let i = 0; i < count; i++) {
       const v = progress.currentVerse - i;
       if (v < 1) break;
-      out.push({ date: `Verse ${v.toLocaleString()}`, verse: getVerseForArcPosition(v, total) });
+      out.push({ date: `${vWord} ${v.toLocaleString()}`, verse: getVerseForArcPosition(v, total, lang) });
     }
     return out;
   }
@@ -709,14 +919,39 @@ export function getRecentDailyVerses(count = 5, dateIso = toLocalDateIso()): Arr
     const dt = new Date(base);
     dt.setDate(base.getDate() - i);
     const iso = toLocalDateIso(dt);
-    out.push({ date: iso, verse: getDailyDevotionalVerse(iso) });
+    out.push({ date: iso, verse: getDailyDevotionalVerse(iso, lang) });
   }
   return out;
 }
 
-export async function lookupBiblePassage(reference: string): Promise<{ reference: string; text: string; translation: string }> {
+export async function lookupBiblePassage(reference: string, lang: AppLang = 'en'): Promise<{ reference: string; text: string; translation: string }> {
   const clean = reference.trim();
   if (!clean) throw new Error('Enter a Bible passage (e.g. John 3:16 or Psalm 23).');
+
+  const canonical = normalizeMultilingualBibleRef(clean);
+  const canonKey = canonical.toLowerCase().replace(/–/g, '-');
+
+  if (lang === 'es' && QUICK_ES[canonKey]) {
+    const hit = QUICK_ES[canonKey];
+    return { reference: hit.ref, text: hit.text, translation: hit.trans };
+  }
+  if (lang === 'fr' && QUICK_FR[canonKey]) {
+    const hit = QUICK_FR[canonKey];
+    return { reference: hit.ref, text: hit.text, translation: hit.trans };
+  }
+  if (lang === 'es' || lang === 'fr') {
+    const seedHit = VERSE_SEEDS.find(v => v.reference.toLowerCase().replace(/–/g, '-') === canonKey);
+    if (seedHit) {
+      const loc = lang === 'es' ? SEEDS_ES[seedHit.reference] : SEEDS_FR[seedHit.reference];
+      if (loc) {
+        return {
+          reference: localizeReference(seedHit.reference, lang),
+          text: loc.text,
+          translation: lang === 'es' ? 'Reina-Valera 1909' : 'Louis Segond 1910',
+        };
+      }
+    }
+  }
 
   let cache: Record<string, { reference: string; text: string; translation: string }> = {};
   try {
@@ -724,13 +959,18 @@ export async function lookupBiblePassage(reference: string): Promise<{ reference
     if (raw) cache = JSON.parse(raw) as typeof cache;
   } catch {}
 
-  const key = clean.toLowerCase();
+  const key = `${lang}::${canonKey}`;
   if (cache[key]) return cache[key];
+  if (lang === 'en' && cache[canonKey]) return cache[canonKey];
 
   // Check unpacked 66-book KJV Offline Vault in IndexedDB first (works 100% in airplane mode)
-  const offlineVaultHit = await lookupOfflineBiblePassage(clean);
+  const offlineVaultHit = await lookupOfflineBiblePassage(canonical);
   if (offlineVaultHit) {
-    return offlineVaultHit;
+    return {
+      reference: lang === 'en' ? offlineVaultHit.reference : `${localizeReference(offlineVaultHit.reference, lang)} (${offlineVaultHit.reference})`,
+      text: offlineVaultHit.text,
+      translation: offlineVaultHit.translation,
+    };
   }
 
   const curated = VERSE_SEEDS.find(v => v.reference.toLowerCase() === key);
@@ -743,7 +983,7 @@ export async function lookupBiblePassage(reference: string): Promise<{ reference
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch(`https://bible-api.com/${encodeURIComponent(clean)}`, { signal: ctrl.signal });
+    const res = await fetch(`https://bible-api.com/${encodeURIComponent(canonical)}`, { signal: ctrl.signal });
     if (!res.ok) throw new Error(`Status ${res.status}`);
     const data = (await res.json()) as {
       reference?: string;

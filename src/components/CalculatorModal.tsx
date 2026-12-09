@@ -474,12 +474,12 @@ export default function CalculatorModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   const MODES: Array<[CalcMode, string]> = [
-    ['standard', 'Standard'],
-    ['scientific', 'Scientific'],
-    ['graphing', 'Graphing'],
-    ['engineering', 'Engineering'],
-    ['business', 'Business'],
-    ['programmer', 'Programmer'],
+    ['standard', t('calcModeStandard')],
+    ['scientific', t('calcModeScientific')],
+    ['graphing', t('calcModeGraphing')],
+    ['engineering', t('calcModeEngineering')],
+    ['business', t('calcModeBusiness')],
+    ['programmer', t('calcModeProgrammer')],
   ];
 
   return (
@@ -580,7 +580,7 @@ export default function CalculatorModal({
                         evaluateNow();
                       }
                     }}
-                    placeholder="Type or tap (e.g. 0.1 + 0.2 or sin(30))"
+                    placeholder={t('calcExprPlaceholder')}
                     className={`mt-1.5 w-full rounded-xl border px-3 py-2 font-mono text-sm outline-none ${inputCls}`}
                   />
                   <div className="mt-2 flex items-baseline justify-between gap-2">
@@ -668,7 +668,7 @@ export default function CalculatorModal({
                     }}
                     className="flex-1 rounded-xl border border-current/15 py-1.5 font-semibold"
                   >
-                    Clear All
+                    {t('clearAll')}
                   </button>
                   <button type="button" onClick={() => appendToken(',')} className="rounded-xl border border-current/15 px-3 py-1.5 font-semibold">
                     , (arg)
@@ -781,8 +781,8 @@ export default function CalculatorModal({
 
               {graphAnalysis && (
                 <div className="flex flex-wrap gap-2 rounded-xl border border-current/15 p-2.5 text-[11px]">
-                  <span><strong>y-intercept:</strong> {graphAnalysis.yIntercept ?? '—'}</span>
-                  <span><strong>Roots (y1=0):</strong> {graphAnalysis.roots.join(', ') || 'None in window'}</span>
+                  <span><strong>{t('yInterceptLabel')}</strong> {graphAnalysis.yIntercept ?? '—'}</span>
+                  <span><strong>{t('rootsLabel')}</strong> {graphAnalysis.roots.join(', ') || 'None in window'}</span>
                   <span><strong>y1 ∩ y2:</strong> {graphAnalysis.intersections.map(p => `(${p.x}, ${p.y})`).join(', ') || 'None'}</span>
                 </div>
               )}
@@ -1164,7 +1164,7 @@ export default function CalculatorModal({
             }}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-[#45695a] hover:bg-[#45695a]/10"
           >
-            <NotebookPen size={13} /> + Post to Notes
+            <NotebookPen size={13} /> {t('postToNotes')}
           </button>
           <button
             type="button"
@@ -1175,7 +1175,7 @@ export default function CalculatorModal({
             }}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-1.5 text-xs font-semibold text-white"
           >
-            <Sparkles size={13} /> Ask Wednesday to Explain
+            <Sparkles size={13} /> {t('askWednesdayExplain')}
           </button>
         </div>
         </>
