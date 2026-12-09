@@ -12,7 +12,6 @@ import {
   EyeOff,
   Flame,
   Headphones,
-  ListTodo,
   Mic,
   Mountain,
   NotebookPen,
@@ -30,6 +29,8 @@ import {
   X,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import { HorizonRoutePicker } from './HorizonRoutePicker';
+import { localDateIsoFromDate, type HorizonRouteRequest, type TimeHorizonChoice } from '../lib/schedule-unified';
 import { APP_LANG_LABELS, useI18n } from '../lib/i18n';
 import {
   BREATH_ANCHOR_PHRASES,
@@ -62,7 +63,8 @@ import {
 import {
   DEFAULT_SOUNDSCAPE,
   StillnessSoundscapeEngine,
-  acquireStillnessWakeLock,
+  acquireStillnessWakeLockWithMode,
+  type WakeLockMode,
   playBreathCueTone,
   playSingingBowl,
   releaseStillnessWakeLock,
@@ -87,6 +89,7 @@ export interface StillnessStudioModalProps {
   initialContextTitle?: string;
   onClose: () => void;
   onCreateTask: (title: string, notes?: string) => void;
+  onRouteHorizon?: (req: HorizonRouteRequest) => void;
   onSaveJournalNote: (title: string, body: string, tags?: string[]) => void;
 }
 
@@ -132,10 +135,94 @@ export default function StillnessStudioModal({
   initialContextTitle,
   onClose,
   onCreateTask,
+  onRouteHorizon,
   onSaveJournalNote,
 }: StillnessStudioModalProps) {
   const { isDark } = useTheme();
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
+  const ui = {
+    en: {
+      door1: '{ui.door1}',
+      door2: 'Door 2 · Reflect & Psych',
+      parkBtn: '{ui.parkBtn}',
+      parkShort: 'Park',
+      parkPlaceholder: '4-word capture (e.g., email professor Friday)…',
+      orRouteNow: 'Or route now:',
+      parkedTitle: 'Parked Thoughts Waiting',
+      parkedSub: 'Zeigarnik Offload Queue',
+      reflectBtn: 'Reflect',
+      letGoBtn: 'Let Go',
+      expandExplain: 'Expand & Explain: Why Your Brain Does This',
+      hideExplain: 'Hide Psychology Explanation',
+      twoMinBtn: '2-Min Action ▾',
+      brainScience: 'Psychology & Brain Science:',
+      twoMinRep: '2-Minute Rep:',
+      breathScience: 'Brain Science:',
+      mountainClimb: 'Mountain Climb:',
+      climbsWord: 'climbs',
+      oledWakeActive: 'OLED Eyes-Closed · Screen Wake Lock Active',
+      oledAudioKeep: 'OLED Eyes-Closed · WebView Audio Keep-Awake',
+      oledManual: 'OLED Eyes-Closed · Manual Screen Timeout',
+      oledWarn: '{ui.oledWarn}',
+      tapToWake: '{ui.tapToWake}',
+      savedReflection: 'Saved reflection straight to Notes & Journal and logged to your Mountain Climb.',
+      optionalBridge: '{ui.optionalBridge}',
+    },
+    es: {
+      door1: 'Puerta 1 · Meditar',
+      door2: 'Puerta 2 · Reflexionar y Psicología',
+      parkBtn: '+ Aparcar un pensamiento',
+      parkShort: 'Aparcar',
+      parkPlaceholder: 'Captura breve (ej. escribir al profesor el viernes)…',
+      orRouteNow: 'O enviar ahora:',
+      parkedTitle: 'Pensamientos aparcados en espera',
+      parkedSub: 'Cola de descarga mental',
+      reflectBtn: 'Reflexionar',
+      letGoBtn: 'Soltar',
+      expandExplain: 'Expandir y explicar: por qué hace esto tu cerebro',
+      hideExplain: 'Ocultar explicación psicológica',
+      twoMinBtn: 'Acción de 2 min ▾',
+      brainScience: 'Psicología y neurociencia:',
+      twoMinRep: 'Repetición de 2 minutos:',
+      breathScience: 'Ciencia cerebral:',
+      mountainClimb: 'Escalada de montaña:',
+      climbsWord: 'ascensos',
+      oledWakeActive: 'OLED Ojos Cerrados · Pantalla activa',
+      oledAudioKeep: 'OLED Ojos Cerrados · Audio activo (WebView)',
+      oledManual: 'OLED Ojos Cerrados · Tiempo de pantalla manual',
+      oledWarn: 'Android WebView bloqueó Wake Lock nativo — el audio silencioso mantiene activa la sesión (ajusta el tiempo de pantalla ≥ 2 min si se apaga).',
+      tapToWake: 'Toca en cualquier parte para despertar la pantalla',
+      savedReflection: 'Reflexión guardada en Notas y Diario, y registrada en tu Escalada de Montaña.',
+      optionalBridge: 'Puente opcional (Meditar + Reflexionar juntos):',
+    },
+    fr: {
+      door1: 'Porte 1 · Méditer',
+      door2: 'Porte 2 · Réfléchir & Psychologie',
+      parkBtn: '+ Garer une pensée',
+      parkShort: 'Garer',
+      parkPlaceholder: 'Capture brève (ex. écrire au prof vendredi)…',
+      orRouteNow: 'Ou diriger maintenant :',
+      parkedTitle: 'Pensées garées en attente',
+      parkedSub: 'File de décharge mentale',
+      reflectBtn: 'Réfléchir',
+      letGoBtn: 'Lâcher',
+      expandExplain: 'Déplier et expliquer : pourquoi le cerveau fait cela',
+      hideExplain: 'Masquer l’explication psychologique',
+      twoMinBtn: 'Action 2 min ▾',
+      brainScience: 'Psychologie & neurosciences :',
+      twoMinRep: 'Répétition de 2 minutes :',
+      breathScience: 'Science du cerveau :',
+      mountainClimb: 'Ascension :',
+      climbsWord: 'ascensions',
+      oledWakeActive: 'OLED Yeux Fermés · Écran maintenu actif',
+      oledAudioKeep: 'OLED Yeux Fermés · Maintien audio (WebView)',
+      oledManual: 'OLED Yeux Fermés · Mise en veille manuelle',
+      oledWarn: 'Android WebView a bloqué Wake Lock — le maintien audio est actif (réglez la veille ≥ 2 min si l’écran s’éteint).',
+      tapToWake: 'Touchez n’importe où pour réveiller l’écran',
+      savedReflection: 'Réflexion enregistrée dans Notes & Journal et ajoutée à votre Ascension.',
+      optionalBridge: 'Pont optionnel (Méditer + Réfléchir ensemble) :',
+    },
+  }[lang];
 
   const [door, setDoor] = useState<StillnessDoor>(initialDoor);
   const [banner, setBanner] = useState(initialContextTitle ? `Context: ${initialContextTitle}` : '');
@@ -161,6 +248,8 @@ export default function StillnessStudioModal({
   const [phaseToneEnabled, setPhaseToneEnabled] = useState(true);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [eyesClosedOled, setEyesClosedOled] = useState(false);
+  const [wakeLockMode, setWakeLockMode] = useState<WakeLockMode>('wakelock');
+  const duckTimerRef = useRef<number | null>(null);
   const soundEngineRef = useRef<StillnessSoundscapeEngine | null>(null);
 
   const [running, setRunning] = useState(false);
@@ -270,6 +359,13 @@ export default function StillnessStudioModal({
     (text: string) => {
       if (guidanceTier === 'unguided') return;
       const bcp47 = APP_LANG_LABELS[lang]?.bcp47 || 'en-US';
+      soundEngineRef.current?.setVoiceDucking(true);
+      if (duckTimerRef.current) window.clearTimeout(duckTimerRef.current);
+      const restoreMs = Math.max(1800, Math.min(8500, text.length * 75 + 900));
+      duckTimerRef.current = window.setTimeout(() => {
+        soundEngineRef.current?.setVoiceDucking(false);
+        duckTimerRef.current = null;
+      }, restoreMs);
       speakUtterance({
         text,
         bcp47,
@@ -395,7 +491,7 @@ export default function StillnessStudioModal({
   function startMeditation() {
     unlockStillnessAudio();
     if (bellsEnabled) playSingingBowl('start', Math.max(0.25, soundCfg.masterVolume));
-    void acquireStillnessWakeLock();
+    void acquireStillnessWakeLockWithMode().then(setWakeLockMode);
     setRemainingSec(durationMin * 60);
     setPaused(false);
     setRunning(true);
@@ -407,7 +503,8 @@ export default function StillnessStudioModal({
     setRunning(false);
     setPaused(false);
     setEyesClosedOled(false);
-    soundEngineRef.current?.stop();
+    if (duckTimerRef.current) { window.clearTimeout(duckTimerRef.current); duckTimerRef.current = null; }
+    soundEngineRef.current?.fadeOutAndStop(450);
     stopSpeaking();
     void releaseStillnessWakeLock();
     if (elapsed >= 30) {
@@ -421,6 +518,26 @@ export default function StillnessStudioModal({
     setSelectedHindrance(prev => (prev === h.id ? null : h.id));
     setCadenceId(h.recommendedCadence);
     setBanner(`${pickLoc(h.title, lang)} → set to ${pickLoc(BREATH_CADENCES.find(c => c.id === h.recommendedCadence)!.title, lang)}`);
+  }
+
+  const [routingCardId, setRoutingCardId] = useState<string | null>(null);
+  const todayIso = localDateIsoFromDate(new Date());
+
+  function dispatchHorizon(title: string, notes: string, horizon: TimeHorizonChoice, dateIso?: string) {
+    const clean = title.trim();
+    if (!clean) return;
+    if (onRouteHorizon) {
+      onRouteHorizon({ horizon, title: clean, notes, dateIso });
+    } else {
+      onCreateTask(clean, notes);
+    }
+    const label =
+      horizon === 'today-task'
+        ? 'Today (Tasks)'
+        : horizon === 'tomorrow-reminder'
+          ? 'Tomorrow (Reminders)'
+          : `Calendar (${dateIso || 'picked date'})`;
+    setBanner(`Routed "${clean}" → ${label}.`);
   }
 
   function handleParkThoughtSubmit() {
@@ -517,7 +634,7 @@ export default function StillnessStudioModal({
     setLogs(updated);
     setReflectionText('');
     setSelectedSomatic([]);
-    setBanner('Saved reflection straight to Notes & Journal and logged to your Mountain Climb.');
+    setBanner(ui.savedReflection);
   }
 
   function handleAddHabit() {
@@ -595,8 +712,19 @@ export default function StillnessStudioModal({
         className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-black px-6 py-10 text-[#6e8c7a] select-none"
         onClick={() => setEyesClosedOled(false)}
       >
-        <div className="text-center text-xs uppercase tracking-[0.2em] opacity-60">
-          OLED Eyes-Closed · Wake Lock Active
+        <div className="text-center">
+          <div className="text-xs uppercase tracking-[0.2em] opacity-65">
+            {wakeLockMode === 'wakelock'
+              ? ui.oledWakeActive
+              : wakeLockMode === 'audio-keepalive'
+                ? ui.oledAudioKeep
+                : ui.oledManual}
+          </div>
+          {wakeLockMode !== 'wakelock' && (
+            <p className="mt-1 text-[10px] opacity-55">
+              {ui.oledWarn}
+            </p>
+          )}
         </div>
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="h-3 w-3 rounded-full bg-[#4c755d] opacity-75" />
@@ -629,8 +757,8 @@ export default function StillnessStudioModal({
   return (
     <SpatialRoomShell
       breadcrumbs={['Pocket PDA', 'Stillness Studio']}
-      title="Stillness Studio"
-      subtitle="Meditations · Reflections · Multi-Branch Psychology & Brain Rewiring"
+      title={t('stillnessStudioTitle')}
+      subtitle={t('stillnessStudioSubtitle')}
       onBack={() => {
         if (running) stopMeditationEarly();
         onClose();
@@ -660,7 +788,7 @@ export default function StillnessStudioModal({
                 : softCls
             }`}
           >
-            <span>Door 2 · Reflect &amp; Psych</span>
+            <span>{ui.door2}</span>
             {openParked.length > 0 && (
               <span className="rounded-full bg-[#b96b3b] px-1.5 py-0.2 text-[10px] text-white">{openParked.length}</span>
             )}
@@ -996,7 +1124,7 @@ export default function StillnessStudioModal({
                     onClick={() => setParkOpen(v => !v)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium opacity-85 hover:opacity-100 ${softCls}`}
                   >
-                    <Plus size={13} /> Park a Thought
+                    <Plus size={13} /> {ui.parkBtn.replace(/^\+\s*/, '')}
                   </button>
                 </div>
 
@@ -1009,7 +1137,7 @@ export default function StillnessStudioModal({
                       onKeyDown={e => {
                         if (e.key === 'Enter') handleParkThoughtSubmit();
                       }}
-                      placeholder="4-word capture (e.g., email professor Friday)…"
+                      placeholder={ui.parkPlaceholder}
                       className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs ${inputCls}`}
                     />
                     {hasSpeechRecognition() && (
@@ -1031,9 +1159,24 @@ export default function StillnessStudioModal({
                     </button>
                   </div>
                 )}
+                {parkOpen && parkInput.trim().length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="text-[10px] opacity-65">{ui.orRouteNow}</span>
+                    <HorizonRoutePicker
+                      todayIso={todayIso}
+                      compact
+                      isDark={isDark}
+                      onSelect={(horizon, dateIso) => {
+                        dispatchHorizon(parkInput, 'Captured during Stillness Studio', horizon, dateIso);
+                        setParkInput('');
+                        setParkOpen(false);
+                      }}
+                    />
+                  </div>
+                )}
 
                 <p className="mt-3 max-w-lg text-center text-[11px] leading-relaxed opacity-75">
-                  <strong>Brain Science:</strong> {pickLoc(activeCadence.whyItWorks, lang)}
+                  <strong>{ui.breathScience}</strong> {pickLoc(activeCadence.whyItWorks, lang)}
                 </p>
               </div>
             </section>
@@ -1214,45 +1357,45 @@ export default function StillnessStudioModal({
               <section className={`rounded-2xl border p-4 shadow-sm ${cardCls}`}>
                 <div className="flex items-center justify-between">
                   <h2 className="inline-flex items-center gap-2 text-sm font-bold">
-                    <Wind size={15} /> Parked Thoughts Waiting ({openParked.length})
+                    <Wind size={15} /> {ui.parkedTitle} ({openParked.length})
                   </h2>
-                  <span className="text-[11px] opacity-65">Zeigarnik Offload Queue</span>
+                  <span className="text-[11px] opacity-65">{ui.parkedSub}</span>
                 </div>
                 <div className="mt-2.5 space-y-2">
                   {openParked.map(pt => (
                     <div key={pt.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${softCls}`}>
                       <span className="font-medium">{pt.text}</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onCreateTask(pt.text, `Captured in ${pt.source} stillness`);
-                            setParkedThoughts(resolveParkedThought(pt.id, 'tasked'));
-                            setBanner(`Sent "${pt.text}" to Calendar Tasks.`);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#45695a] px-2.5 py-1 text-[11px] font-semibold text-white"
-                        >
-                          <ListTodo size={12} /> To Tasks
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReflectionText(prev => (prev ? `${prev}\n- ${pt.text}` : pt.text));
-                            setParkedThoughts(resolveParkedThought(pt.id, 'noted'));
-                            setBanner('Moved into your reflection draft below.');
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${cardCls}`}
-                        >
-                          <NotebookPen size={12} /> Reflect
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setParkedThoughts(resolveParkedThought(pt.id, 'released'))}
-                          className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[11px] opacity-75 hover:opacity-100"
-                        >
-                          <Trash2 size={11} /> Let Go
-                        </button>
-                      </div>
+                      <HorizonRoutePicker
+                        todayIso={todayIso}
+                        compact
+                        isDark={isDark}
+                        onSelect={(horizon, dateIso) => {
+                          dispatchHorizon(pt.text, `Captured in ${pt.source} stillness`, horizon, dateIso);
+                          setParkedThoughts(resolveParkedThought(pt.id, 'tasked'));
+                        }}
+                        extraButtons={
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReflectionText(prev => (prev ? `${prev}\n- ${pt.text}` : pt.text));
+                                setParkedThoughts(resolveParkedThought(pt.id, 'noted'));
+                                setBanner('Moved into your reflection draft below.');
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold ${cardCls}`}
+                            >
+                              <NotebookPen size={11} /> {ui.reflectBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setParkedThoughts(resolveParkedThought(pt.id, 'released'))}
+                              className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2 py-1 text-[10px] opacity-75 hover:opacity-100"
+                            >
+                              <Trash2 size={11} /> {ui.letGoBtn}
+                            </button>
+                          </>
+                        }
+                      />
                     </div>
                   ))}
                 </div>
@@ -1358,25 +1501,38 @@ export default function StillnessStudioModal({
                           className="inline-flex items-center gap-1 text-xs font-bold text-[#2b5845] underline-offset-2 hover:underline dark:text-[#98d4b4]"
                         >
                           {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                          {expanded ? 'Hide Psychology Explanation' : 'Expand & Explain: Why Your Brain Does This'}
+                          {expanded ? ui.hideExplain : ui.expandExplain}
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => onCreateTask(pickLoc(card.twoMinAction, lang), pickLoc(card.title, lang))}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold opacity-75 hover:opacity-100"
+                          onClick={() => setRoutingCardId(prev => (prev === card.id ? null : card.id))}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold opacity-80 hover:opacity-100"
                         >
-                          <ArrowRight size={11} /> 2-Min Action → Task
+                          <ArrowRight size={11} /> {ui.twoMinBtn}
                         </button>
                       </div>
+                      {routingCardId === card.id && (
+                        <div className="mt-2 border-t border-current/10 pt-2">
+                          <HorizonRoutePicker
+                            todayIso={todayIso}
+                            compact
+                            isDark={isDark}
+                            onSelect={(horizon, dateIso) => {
+                              dispatchHorizon(pickLoc(card.twoMinAction, lang), pickLoc(card.title, lang), horizon, dateIso);
+                              setRoutingCardId(null);
+                            }}
+                          />
+                        </div>
+                      )}
 
                       {expanded && (
                         <div className={`mt-2.5 space-y-2 rounded-xl border p-3 text-xs ${cardCls}`}>
                           <p className="leading-relaxed">
-                            <strong>Psychology &amp; Brain Science:</strong> {pickLoc(card.expandExplain, lang)}
+                            <strong>{ui.brainScience}</strong> {pickLoc(card.expandExplain, lang)}
                           </p>
                           <p className="leading-relaxed text-[#2b5845] dark:text-[#98d4b4]">
-                            <strong>2-Minute Rep:</strong> {pickLoc(card.twoMinAction, lang)}
+                            <strong>{ui.twoMinRep}</strong> {pickLoc(card.twoMinAction, lang)}
                           </p>
                         </div>
                       )}
@@ -1580,7 +1736,7 @@ export default function StillnessStudioModal({
                   <Compass size={15} /> Check-In &amp; Save Reflection to Journal
                 </h2>
                 <span className="text-[11px] opacity-75">
-                  Mountain Climb: <strong>{mountainStats.totalSessions}</strong> climbs ·{' '}
+                  {ui.mountainClimb} <strong>{mountainStats.totalSessions}</strong> {ui.climbsWord} ·{' '}
                   <strong>{mountainStats.hardClimbs}</strong> rainy/hard days ·{' '}
                   <strong>{mountainStats.elevationMeters}m</strong>
                 </span>

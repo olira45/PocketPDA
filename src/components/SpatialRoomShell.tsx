@@ -77,7 +77,7 @@ export function SpatialRoomShell({
             {breadcrumbs.length > 0 && (
               <nav
                 aria-label="Breadcrumb"
-                className="mb-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wider opacity-60"
+                className={`mb-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${isDark ? 'text-[#b8cabe]' : 'text-[#52685d]'}`}
               >
                 {breadcrumbs.map((crumb, idx) => (
                   <span key={`${crumb}-${idx}`} className="inline-flex items-center gap-1">
@@ -87,8 +87,8 @@ export function SpatialRoomShell({
                 ))}
               </nav>
             )}
-            <h1 className="font-display text-lg leading-snug sm:text-xl">{title}</h1>
-            {subtitle && <p className="mt-0.5 line-clamp-2 text-xs leading-snug opacity-70">{subtitle}</p>}
+            <h1 className={`font-display text-lg font-bold leading-snug sm:text-xl ${isDark ? 'text-[#f5f3ea]' : 'text-[#1c312a]'}`}>{title}</h1>
+            {subtitle && <p className={`mt-0.5 line-clamp-2 text-xs leading-snug ${isDark ? 'text-[#c3d3c8]' : 'text-[#4d6258]'}`}>{subtitle}</p>}
           </div>
         </div>
       </header>

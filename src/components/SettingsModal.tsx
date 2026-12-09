@@ -317,7 +317,7 @@ export default function SettingsModal({
     >
 
         {statusMsg && (
-          <div className="mb-3 flex items-start justify-between gap-2 rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-medium text-[#45695a]">
+          <div className="mb-3 flex items-start justify-between gap-2 rounded-xl border border-[#45695a]/30 bg-[#45695a]/15 px-3 py-2 text-xs font-semibold text-[#285040] dark:border-[#8fd0b0]/35 dark:bg-[#45695a]/30 dark:text-[#ccf0dc]">
             <span>{statusMsg}</span>
             <button type="button" onClick={() => setStatusMsg('')}><X size={13} /></button>
           </div>
@@ -339,7 +339,7 @@ export default function SettingsModal({
                     type="button"
                     onClick={() => setThemeMode(mode)}
                     className={`inline-flex items-center justify-center gap-1 rounded-xl border py-1.5 text-xs font-semibold ${
-                      themeMode === mode ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20 opacity-80'
+                      themeMode === mode ? 'border-[#45695a] bg-[#45695a] text-white shadow-sm' : 'border-current/25 text-current opacity-90 hover:opacity-100'
                     }`}
                   >
                     <Icon size={12} /> {label}
@@ -358,7 +358,7 @@ export default function SettingsModal({
                     type="button"
                     onClick={() => setLang(code)}
                     className={`rounded-xl border py-1.5 text-xs font-semibold ${
-                      lang === code ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20 opacity-80'
+                      lang === code ? 'border-[#45695a] bg-[#45695a] text-white shadow-sm' : 'border-current/25 text-current opacity-90 hover:opacity-100'
                     }`}
                   >
                     {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
@@ -389,7 +389,7 @@ export default function SettingsModal({
                 type="button"
                 onClick={() => updateW({ ...wPrefs, voiceOutputEnabled: !wPrefs.voiceOutputEnabled })}
                 className={`rounded-xl border px-3 py-2 text-left font-semibold ${
-                  wPrefs.voiceOutputEnabled ? 'border-[#45695a] bg-[#45695a]/10 text-[#45695a]' : 'border-current/20 opacity-75'
+                  wPrefs.voiceOutputEnabled ? 'border-[#45695a] bg-[#45695a]/15 text-[#274e3e] dark:border-[#85cba8]/55 dark:bg-[#45695a]/30 dark:text-[#ccf0dc]' : 'border-current/25 opacity-90'
                 }`}
               >
                 {t('voiceOutputLabel')}: {wPrefs.voiceOutputEnabled ? t('onLabel') : t('mutedLabel')}
@@ -398,7 +398,7 @@ export default function SettingsModal({
                 type="button"
                 onClick={() => updateStudy({ ...studyPrefs, localOnly: !studyPrefs.localOnly })}
                 className={`rounded-xl border px-3 py-2 text-left font-semibold ${
-                  studyPrefs.localOnly ? 'border-[#45695a] bg-[#45695a]/10 text-[#45695a]' : 'border-current/20 opacity-75'
+                  studyPrefs.localOnly ? 'border-[#45695a] bg-[#45695a]/15 text-[#274e3e] dark:border-[#85cba8]/55 dark:bg-[#45695a]/30 dark:text-[#ccf0dc]' : 'border-current/25 opacity-90'
                 }`}
               >
                 <Shield size={12} className="mr-1 inline" />
@@ -433,13 +433,13 @@ export default function SettingsModal({
                         .then(r => setGeminiTestMsg({ ok: r.ok, text: r.message }))
                         .finally(() => setTestingGemini(false));
                     }}
-                    className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
+                    className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#274e3e] hover:bg-[#45695a]/15 disabled:opacity-50 dark:border-[#85cba8]/65 dark:text-[#c7ecd8] dark:hover:bg-[#45695a]/30"
                   >
                     {testingGemini ? t('testingEllipsis') : t('testConnection')}
                   </button>
                 </div>
                 {geminiTestMsg && (
-                  <p className={`mt-1.5 text-[11px] font-semibold ${geminiTestMsg.ok ? 'text-[#45695a]' : 'text-[#b24b3a]'}`}>
+                  <p className={`mt-1.5 text-[11px] font-semibold ${geminiTestMsg.ok ? 'text-[#2b5845] dark:text-[#9ee0bd]' : 'text-[#b24b3a] dark:text-[#f2a699]'}`}>
                     {geminiTestMsg.text}
                   </p>
                 )}
@@ -459,7 +459,7 @@ export default function SettingsModal({
                 className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold"
               >
                 <span>{t('wideLandscapeLabel')}</span>
-                <span className="text-[#45695a]">{dispPrefs.wideLayout ? 'On' : 'Off'}</span>
+                <span className="text-[#2b5845] dark:text-[#9ee0bd]">{dispPrefs.wideLayout ? 'On' : 'Off'}</span>
               </button>
               <button
                 type="button"

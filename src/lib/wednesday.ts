@@ -1397,25 +1397,32 @@ export async function runWednesdayCommand(
     }
     if (/setting|ajust|param/.test(lower)) {
       return finalize({
-        text: 'Opening Settings.',
-        spokenText: 'Opening Settings.',
+        text: lang === 'es' ? 'Abriendo Ajustes.' : lang === 'fr' ? 'Ouverture des Paramètres.' : 'Opening Settings.',
+        spokenText: lang === 'es' ? 'Abriendo Ajustes.' : lang === 'fr' ? 'Ouverture des Paramètres.' : 'Opening Settings.',
         action: { type: 'open-settings' },
         usedAi: false,
       });
     }
-    if (/stillness|meditat|breathe|breathwork|psychology|atomic habit|hindrance|calma|respirar|psicolog|méditation/.test(lower)) {
-      const wantReflect = /psycholog|habit|reflect|loop|cbt|stoic|halt/.test(lower);
+    if (/stillness|meditat|breathe|breathwork|psychology|atomic habit|hindrance|calma|serenidad|respirar|psicolog|hábito|méditation|respirer|sérénité|psycholog|habitude/.test(lower)) {
+      const wantReflect = /psycholog|psicolog|habit|hábito|habitude|reflect|reflex|loop|bucle|boucle|cbt|stoic|estoic|halt/.test(lower);
+      const openMsg =
+        lang === 'es'
+          ? (wantReflect ? 'Abriendo Studio de Calma (Reflexión y Psicología).' : 'Abriendo Studio de Calma para respiración guiada y reinicio.')
+          : lang === 'fr'
+            ? (wantReflect ? 'Ouverture du Studio de Sérénité (Réflexion et Psychologie).' : 'Ouverture du Studio de Sérénité pour la respiration guidée.')
+            : (wantReflect ? 'Opening Stillness Studio (Reflect & Psychology Vault).' : 'Opening Stillness Studio for guided breathing and reset.');
       return finalize({
-        text: wantReflect ? 'Opening Stillness Studio (Reflect & Psychology Vault).' : 'Opening Stillness Studio for guided breathing and reset.',
-        spokenText: 'Opening Stillness Studio.',
+        text: openMsg,
+        spokenText: openMsg,
         action: { type: 'open-stillness', door: wantReflect ? 'reflect' : 'meditate' },
         usedAi: false,
       });
     }
     if (/library|books|biblioteca|bibliothèque/.test(lower)) {
+      const libMsg = lang === 'es' ? 'Abriendo Biblioteca de Bolsillo.' : lang === 'fr' ? 'Ouverture de la Bibliothèque.' : 'Opening Pocket Library.';
       return finalize({
-        text: 'Opening Pocket Library.',
-        spokenText: 'Opening Pocket Library.',
+        text: libMsg,
+        spokenText: libMsg,
         action: { type: 'navigate', target: '/library' },
         usedAi: false,
       });
@@ -1732,7 +1739,7 @@ export async function runWednesdayCommand(
   if (defineMatch) {
     const word = defineMatch[1].trim().replace(/[?.!]+$/, '');
     return finalize({
-      text: `Looking up "${word}" in ${APP_LANG_LABELS[lang].name}.`,
+      text: lang === 'es' ? `Buscando "${word}" en ${APP_LANG_LABELS[lang].name}.` : lang === 'fr' ? `Recherche de "${word}" en ${APP_LANG_LABELS[lang].name}.` : `Looking up "${word}" in ${APP_LANG_LABELS[lang].name}.`,
       spokenText: `Looking up ${word}.`,
       action: { type: 'open-dictionary', word },
       usedAi: false,
@@ -2207,16 +2214,21 @@ export async function runWednesdayCommand(
     }
   }
   // 9c. Psychology, Habit Rewiring & Metacognition Coach Snippet (On-Device, Christ-Anchored)
-  if (/\b(atomic habits?|habit loop|extinction burst|procrastinat|hyperfocus|adhd|ocd|looping|h\.?a\.?l\.?t\.?|cbt|defusion|catastrophiz|cognitive shuffl|attention residue|feynman)\b/i.test(q)) {
+  if (/\b(atomic habits?|habit loop|extinction burst|procrastinat|procrastin|hyperfocus|hiperfoco|adhd|tdah|ocd|toc|looping|bucle|boucle|h\.?a\.?l\.?t\.?|cbt|tcc|defusion|catastrophiz|cognitive shuffl|attention residue|feynman|hábitos? atómicos?|habitudes? atomiques?)\b/i.test(q)) {
     const coachSnippet = buildWednesdayPsychologyCoachSnippet(q, lang);
     if (coachSnippet) {
+      const topCard = searchPsychologyCards(q, 1)[0];
+      const chipLabel =
+        lang === 'es' ? 'Abrir Studio de Calma' : lang === 'fr' ? 'Ouvrir Studio de Sérénité' : 'Open Stillness Studio';
+      const modeLbl =
+        lang === 'es' ? 'Mark II · Coach de Psicología y Metacognición' : lang === 'fr' ? 'Mark II · Coach Psychologie & Métacognition' : 'Mark II · Psychology & Metacognition Coach';
       return finalize({
         text: coachSnippet,
         spokenText: coachSnippet,
         usedAi: false,
-        modeLabel: 'Mark II · Psychology & Metacognition Coach',
-        topic: searchPsychologyCards(q, 1)[0]?.title.en || 'Psychology & Habits',
-        actionChips: [{ label: 'Open Stillness Studio', actionType: { type: 'open-stillness', door: 'reflect' } }],
+        modeLabel: modeLbl,
+        topic: topCard ? topCard.title[lang] : 'Psychology & Habits',
+        actionChips: [{ label: chipLabel, actionType: { type: 'open-stillness', door: 'reflect' } }],
       });
     }
   }

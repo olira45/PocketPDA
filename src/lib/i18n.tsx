@@ -368,6 +368,13 @@ const EN_STRINGS = {
   reminderDueLabel: 'Reminder Due',
   stillnessStudioTitle: 'Stillness Studio',
   stillnessStudioSubtitle: 'Meditate · Reflect · Psychology',
+  today: 'Today',
+  tomorrow: 'Tomorrow',
+  pickADate: 'Pick a Date',
+  todayTaskChoice: 'Today (Task)',
+  tomorrowReminderChoice: 'Tomorrow (Reminder)',
+  pickDateCalendarChoice: 'Pick a Date (Calendar)',
+  rollToTomorrow: 'Roll to Tomorrow (Reminder)',
 } as const;
 
 export type I18nKey = keyof typeof EN_STRINGS;
@@ -732,6 +739,13 @@ const ES_STRINGS: Partial<Record<I18nKey, string>> = {
   reminderDueLabel: 'Recordatorio Activo',
   stillnessStudioTitle: 'Estudio de Calma',
   stillnessStudioSubtitle: 'Meditar · Reflexionar · Psicología',
+  today: 'Hoy',
+  tomorrow: 'Mañana',
+  pickADate: 'Elegir fecha',
+  todayTaskChoice: 'Hoy (Tarea)',
+  tomorrowReminderChoice: 'Mañana (Recordatorio)',
+  pickDateCalendarChoice: 'Elegir fecha (Calendario)',
+  rollToTomorrow: 'Pasar a mañana (Recordatorio)',
 };
 
 const FR_STRINGS: Partial<Record<I18nKey, string>> = {
@@ -1094,6 +1108,13 @@ const FR_STRINGS: Partial<Record<I18nKey, string>> = {
   reminderDueLabel: 'Rappel Échu',
   stillnessStudioTitle: 'Studio de Sérénité',
   stillnessStudioSubtitle: 'Méditer · Réfléchir · Psychologie',
+  today: "Aujourd'hui",
+  tomorrow: 'Demain',
+  pickADate: 'Choisir une date',
+  todayTaskChoice: "Aujourd'hui (Tâche)",
+  tomorrowReminderChoice: 'Demain (Rappel)',
+  pickDateCalendarChoice: 'Choisir une date (Calendrier)',
+  rollToTomorrow: 'Reporter à demain (Rappel)',
 };
 
 const DICTIONARIES: Record<AppLang, Partial<Record<I18nKey, string>>> = {
@@ -1116,14 +1137,16 @@ const I18nContext = createContext<I18nValue>({
   t: key => EN_STRINGS[key],
 });
 
+export function loadSavedAppLang(): AppLang {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'en' || saved === 'es' || saved === 'fr') return saved;
+  } catch {}
+  return 'en';
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<AppLang>(() => {
-    try {
-      const saved = localStorage.getItem(LANG_KEY);
-      if (saved === 'en' || saved === 'es' || saved === 'fr') return saved;
-    } catch {}
-    return 'en';
-  });
+  const [lang, setLangState] = useState<AppLang>(() => loadSavedAppLang());
 
   useEffect(() => {
     try {
@@ -1132,7 +1155,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [lang]);
 
-  const setLang = (next: AppLang) => setLangState(next);
+  const setLang = (next: AppLang) => {
+    try {
+      localStorage.setItem(LANG_KEY, next);
+      document.documentElement.lang = next;
+      window.dispatchEvent(new CustomEvent('pocket-lang-changed', { detail: next }));
+    } catch {}
+    setLangState(next);
+  };
 
   const t = (key: I18nKey): string => DICTIONARIES[lang]?.[key] ?? EN_STRINGS[key];
 

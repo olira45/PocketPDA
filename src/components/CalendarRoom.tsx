@@ -989,45 +989,107 @@ export function CalendarRoom(props: CalendarRoomProps) {
               )}
             </div>
 
-            {scheduleDays.map(({ dateIso, items }) => {
-              const dt = new Date(`${dateIso}T12:00:00`);
-              const isToday = dateIso === todayIso;
-              return (
-                <div key={dateIso} className={`rounded-2xl border p-3.5 ${cardBg}`}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <button type="button" onClick={() => onSelectDate(dateIso)} className="flex items-center gap-2 text-left">
-                      <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${isToday ? 'bg-[#45695a] text-white' : 'border border-current/15'}`}>
+            {scheduleDays.map(({ dateIso, items }, idx) => {
+                const dt = new Date(`${dateIso}T12:00:00`);
+                const prevIso = idx > 0 ? scheduleDays[idx - 1].dateIso : '';
+                const showMonth = idx === 0 || prevIso.slice(0, 7) !== dateIso.slice(0, 7);
+                const isToday = dateIso === todayIso;
+                const weekdayShort = dt.toLocaleDateString(undefined, { weekday: 'short' });
+                const monthShort = dt.toLocaleDateString(undefined, { month: 'short' });
+                return (
+                  <div key={dateIso} className="flex items-start gap-3">
+                    {/* Pinned Left Date Rail (Google-Calendar style) */}
+                    <button
+                      type="button"
+                      onClick={() => onSelectDate(dateIso)}
+                      className="sticky top-2 flex w-12 shrink-0 flex-col items-center pt-1 text-center"
+                    >
+                      {showMonth && (
+                        <span className={`mb-0.5 text-[9px] font-bold uppercase tracking-wider ${subText}`}>
+                          {monthShort}
+                        </span>
+                      )}
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? 'text-[#45695a] dark:text-[#8fd0b0]' : subText}`}>
+                        {weekdayShort}
+                      </span>
+                      <span
+                        className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full text-sm font-bold transition ${
+                          isToday
+                            ? 'bg-[#45695a] text-white shadow-sm'
+                            : 'border border-current/15 hover:border-[#45695a]'
+                        }`}
+                      >
                         {dt.getDate()}
                       </span>
-                      <span className="font-display text-sm font-semibold">
-                        {dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-                      </span>
                     </button>
-                    {isToday && <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#45695a]">Today</span>}
-                  </div>
-                  {items.length === 0 ? (
-                    <p className={`text-xs ${subText}`}>Clear schedule on this day.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {items.map(it => (
-                        <div key={it.key} className="flex items-center gap-2 rounded-xl border border-current/10 px-2.5 py-2 text-xs">
-                          <span className="h-3 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: it.colorHex }} />
-                          {it.taskRef && (
-                            <button type="button" onClick={() => props.onToggleTask(it.taskRef!.id)} className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${it.completed ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-[#45695a]'}`}>
-                              {it.completed && <Check size={10} />}
-                            </button>
-                          )}
-                          <button type="button" onClick={() => setDetailItem(it)} className="min-w-0 flex-1 text-left">
-                            <p className={`truncate font-semibold ${it.completed ? 'line-through opacity-55' : ''}`}>{it.title}</p>
-                            <p className={`text-[10px] ${subText}`}>{it.timeLabel}{it.subtitle ? ` · ${it.subtitle}` : ''}</p>
-                          </button>
+
+                    {/* Right Unified Timeline Stack with Vertical Color Accent Bars */}
+                    <div className={`min-w-0 flex-1 rounded-2xl border p-2.5 ${cardBg}`}>
+                      {items.length === 0 ? (
+                        <p className={`px-1 py-1.5 text-xs ${subText}`}>Clear schedule on this day.</p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {items.map(it => {
+                            const horizonLabel =
+                              it.layer === 'task'
+                                ? 'Task'
+                                : it.layer === 'reminder'
+                                  ? (it.isPrayer ? 'Prayer' : 'Reminder')
+                                  : 'Event';
+                            return (
+                              <div
+                                key={it.key}
+                                className="flex items-center gap-2 rounded-xl border border-current/10 px-2.5 py-2 text-xs"
+                                style={{ borderLeftWidth: '4px', borderLeftColor: it.colorHex }}
+                              >
+                                {it.taskRef && (
+                                  <button
+                                    type="button"
+                                    onClick={() => props.onToggleTask(it.taskRef!.id)}
+                                    aria-label={`Toggle ${it.title}`}
+                                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+                                      it.completed ? 'border-[#b45309] bg-[#b45309] text-white' : 'border-[#b45309]'
+                                    }`}
+                                  >
+                                    {it.completed && <Check size={10} />}
+                                  </button>
+                                )}
+                                {it.reminderRef && !it.isPrayer && (
+                                  <button
+                                    type="button"
+                                    onClick={() => props.onToggleReminder(it.reminderRef!.id)}
+                                    aria-label={`Toggle reminder ${it.title}`}
+                                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+                                      !it.enabled ? 'border-[#9f4e3f] bg-[#9f4e3f] text-white' : 'border-[#9f4e3f]'
+                                    }`}
+                                  >
+                                    {!it.enabled && <Check size={10} />}
+                                  </button>
+                                )}
+                                <button type="button" onClick={() => setDetailItem(it)} className="min-w-0 flex-1 text-left">
+                                  <p className={`truncate font-semibold ${it.completed || it.enabled === false ? 'line-through opacity-55' : ''}`}>{it.title}</p>
+                                  <p className={`truncate text-[10px] ${subText}`}>
+                                    {it.timeLabel}{it.subtitle ? ` · ${it.subtitle}` : ''}
+                                  </p>
+                                </button>
+                                <span
+                                  className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                                  style={{
+                                    backgroundColor: `${it.colorHex}1f`,
+                                    color: it.colorHex,
+                                  }}
+                                >
+                                  {horizonLabel}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
-                      ))}
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}

@@ -1,6 +1,8 @@
 import {
   cancelNativeReminder,
   computeAlarmRequestCode,
+  loadPdaStore,
+  savePdaStore,
   syncNativeReminder,
   type PdaEvent,
   type PdaReminder,
@@ -448,4 +450,285 @@ export function syncTaskNativeAlarm(task: PdaTask): void {
 export function cancelTaskNativeAlarm(taskId: string, explicitRequestCode?: number): void {
   const alarmId = `task-${taskId}`;
   cancelNativeReminder(alarmId, explicitRequestCode ?? computeAlarmRequestCode(alarmId));
+}
+
+export interface TodayPairedEvent {
+  event: PdaEvent;
+  colorHex: string;
+  /** Folded exact-match same-day task (avoids printing a duplicate row) */
+  foldedTask?: PdaTask;
+  /** Distinct same-day tasks related to this event, tucked cleanly beneath it */
+  linkedTasks: PdaTask[];
+}
+
+export interface TodayBriefing {
+  pairedEvents: TodayPairedEvent[];
+  maturedReminders: PdaReminder[];
+  standaloneTasks: PdaTask[];
+  totalCount: number;
+}
+
+const PAIRING_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'into', 'about',
+  'today', 'tomorrow', 'task', 'review', 'prep', 'prepare', 'study', 'class',
+  'meeting', 'session', 'work', 'finish', 'complete', 'check', 'bring', 'read',
+  'notes', 'homework', 'assignment', 'practice', 'reminder', 'schedule',
+]);
+
+function normalizePairingText(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractMeaningfulTokens(text: string): string[] {
+  return normalizePairingText(text)
+    .split(' ')
+    .filter(w => w.length >= 3 && !PAIRING_STOP_WORDS.has(w));
+}
+
+function classifyTaskEventMatch(task: PdaTask, ev: PdaEvent): 'exact' | 'related' | 'none' {
+  const tNorm = normalizePairingText(task.title);
+  const eNorm = normalizePairingText(ev.title);
+  if (!tNorm || !eNorm) return 'none';
+  if (tNorm === eNorm) return 'exact';
+
+  if (eNorm.length >= 4 && (tNorm.includes(eNorm) || eNorm.includes(tNorm))) {
+    return Math.abs(tNorm.length - eNorm.length) <= 4 ? 'exact' : 'related';
+  }
+
+  const tNotes = normalizePairingText(task.notes || '');
+  if (eNorm.length >= 4 && tNotes.includes(eNorm)) return 'related';
+
+  const eTokens = new Set(extractMeaningfulTokens(ev.title));
+  if (eTokens.size === 0) return 'none';
+  const tTokens = extractMeaningfulTokens(task.title);
+  const shared = tTokens.filter(tok => eTokens.has(tok));
+  if (shared.length >= 2) return 'related';
+  if (shared.length === 1 && shared[0].length >= 5) return 'related';
+  return 'none';
+}
+
+export function formatReminderTimeLabel(rem: PdaReminder): string {
+  const hhmm = rem.dueTime || rem.prayerMeta?.prayerTime || localTimeHHMMFromMs(rem.triggerAt);
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+/**
+ * Converges the 3 Time Horizons onto Today:
+ * - Advance Calendar events scheduled for today
+ * - Matured non-prayer Reminders due today (or still active from earlier)
+ * - Same-Day Tasks, smartly paired with today's events to prevent clumsy duplicates
+ */
+export function buildTodayBriefing(store: PdaStore, todayIso: string): TodayBriefing {
+  const todayEvents = store.events
+    .filter(ev => ev.date === todayIso)
+    .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+
+  const pairedEvents: TodayPairedEvent[] = todayEvents.map(ev => ({
+    event: ev,
+    colorHex: classifyEventFilterLayer(ev).colorHex,
+    linkedTasks: [],
+  }));
+
+  const activeTodayTasks = store.tasks.filter(t => !t.completed && (!t.dueDate || t.dueDate <= todayIso));
+  const standaloneTasks: PdaTask[] = [];
+
+  for (const task of activeTodayTasks) {
+    let exactMatch: TodayPairedEvent | null = null;
+    let relatedMatch: TodayPairedEvent | null = null;
+
+    for (const pe of pairedEvents) {
+      const match = classifyTaskEventMatch(task, pe.event);
+      if (match === 'exact' && !pe.foldedTask) {
+        exactMatch = pe;
+        break;
+      }
+      if (match === 'related' && !relatedMatch) {
+        relatedMatch = pe;
+      }
+    }
+
+    if (exactMatch) {
+      exactMatch.foldedTask = task;
+    } else if (relatedMatch) {
+      relatedMatch.linkedTasks.push(task);
+    } else {
+      standaloneTasks.push(task);
+    }
+  }
+
+  const todayEventIds = new Set(todayEvents.map(e => e.id));
+  const maturedReminders = store.reminders
+    .filter(rem => {
+      if (!rem.enabled) return false;
+      if (rem.prayerMeta || rem.kind === 'prayer') return false;
+      if (rem.id.startsWith('evt-') && todayEventIds.has(rem.id.slice(4))) return false;
+      const remDate = localDateIsoFromMs(rem.triggerAt);
+      if (rem.repeat === 'daily') return true;
+      return remDate <= todayIso;
+    })
+    .sort((a, b) => a.triggerAt - b.triggerAt);
+
+  const totalCount =
+    pairedEvents.length +
+    maturedReminders.length +
+    standaloneTasks.length +
+    pairedEvents.reduce((sum, pe) => sum + pe.linkedTasks.length, 0);
+
+  return {
+    pairedEvents,
+    maturedReminders,
+    standaloneTasks,
+    totalCount,
+  };
+}
+
+/**
+ * Rolls an unfinished Same-Day Task into Tomorrow's Reminder bridge (09:00 AM
+ * unless the task already carried a specific HH:MM time).
+ */
+export function buildTomorrowReminderFromTask(task: PdaTask, todayIso: string): PdaReminder {
+  const tomorrowIso = addDaysIso(todayIso, 1);
+  const dueTime = task.dueTime && /^\d{1,2}:\d{2}/.test(task.dueTime.trim())
+    ? task.dueTime.trim().slice(0, 5)
+    : '09:00';
+  const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `rem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return {
+    id,
+    title: task.title,
+    body: task.notes || 'Rolled over from Today',
+    triggerAt: parseScheduleDateTimeToMs(tomorrowIso, dueTime),
+    repeat: 'none',
+    enabled: true,
+    kind: 'task',
+    layer: 'reminder',
+    dueTime,
+    alarmRequestCode: computeAlarmRequestCode(id),
+    createdAt: Date.now(),
+  };
+}
+
+export type TimeHorizonChoice = 'today-task' | 'tomorrow-reminder' | 'calendar-date';
+
+export interface HorizonRouteRequest {
+  horizon: TimeHorizonChoice;
+  title: string;
+  notes?: string;
+  dateIso?: string;
+  timeHHMM?: string;
+  category?: PdaEvent['category'];
+}
+
+function makeUuid(prefix: string): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Routes a quick-captured action into the user's exact 3 Time Horizons:
+ * - today-task: Same-Day Task due today
+ * - tomorrow-reminder: Tomorrow Bridge Reminder at 09:00 AM (or custom time)
+ * - calendar-date: Advance Calendar Event on a picked date
+ */
+export function applyHorizonCaptureToStore(
+  store: PdaStore,
+  req: HorizonRouteRequest,
+  todayIso: string
+): { nextStore: PdaStore; summary: string; createdReminder?: PdaReminder; createdTask?: PdaTask } {
+  const title = req.title.trim();
+  const notes = (req.notes || '').trim();
+  const now = Date.now();
+  const timeHHMM = req.timeHHMM && /^\d{1,2}:\d{2}/.test(req.timeHHMM.trim())
+    ? req.timeHHMM.trim().slice(0, 5)
+    : '09:00';
+
+  if (req.horizon === 'today-task') {
+    const id = makeUuid('task');
+    const task: PdaTask = {
+      id,
+      title,
+      notes,
+      dueDate: todayIso,
+      dueTime: req.timeHHMM?.trim() || '',
+      priority: 'medium',
+      completed: false,
+      layer: 'task',
+      alarmRequestCode: computeAlarmRequestCode(`task-${id}`),
+      createdAt: now,
+    };
+    return {
+      nextStore: { ...store, tasks: [task, ...store.tasks] },
+      summary: `Added "${title}" to Today (Tasks).`,
+      createdTask: task,
+    };
+  }
+
+  if (req.horizon === 'tomorrow-reminder') {
+    const tomorrowIso = addDaysIso(todayIso, 1);
+    const id = makeUuid('rem');
+    const reminder: PdaReminder = {
+      id,
+      title,
+      body: notes || 'Tomorrow reminder',
+      triggerAt: parseScheduleDateTimeToMs(tomorrowIso, timeHHMM),
+      repeat: 'none',
+      enabled: true,
+      kind: 'task',
+      layer: 'reminder',
+      dueTime: timeHHMM,
+      alarmRequestCode: computeAlarmRequestCode(id),
+      createdAt: now,
+    };
+    return {
+      nextStore: { ...store, reminders: [reminder, ...store.reminders] },
+      summary: `Set Reminder for Tomorrow (${formatReminderTimeLabel(reminder)}): "${title}".`,
+      createdReminder: reminder,
+    };
+  }
+
+  const targetDate = req.dateIso && /^\d{4}-\d{2}-\d{2}$/.test(req.dateIso)
+    ? req.dateIso
+    : addDaysIso(todayIso, 2);
+  const startMin = parseHHMMToMinutes(timeHHMM);
+  const endMin = Math.min(23 * 60 + 45, startMin + 60);
+  const endTime = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
+  const ev: PdaEvent = {
+    id: makeUuid('evt'),
+    title,
+    date: targetDate,
+    startTime: timeHHMM,
+    endTime,
+    category: req.category || 'study',
+    location: '',
+    notes,
+    layer: 'schedule',
+    createdAt: now,
+  };
+  return {
+    nextStore: { ...store, events: [ev, ...store.events] },
+    summary: `Scheduled "${title}" on Calendar (${targetDate}).`,
+  };
+}
+
+/**
+ * Direct persistence helper for standalone views (such as Reader.tsx) so
+ * quick-captured actions immediately land on the Home Today card & Calendar.
+ */
+export function routeHorizonDirect(req: HorizonRouteRequest): string {
+  if (!req.title.trim()) return '';
+  const todayIso = localDateIsoFromDate(new Date());
+  const store = loadPdaStore();
+  const { nextStore, summary, createdReminder, createdTask } = applyHorizonCaptureToStore(store, req, todayIso);
+  savePdaStore(nextStore);
+  if (createdReminder) syncNativeReminder(createdReminder);
+  if (createdTask) syncTaskNativeAlarm(createdTask);
+  return summary;
 }

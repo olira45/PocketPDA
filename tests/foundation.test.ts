@@ -340,9 +340,9 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   assert.equal(bibleItem?.tested, true);
 
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
-  assert.equal(APP_VERSION, '3.5.0');
+  assert.equal(APP_VERSION, '3.5.1');
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, /Pocket PDA — Mark III \(v3\.5\.0\)/);
+  assert.match(report, /Pocket PDA — Mark III \(v3\.5\.1\)/);
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -1313,4 +1313,115 @@ test('Mark III.5 Stillness Studio: 11-branch Psychology Core, Imago-Dei-safe RAI
 
   const wedOpen = await runWednesdayCommand('Open Stillness Studio');
   assert.equal(wedOpen.action?.type, 'open-stillness');
+});
+
+import { test as testMark351 } from 'node:test';
+import assertMark351 from 'node:assert/strict';
+import { readFileSync as readFileSync351 } from 'node:fs';
+import {
+  applyHorizonCaptureToStore,
+  buildTodayBriefing,
+  buildTomorrowReminderFromTask,
+} from '../src/lib/schedule-unified';
+import type { PdaStore } from '../src/lib/pda-db';
+
+testMark351('Mark III.5.1 Phase 1: Today smart pairing, Tomorrow rollover, 3-Way Horizon routing & Night Mode ink lock', () => {
+  const todayIso = '2026-12-09';
+  const emptyStore: PdaStore = {
+    tasks: [],
+    events: [],
+    notes: [],
+    reminders: [],
+    contacts: [],
+    sessions: [],
+  };
+
+  // 1. 3-Way Horizon routing creates exact Task / Tomorrow Reminder / Future Calendar Event
+  const r1 = applyHorizonCaptureToStore(emptyStore, { horizon: 'today-task', title: 'Chemistry Lab' }, todayIso);
+  assertMark351.equal(r1.nextStore.tasks.length, 1);
+  assertMark351.equal(r1.nextStore.tasks[0].dueDate, todayIso);
+
+  const r2 = applyHorizonCaptureToStore(r1.nextStore, { horizon: 'tomorrow-reminder', title: 'Email professor' }, todayIso);
+  assertMark351.equal(r2.nextStore.reminders.length, 1);
+  assertMark351.equal(r2.nextStore.reminders[0].dueTime, '09:00');
+
+  const r3 = applyHorizonCaptureToStore(
+    r2.nextStore,
+    { horizon: 'calendar-date', title: 'Physics Exam', dateIso: '2026-12-12', timeHHMM: '14:00' },
+    todayIso
+  );
+  assertMark351.equal(r3.nextStore.events.length, 1);
+  assertMark351.equal(r3.nextStore.events[0].date, '2026-12-12');
+
+  // 2. Smart pairing folds exact match onto event and nests related follow-up beneath event
+  const storeWithTodayEvent: PdaStore = {
+    ...emptyStore,
+    events: [
+      {
+        id: 'ev-1',
+        title: 'Chemistry Lab',
+        date: todayIso,
+        startTime: '10:00',
+        endTime: '11:30',
+        category: 'study',
+        location: 'Hall 204',
+        notes: '',
+        createdAt: 1,
+      },
+    ],
+    tasks: [
+      {
+        id: 't-exact',
+        title: 'Chemistry Lab',
+        notes: '',
+        dueDate: todayIso,
+        dueTime: '',
+        priority: 'medium',
+        completed: false,
+        createdAt: 1,
+      },
+      {
+        id: 't-related',
+        title: 'Print Chemistry Lab safety sheet',
+        notes: '',
+        dueDate: todayIso,
+        dueTime: '',
+        priority: 'medium',
+        completed: false,
+        createdAt: 2,
+      },
+      {
+        id: 't-standalone',
+        title: 'Buy groceries',
+        notes: '',
+        dueDate: todayIso,
+        dueTime: '',
+        priority: 'low',
+        completed: false,
+        createdAt: 3,
+      },
+    ],
+  };
+
+  const briefing = buildTodayBriefing(storeWithTodayEvent, todayIso);
+  assertMark351.equal(briefing.pairedEvents.length, 1);
+  assertMark351.equal(briefing.pairedEvents[0].foldedTask?.id, 't-exact');
+  assertMark351.equal(briefing.pairedEvents[0].linkedTasks.length, 1);
+  assertMark351.equal(briefing.pairedEvents[0].linkedTasks[0].id, 't-related');
+  assertMark351.equal(briefing.standaloneTasks.length, 1);
+  assertMark351.equal(briefing.standaloneTasks[0].id, 't-standalone');
+
+  // 3. Rollover converts unfinished Same-Day Task into Tomorrow Reminder
+  const rolled = buildTomorrowReminderFromTask(storeWithTodayEvent.tasks[2], todayIso);
+  assertMark351.equal(rolled.title, 'Buy groceries');
+  assertMark351.equal(rolled.dueTime, '09:00');
+  assertMark351.equal(rolled.layer, 'reminder');
+
+  // 4. Night Mode surface-locked-ink beats html.dark specificity & Home Screen layout checks
+  const css = readFileSync351('src/index.css', 'utf8');
+  assertMark351.ok(css.includes('html.dark .surface-locked-ink .text-\\[\\#263e37\\]'));
+  const pdaSrc = readFileSync351('src/pages/Pda.tsx', 'utf8');
+  assertMark351.ok(pdaSrc.includes('data-testid="card-unified-today"'));
+  assertMark351.ok(!pdaSrc.includes("placeholder={t('quickAddTask')}"));
+  assertMark351.ok(!pdaSrc.includes("{t('continueReading')}"));
 });

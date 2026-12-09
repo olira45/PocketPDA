@@ -181,15 +181,30 @@ html.dark .text-\[\#52685d\] {
 }
 /* Surface-locked dark ink for physical parchment, oak & brass artifacts in Night Mode */
 .surface-locked-ink,
+html.dark .surface-locked-ink,
 .surface-locked-ink .text-\[\#263e37\],
+html.dark .surface-locked-ink .text-\[\#263e37\],
 .surface-locked-ink .text-\[\#2c443b\],
+html.dark .surface-locked-ink .text-\[\#2c443b\],
 .surface-locked-ink .text-\[\#36594d\],
-.surface-locked-ink .text-\[\#52685d\] {
-  color: #1f2f28 !important;
+html.dark .surface-locked-ink .text-\[\#36594d\],
+.surface-locked-ink .text-\[\#52685d\],
+html.dark .surface-locked-ink .text-\[\#52685d\],
+html.dark .surface-locked-ink .text-\[\#1f2f28\] {
+  color: #1b2a24 !important;
 }
 .surface-locked-ink .text-\[\#71817a\],
-.surface-locked-ink .text-\[\#45504a\] {
-  color: #3f4f47 !important;
+html.dark .surface-locked-ink .text-\[\#71817a\],
+.surface-locked-ink .text-\[\#45504a\],
+html.dark .surface-locked-ink .text-\[\#45504a\] {
+  color: #374740 !important;
+}
+html.dark .surface-locked-ink .text-\[\#614726\],
+html.dark .surface-locked-ink .text-\[\#7a5837\] {
+  color: #563d1e !important;
+}
+html.dark .surface-locked-ink .text-\[\#45695a\] {
+  color: #284c3d !important;
 }
 html.dark .text-\[\#71817a\],
 html.dark .text-\[\#77847c\],

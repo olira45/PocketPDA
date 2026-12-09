@@ -58,6 +58,7 @@ import BackupModal from '../components/BackupModal';
 import BibleModal from '../components/BibleModal';
 import CalculatorModal from '../components/CalculatorModal';
 import { CalendarRoom } from '../components/CalendarRoom';
+import { HorizonRoutePicker } from '../components/HorizonRoutePicker';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
 import LearningHubModal from '../components/LearningHubModal';
@@ -100,6 +101,11 @@ import { getBooks, saveBook } from '../lib/library-db';
 import {
   cancelTaskNativeAlarm,
   syncTaskNativeAlarm,
+  applyHorizonCaptureToStore,
+  buildTodayBriefing,
+  type HorizonRouteRequest,
+  buildTomorrowReminderFromTask,
+  formatReminderTimeLabel,
 } from '../lib/schedule-unified';
 import {
   advanceReminderTime,
@@ -314,7 +320,8 @@ export default function Pda() {
   // Task state
   const [taskFilter, setTaskFilter] = useState<'active' | 'all' | 'done' | 'high'>('active');
   const [taskModal, setTaskModal] = useState<Partial<PdaTask> | null>(null);
-  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [todayExpanded, setTodayExpanded] = useState(false);
+  const [wotdRouteOpen, setWotdRouteOpen] = useState(false);
 
   // Calendar state
   const [calMonth, setCalMonth] = useState(() => {
@@ -1029,24 +1036,38 @@ export default function Pda() {
     [store.reminders]
   );
 
-  // Quick Task add
-  function handleQuickTask(e: FormEvent) {
-    e.preventDefault();
-    const title = quickTaskTitle.trim();
-    if (!title) return;
-    const item: PdaTask = {
-      id: crypto.randomUUID(),
-      title,
-      notes: '',
-      dueDate: today,
-      dueTime: '',
-      priority: 'medium',
-      completed: false,
-      createdAt: Date.now(),
-    };
-    updateStore(s => ({ ...s, tasks: [item, ...s.tasks] }));
-    setQuickTaskTitle('');
-    setToast('Task added for today.');
+  const todayBriefing = useMemo(
+    () => buildTodayBriefing(store, today),
+    [store, today]
+  );
+
+  function routeHorizonAction(req: HorizonRouteRequest) {
+    if (!req.title.trim()) return;
+    let feedback = '';
+    let remToSync: PdaReminder | undefined;
+    let taskToSync: PdaTask | undefined;
+    updateStore(st => {
+      const res = applyHorizonCaptureToStore(st, req, today);
+      feedback = res.summary;
+      remToSync = res.createdReminder;
+      taskToSync = res.createdTask;
+      return res.nextStore;
+    });
+    if (remToSync) syncNativeReminder(remToSync);
+    if (taskToSync) syncTaskNativeAlarm(taskToSync);
+    if (feedback) setToast(feedback);
+  }
+
+  function rollTaskToTomorrow(task: PdaTask) {
+    const reminder = buildTomorrowReminderFromTask(task, today);
+    cancelTaskNativeAlarm(task.id, task.alarmRequestCode);
+    updateStore(s => ({
+      ...s,
+      tasks: s.tasks.filter(t => t.id !== task.id),
+      reminders: [reminder, ...s.reminders],
+    }));
+    syncNativeReminder(reminder);
+    setToast(`Rolled "${task.title}" to Tomorrow's Reminders (${formatReminderTimeLabel(reminder)}).`);
   }
 
   function toggleTask(id: string) {
@@ -2177,15 +2198,221 @@ export default function Pda() {
 
       <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
-          <div className="space-y-5">
-            {/* Compact Weather Bubble right above Holy Bible */}
+          <div className="space-y-3.5">
+            {/* Compact Weather Bubble */}
             <CompactWeatherBubble isDark={isDark} onOpenWeather={() => setShowWeather(true)} />
 
-            <div>
-              <p className={`mb-2.5 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Full-Width Top Bible Tile spanning both columns */}
-                <div className={`col-span-2 w-full min-w-0 overflow-hidden rounded-2xl border p-4 shadow-sm ${cardCls}`}>
+            {/* Unified Today Card — Calendar Events, Matured Reminders & Same-Day Tasks */}
+            <div data-testid="card-unified-today" className={`w-full min-w-0 overflow-hidden rounded-2xl border shadow-sm ${cardCls}`}>
+              {todayBriefing.totalCount === 0 ? (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#45695a]" />
+                    <span className="text-xs font-semibold">{t('today')}</span>
+                    <span className={`truncate text-xs ${subText}`}>· {t('allCaughtUp')}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab('calendar');
+                        setTab('calendar');
+                      }}
+                      className="text-[#45695a] dark:text-[#8fd0b0] hover:underline"
+                    >
+                      {t('calendar')}
+                    </button>
+                    <span className={`opacity-35 ${subText}`}>·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab('tasks');
+                        setTab('calendar');
+                      }}
+                      className="text-[#45695a] dark:text-[#8fd0b0] hover:underline"
+                    >
+                      {t('manage')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <h2 className="font-display text-base leading-none">{t('today')}</h2>
+                      <span className={`truncate text-[11px] ${subText}`}>
+                        {[
+                          todayBriefing.pairedEvents.length > 0 ? `${todayBriefing.pairedEvents.length} ${todayBriefing.pairedEvents.length === 1 ? 'event' : 'events'}` : '',
+                          todayBriefing.maturedReminders.length > 0 ? `${todayBriefing.maturedReminders.length} ${todayBriefing.maturedReminders.length === 1 ? 'reminder' : 'reminders'}` : '',
+                          todayTasks.length > 0 ? `${todayTasks.length} ${todayTasks.length === 1 ? 'task' : 'tasks'}` : '',
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab('calendar');
+                          setTab('calendar');
+                        }}
+                        className="text-[#45695a] dark:text-[#8fd0b0] hover:underline"
+                      >
+                        {t('calendar')}
+                      </button>
+                      <span className={`opacity-35 ${subText}`}>·</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab('tasks');
+                          setTab('calendar');
+                        }}
+                        className="text-[#45695a] dark:text-[#8fd0b0] hover:underline"
+                      >
+                        {t('manage')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {(todayExpanded ? todayBriefing.pairedEvents : todayBriefing.pairedEvents.slice(0, 4)).map(pe => (
+                      <div
+                        key={pe.event.id}
+                        className="rounded-xl border border-current/10 px-2.5 py-2"
+                        style={{ borderLeftWidth: '3px', borderLeftColor: pe.colorHex }}
+                      >
+                        <div className="flex items-center gap-2">
+                          {pe.foldedTask && (
+                            <button
+                              type="button"
+                              onClick={() => toggleTask(pe.foldedTask!.id)}
+                              aria-label={`Complete ${pe.foldedTask.title}`}
+                              className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[#45695a] text-[#45695a] hover:bg-[#45695a]/15"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-semibold leading-snug">{pe.event.title}</p>
+                            <p className={`truncate text-[10px] ${subText}`}>
+                              {pe.event.startTime}{pe.event.endTime ? `–${pe.event.endTime}` : ''}
+                              {pe.event.location ? ` · ${pe.event.location}` : ''}
+                            </p>
+                          </div>
+                          {pe.foldedTask ? (
+                            <button
+                              type="button"
+                              onClick={() => rollTaskToTomorrow(pe.foldedTask!)}
+                              title="Roll task to Tomorrow's Reminders"
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-current/15 px-2 py-0.5 text-[10px] font-semibold opacity-80 hover:opacity-100"
+                            >
+                              Tomorrow <ChevronRight size={10} />
+                            </button>
+                          ) : (
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                isDark ? CATEGORY_BADGE[pe.event.category].dark : CATEGORY_BADGE[pe.event.category].light
+                              }`}
+                            >
+                              {CATEGORY_BADGE[pe.event.category].label}
+                            </span>
+                          )}
+                        </div>
+
+                        {pe.linkedTasks.length > 0 && (
+                          <div className="mt-1.5 space-y-1 border-t border-current/10 pt-1.5 pl-2">
+                            {pe.linkedTasks.map(lt => (
+                              <div key={lt.id} className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleTask(lt.id)}
+                                  aria-label={`Complete ${lt.title}`}
+                                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-[#b45309] hover:bg-[#b45309]/15"
+                                />
+                                <span className="min-w-0 flex-1 truncate text-[11px] font-medium">{lt.title}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => rollTaskToTomorrow(lt)}
+                                  title="Roll to Tomorrow's Reminders"
+                                  className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-current/15 px-1.5 py-0.5 text-[10px] font-semibold opacity-75 hover:opacity-100"
+                                >
+                                  Tomorrow <ChevronRight size={10} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                    {(todayExpanded ? todayBriefing.maturedReminders : todayBriefing.maturedReminders.slice(0, 3)).map(rem => (
+                      <div
+                        key={rem.id}
+                        className="flex items-center gap-2 rounded-xl border border-current/10 px-2.5 py-2"
+                        style={{ borderLeftWidth: '3px', borderLeftColor: '#9f4e3f' }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleReminder(rem.id)}
+                          aria-label={`Done with reminder ${rem.title}`}
+                          className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[#9f4e3f] hover:bg-[#9f4e3f]/15"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium leading-snug">{rem.title}</p>
+                          <p className={`truncate text-[10px] ${subText}`}>
+                            Reminder · {formatReminderTimeLabel(rem)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#9f4e3f]/15 px-2 py-0.5 text-[10px] font-semibold text-[#9f4e3f] dark:text-[#f0b4a8]">
+                          Due
+                        </span>
+                      </div>
+                    ))}
+
+                    {(todayExpanded ? todayBriefing.standaloneTasks : todayBriefing.standaloneTasks.slice(0, 4)).map(task => (
+                      <div
+                        key={task.id}
+                        className="flex items-center gap-2 rounded-xl border border-current/10 px-2.5 py-2"
+                        style={{ borderLeftWidth: '3px', borderLeftColor: '#b45309' }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleTask(task.id)}
+                          aria-label={`Complete ${task.title}`}
+                          className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[#b45309] hover:bg-[#b45309]/15"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium leading-snug">{task.title}</p>
+                          {task.dueTime && (
+                            <p className={`text-[10px] ${subText}`}>{task.dueTime}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => rollTaskToTomorrow(task)}
+                          title="Roll to Tomorrow (Reminder)"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-current/15 px-2 py-0.5 text-[10px] font-semibold opacity-80 hover:opacity-100"
+                        >
+                          Tomorrow <ChevronRight size={10} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {(todayBriefing.pairedEvents.length > 4 ||
+                    todayBriefing.maturedReminders.length > 3 ||
+                    todayBriefing.standaloneTasks.length > 4) && (
+                    <button
+                      type="button"
+                      onClick={() => setTodayExpanded(v => !v)}
+                      className="mt-2 text-[11px] font-semibold text-[#45695a] dark:text-[#8fd0b0] hover:underline"
+                    >
+                      {todayExpanded ? 'Show less' : `Show all (${todayBriefing.totalCount})`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Full-Width Holy Bible Tile — Kept High Directly Below Today */}
+            <div className={`w-full min-w-0 overflow-hidden rounded-2xl border p-4 shadow-sm ${cardCls}`}>
                   <button
                     type="button"
                     data-testid="button-open-bible"
@@ -2330,9 +2557,12 @@ export default function Pda() {
                       </div>
                     )}
                   </div>
-                </div>
+            </div>
 
-                {/* Remaining Apps in 2-column half-width grid underneath */}
+            <div>
+              <p className={`mb-2 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {/* Apps in 2-column half-width grid underneath Holy Bible */}
                 <Link
                   href="/library"
                   data-testid="app-tile-library"
@@ -2482,7 +2712,6 @@ export default function Pda() {
                   <span className={`text-[10px] ${subText}`}>{t('calculatorSubtitle')}</span>
                 </button>
 
-                {/* Symmetrical Stillness Studio Card */}
                 <button
                   type="button"
                   data-testid="app-tile-stillness"
@@ -2491,79 +2720,29 @@ export default function Pda() {
                     setStillnessContext(undefined);
                     setShowStillnessStudio(true);
                   }}
-                  className={`col-span-2 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#3d6b59] text-white shadow-sm">
-                      <Wind size={20} />
-                    </span>
-                    <div className="min-w-0">
-                      <span className="block text-sm font-semibold">{t('stillnessStudioTitle')}</span>
-                      <span className={`block truncate text-[11px] ${subText}`}>{t('stillnessStudioSubtitle')}</span>
-                    </div>
-                  </div>
-                  <ChevronRight size={17} className="shrink-0 opacity-55" />
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3d6b59] text-white shadow-sm">
+                    <Wind size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">{t('stillnessStudioTitle')}</span>
+                  <span className={`line-clamp-1 text-[10px] ${subText}`}>{t('stillnessStudioSubtitle')}</span>
                 </button>
 
-                {/* Bottom Full-Width Settings & Sync Bookend Tile */}
                 <button
                   type="button"
                   data-testid="app-tile-settings"
                   onClick={() => setShowSettings(true)}
-                  className={`col-span-2 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${cardCls}`}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#55635d] text-white shadow-sm">
-                      <Settings size={20} />
-                    </span>
-                    <div className="min-w-0">
-                      <span className="block text-sm font-semibold">{t('settingsSyncTitle')}</span>
-                      <span className={`block truncate text-[11px] ${subText}`}>{t('settingsSyncSubtitle')}</span>
-                    </div>
-                  </div>
-                  <ChevronRight size={17} className="shrink-0 opacity-55" />
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#55635d] text-white shadow-sm">
+                    <Settings size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">{t('settingsSyncTitle')}</span>
+                  <span className={`line-clamp-1 text-[10px] ${subText}`}>{t('settingsSyncSubtitle')}</span>
                 </button>
               </div>
             </div>
-
-            <form onSubmit={handleQuickTask} className={`flex gap-2 rounded-2xl border p-3 shadow-sm ${cardCls}`}>
-              <input
-                type="text"
-                value={quickTaskTitle}
-                onChange={e => setQuickTaskTitle(e.target.value)}
-                placeholder={t('quickAddTask')}
-                className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm outline-none ${inputCls}`}
-              />
-              <button
-                type="submit"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
-              >
-                <Plus size={15} /> {t('add')}
-              </button>
-            </form>
-
-            {recentBook && (
-              <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${cardCls}`}>
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#45695a] text-white">
-                    <BookOpen size={18} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>{t('continueReading')}</p>
-                    <p className="truncate text-sm font-semibold">{recentBook.title}</p>
-                    <p className={`text-xs ${subText}`}>
-                      Page {recentBook.currentPage} / {recentBook.totalPages}
-                    </p>
-                  </div>
-                </div>
-                <Link
-                  href={`/read/${recentBook.id}`}
-                  className="shrink-0 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white no-underline"
-                >
-                  {t('openBook')}
-                </Link>
-              </div>
-            )}
 
             <div className={`rounded-2xl border p-4 ${cardCls}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2756,108 +2935,34 @@ export default function Pda() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const item: PdaTask = {
-                      id: crypto.randomUUID(),
-                      title: `${t('practice')}: ${wordOfDay.word}`,
-                      notes: wordOfDay.meanings[0]?.definitions[0]?.definition || '',
-                      dueDate: today,
-                      dueTime: '',
-                      priority: 'low',
-                      completed: false,
-                      createdAt: Date.now(),
-                    };
-                    updateStore(s => ({ ...s, tasks: [item, ...s.tasks] }));
-                    setToast(`Added task for "${wordOfDay.word}".`);
-                  }}
+                  onClick={() => setWotdRouteOpen(v => !v)}
                   className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-[11px] font-semibold"
                 >
-                  <CheckSquare size={12} /> {t('createStudyTask')}
+                  <CheckSquare size={12} /> {t('createStudyTask')} {wotdRouteOpen ? '▴' : '▾'}
                 </button>
               </div>
+              {wotdRouteOpen && (
+                <div className="mt-2.5 border-t border-current/10 pt-2.5">
+                  <HorizonRoutePicker
+                    todayIso={today}
+                    compact
+                    isDark={isDark}
+                    onSelect={(horizon, dateIso) => {
+                      routeHorizonAction({
+                        horizon,
+                        title: `${t('practice')}: ${wordOfDay.word}`,
+                        notes: wordOfDay.meanings[0]?.definitions[0]?.definition || '',
+                        dateIso,
+                        category: 'study',
+                      });
+                      setWotdRouteOpen(false);
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-lg">{t('todaysTasks')}</h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScheduleSubTab('tasks');
-                      setTab('calendar');
-                    }}
-                    className="text-xs font-semibold text-[#45695a] underline underline-offset-2"
-                  >
-                    {t('manage')}
-                  </button>
-                </div>
-                {todayTasks.length === 0 ? (
-                  <p className={`py-4 text-xs ${subText}`}>{t('allCaughtUp')}</p>
-                ) : (
-                  <div className="space-y-2">
-                    {todayTasks.slice(0, 5).map(t => (
-                      <div key={t.id} className="flex items-center gap-2.5 rounded-xl border border-current/10 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleTask(t.id)}
-                          aria-label={`Complete ${t.title}`}
-                          className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-[#45695a]"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-xs font-medium">{t.title}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            isDark ? PRIORITY_BADGE[t.priority].dark : PRIORITY_BADGE[t.priority].light
-                          }`}
-                        >
-                          {PRIORITY_BADGE[t.priority].label}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
-              <div className={`min-w-0 rounded-2xl border p-4 ${cardCls}`}>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-lg">{t('todaysSchedule')}</h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScheduleSubTab('calendar');
-                      setTab('calendar');
-                    }}
-                    className="text-xs font-semibold text-[#45695a] underline underline-offset-2"
-                  >
-                    {t('calendar')}
-                  </button>
-                </div>
-                {todayEvents.length === 0 ? (
-                  <p className={`py-4 text-xs ${subText}`}>{t('noEventsToday')}</p>
-                ) : (
-                  <div className="space-y-2">
-                    {todayEvents.map(ev => (
-                      <div key={ev.id} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{ev.title}</p>
-                          <p className={`text-[11px] ${subText}`}>
-                            {ev.startTime}–{ev.endTime}
-                            {ev.location ? ` · ${ev.location}` : ''}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            isDark ? CATEGORY_BADGE[ev.category].dark : CATEGORY_BADGE[ev.category].light
-                          }`}
-                        >
-                          {CATEGORY_BADGE[ev.category].label}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         )}
 
@@ -4377,6 +4482,7 @@ export default function Pda() {
           educationStage={educationStage}
           books={books}
           events={store.events}
+          onRouteHorizon={routeHorizonAction}
           onClose={() => stepBackUi(() => setShowAcademicStudio(false))}
           onImportEventsAndTasks={(newEvents, newTasks) => {
             updateStore(s => ({
@@ -4575,6 +4681,7 @@ export default function Pda() {
           initialDoor={stillnessDoor}
           initialContextTitle={stillnessContext}
           onClose={() => stepBackUi(() => setShowStillnessStudio(false))}
+          onRouteHorizon={routeHorizonAction}
           onCreateTask={(title, notes = '') => {
             const created: PdaTask = {
               id: crypto.randomUUID(),

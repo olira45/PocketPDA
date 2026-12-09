@@ -13,6 +13,8 @@ import { GEMINI_MODELS, callStudyGemini } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
 import { addParkedThought } from '../lib/psychology-core';
+import { HorizonRoutePicker } from '../components/HorizonRoutePicker';
+import { localDateIsoFromDate, routeHorizonDirect } from '../lib/schedule-unified';
 import { summarizeOfflineText } from '../lib/wednesday-offline-nlp';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
 
@@ -1115,6 +1117,28 @@ export default function Reader() {
           <button type="button" onClick={() => { const c = addParkedThought(mindParkInput, 'reader'); if (c) { setMindParkInput(''); setMindSummary(`Parked "${c.text}" into Stillness Studio.`); } }} className="rounded-lg bg-[#45695a] px-3 py-1.5 font-semibold text-white">Park</button>
           <button type="button" onClick={() => { const txt = getActiveParas(page).join(' '); setMindSummary(txt ? summarizeOfflineText(txt, book?.title, `p. ${page}`, 3) : 'Open text mode or a readable page first to summarize plainly.'); }} className="rounded-lg border border-current/20 px-2.5 py-1.5 font-semibold">Explain Page</button>
         </div>
+          {mindParkInput.trim().length > 0 && (
+            <div className="mt-2 border-t border-current/10 pt-2">
+              <HorizonRoutePicker
+                todayIso={localDateIsoFromDate(new Date())}
+                compact
+                isDark={night}
+                onSelect={(horizon, dateIso) => {
+                  const msg = routeHorizonDirect({
+                    horizon,
+                    title: mindParkInput.trim(),
+                    notes: book ? `From "${book.title}" (p. ${page})` : `From Reader (p. ${page})`,
+                    dateIso,
+                    category: 'reading',
+                  });
+                  if (msg) {
+                    setMindParkInput('');
+                    setMindSummary(msg);
+                  }
+                }}
+              />
+            </div>
+          )}
         {mindSummary && <p className="mt-2 whitespace-pre-line rounded-lg bg-black/5 p-2 leading-relaxed dark:bg-white/5">{mindSummary}</p>}
       </div>
     )}

@@ -18,8 +18,12 @@ export const DEFAULT_SOUNDSCAPE: StillnessSoundscapeConfig = {
   masterVolume: 0.45,
 };
 
+export type WakeLockMode = 'wakelock' | 'audio-keepalive' | 'unsupported';
+
 let sharedCtx: AudioContext | null = null;
 let wakeLockSentinel: WakeLockSentinel | null = null;
+let keepAliveOsc: OscillatorNode | null = null;
+let keepAliveGain: GainNode | null = null;
 
 function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -55,13 +59,14 @@ export function playSingingBowl(kind: 'start' | 'mid' | 'end', volume = 0.5): vo
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(baseFreq * p.mult, now + offset);
-      g.gain.setValueAtTime(0.0001, now + offset);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.001, volume * amp * p.gain), now + offset + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+      g.gain.setValueAtTime(0.00001, now + offset);
+      g.gain.linearRampToValueAtTime(Math.max(0.001, volume * amp * p.gain), now + offset + 0.045);
+      g.gain.exponentialRampToValueAtTime(0.00015, now + offset + dur);
+      g.gain.linearRampToValueAtTime(0.0, now + offset + dur + 0.04);
       osc.connect(g);
       g.connect(ctx.destination);
       osc.start(now + offset);
-      osc.stop(now + offset + dur + 0.05);
+      osc.stop(now + offset + dur + 0.06);
     }
   };
 
@@ -98,13 +103,14 @@ export function playBreathCueTone(phase: BreathPhase, volume = 0.28): void {
     osc.frequency.setValueAtTime(210, now);
   }
 
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.001, volume * 0.14), now + 0.04);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+  g.gain.setValueAtTime(0.00001, now);
+  g.gain.linearRampToValueAtTime(Math.max(0.001, volume * 0.14), now + 0.055);
+  g.gain.exponentialRampToValueAtTime(0.00015, now + 0.44);
+  g.gain.linearRampToValueAtTime(0.0, now + 0.49);
   osc.connect(g);
   g.connect(ctx.destination);
   osc.start(now);
-  osc.stop(now + 0.5);
+  osc.stop(now + 0.52);
 }
 
 export function triggerBreathHaptic(phase: BreathPhase): void {
@@ -151,6 +157,7 @@ function createNoiseBuffer(ctx: AudioContext, kind: 'pink' | 'brown', seconds = 
 export class StillnessSoundscapeEngine {
   private running = false;
   private masterGain: GainNode | null = null;
+  private duckGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
   private waterGain: GainNode | null = null;
   private windGain: GainNode | null = null;
@@ -169,9 +176,16 @@ export class StillnessSoundscapeEngine {
     }
     this.running = true;
 
+    const duck = ctx.createGain();
+    duck.gain.setValueAtTime(1.0, ctx.currentTime);
+    duck.connect(ctx.destination);
+    this.duckGain = duck;
+
     const master = ctx.createGain();
-    master.gain.setValueAtTime(Math.max(0.0001, cfg.masterVolume), ctx.currentTime);
-    master.connect(ctx.destination);
+    // Smooth 0.8s fade-in eliminates speaker click/pop on session start
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(Math.max(0.0001, cfg.masterVolume), ctx.currentTime + 0.8);
+    master.connect(duck);
     this.masterGain = master;
 
     // 1. Soft Rain (Band-filtered pink noise)
@@ -297,6 +311,14 @@ export class StillnessSoundscapeEngine {
     }
   }
 
+  setVoiceDucking(ducked: boolean): void {
+    const ctx = getAudioCtx();
+    if (!ctx || !this.running || !this.duckGain) return;
+    const t = ctx.currentTime;
+    this.duckGain.gain.cancelScheduledValues(t);
+    this.duckGain.gain.setTargetAtTime(ducked ? 0.28 : 1.0, t, ducked ? 0.14 : 0.32);
+  }
+
   fadeOutAndStop(fadeMs = 3000): void {
     if (!this.running || !this.masterGain) {
       this.stop();
@@ -325,9 +347,11 @@ export class StillnessSoundscapeEngine {
     }
     try {
       this.masterGain?.disconnect();
+      this.duckGain?.disconnect();
     } catch {}
     this.sources = [];
     this.masterGain = null;
+    this.duckGain = null;
     this.rainGain = null;
     this.waterGain = null;
     this.windGain = null;
@@ -338,20 +362,57 @@ export class StillnessSoundscapeEngine {
   }
 }
 
-export async function acquireStillnessWakeLock(): Promise<boolean> {
-  if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return false;
+function startAudioKeepAlive(): boolean {
+  const ctx = getAudioCtx();
+  if (!ctx) return false;
+  if (keepAliveOsc) return true;
   try {
-    const wl = navigator.wakeLock;
-    if (!wl) return false;
-    if (wakeLockSentinel && !wakeLockSentinel.released) return true;
-    wakeLockSentinel = await wl.request('screen');
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(20, ctx.currentTime);
+    // Inaudible ultra-low heartbeat keeps Android WebView audio/timer loops alive
+    g.gain.setValueAtTime(0.00012, ctx.currentTime);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start();
+    keepAliveOsc = osc;
+    keepAliveGain = g;
     return true;
   } catch {
     return false;
   }
 }
 
+function stopAudioKeepAlive(): void {
+  try { keepAliveOsc?.stop(); } catch {}
+  try { keepAliveOsc?.disconnect(); } catch {}
+  try { keepAliveGain?.disconnect(); } catch {}
+  keepAliveOsc = null;
+  keepAliveGain = null;
+}
+
+export async function acquireStillnessWakeLockWithMode(): Promise<WakeLockMode> {
+  if (typeof navigator !== 'undefined' && 'wakeLock' in navigator && navigator.wakeLock) {
+    try {
+      if (wakeLockSentinel && !wakeLockSentinel.released) return 'wakelock';
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      stopAudioKeepAlive();
+      return 'wakelock';
+    } catch {
+      // Android WebView APK often rejects Wake Lock; fall through to safe audio keep-awake
+    }
+  }
+  return startAudioKeepAlive() ? 'audio-keepalive' : 'unsupported';
+}
+
+export async function acquireStillnessWakeLock(): Promise<boolean> {
+  const mode = await acquireStillnessWakeLockWithMode();
+  return mode !== 'unsupported';
+}
+
 export async function releaseStillnessWakeLock(): Promise<void> {
+  stopAudioKeepAlive();
   if (!wakeLockSentinel) return;
   try {
     await wakeLockSentinel.release();

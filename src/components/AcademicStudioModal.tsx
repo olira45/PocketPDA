@@ -19,6 +19,8 @@ import {
   Wind,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import { HorizonRoutePicker } from './HorizonRoutePicker';
+import { localDateIsoFromDate, routeHorizonDirect, type HorizonRouteRequest } from '../lib/schedule-unified';
 import type { Book } from '../lib/library-db';
 import {
   buildClassPackZip,
@@ -61,6 +63,7 @@ interface AcademicStudioModalProps {
   books: Book[];
   events: PdaEvent[];
   onImportEventsAndTasks: (events: PdaEvent[], tasks: PdaTask[]) => void;
+  onRouteHorizon?: (req: HorizonRouteRequest) => void;
   onSaveGuideNote?: (title: string, body: string) => void;
   onClose: () => void;
 }
@@ -71,6 +74,7 @@ export default function AcademicStudioModal({
   books,
   events,
   onImportEventsAndTasks,
+  onRouteHorizon,
   onSaveGuideNote,
   onClose,
 }: AcademicStudioModalProps) {
@@ -86,6 +90,8 @@ export default function AcademicStudioModal({
   }, []);
   const [banner, setBanner] = useState('');
   const [showRecallScience, setShowRecallScience] = useState(false);
+  const [quickActionOpen, setQuickActionOpen] = useState(false);
+  const [quickActionTitle, setQuickActionTitle] = useState('');
 
   // Flashcards SM-2 state
   const [cards, setCards] = useState<Flashcard[]>(loadFlashcards);
@@ -447,6 +453,54 @@ export default function AcademicStudioModal({
         )}
 
         <div className="flex-1 space-y-4 overflow-y-auto pr-1 text-xs">
+          <div className={`rounded-xl border px-3 py-2 text-xs ${cardCls}`}>
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setQuickActionOpen(v => !v)}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#2b5845] dark:text-[#98d4b4]"
+              >
+                <CalendarPlus size={13} /> Quick Study Action (Today / Tomorrow / Calendar) {quickActionOpen ? '▴' : '▾'}
+              </button>
+            </div>
+            {quickActionOpen && (
+              <div className="mt-2 space-y-2 border-t border-current/10 pt-2">
+                <input
+                  type="text"
+                  value={quickActionTitle}
+                  onChange={e => setQuickActionTitle(e.target.value)}
+                  placeholder="Capture study follow-up, assignment, or review item…"
+                  className={`w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none ${inputCls}`}
+                />
+                {quickActionTitle.trim().length > 0 && (
+                  <HorizonRoutePicker
+                    todayIso={localDateIsoFromDate(new Date())}
+                    compact
+                    isDark={isDark}
+                    onSelect={(horizon, dateIso) => {
+                      const req: HorizonRouteRequest = {
+                        horizon,
+                        title: quickActionTitle.trim(),
+                        notes: `Captured in Academic Studio (${tab})`,
+                        dateIso,
+                        category: 'study',
+                      };
+                      if (onRouteHorizon) {
+                        onRouteHorizon(req);
+                        notify(`Routed "${req.title}" cleanly.`);
+                      } else {
+                        const msg = routeHorizonDirect(req);
+                        if (msg) notify(msg);
+                      }
+                      setQuickActionTitle('');
+                      setQuickActionOpen(false);
+                    }}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
           {tab === 'flashcards' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
