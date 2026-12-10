@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "version": "4.1.1",
+  "codename": "Mark IV",
+  "releaseLabel": "Pocket PDA — Mark IV (v4.1.1)",
+  "builtAt": "2026-12-10T22:58:30.029Z",
+  "bundleHash": "fdf577865bf1942030d26aab22eeea9e60746e082f2580ba28ebae32e18b57ba",
+  "totalShellBytes": 3756727,
+  "totalPackBytes": 12096217,
+  "files": [
+    {
+      "path": "index.html",
+      "sha256": "50597cbdfa31a53b7aa961ab19dc990ffb852d623c19ceca3fbb62d02362bd9b",
+      "bytes": 1601
+    },
+    {
+      "path": "version.json",
+      "sha256": "bddbd98d66469f9dd696df8f4aa04110ddabbc2d647b39d7fc000efe7e6d00a2",
+      "bytes": 144
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "c5bb46bb85a3075f020ec26d4a5833fd8ded55dd0fccfd6b23027cc2e00ccd6b",
+      "bytes": 3495
+    },
+    {
+      "path": "icon-192.png",
+      "sha256": "8ba3da3b8c295a17912d9811cd8bbbbddca568caeb080608bf10285e8d7cea27",
+      "bytes": 968
+    },
+    {
+      "path": "icon-512.png",
+      "sha256": "7bd8c62a95ed9e8b483b7ddc5fcc5dc392ad5119c65df843886d5ecf6f79eadd",
+      "bytes": 4349
+    },
+    {
+      "path": "assets/index-D8tP2Vcx.css",
+      "sha256": "3abc383379828185053819402e8e4b4357fdba6a0dcd560ac034fefcf018e397",
+      "bytes": 106531
+    },
+    {
+      "path": "assets/index-DP_lzn-m.js",
+      "sha256": "83fcab055e47abd360431a1ddabcd5c3b6023d1ba0dfa40cb32a1bcfea691269",
+      "bytes": 2407336
+    },
+    {
+      "path": "assets/pdf.worker.min-iDqQPrd3.mjs",
+      "sha256": "52fadd5b81b6abd1eb665bab0c3749a8ad6a293fcb6ee9d9e0309f29d4f82619",
+      "bytes": 1232303
+    }
+  ],
+  "packs": [
+    {
+      "path": "packs/bible-full.json",
+      "sha256": "2ebae59aa4a08b68a0ae899614d1d0ec46e7a8bc9235a52c55952427175cf4f3",
+      "bytes": 4217899
+    },
+    {
+      "path": "packs/learning-primers.json",
+      "sha256": "53d98ab8346ccfbd915a5cfe161a2a229c2d18806234f272ecb510348604a317",
+      "bytes": 26071
+    },
+    {
+      "path": "packs/lexicon-academic.json",
+      "sha256": "01320c3f371c5465a54a5f99334c99e1ae532a2ec96ca2950a2d816048a0df7c",
+      "bytes": 7852247
+    }
+  ]
+}

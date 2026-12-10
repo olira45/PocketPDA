@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pocket PDA</string>
+    <string name="widget_label">Pocket PDA Desk Frame</string>
+    <string name="shortcut_scan_short">Scan Note</string>
+    <string name="shortcut_scan_long">Snap &amp; Scan Note</string>
+    <string name="shortcut_note_short">Quick Note</string>
+    <string name="shortcut_note_long">New Quick Note</string>
+    <string name="shortcut_wed_short">Wednesday</string>
+    <string name="shortcut_wed_long">Ask W.E.D.N.E.S.D.A.Y.</string>
+    <string name="shortcut_bible_short">Daily Verse</string>
+    <string name="shortcut_bible_long">Open Holy Bible</string>
+</resources>

@@ -1,0 +1,33 @@
+{
+  "name": "pocket-library",
+  "private": true,
+  "version": "4.1.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build && node scripts/stamp-sw-precache.mjs && node scripts/write-ota-manifest.mjs",
+    "build:packs": "node scripts/build-offline-packs.mjs",
+    "preview": "vite preview",
+    "test": "node scripts/run-tests.mjs",
+    "ark": "node scripts/ark.mjs",
+    "ark:verify": "node scripts/ark.mjs --verify",
+    "pocket-os:prep": "node scripts/prep-pocket-os.mjs",
+    "pocket-station": "node scripts/build-pocket-station.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "pdfjs-dist": "^5.4.296",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "wouter": "^3.3.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3"
+  }
+}

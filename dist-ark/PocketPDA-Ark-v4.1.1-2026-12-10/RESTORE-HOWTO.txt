@@ -1,0 +1,13 @@
+POCKET PDA — FULL CODE USB-C ARK (v4.1.1, commit 6d13a15)
+Sealed: 2026-12-10T22:58:43.091Z
+
+WHAT IS INSIDE THIS ARK:
+1. source/         - Complete Pocket PDA & Wednesday source code + Android project
+2. git-bundle/     - Full Git version history (restore with: git clone pocket-library-full-history.bundle)
+3. offline-vaults/ - Full 66-book Bible, 40k+ Academic Lexicon, and 6 Learning Primers
+4. live-build/     - Ready-to-run offline web build (serve locally with: npx serve live-build)
+5. apk/            - Standalone Android installer (if previously built)
+
+VERIFY INTEGRITY ANYTIME:
+  npm run ark:verify -- "<this-folder-path>"
+  (or: sha256sum -c ARK-SHA256-MANIFEST.txt)

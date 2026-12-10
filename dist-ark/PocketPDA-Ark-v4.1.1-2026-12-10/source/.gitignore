@@ -1,0 +1,9 @@
+node_modules
+dist
+android/.gradle
+android/build
+android/local.properties
+android/app/build
+android/app/src/main/assets/www
+*.apk
+dist-pocket-os

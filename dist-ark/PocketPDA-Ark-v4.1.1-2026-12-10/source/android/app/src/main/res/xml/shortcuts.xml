@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.olira45.pocketlibrary"
+            android:targetClass="com.olira45.pocketlibrary.MainActivity">
+            <parameter
+                android:name="feature"
+                android:key="featureParam" />
+        </intent>
+    </capability>
+
+    <shortcut
+        android:shortcutId="scan_note"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.olira45.pocketlibrary"
+            android:targetClass="com.olira45.pocketlibrary.MainActivity">
+            <extra android:name="open_route" android:value="/?action=scan-note" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_scan_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_note"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_note_short"
+        android:shortcutLongLabel="@string/shortcut_note_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.olira45.pocketlibrary"
+            android:targetClass="com.olira45.pocketlibrary.MainActivity">
+            <extra android:name="open_route" android:value="/?action=quick-note" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_note_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="ask_wednesday"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_wed_short"
+        android:shortcutLongLabel="@string/shortcut_wed_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.olira45.pocketlibrary"
+            android:targetClass="com.olira45.pocketlibrary.MainActivity">
+            <extra android:name="open_route" android:value="/?action=wednesday" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_wed_synonyms" />
+        </capability-binding>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="daily_bible"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_bible_short"
+        android:shortcutLongLabel="@string/shortcut_bible_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.olira45.pocketlibrary"
+            android:targetClass="com.olira45.pocketlibrary.MainActivity">
+            <extra android:name="open_route" android:value="/?action=bible" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_bible_synonyms" />
+        </capability-binding>
+    </shortcut>
+</shortcuts>
