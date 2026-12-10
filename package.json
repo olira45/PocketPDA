@@ -1,7 +1,7 @@
 {
   "name": "pocket-library",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "test": "node scripts/run-tests.mjs",
     "ark": "node scripts/ark.mjs",
     "ark:verify": "node scripts/ark.mjs --verify",
-    "pocket-os:prep": "node scripts/prep-pocket-os.mjs"
+    "pocket-os:prep": "node scripts/prep-pocket-os.mjs",
+    "pocket-station": "node scripts/build-pocket-station.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

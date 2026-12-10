@@ -198,10 +198,17 @@ async function ocrImageWithGemini(apiKey: string, jpegDataUrl: string): Promise<
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+      const text = (data?.candidates?.[0]?.content?.parts || [])
+        .map((p: { text?: string }) => p?.text || '')
+        .join('')
+        .trim();
+      if (text) return text;
+      const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
+      lastErr = `[${model}] Empty OCR response${reason ? ` (${reason})` : ''}.`;
+    } else {
+      lastErr = `[${model}] ${data?.error?.message || `Vision OCR error (${res.status})`}`;
+      if (res.status === 401 || res.status === 403) break;
     }
-    lastErr = data?.error?.message || `Vision OCR error (${res.status})`;
-    if (res.status === 401 || res.status === 403) break;
   }
   throw new Error(lastErr);
 }

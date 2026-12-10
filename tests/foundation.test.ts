@@ -500,10 +500,10 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
   ]);
   assert.equal(androidWebPick?.name, 'en-us-x-iom-local');
 
-  assert.equal(GEMINI_MODELS[0], 'gemini-2.5-flash');
-  assert.ok(GEMINI_MODELS.includes('gemini-2.5-flash-lite'));
-  assert.ok(GEMINI_MODELS.includes('gemini-2.0-flash'));
-  assert.ok(!GEMINI_MODELS.includes('gemini-3.5-flash-lite' as never));
+  assert.equal(GEMINI_MODELS[0], 'gemini-3.8-flash');
+  assert.ok(GEMINI_MODELS.includes('gemini-3.5-flash-lite'));
+  assert.ok(GEMINI_MODELS.includes('gemini-3.1-flash-lite'));
+  assert.ok(!GEMINI_MODELS.includes('gemini-2.0-flash' as never));
   assert.equal(getWednesdayBrainState(true, 'AIza123').label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
   assert.equal(getWednesdayBrainState(false, '').label, 'ON-DEVICE LOCAL BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)');
   assert.equal(getWednesdayBrainState(false, 'AQ.testKey', 'idle').label, 'LIVE GEMINI READY (ON-DEVICE + CLOUD KEY SAVED)');
@@ -1927,17 +1927,17 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
   assert.ok(css.includes('html.kiosk-mode'));
 });
 
-test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.0.0 Seal', () => {
-  assert.equal(APP_VERSION, '4.1.0');
+test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.1.1 Seal', () => {
+  assert.equal(APP_VERSION, '4.1.1');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '4.1.0');
+  assert.equal(pkg.version, '4.1.1');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
   assert.ok(manualSrc.includes('Manuel de Terrain'));
   const judoSrc = _readFileSync('src/components/CyberJudoShield.tsx', 'utf8');
   const readme = _readFileSync('README.md', 'utf8');
-  for (const k of ['Mark IV', '4.1.0', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
+  for (const k of ['Mark IV', '4.1.1', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
     assert.ok(readme.includes(k), k);
   }
   for (const secret of ['/wp-admin', '/vault-keys', '/master-keys', 'Wednesday Rabbit']) {

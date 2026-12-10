@@ -1748,7 +1748,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void updateHomeWidget(String jsonPayload) {
-            PocketWidgetProvider.saveWidgetDataAndRefresh(getApplicationContext(), jsonPayload);
+            runOnUiThread(() -> PocketWidgetProvider.saveWidgetDataAndRefresh(getApplicationContext(), jsonPayload));
         }
 
         @JavascriptInterface

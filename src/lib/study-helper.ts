@@ -14,7 +14,7 @@ import {
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
 
-export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'] as const;
+export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
 
 export type WednesdayBrainMode = 'strict-local' | 'offline-no-key' | 'hybrid-gemini';
 export type GeminiRuntimeStatus = 'idle' | 'connected' | 'quota-rest' | 'error';
@@ -22,6 +22,7 @@ export type GeminiRuntimeStatus = 'idle' | 'connected' | 'quota-rest' | 'error';
 type GeminiStatusListener = (status: GeminiRuntimeStatus) => void;
 let geminiRuntimeStatus: GeminiRuntimeStatus = 'idle';
 let geminiRuntimeModel = '';
+let geminiRuntimeError = '';
 let geminiQuotaRestUntil = 0;
 const geminiStatusListeners = new Set<GeminiStatusListener>();
 
@@ -47,9 +48,14 @@ export function subscribeGeminiRuntimeStatus(fn: GeminiStatusListener): () => vo
   };
 }
 
+export function getGeminiLastError(): string {
+  return geminiRuntimeError;
+}
+
 export function resetGeminiRuntimeStatus(): void {
   geminiRuntimeStatus = 'idle';
   geminiRuntimeModel = '';
+  geminiRuntimeError = '';
   geminiQuotaRestUntil = 0;
   emitGeminiStatus();
 }
@@ -57,11 +63,13 @@ export function resetGeminiRuntimeStatus(): void {
 function recordGeminiSuccess(model: string): void {
   geminiRuntimeStatus = 'connected';
   geminiRuntimeModel = model;
+  geminiRuntimeError = '';
   geminiQuotaRestUntil = 0;
   emitGeminiStatus();
 }
 
 function recordGeminiFailure(status: number, message: string): void {
+  geminiRuntimeError = message.trim();
   if (status === 429 || /quota|resource_exhausted|rate.?limit/i.test(message)) {
     geminiRuntimeStatus = 'quota-rest';
     geminiQuotaRestUntil = Date.now() + 5 * 60 * 1000;
@@ -75,7 +83,7 @@ export function getWednesdayBrainState(
   localOnly: boolean,
   apiKey: string,
   runtimeStatus: GeminiRuntimeStatus = getGeminiRuntimeStatus()
-): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean; runtimeStatus: GeminiRuntimeStatus } {
+): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean; runtimeStatus: GeminiRuntimeStatus; lastError: string } {
   const hasKey = Boolean(apiKey.trim());
   if (localOnly) {
     return {
@@ -84,6 +92,7 @@ export function getWednesdayBrainState(
       isLocalOnly: true,
       hasKey,
       runtimeStatus,
+      lastError: '',
     };
   }
   if (!hasKey) {
@@ -93,6 +102,7 @@ export function getWednesdayBrainState(
       isLocalOnly: false,
       hasKey: false,
       runtimeStatus,
+      lastError: '',
     };
   }
   if (runtimeStatus === 'quota-rest') {
@@ -102,6 +112,7 @@ export function getWednesdayBrainState(
       isLocalOnly: false,
       hasKey: true,
       runtimeStatus,
+      lastError: geminiRuntimeError,
     };
   }
   if (runtimeStatus === 'error') {
@@ -111,6 +122,7 @@ export function getWednesdayBrainState(
       isLocalOnly: false,
       hasKey: true,
       runtimeStatus,
+      lastError: geminiRuntimeError,
     };
   }
   if (runtimeStatus === 'connected') {
@@ -120,6 +132,7 @@ export function getWednesdayBrainState(
       isLocalOnly: false,
       hasKey: true,
       runtimeStatus,
+      lastError: '',
     };
   }
   return {
@@ -128,6 +141,7 @@ export function getWednesdayBrainState(
     isLocalOnly: false,
     hasKey: true,
     runtimeStatus,
+    lastError: '',
   };
 }
 
@@ -231,11 +245,13 @@ export async function verifyGeminiConnection(
         }
       );
       const data = (await res.json().catch(() => ({}))) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
+        promptFeedback?: { blockReason?: string };
         error?: { message?: string };
       };
       lastStatus = res.status;
-      if (res.ok && data.candidates?.length) {
+      const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+      if (res.ok && out) {
         recordGeminiSuccess(model);
         return {
           ok: true,
@@ -243,7 +259,11 @@ export async function verifyGeminiConnection(
           message: `Connected cleanly to ${model}. Live Gemini is ready.`,
         };
       }
-      lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`; if (!firstErr) firstErr = lastErr;
+      const emptyReason = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason;
+      lastErr = res.ok
+        ? `[${model}] Empty response${emptyReason ? ` (${emptyReason})` : ''}.`
+        : `[${model}] ${data.error?.message || 'HTTP ' + res.status}`;
+      if (!firstErr) firstErr = lastErr;
       if (isInvalidKeyError(res.status, lastErr)) break;
     } catch (e) {
       lastErr =
@@ -280,15 +300,22 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
         }
       );
       const data = (await res.json().catch(() => ({}))) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
+        promptFeedback?: { blockReason?: string };
         error?: { message?: string };
       };
       lastStatus = res.status;
       if (res.ok) {
         const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-        if (out) { recordGeminiSuccess(model); return out; } lastErr = `[${model}] Empty response.`; if (firstErr === '') firstErr = lastErr; }
-      lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`; if (firstErr === '') firstErr = lastErr;
-      if (isInvalidKeyError(res.status, lastErr)) break;
+        if (out) { recordGeminiSuccess(model); return out; }
+        const emptyReason = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason;
+        lastErr = `[${model}] Empty response${emptyReason ? ` (${emptyReason})` : ''}.`;
+        if (firstErr === '') firstErr = lastErr;
+      } else {
+        lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`;
+        if (firstErr === '') firstErr = lastErr;
+        if (isInvalidKeyError(res.status, lastErr)) break;
+      }
     } catch (e) {
       lastErr =
         (e as Error).name === 'AbortError'

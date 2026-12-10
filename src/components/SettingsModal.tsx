@@ -47,7 +47,7 @@ import {
   requestPersistentStorageShield,
   type OfflineVaultStatus,
 } from '../lib/offline-packs';
-import { verifyGeminiConnection } from '../lib/study-helper';
+import { resetGeminiRuntimeStatus, verifyGeminiConnection } from '../lib/study-helper';
 import {
   applyPendingAppUpdate,
   checkForAppUpdate,
@@ -481,6 +481,7 @@ export default function SettingsModal({
                     onChange={e => {
                       setApiKey(e.target.value);
                       saveGeminiApiKey(e.target.value);
+                      resetGeminiRuntimeStatus();
                       setGeminiTestMsg(null);
                     }}
                     placeholder={t('pasteGeminiPlaceholder')}

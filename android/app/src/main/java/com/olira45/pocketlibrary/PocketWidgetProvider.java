@@ -28,6 +28,10 @@ public class PocketWidgetProvider extends AppWidgetProvider {
             for (int id : ids) {
                 updateAppWidget(context, mgr, id);
             }
+            Intent broadcast = new Intent(context, PocketWidgetProvider.class);
+            broadcast.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+            broadcast.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+            context.sendBroadcast(broadcast);
         }
     }
 
@@ -74,6 +78,16 @@ public class PocketWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_btn_bible, routePendingIntent(context, 5005, "/?action=bible"));
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
+    }
+
+    @Override
+    public void onEnabled(Context context) {
+        super.onEnabled(context);
+        AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+        if (mgr != null) {
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PocketWidgetProvider.class));
+            if (ids != null) onUpdate(context, mgr, ids);
+        }
     }
 
     @Override

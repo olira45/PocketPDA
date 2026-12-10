@@ -6,6 +6,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
   "orientation": "any",
   "background_color": "#f6f4ec",
   "theme_color": "#45695a",
@@ -123,10 +127,10 @@
       ]
     },
     {
-      "name": "New Note",
-      "short_name": "New Note",
-      "description": "Create a quick note or journal entry",
-      "url": "/?tab=notes",
+      "name": "Quick Note",
+      "short_name": "Quick Note",
+      "description": "Create a quick note or journal entry immediately",
+      "url": "/?action=quick-note",
       "icons": [
         {
           "src": "/icon-192.png",

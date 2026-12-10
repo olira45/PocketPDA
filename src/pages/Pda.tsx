@@ -59,6 +59,7 @@ import { NotesMajorMinorScanner } from '../components/NotesMajorMinorScanner';
 import { SundaySabbathBanner } from '../components/SundaySabbathBanner';
 import { ModularEmptyFrameWidget } from '../components/ModularEmptyFrameWidget';
 import { FloatingMiniWidget } from '../components/FloatingMiniWidget';
+import { HouseWelcomeBanner, isHouseWelcomeDismissed, setHouseWelcomeDismissed } from '../components/HouseWelcomeBanner';
 import { loadFrameState, loadMiniWidgetPopped, pushFrameToAndroidWidget } from '../lib/modular-frame';
 import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
@@ -349,6 +350,7 @@ export default function Pda() {
   const [taskFilter, setTaskFilter] = useState<'active' | 'all' | 'done' | 'high'>('active');
   const [taskModal, setTaskModal] = useState<Partial<PdaTask> | null>(null);
   const [todayExpanded, setTodayExpanded] = useState(false);
+  const [showHouseWelcome, setShowHouseWelcome] = useState(() => !isHouseWelcomeDismissed());
   const [wotdRouteOpen, setWotdRouteOpen] = useState(false);
 
   // Calendar state
@@ -415,6 +417,9 @@ export default function Pda() {
     setTab(initialTab);
     setScheduleSubTab(initialScheduleSubTab);
     const params = new URLSearchParams(search);
+    if (params.get('mini') === '1') {
+      saveMiniWidgetPopped(true);
+    }
     const act = params.get('action');
     if (act === 'wednesday') setShowStudyHelper(true);
     else if (act === 'bible') setShowBible(true);
@@ -2172,6 +2177,25 @@ export default function Pda() {
             </button>
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
+              <button
+                type="button"
+                data-testid="button-house-map"
+                onClick={() => {
+                  setTab('today');
+                  setShowHouseWelcome(v => {
+                    const next = !v;
+                    setHouseWelcomeDismissed(!next);
+                    return next;
+                  });
+                }}
+                title="Open 4-Wing Smart House / P.A.M. Map"
+                className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition sm:h-9 sm:px-3 sm:text-xs ${
+                  isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8] hover:bg-white/10' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#45695a] hover:bg-[#efede3]'
+                }`}
+              >
+                <Home size={12} />
+                <span>House Map</span>
+              </button>
               <label
                 title={`Language: ${APP_LANG_LABELS[lang].name}`}
                 className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold whitespace-nowrap transition sm:h-9 sm:px-3 sm:text-xs ${
@@ -2445,6 +2469,22 @@ export default function Pda() {
                   Exit Demo Mode
                 </button>
               </div>
+            )}
+            {showHouseWelcome && (
+              <HouseWelcomeBanner
+                isDark={isDark}
+                onDismiss={() => {
+                  setHouseWelcomeDismissed(true);
+                  setShowHouseWelcome(false);
+                }}
+                onJumpToday={() => setTab('today')}
+                onOpenLibrary={() => setTab('library')}
+                onOpenBible={() => setShowBible(true)}
+                onOpenWednesday={() => {
+                  setWednesdayTab('companion');
+                  setShowStudyHelper(true);
+                }}
+              />
             )}
             {/* Compact Weather Bubble */}
             <CompactWeatherBubble isDark={isDark} onOpenWeather={() => setShowWeather(true)} />

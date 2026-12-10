@@ -45,12 +45,49 @@ export const FloatingMiniWidget: React.FC<FloatingMiniWidgetProps> = ({
 
   const summary = computeFrameWidgetSummary(frame, { nextTaskTitle, palmSolved, palmSymbols });
 
-  function openDesktopWindow() {
+  async function openDesktopWindow() {
     if (typeof window === 'undefined') return;
+    const launchAction = (query: string) => {
+      try {
+        window.focus();
+        window.history.pushState({}, '', query);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      } catch {
+        window.location.href = query;
+      }
+    };
+    const docPip = (window as unknown as {
+      documentPictureInPicture?: { requestWindow: (opts: { width: number; height: number }) => Promise<Window> };
+    }).documentPictureInPicture;
+    if (docPip?.requestWindow) {
+      try {
+        const pipWin = await docPip.requestWindow({ width: 320, height: 220 });
+        pipWin.document.title = 'Pocket PDA · Desk Frame';
+        pipWin.document.body.style.cssText = 'margin:0;padding:12px;font-family:system-ui,sans-serif;background:#f6f4ec;color:#263e37;';
+        const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+        pipWin.document.body.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:12px;letter-spacing:.05em;text-transform:uppercase;">Pocket PDA · ${esc(summary.badge)}</strong>
+          </div>
+          <p style="margin:8px 0 12px;font-size:12px;line-height:1.4;opacity:.9;">${esc(summary.body)}</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button id="pip-scan" style="padding:7px;border:0;border-radius:10px;background:#45695a;color:#fff;font-weight:700;font-size:11px;cursor:pointer;">Snap &amp; Scan</button>
+            <button id="pip-note" style="padding:7px;border:1px solid #c7c1ae;border-radius:10px;background:#fffdf7;color:#263e37;font-weight:700;font-size:11px;cursor:pointer;">Quick Note</button>
+            <button id="pip-wed" style="padding:7px;border:1px solid #c7c1ae;border-radius:10px;background:#fffdf7;color:#263e37;font-weight:700;font-size:11px;cursor:pointer;">Wednesday</button>
+            <button id="pip-bible" style="padding:7px;border:1px solid #c7c1ae;border-radius:10px;background:#fffdf7;color:#263e37;font-weight:700;font-size:11px;cursor:pointer;">Bible</button>
+          </div>
+        `;
+        pipWin.document.getElementById('pip-scan')?.addEventListener('click', () => launchAction('/?action=scan-note'));
+        pipWin.document.getElementById('pip-note')?.addEventListener('click', () => launchAction('/?action=quick-note'));
+        pipWin.document.getElementById('pip-wed')?.addEventListener('click', () => launchAction('/?action=wednesday'));
+        pipWin.document.getElementById('pip-bible')?.addEventListener('click', () => launchAction('/?action=bible'));
+        return;
+      } catch {}
+    }
     const pop = window.open(
-      '/?tab=today',
+      '/?mini=1',
       'PocketPdaMiniWidget',
-      'width=360,height=320,menubar=no,toolbar=no,location=no,status=no'
+      'width=340,height=260,menubar=no,toolbar=no,location=no,status=no'
     );
     if (pop) pop.focus();
   }

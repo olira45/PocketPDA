@@ -437,12 +437,19 @@ export default function StudyHelperModal({
     >
       <div
         data-testid="wednesday-brain-banner"
-        className={`flex items-start gap-1.5 rounded-xl border border-current/12 px-3 py-2 text-[10px] font-bold uppercase leading-snug tracking-wider ${
-          brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-80'
+        className={`flex flex-col gap-1 rounded-xl border border-current/12 px-3 py-2 text-[10px] font-bold uppercase leading-snug tracking-wider ${
+          brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-85'
         }`}
       >
-        <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={11} /> : <Lock size={11} />}</span>
-        <span>{brain.label} · LEVEL: {stageMeta.shortLabel}</span>
+        <div className="flex items-start gap-1.5">
+          <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={11} /> : <Lock size={11} />}</span>
+          <span>{brain.label} · LEVEL: {stageMeta.shortLabel}</span>
+        </div>
+        {brain.lastError && (
+          <p className="text-[11px] font-semibold normal-case tracking-normal text-[#b24b3a] dark:text-[#f2a699]">
+            Gemini diagnostic: {brain.lastError}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-1.5">
