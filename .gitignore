@@ -7,3 +7,5 @@ android/app/build
 android/app/src/main/assets/www
 *.apk
 dist-pocket-os
+dist-ark/
+pocket-station-128gb/
