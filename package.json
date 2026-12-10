@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build && node scripts/stamp-sw-precache.mjs && node scripts/write-ota-manifest.mjs",
+    "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build && node scripts/stamp-sw-precache.mjs && node scripts/write-ota-manifest.mjs && node scripts/sync-all-drops.mjs",
     "build:packs": "node scripts/build-offline-packs.mjs",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs",
     "ark": "node scripts/ark.mjs",
     "ark:verify": "node scripts/ark.mjs --verify",
     "pocket-os:prep": "node scripts/prep-pocket-os.mjs",
-    "pocket-station": "node scripts/build-pocket-station.mjs"
+    "pocket-station": "node scripts/build-pocket-station.mjs && node scripts/sync-all-drops.mjs",
+    "sync-drops": "node scripts/sync-all-drops.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

@@ -12,3 +12,5 @@ cp -r dist/. android/app/src/main/assets/www/
 cd android
 ./gradlew assembleDebug
 echo "APK ready at: $ROOT_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
+
+node scripts/sync-all-drops.mjs
