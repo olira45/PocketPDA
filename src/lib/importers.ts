@@ -42,7 +42,7 @@ export function buildIcsContent(input: IcsEventInput): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Pocket PDA Mark II//EN',
+    'PRODID:-//Pocket PDA Mark IV//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

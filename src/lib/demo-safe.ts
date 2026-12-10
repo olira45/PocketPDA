@@ -58,7 +58,7 @@ export function buildDemoSafeOverlayStore(todayIso: string): PdaStore {
     events: [
       {
         id: 'demo-evt-1',
-        title: 'CBU Showcase Presentation · Pocket PDA Mark III',
+        title: 'CBU Showcase Presentation · Pocket PDA Mark IV',
         date: todayIso,
         startTime: '10:00',
         endTime: '11:15',

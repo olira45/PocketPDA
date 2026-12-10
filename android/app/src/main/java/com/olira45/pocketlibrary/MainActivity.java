@@ -1478,11 +1478,11 @@ public class MainActivity extends Activity {
         JSONObject out = new JSONObject();
         try {
             out.put("source", hasLive ? "live_www" : "apk_assets");
-            out.put("version", activeVer != null ? activeVer.optString("version", "3.0.0") : "3.0.0");
-            out.put("codename", activeVer != null ? activeVer.optString("codename", "Mark III") : "Mark III");
+            out.put("version", activeVer != null ? activeVer.optString("version", "4.0.0") : "4.0.0");
+            out.put("codename", activeVer != null ? activeVer.optString("codename", "Mark IV") : "Mark IV");
             out.put("builtAt", activeVer != null ? activeVer.optString("builtAt", "") : "");
             out.put("bundleHash", activeMan != null ? activeMan.optString("bundleHash", "") : "");
-            out.put("apkVersion", apkVer != null ? apkVer.optString("version", "3.0.0") : "3.0.0");
+            out.put("apkVersion", apkVer != null ? apkVer.optString("version", "4.0.0") : "4.0.0");
             out.put("apkBuiltAt", apkVer != null ? apkVer.optString("builtAt", "") : "");
             out.put("remoteBaseUrl", prefs.getString("ota_remote_base_url", DEFAULT_OTA_ORIGIN));
             out.put("lastCheckedAt", prefs.getLong("ota_last_checked_at", 0L));
@@ -1658,9 +1658,9 @@ public class MainActivity extends Activity {
                 res.put("updated", true);
                 res.put("downloadedFiles", downloadedFiles);
                 res.put("downloadedBytes", downloadedBytes);
-                res.put("remoteVersion", remoteManifest.optString("version", "3.0.0"));
+                res.put("remoteVersion", remoteManifest.optString("version", "4.0.0"));
                 res.put("remoteBuiltAt", remoteManifest.optString("builtAt", ""));
-                res.put("codename", remoteManifest.optString("codename", "Mark III"));
+                res.put("codename", remoteManifest.optString("codename", "Mark IV"));
                 res.put("source", "live_www");
                 resolveJs(reqId, res.toString());
             } catch (Exception e) {
@@ -1682,7 +1682,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return buildActiveOtaInfo().optString("version", "3.0.0");
+            return buildActiveOtaInfo().optString("version", "4.0.0");
         }
 
         @JavascriptInterface
