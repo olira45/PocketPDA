@@ -59,7 +59,7 @@ import { NotesMajorMinorScanner } from '../components/NotesMajorMinorScanner';
 import { SundaySabbathBanner } from '../components/SundaySabbathBanner';
 import { ModularEmptyFrameWidget } from '../components/ModularEmptyFrameWidget';
 import { FloatingMiniWidget } from '../components/FloatingMiniWidget';
-import { loadMiniWidgetPopped } from '../lib/modular-frame';
+import { loadFrameState, loadMiniWidgetPopped, pushFrameToAndroidWidget } from '../lib/modular-frame';
 import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
 import BibleModal from '../components/BibleModal';
@@ -637,6 +637,20 @@ export default function Pda() {
     () => (demoSafe ? buildDemoSafeOverlayStore(today) : store),
     [demoSafe, store, today]
   );
+
+  useEffect(() => {
+    const syncWidget = () => {
+      const nextOpen = displayStore.tasks.find(t => !t.completed)?.title;
+      pushFrameToAndroidWidget(loadFrameState(), { nextTaskTitle: nextOpen });
+    };
+    syncWidget();
+    window.addEventListener('pocket-frame-changed', syncWidget);
+    window.addEventListener('pocket-live-sync-applied', syncWidget);
+    return () => {
+      window.removeEventListener('pocket-frame-changed', syncWidget);
+      window.removeEventListener('pocket-live-sync-applied', syncWidget);
+    };
+  }, [displayStore.tasks]);
 
   // Live Encrypted Cloud Sync refresh: update UI immediately when another device pushes
   useEffect(() => {

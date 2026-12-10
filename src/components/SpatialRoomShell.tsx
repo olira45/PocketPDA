@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
@@ -40,6 +40,30 @@ export function SpatialRoomShell({
 }: SpatialRoomShellProps) {
   const { isDark } = useTheme();
   const { lang } = useI18n();
+  const backBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.documentElement.classList.contains('tv-mode')) {
+      window.setTimeout(() => backBtnRef.current?.focus({ preventScroll: true }), 40);
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onBack();
+        return;
+      }
+      if (e.key === 'Backspace') {
+        const el = e.target as HTMLElement | null;
+        const tag = el?.tagName?.toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !el?.isContentEditable) {
+          e.preventDefault();
+          onBack();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack]);
 
   useEffect(() => {
     return registerSpatialRoom(title);
@@ -79,6 +103,7 @@ export function SpatialRoomShell({
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
           <div className="flex items-center justify-between gap-2">
             <button
+              ref={backBtnRef}
               type="button"
               onClick={onBack}
               className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 ${

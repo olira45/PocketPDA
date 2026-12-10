@@ -214,6 +214,7 @@ export interface StudyHelperPrefs {
 
 export interface AndroidBridgeApi {
   isAndroidApp?: () => boolean;
+  isTvDevice?: () => boolean;
   setTheme?: (isDark: boolean) => void;
   scheduleReminder?: (id: string, title: string, body: string, triggerAtMs: number, repeat: string) => void;
   cancelReminder?: (id: string) => void;
@@ -276,7 +277,7 @@ export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark IV';
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '4.1.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -488,6 +489,27 @@ export function saveGeminiApiKey(key: string): void {
   try {
     localStorage.setItem(GEMINI_KEY_STORAGE, key.trim());
   } catch {}
+}
+
+export function isRunningOnTv(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.AndroidBridge?.isTvDevice?.()) return true;
+    if (new URLSearchParams(window.location.search).get('tv') === '1') return true;
+  } catch {}
+  if (typeof navigator !== 'undefined' && /Android.*(TV|BRAVIA|SHIELD|ADT-|AFT)/i.test(navigator.userAgent)) {
+    return true;
+  }
+  return false;
+}
+
+export function isKioskMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('kiosk') === '1';
+  } catch {
+    return false;
+  }
 }
 
 export function isRunningInAndroidApp(): boolean {

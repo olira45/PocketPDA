@@ -45,7 +45,7 @@ export function migrateLocalStorageSchemaIfNeeded(): SchemaMeta {
 
   const next: SchemaMeta = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    appVersion: '4.0.0',
+    appVersion: '4.1.0',
     migratedAt: Date.now(),
   };
   try {

@@ -7,6 +7,7 @@ import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { I18nProvider } from './lib/i18n';
 import { startLiveSyncEngine } from './lib/live-sync';
+import { isKioskMode, isRunningOnTv } from './lib/pda-db';
 import { scheduleBackgroundVaultUnpack } from './lib/offline-packs';
 import { ThemeProvider } from './lib/theme';
 import { applyPendingAppUpdate, initUpdateChecker, subscribeAppUpdate, type AppUpdateState } from './lib/update-checker';
@@ -137,6 +138,8 @@ export default function App() {
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
 
   useEffect(() => {
+    if (isRunningOnTv()) document.documentElement.classList.add('tv-mode');
+    if (isKioskMode()) document.documentElement.classList.add('kiosk-mode');
     scheduleBackgroundVaultUnpack();
     initUpdateChecker();
     const stopLiveSync = startLiveSyncEngine();

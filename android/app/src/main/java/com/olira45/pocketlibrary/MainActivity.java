@@ -3,10 +3,12 @@ package com.olira45.pocketlibrary;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -173,6 +175,12 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        if (isTelevisionDevice()) {
+            settings.setNeedInitialFocus(true);
+            webView.requestFocus();
+        }
 
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
 
@@ -339,7 +347,7 @@ public class MainActivity extends Activity {
 
         reconcileLiveBundleOnStartup();
 
-        String startRoute = getIntent() != null ? getIntent().getStringExtra("open_route") : null;
+        String startRoute = resolveRouteFromIntent(getIntent());
         String openedRemId = getIntent() != null ? getIntent().getStringExtra("reminder_id") : null;
         if (openedRemId != null && !openedRemId.isEmpty()) {
             ReminderReceiver.dismissNotification(getApplicationContext(), openedRemId, -1L);
@@ -399,7 +407,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String route = intent.getStringExtra("open_route");
+        String route = resolveRouteFromIntent(intent);
         String openedRemId = intent.getStringExtra("reminder_id");
         if (openedRemId != null && !openedRemId.isEmpty()) {
             ReminderReceiver.dismissNotification(getApplicationContext(), openedRemId, -1L);
@@ -1171,6 +1179,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String resolveRouteFromIntent(Intent intent) {
+        if (intent == null) return null;
+        String direct = intent.getStringExtra("open_route");
+        if (direct != null && direct.startsWith("/")) return direct;
+        String feature = intent.getStringExtra("featureParam");
+        if (feature != null) {
+            if ("scan_note".equals(feature)) return "/?action=scan-note";
+            if ("quick_note".equals(feature)) return "/?action=quick-note";
+            if ("ask_wednesday".equals(feature)) return "/?action=wednesday";
+            if ("daily_bible".equals(feature)) return "/?action=bible";
+        }
+        Uri data = intent.getData();
+        if (data != null && "pocketpda".equals(data.getScheme())) {
+            String act = data.getQueryParameter("action");
+            if (act != null && !act.isEmpty()) return "/?action=" + act;
+            String tab = data.getQueryParameter("tab");
+            if (tab != null && !tab.isEmpty()) return "/?tab=" + tab;
+        }
+        return null;
+    }
+
+    private boolean isTelevisionDevice() {
+        try {
+            UiModeManager uiModeManager = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+            return uiModeManager != null && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private static String guessMime(String path) {
         String lower = path.toLowerCase();
         if (lower.endsWith(".html")) return "text/html";
@@ -1675,6 +1713,11 @@ public class MainActivity extends Activity {
     }
 
     private class AndroidBridge {
+        @JavascriptInterface
+        public boolean isTvDevice() {
+            return isTelevisionDevice();
+        }
+
         @JavascriptInterface
         public boolean isAndroidApp() {
             return true;

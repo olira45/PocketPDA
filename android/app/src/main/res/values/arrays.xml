@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="shortcut_scan_synonyms">
+        <item>Scan Note</item>
+        <item>Snap and Scan</item>
+        <item>Photo Scan</item>
+    </string-array>
+    <string-array name="shortcut_note_synonyms">
+        <item>Quick Note</item>
+        <item>New Note</item>
+        <item>Notes</item>
+    </string-array>
+    <string-array name="shortcut_wed_synonyms">
+        <item>Wednesday</item>
+        <item>Ask Wednesday</item>
+        <item>Study Companion</item>
+    </string-array>
+    <string-array name="shortcut_bible_synonyms">
+        <item>Daily Verse</item>
+        <item>Holy Bible</item>
+        <item>Bible</item>
+        <item>Scripture</item>
+    </string-array>
+</resources>

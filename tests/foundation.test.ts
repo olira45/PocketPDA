@@ -1870,17 +1870,74 @@ test('Mark IV.4 Audio-Ink Timestamp Seek, Live #Subject Tag Routing & 1-Tap Flas
   assert.ok(hubSrc.includes('noteMatchesSubject'));
 });
 
+test('v4.1.0 Phase 1 Nvidia Shield TV: Leanback Manifest, TV Banner PNG, D-Pad Focus Rings & 10-Foot Scaling', () => {
+  const manifest = fs.readFileSync(path.join(process.cwd(), 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(manifest.includes('android.intent.category.LEANBACK_LAUNCHER'));
+  assert.ok(manifest.includes('android.software.leanback" android:required="false"'));
+  assert.ok(manifest.includes('android.hardware.touchscreen" android:required="false"'));
+  assert.ok(manifest.includes('android:banner="@drawable/tv_banner"'));
+
+  const bannerBytes = fs.readFileSync(path.join(process.cwd(), 'android/app/src/main/res/drawable/tv_banner.png'));
+  assert.equal(bannerBytes[0], 0x89);
+  assert.equal(bannerBytes[1], 0x50);
+  assert.equal(bannerBytes[2], 0x4e);
+  assert.equal(bannerBytes[3], 0x47);
+
+  const javaSrc = fs.readFileSync(path.join(process.cwd(), 'android/app/src/main/java/com/olira45/pocketlibrary/MainActivity.java'), 'utf8');
+  assert.ok(javaSrc.includes('UI_MODE_TYPE_TELEVISION'));
+  assert.ok(javaSrc.includes('isTvDevice()'));
+
+  const css = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+  assert.ok(css.includes(':focus-visible'));
+  assert.ok(css.includes('html.tv-mode'));
+  const shell = fs.readFileSync(path.join(process.cwd(), 'src/components/SpatialRoomShell.tsx'), 'utf8');
+  assert.ok(shell.includes("e.key === 'Escape'"));
+});
+
+test('v4.1.0 Phase 2 Native Pixel Integration: Live Home Widget & Google Assistant App Actions', () => {
+  const shortcuts = fs.readFileSync(path.join(process.cwd(), 'android/app/src/main/res/xml/shortcuts.xml'), 'utf8');
+  assert.ok(shortcuts.includes('actions.intent.OPEN_APP_FEATURE'));
+  assert.ok(shortcuts.includes('android:key="featureParam"'));
+  assert.ok(shortcuts.includes('<capability-binding android:key="actions.intent.OPEN_APP_FEATURE">'));
+
+  const arraysXml = fs.readFileSync(path.join(process.cwd(), 'android/app/src/main/res/values/arrays.xml'), 'utf8');
+  assert.ok(arraysXml.includes('shortcut_bible_synonyms'));
+  assert.ok(arraysXml.includes('Daily Verse'));
+
+  const javaSrc = fs.readFileSync(path.join(process.cwd(), 'android/app/src/main/java/com/olira45/pocketlibrary/MainActivity.java'), 'utf8');
+  assert.ok(javaSrc.includes('resolveRouteFromIntent'));
+  assert.ok(javaSrc.includes('featureParam'));
+
+  const pdaSrc = fs.readFileSync(path.join(process.cwd(), 'src/pages/Pda.tsx'), 'utf8');
+  assert.ok(pdaSrc.includes('pushFrameToAndroidWidget'));
+});
+
+test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () => {
+  const blueprint = fs.readFileSync(path.join(process.cwd(), 'docs/POCKET_OS_SD_BLUEPRINT.md'), 'utf8');
+  assert.ok(blueprint.includes('15.6"'));
+  assert.ok(blueprint.includes('pocket-os:prep'));
+  for (const secret of ['/wp-admin', '/vault-keys', '/master-keys', 'Wednesday Rabbit']) {
+    assert.ok(!blueprint.includes(secret), 'Blueprint must not leak ' + secret);
+  }
+  const prepScript = fs.readFileSync(path.join(process.cwd(), 'scripts/prep-pocket-os.mjs'), 'utf8');
+  assert.ok(prepScript.includes('server.mjs'));
+  assert.ok(prepScript.includes('start-pocket-os.sh'));
+  assert.ok(prepScript.includes('pocket-os.service'));
+  const css = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+  assert.ok(css.includes('html.kiosk-mode'));
+});
+
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.0.0 Seal', () => {
-  assert.equal(APP_VERSION, '4.0.0');
+  assert.equal(APP_VERSION, '4.1.0');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '4.0.0');
+  assert.equal(pkg.version, '4.1.0');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
   assert.ok(manualSrc.includes('Manuel de Terrain'));
   const judoSrc = _readFileSync('src/components/CyberJudoShield.tsx', 'utf8');
   const readme = _readFileSync('README.md', 'utf8');
-  for (const k of ['Mark IV', '4.0.0', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
+  for (const k of ['Mark IV', '4.1.0', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
     assert.ok(readme.includes(k), k);
   }
   for (const secret of ['/wp-admin', '/vault-keys', '/master-keys', 'Wednesday Rabbit']) {
