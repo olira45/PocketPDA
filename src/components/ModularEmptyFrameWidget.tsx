@@ -1,5 +1,5 @@
 // ModularEmptyFrameWidget.tsx
-// Customizable Empty-Frame Home Desk Widget — Leave Blank or Snap Any Mini-Module In
+// Customizable & Synced Desk Frame — Leave Blank, Snap Any Mini-Module In, or Pop Out for Pixelbook
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  ExternalLink,
   FileText,
   Plus,
   RotateCcw,
@@ -14,31 +15,18 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import {
+  loadFrameState,
+  loadMiniWidgetPopped,
+  pushFrameToAndroidWidget,
+  saveFrameState,
+  saveMiniWidgetPopped,
+  type FrameModuleId,
+  type FrameState,
+} from '../lib/modular-frame';
 import { useTheme } from '../lib/theme';
 
-export type FrameModuleId =
-  | 'empty'
-  | 'palm_folio'
-  | 'daily_proverb'
-  | 'next_task'
-  | 'countdown'
-  | 'scratchpad';
-
-interface FrameState {
-  module: FrameModuleId;
-  countdownLabel: string;
-  countdownDate: string;
-  scratchText: string;
-}
-
-const FRAME_STORAGE_KEY = 'pocket-pda-modular-frame-v1';
-
-const DEFAULT_FRAME: FrameState = {
-  module: 'empty',
-  countdownLabel: 'Semester Milestone',
-  countdownDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-  scratchText: '',
-};
+export type { FrameModuleId, FrameState };
 
 const PROVERBS = [
   { ref: 'Proverbs 3:5–6', text: 'Trust in the Lord with all your heart, and do not lean on your own understanding.' },
@@ -68,20 +56,29 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
   const { lang } = useI18n();
   const { isDark } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
-
-  const [state, setState] = useState<FrameState>(() => {
-    try {
-      const raw = localStorage.getItem(FRAME_STORAGE_KEY);
-      if (raw) return { ...DEFAULT_FRAME, ...JSON.parse(raw) };
-    } catch {}
-    return DEFAULT_FRAME;
-  });
+  const [state, setState] = useState<FrameState>(loadFrameState);
+  const [popped, setPopped] = useState<boolean>(loadMiniWidgetPopped);
+  const [syncTick, setSyncTick] = useState(0);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(FRAME_STORAGE_KEY, JSON.stringify(state));
-    } catch {}
-  }, [state]);
+    const refreshFromSync = () => {
+      setState(loadFrameState());
+      setSyncTick(t => t + 1);
+    };
+    const onMiniChanged = () => setPopped(loadMiniWidgetPopped());
+    window.addEventListener('pocket-live-sync-applied', refreshFromSync);
+    window.addEventListener('pocket-frame-changed', refreshFromSync);
+    window.addEventListener('pocket-mini-widget-changed', onMiniChanged);
+    return () => {
+      window.removeEventListener('pocket-live-sync-applied', refreshFromSync);
+      window.removeEventListener('pocket-frame-changed', refreshFromSync);
+      window.removeEventListener('pocket-mini-widget-changed', onMiniChanged);
+    };
+  }, []);
+
+  const updateFrame = (updater: (prev: FrameState) => FrameState) => {
+    setState(prev => saveFrameState(updater(prev)));
+  };
 
   const copy = (en: string, es: string, fr: string) =>
     lang === 'es' ? es : lang === 'fr' ? fr : en;
@@ -100,7 +97,15 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
     } catch {
       return { solved: 0, symbols: 0 };
     }
-  }, [state.module]);
+  }, [state.module, syncTick]);
+
+  useEffect(() => {
+    pushFrameToAndroidWidget(state, {
+      nextTaskTitle,
+      palmSolved: folioStats.solved,
+      palmSymbols: folioStats.symbols,
+    });
+  }, [state, nextTaskTitle, folioStats.solved, folioStats.symbols]);
 
   const proverb = useMemo(() => {
     const idx = Math.floor(Date.now() / 86400000) % PROVERBS.length;
@@ -128,6 +133,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
 
   return (
     <div
+      data-testid="modular-desk-frame"
       className={`rounded-2xl border p-3.5 transition ${
         state.module === 'empty'
           ? isDark
@@ -136,16 +142,33 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
           : `${frameBorder} shadow-sm`
       }`}
     >
-      {/* Header / Frame Switcher */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] font-black uppercase tracking-widest opacity-60">
-          {copy('Modular Desk Frame', 'Marco Modular', 'Cadre Modulaire')}
+          {copy('Modular Desk Frame (Synced)', 'Marco Modular (Sincronizado)', 'Cadre Modulaire (Synchronisé)')}
         </span>
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="button-pop-out-mini-widget"
+            onClick={() => {
+              const next = !popped;
+              setPopped(next);
+              saveMiniWidgetPopped(next);
+            }}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+              popped
+                ? 'border-[#45695a] bg-[#45695a] text-white'
+                : 'border-current/20 hover:bg-black/5'
+            }`}
+            title={copy('Pop out floating corner mini-widget', 'Sacar mini-widget flotante', 'Détacher le mini-widget')}
+          >
+            <ExternalLink size={11} />
+            {popped ? copy('Floating ON', 'Flotante ON', 'Flottant ON') : copy('Pop Out', 'Flotar', 'Détacher')}
+          </button>
           {state.module !== 'empty' && (
             <button
               type="button"
-              onClick={() => setState(s => ({ ...s, module: 'empty' }))}
+              onClick={() => updateFrame(s => ({ ...s, module: 'empty' }))}
               className="rounded-full p-1 opacity-55 hover:bg-black/10 hover:opacity-100"
               title={copy('Clear back to Empty Frame', 'Vaciar marco', 'Vider le cadre')}
             >
@@ -167,7 +190,6 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
         </div>
       </div>
 
-      {/* Module Selector Drawer */}
       {pickerOpen && (
         <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-current/10 pt-2.5 sm:grid-cols-3">
           {modules.map(m => (
@@ -175,7 +197,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
               key={m.id}
               type="button"
               onClick={() => {
-                setState(s => ({ ...s, module: m.id }));
+                updateFrame(s => ({ ...s, module: m.id }));
                 setPickerOpen(false);
               }}
               className={`rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition ${
@@ -190,13 +212,12 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
         </div>
       )}
 
-      {/* Active Slot Content */}
       {state.module === 'empty' && !pickerOpen && (
         <p className="mt-1.5 text-xs opacity-60">
           {copy(
-            'Open frame — leave blank for calm space, or tap "Snap Widget In" to dock any mini-tool here.',
-            'Marco libre — déjalo vacío o pulsa «Elegir Módulo» para fijar una herramienta aquí.',
-            'Cadre libre — gardez cet espace calme ou fixez un mini-outil ici.'
+            'Open frame — leave blank for calm space, tap "Snap Widget In", or tap "Pop Out" for a floating corner mini-widget.',
+            'Marco libre — déjalo vacío, pulsa «Elegir Módulo» o «Flotar» para un mini-widget en la esquina.',
+            'Cadre libre — gardez cet espace calme, choisissez un module ou détachez le mini-widget.'
           )}
         </p>
       )}
@@ -295,14 +316,14 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
             <input
               type="text"
               value={state.countdownLabel}
-              onChange={e => setState(s => ({ ...s, countdownLabel: e.target.value }))}
+              onChange={e => updateFrame(s => ({ ...s, countdownLabel: e.target.value }))}
               className="rounded-lg border border-current/20 bg-transparent px-2 py-1 text-[11px]"
               placeholder="Event name..."
             />
             <input
               type="date"
               value={state.countdownDate}
-              onChange={e => setState(s => ({ ...s, countdownDate: e.target.value }))}
+              onChange={e => updateFrame(s => ({ ...s, countdownDate: e.target.value }))}
               className="rounded-lg border border-current/20 bg-transparent px-2 py-1 text-[11px]"
             />
           </div>
@@ -314,7 +335,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
           <textarea
             rows={2}
             value={state.scratchText}
-            onChange={e => setState(s => ({ ...s, scratchText: e.target.value }))}
+            onChange={e => updateFrame(s => ({ ...s, scratchText: e.target.value }))}
             placeholder={copy('Quick thought, phone number, or idea...', 'Idea rápida o nota...', 'Idée rapide...')}
             className="w-full rounded-xl border border-current/20 bg-transparent p-2 text-xs outline-none focus:ring-1 focus:ring-[#45695a]"
           />
@@ -324,7 +345,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
                 type="button"
                 onClick={() => {
                   onSaveScratchAsNote(state.scratchText.trim());
-                  setState(s => ({ ...s, scratchText: '' }));
+                  updateFrame(s => ({ ...s, scratchText: '' }));
                 }}
                 className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-bold text-white"
               >

@@ -27,6 +27,8 @@ import {
   LocateFixed,
   Mail,
   MapPin,
+  MessageSquare,
+  Mic,
   Monitor,
   Moon,
   NotebookPen,
@@ -56,12 +58,19 @@ import AcademicStudioModal, { type AcademicTab } from '../components/AcademicStu
 import { NotesMajorMinorScanner } from '../components/NotesMajorMinorScanner';
 import { SundaySabbathBanner } from '../components/SundaySabbathBanner';
 import { ModularEmptyFrameWidget } from '../components/ModularEmptyFrameWidget';
+import { FloatingMiniWidget } from '../components/FloatingMiniWidget';
+import { loadMiniWidgetPopped } from '../lib/modular-frame';
 import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
 import BibleModal from '../components/BibleModal';
 import CalculatorModal from '../components/CalculatorModal';
 import { CalendarRoom } from '../components/CalendarRoom';
 import { HorizonRoutePicker } from '../components/HorizonRoutePicker';
+import FeedbackModal from '../components/FeedbackModal';
+import FieldManualModal from '../components/FieldManualModal';
+import { ExportBridgeButton } from '../components/ExportBridgeButton';
+import { buildDemoSafeOverlayStore, loadDemoSafeMode, saveDemoSafeMode } from '../lib/demo-safe';
+import { buildNotesExportPayload } from '../lib/export-bridge';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
 import LearningHubModal from '../components/LearningHubModal';
@@ -161,6 +170,17 @@ import {
   setActiveDeskSnapshot,
   type WednesdayActionType,
 } from '../lib/wednesday';
+import {
+  loadLiveSyncKey,
+  subscribeLiveSyncStatus,
+  type LiveSyncStatus,
+} from '../lib/live-sync';
+import {
+  evaluateSabbathState,
+  getMondayPreviewIso,
+  toggleSabbathManual,
+  type SabbathState,
+} from '../lib/sabbath';
 import { loadQuietFocusMode, saveQuietFocusMode } from '../lib/wednesday-memory';
 import {
   buildOfflineFlashcardCandidates,
@@ -262,6 +282,10 @@ export default function Pda() {
   const [officeTab, setOfficeTab] = useState<'sheets' | 'slides' | 'zip' | 'vault'>('sheets');
   const [incomingVaultFile, setIncomingVaultFile] = useState<VaultFile | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [showFieldManual, setShowFieldManual] = useState(false);
+  const [demoSafe, setDemoSafe] = useState<boolean>(loadDemoSafeMode);
+  const [miniWidgetPopped, setMiniWidgetPopped] = useState<boolean>(loadMiniWidgetPopped);
   const [showSystemCheck, setShowSystemCheck] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -346,11 +370,23 @@ export default function Pda() {
   const [showAllSearchHits, setShowAllSearchHits] = useState(false);
   const searchSeqRef = useRef(0);
   const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
+  const [sabbathState, setSabbathState] = useState<SabbathState>(() => evaluateSabbathState());
   const globalSearchInputRef = useRef<HTMLInputElement>(null);
   const [noteFormatBusy, setNoteFormatBusy] = useState(false);
-  const [showInkPad, setShowInkPad] = useState(true);
+  const [showInkPad, setShowInkPad] = useState(false);
+  const [showAudioBar, setShowAudioBar] = useState(false);
+  const [showMoreNoteTools, setShowMoreNoteTools] = useState(false);
+  const [showNoteTemplates, setShowNoteTemplates] = useState(false);
   const [showNotePhotoScan, setShowNotePhotoScan] = useState(false);
   const [showMajorMinorScanner, setShowMajorMinorScanner] = useState(false);
+  const [liveSyncStatus, setLiveSyncStatus] = useState<LiveSyncStatus>(() => ({
+    linked: Boolean(loadLiveSyncKey()),
+    state: loadLiveSyncKey() ? 'connecting' : 'unlinked',
+    lastSyncedAt: null,
+    lastError: '',
+    deviceId: '',
+  }));
+  const noteBodyRef = useRef<HTMLTextAreaElement>(null);
   const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
   const photoGalleryRef = useRef<HTMLInputElement>(null);
   const photoCameraRef = useRef<HTMLInputElement>(null);
@@ -380,12 +416,37 @@ export default function Pda() {
     const act = params.get('action');
     if (act === 'wednesday') setShowStudyHelper(true);
     else if (act === 'bible') setShowBible(true);
+    else if (act === 'scan-note') {
+      setTab('notes');
+      setShowInkPad(false);
+      setShowAudioBar(false);
+      setShowMoreNoteTools(false);
+      setShowNoteTemplates(false);
+      setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+      setShowNotePhotoScan(true);
+    } else if (act === 'quick-note') {
+      setTab('notes');
+      setShowInkPad(false);
+      setShowAudioBar(false);
+      setShowMoreNoteTools(false);
+      setShowNoteTemplates(false);
+      setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+    }
   }, [initialTab, initialScheduleSubTab, search]);
 
   useEffect(() => {
-    const onQuiet = () => setQuietFocus(loadQuietFocusMode());
-    window.addEventListener('pocket-quiet-focus-changed', onQuiet);
-    return () => window.removeEventListener('pocket-quiet-focus-changed', onQuiet);
+    const refreshSabbath = () => {
+      setQuietFocus(loadQuietFocusMode());
+      setSabbathState(evaluateSabbathState());
+    };
+    window.addEventListener('pocket-quiet-focus-changed', refreshSabbath);
+    window.addEventListener('pocket-sabbath-changed', refreshSabbath);
+    const tickId = window.setInterval(refreshSabbath, 60000);
+    return () => {
+      window.removeEventListener('pocket-quiet-focus-changed', refreshSabbath);
+      window.removeEventListener('pocket-sabbath-changed', refreshSabbath);
+      window.clearInterval(tickId);
+    };
   }, []);
 
   // Pixel Back Stack synchronization: Side Closet -> Parlor Game / Editor Modal -> Room -> Home
@@ -556,6 +617,24 @@ export default function Pda() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => subscribeLiveSyncStatus(setLiveSyncStatus), []);
+
+  useEffect(() => {
+    const onDemoChanged = () => setDemoSafe(loadDemoSafeMode());
+    const onMiniChanged = () => setMiniWidgetPopped(loadMiniWidgetPopped());
+    window.addEventListener('pocket-demo-safe-changed', onDemoChanged);
+    window.addEventListener('pocket-mini-widget-changed', onMiniChanged);
+    return () => {
+      window.removeEventListener('pocket-demo-safe-changed', onDemoChanged);
+      window.removeEventListener('pocket-mini-widget-changed', onMiniChanged);
+    };
+  }, []);
+
+  const displayStore = useMemo(
+    () => (demoSafe ? buildDemoSafeOverlayStore(today) : store),
+    [demoSafe, store, today]
+  );
 
   // Live Encrypted Cloud Sync refresh: update UI immediately when another device pushes
   useEffect(() => {
@@ -1037,23 +1116,23 @@ export default function Pda() {
     return [...books].sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt))[0];
   }, [books]);
 
-  const activeTasks = useMemo(() => store.tasks.filter(t => !t.completed), [store.tasks]);
+  const activeTasks = useMemo(() => displayStore.tasks.filter(t => !t.completed), [displayStore.tasks]);
   const todayTasks = useMemo(
     () => activeTasks.filter(t => !t.dueDate || t.dueDate <= today),
     [activeTasks, today]
   );
   const todayEvents = useMemo(
-    () => store.events.filter(e => e.date === today).sort((a, b) => a.startTime.localeCompare(b.startTime)),
-    [store.events, today]
+    () => displayStore.events.filter(e => e.date === today).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    [displayStore.events, today]
   );
   const upcomingReminders = useMemo(
-    () => store.reminders.filter(r => r.enabled).sort((a, b) => a.triggerAt - b.triggerAt),
-    [store.reminders]
+    () => displayStore.reminders.filter(r => r.enabled).sort((a, b) => a.triggerAt - b.triggerAt),
+    [displayStore.reminders]
   );
 
   const todayBriefing = useMemo(
-    () => buildTodayBriefing(store, today),
-    [store, today]
+    () => buildTodayBriefing(displayStore, today),
+    [displayStore, today]
   );
 
   function routeHorizonAction(req: HorizonRouteRequest) {
@@ -1726,7 +1805,7 @@ export default function Pda() {
 
   const visibleNotes = useMemo(() => {
     const q = noteQuery.trim().toLowerCase();
-    return store.notes
+    return displayStore.notes
       .filter(n => {
         if (noteFilter === 'major' || noteFilter === 'minor') {
           if (!Array.isArray(n.tags) || !n.tags.includes(noteFilter)) return false;
@@ -1738,19 +1817,19 @@ export default function Pda() {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return b.updatedAt - a.updatedAt;
       });
-  }, [store.notes, noteFilter, noteQuery]);
+  }, [displayStore.notes, noteFilter, noteQuery]);
 
   const contactRoles = useMemo(() => {
     const set = new Set<string>(CONTACT_ROLES);
-    store.contacts.forEach(c => {
+    displayStore.contacts.forEach(c => {
       if (c.roleTag) set.add(c.roleTag);
     });
     return ['All', ...Array.from(set)];
-  }, [store.contacts]);
+  }, [displayStore.contacts]);
 
   const visibleContacts = useMemo(() => {
     const q = contactQuery.trim().toLowerCase();
-    return store.contacts
+    return displayStore.contacts
       .filter(c => {
         if (favoritesOnly && !c.favorite) return false;
         if (roleFilter !== 'All' && (c.roleTag || '') !== roleFilter) return false;
@@ -1761,7 +1840,7 @@ export default function Pda() {
         if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
         return a.name.localeCompare(b.name);
       });
-  }, [store.contacts, contactQuery, favoritesOnly, roleFilter]);
+  }, [displayStore.contacts, contactQuery, favoritesOnly, roleFilter]);
 
   const todayStudyMinutes = useMemo(
     () => store.sessions.filter(s => s.date === today).reduce((acc, s) => acc + s.minutes, 0),
@@ -2011,22 +2090,70 @@ export default function Pda() {
         }`}
       >
         <div className={`mx-auto flex ${containerWidth} flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
-          <button
-            type="button"
-            onClick={() => setTab('today')}
-            className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-inherit"
-          >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11 sm:rounded-[14px]">
-              <Home size={18} />
-            </span>
-            <span className="min-w-0">
-              <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
-              <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
-                {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                <span className="hidden sm:inline"> · Mark III</span>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setTab('today')}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-inherit"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11 sm:rounded-[14px]">
+                <Home size={18} />
               </span>
-            </span>
-          </button>
+              <span className="min-w-0">
+                <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
+                <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
+                  {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                  <span className="hidden sm:inline"> · Mark III</span>
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              aria-label="Live Sync status"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition md:hidden ${
+                liveSyncStatus.linked
+                  ? isDark
+                    ? 'border-emerald-400/35 bg-[#1b3328] text-emerald-200'
+                    : 'border-emerald-600/30 bg-emerald-50 text-emerald-800'
+                  : isDark
+                    ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]'
+                    : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
+              }`}
+            >
+              {liveSyncStatus.linked ? (
+                <>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      liveSyncStatus.state === 'live'
+                        ? 'bg-emerald-500'
+                        : liveSyncStatus.state === 'error'
+                          ? 'bg-rose-500'
+                          : 'animate-pulse bg-amber-500'
+                    }`}
+                  />
+                  <span>
+                    {liveSyncStatus.state === 'live'
+                      ? lang === 'es'
+                        ? 'Sincronizado'
+                        : lang === 'fr'
+                          ? 'Synchronisé'
+                          : 'Live Synced'
+                      : liveSyncStatus.state === 'offline'
+                        ? 'Offline'
+                        : liveSyncStatus.state === 'error'
+                          ? 'Sync Retry'
+                          : 'Syncing…'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck size={12} className="text-[#557567]" />
+                  <span>{t('onThisDevice')}</span>
+                </>
+              )}
+            </button>
+          </div>
           <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 sm:justify-end sm:gap-2">
               <label
                 title={`Language: ${APP_LANG_LABELS[lang].name}`}
@@ -2082,21 +2209,21 @@ export default function Pda() {
             <button
               type="button"
               data-testid="button-quiet-focus"
-              title="Toggle Quiet Focus / Sabbath Mode"
+              title="Toggle Sunday Sabbath Rest Mode"
               onClick={() => {
-                const next = !quietFocus;
-                setQuietFocus(next);
-                saveQuietFocusMode(next);
+                const nextState = toggleSabbathManual(!sabbathState.sabbathActive);
+                setQuietFocus(nextState.manualQuiet);
+                setSabbathState(nextState);
               }}
               className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition sm:h-9 ${
-                quietFocus
+                sabbathState.sabbathActive
                   ? 'border-[#45695a] bg-[#45695a] text-white'
                   : isDark
                     ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]'
                     : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
               }`}
             >
-              <span>{quietFocus ? 'Sabbath On' : 'Sabbath'}</span>
+              <span>{sabbathState.sabbathActive ? 'Sabbath On' : 'Sabbath'}</span>
             </button>
             <button
               type="button"
@@ -2124,6 +2251,30 @@ export default function Pda() {
             >
               <Download size={14} />
               <span className="hidden sm:inline">{t('backup')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="button-pda-field-manual"
+              aria-label="Owner's Field Manual"
+              title="Owner's Field Manual (EN/ES/FR)"
+              onClick={() => setShowFieldManual(true)}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              <BookOpen size={15} />
+            </button>
+            <button
+              type="button"
+              data-testid="button-pda-feedback"
+              aria-label="Tester Feedback"
+              title="Send Tester Feedback"
+              onClick={() => setShowFeedback(true)}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
+                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
+              }`}
+            >
+              <MessageSquare size={15} />
             </button>
             <button
               type="button"
@@ -2163,14 +2314,57 @@ export default function Pda() {
             >
               {themeMode === 'auto' ? <Monitor size={14} /> : isDark ? <Sun size={15} /> : <Moon size={15} />}
             </button>
-            <div
-              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium md:flex ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
+            <button
+              type="button"
+              data-testid="home-sync-status-badge"
+              onClick={() => setShowSettings(true)}
+              title={
+                liveSyncStatus.linked && liveSyncStatus.lastSyncedAt
+                  ? `Live Sync · ${new Date(liveSyncStatus.lastSyncedAt).toLocaleTimeString()}`
+                  : 'Open Sync Settings'
+              }
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition md:inline-flex ${
+                liveSyncStatus.linked
+                  ? isDark
+                    ? 'border-emerald-400/35 bg-[#1b3328] text-emerald-200 hover:bg-[#234032]'
+                    : 'border-emerald-600/30 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : isDark
+                    ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9] hover:bg-[#25362e]'
+                    : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970] hover:bg-[#f2efe2]'
               }`}
             >
-              <ShieldCheck size={14} className="text-[#557567]" />
-              <span>{t('onThisDevice')}</span>
-            </div>
+              {liveSyncStatus.linked ? (
+                <>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      liveSyncStatus.state === 'live'
+                        ? 'bg-emerald-500'
+                        : liveSyncStatus.state === 'error'
+                          ? 'bg-rose-500'
+                          : 'animate-pulse bg-amber-500'
+                    }`}
+                  />
+                  <span>
+                    {liveSyncStatus.state === 'live'
+                      ? lang === 'es'
+                        ? 'Sincronizado'
+                        : lang === 'fr'
+                          ? 'Synchronisé'
+                          : 'Live Synced'
+                      : liveSyncStatus.state === 'offline'
+                        ? 'Offline · Queued'
+                        : liveSyncStatus.state === 'error'
+                          ? 'Sync Retry'
+                          : 'Syncing…'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck size={14} className="text-[#557567]" />
+                  <span>{t('onThisDevice')}</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -2220,16 +2414,39 @@ export default function Pda() {
       <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
           <div className="space-y-3.5">
+            {demoSafe && (
+              <div
+                data-testid="banner-demo-safe-active"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200"
+              >
+                <span>Projector Demo-Safe Mode Active (CBU Sample Data Shown · Personal Data Hidden)</span>
+                <button
+                  type="button"
+                  onClick={() => saveDemoSafeMode(false)}
+                  className="rounded-full bg-amber-700 px-3 py-1 text-[11px] font-bold text-white"
+                >
+                  Exit Demo Mode
+                </button>
+              </div>
+            )}
             {/* Compact Weather Bubble */}
             <CompactWeatherBubble isDark={isDark} onOpenWeather={() => setShowWeather(true)} />
             <SundaySabbathBanner
               quietFocus={quietFocus}
+              sabbathState={sabbathState}
               onToggleQuietFocus={next => {
-                setQuietFocus(next);
-                saveQuietFocusMode(next);
+                const nextState = toggleSabbathManual(next);
+                setQuietFocus(nextState.manualQuiet);
+                setSabbathState(nextState);
               }}
               onOpenBible={() => setShowBible(true)}
               onOpenStillness={() => setShowStillnessStudio(true)}
+              onOpenNotes={() => setTab('notes')}
+              onOpenMondayCalendar={() => {
+                setSelectedDate(getMondayPreviewIso(today));
+                setScheduleSubTab('calendar');
+                setTab('calendar');
+              }}
             />
 
             {/* Unified Today Card — Calendar Events, Matured Reminders & Same-Day Tasks */}
@@ -2621,7 +2838,9 @@ export default function Pda() {
                     <GraduationCap size={20} />
                   </span>
                   <span className="text-xs font-semibold">{t('learningHub')}</span>
-                  <span className={`text-[10px] ${subText}`}>{t('learningHubSubtitle')}</span>
+                  <span className={`text-[10px] ${subText}`}>
+                    {sabbathState.sabbathActive ? 'Paused for Sabbath Rest' : t('learningHubSubtitle')}
+                  </span>
                 </button>
 
                 <button
@@ -2726,7 +2945,9 @@ export default function Pda() {
                     <Layers size={20} />
                   </span>
                   <span className="text-xs font-semibold">{t('academicStudioTitle')}</span>
-                  <span className={`text-[10px] ${subText}`}>{t('academicStudioSubtitle')}</span>
+                  <span className={`text-[10px] ${subText}`}>
+                    {sabbathState.sabbathActive ? 'Paused for Sabbath Rest' : t('academicStudioSubtitle')}
+                  </span>
                 </button>
 
                 <button
@@ -3026,7 +3247,7 @@ export default function Pda() {
 
         {tab === 'calendar' && (
           <CalendarRoom
-            store={store}
+            store={displayStore}
             todayIso={today}
             selectedDate={selectedDate}
             initialSubTab={scheduleSubTab}
@@ -3118,6 +3339,11 @@ export default function Pda() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
+                <ExportBridgeButton
+                  onSelectFormat={format =>
+                    setSharePayload(buildNotesExportPayload(visibleNotes, format, today))
+                  }
+                />
                 <button
                   type="button"
                   onClick={() => setDictWord('')}
@@ -3128,7 +3354,10 @@ export default function Pda() {
                 <button
                   type="button"
                   onClick={() => {
-                    setShowInkPad(true);
+                    setShowInkPad(false);
+                    setShowAudioBar(false);
+                    setShowMoreNoteTools(false);
+                    setShowNoteTemplates(false);
                     setNoteModal({ title: `${t('dailyJournal')} · ${formatShortDate(today)}`, body: '', kind: 'journal', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold ${cardCls}`}
@@ -3139,7 +3368,10 @@ export default function Pda() {
                   type="button"
                   data-testid="button-new-note"
                   onClick={() => {
-                    setShowInkPad(true);
+                    setShowInkPad(false);
+                    setShowAudioBar(false);
+                    setShowMoreNoteTools(false);
+                    setShowNoteTemplates(false);
                     setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white"
@@ -3204,6 +3436,9 @@ export default function Pda() {
                             type="button"
                             onClick={() => {
                               setShowInkPad(Boolean(n.inkStrokes?.length || n.inkImage));
+                              setShowAudioBar(Boolean(n.audioDataUrl));
+                              setShowMoreNoteTools(false);
+                              setShowNoteTemplates(false);
                               setNoteModal(n);
                             }}
                             className="rounded-full p-1 opacity-70 hover:opacity-100"
@@ -3606,161 +3841,239 @@ export default function Pda() {
         >
           <form onSubmit={saveNoteModal} className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${cardCls}`}>
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-1.5">
-                {(['note', 'journal'] as const).map(k => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setNoteModal({ ...noteModal, kind: k })}
-                    className={`rounded-xl border py-1.5 text-xs font-semibold capitalize ${
-                      (noteModal.kind || 'note') === k ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/15'
-                    }`}
-                  >
-                    {k === 'journal' ? 'Daily Journal' : 'Quick Note'}
-                  </button>
-                ))}
-              </div>
-              <div className="rounded-xl border border-current/12 p-2">
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-wider opacity-65">One-Tap Note Templates</p>
-                <div className="flex flex-wrap gap-1">
-                  {([
-                    ['Blank', '', ''],
-                    [
-                      'Sermon / Devotional',
-                      'Devotional: ',
-                      'Core Scripture:\n\nPlain-Language Truth:\n\nEveryday Analogy:\n\nReal-Life Application:\n\nDirect-to-God Closing Prayer:\nHeavenly Father, anchor my steps today in Jesus Christ...',
-                    ],
-                    [
-                      'Lesson Plan',
-                      'Lesson: ',
-                      'Main Idea (Plain Words):\n\nSimple-to-Complex Steps:\n1. \n2. \n3. \n\nEveryday Example:\n\nCheck for Understanding:',
-                    ],
-                    [
-                      'Philosophical Volley',
-                      'Volley: ',
-                      'Central Claim:\n\nStrongest Counter-Angle:\n\nEveryday Picture:\n\nAt What Cost? (Peace Studies):',
-                    ],
-                    [
-                      'Cornell Note',
-                      'Cornell Study: ',
-                      'CUES / KEY QUESTIONS:\n- \n\nNOTES & EVIDENCE:\n- \n\nBOTTOM-LINE SUMMARY:\n',
-                    ],
-                  ] as const).map(([label, titlePrefix, bodyTpl]) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="grid flex-1 grid-cols-2 gap-1.5">
+                  {(['note', 'journal'] as const).map(k => (
                     <button
-                      key={label}
+                      key={k}
                       type="button"
-                      onClick={() =>
-                        setNoteModal(prev =>
-                          prev
-                            ? {
-                                ...prev,
-                                title: label === 'Blank' ? '' : prev.title?.trim() ? prev.title : titlePrefix,
-                                body: bodyTpl,
-                              }
-                            : prev
-                        )
-                      }
-                      className="rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                      onClick={() => setNoteModal({ ...noteModal, kind: k })}
+                      className={`rounded-xl border py-1.5 text-xs font-semibold capitalize ${
+                        (noteModal.kind || 'note') === k ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/15'
+                      }`}
                     >
-                      {label}
+                      {k === 'journal' ? 'Daily Journal' : 'Quick Note'}
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNoteTemplates(v => !v)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
+                    showNoteTemplates ? 'border-[#45695a] bg-[#45695a]/10 text-[#45695a] dark:text-[#b7d6c6]' : 'border-current/15 opacity-80'
+                  }`}
+                >
+                  Templates <ChevronDown size={12} className={showNoteTemplates ? 'rotate-180 transition' : 'transition'} />
+                </button>
               </div>
+
+              {showNoteTemplates && (
+                <div className="rounded-xl border border-current/12 p-2">
+                  <div className="flex flex-wrap gap-1">
+                    {([
+                      ['Blank', '', ''],
+                      [
+                        'Sermon / Devotional',
+                        'Devotional: ',
+                        'Core Scripture:\n\nPlain-Language Truth:\n\nEveryday Analogy:\n\nReal-Life Application:\n\nDirect-to-God Closing Prayer:\nHeavenly Father, anchor my steps today in Jesus Christ...',
+                      ],
+                      [
+                        'Lesson Plan',
+                        'Lesson: ',
+                        'Main Idea (Plain Words):\n\nSimple-to-Complex Steps:\n1. \n2. \n3. \n\nEveryday Example:\n\nCheck for Understanding:',
+                      ],
+                      [
+                        'Philosophical Volley',
+                        'Volley: ',
+                        'Central Claim:\n\nStrongest Counter-Angle:\n\nEveryday Picture:\n\nAt What Cost? (Peace Studies):',
+                      ],
+                      [
+                        'Cornell Note',
+                        'Cornell Study: ',
+                        'CUES / KEY QUESTIONS:\n- \n\nNOTES & EVIDENCE:\n- \n\nBOTTOM-LINE SUMMARY:\n',
+                      ],
+                    ] as const).map(([label, titlePrefix, bodyTpl]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => {
+                          setNoteModal(prev =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  title: label === 'Blank' ? '' : prev.title?.trim() ? prev.title : titlePrefix,
+                                  body: bodyTpl,
+                                }
+                              : prev
+                          );
+                          setShowNoteTemplates(false);
+                        }}
+                        className="rounded-full border border-current/20 px-2.5 py-0.5 text-[10px] font-semibold hover:bg-black/5"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <input
                 type="text"
-                placeholder="Title"
+                placeholder="Note Title"
                 value={noteModal.title || ''}
                 onChange={e => setNoteModal({ ...noteModal, title: e.target.value })}
-                className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none ${inputCls}`}
+                className={`w-full rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none ${inputCls}`}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Clean 4-Button Capture Bar right below Note Title */}
+              <div data-testid="quick-note-capture-bar" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showInkPad && !(noteModal.inkStrokes?.length || noteModal.inkImage)) {
+                      setShowInkPad(false);
+                    }
+                    window.requestAnimationFrame(() => noteBodyRef.current?.focus());
+                  }}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                    !showInkPad && !showAudioBar
+                      ? 'border-[#45695a] bg-[#45695a] text-white shadow-sm'
+                      : 'border-current/20 hover:bg-black/5'
+                  }`}
+                >
+                  <FileText size={13} /> Type
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNotePhotoScan(true)}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                    noteModal.photoAttachment
+                      ? 'border-[#45695a] bg-[#45695a]/15 text-[#2d4d40] dark:text-[#b7d6c6]'
+                      : 'border-[#45695a]/45 bg-[#45695a]/10 text-[#36594d] hover:bg-[#45695a]/20 dark:text-[#b7d6c6]'
+                  }`}
+                >
+                  <Camera size={13} /> Snap &amp; Scan Notes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAudioBar(v => !v)}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                    showAudioBar || noteModal.audioDataUrl
+                      ? 'border-[#45695a] bg-[#45695a] text-white shadow-sm'
+                      : 'border-current/20 hover:bg-black/5'
+                  }`}
+                >
+                  <Mic size={13} /> Record Lecture
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowInkPad(s => !s)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold ${
-                    showInkPad ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                    showInkPad
+                      ? 'border-[#45695a] bg-[#45695a] text-white shadow-sm'
+                      : 'border-current/20 hover:bg-black/5'
                   }`}
                 >
-                  <Pencil size={12} /> {showInkPad ? 'Hide Ink Pad' : 'Open Handwriting Pad'}
+                  <Pencil size={13} /> Draw / Ink
                 </button>
-                <div className="flex flex-wrap gap-1">
-                  {([
-                    ['both', 'Ink + Text'],
-                    ['ink', 'Keep as Written'],
-                    ['text', 'Text Only'],
-                  ] as const).map(([m, label]) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setNoteModal({ ...noteModal, displayMode: m })}
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                        (noteModal.displayMode || 'both') === m ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
-              <AudioRecorderBar
-                audioDataUrl={noteModal.audioDataUrl}
-                inkTimestamps={noteModal.inkTimestamps}
-                isDark={isDark}
-                onAudioChange={nextAudio =>
-                  setNoteModal(prev => (prev ? { ...prev, audioDataUrl: nextAudio } : prev))
-                }
-                onRecordingTick={(active, elapsedMs) => {
-                  audioRecStateRef.current = { active, elapsedMs };
-                }}
-              />
-
-              {showInkPad && (
-                <InkPad
-                  strokes={noteModal.inkStrokes || []}
+              {(showAudioBar || Boolean(noteModal.audioDataUrl)) && (
+                <AudioRecorderBar
+                  audioDataUrl={noteModal.audioDataUrl}
+                  inkTimestamps={noteModal.inkTimestamps}
                   isDark={isDark}
-                  onChange={(nextStrokes: InkStroke[], pngDataUrl: string) =>
-                    setNoteModal(prev => {
-                      if (!prev) return prev;
-                      const prevCount = prev.inkStrokes?.length || 0;
-                      let timestamps = prev.inkTimestamps || [];
-                      if (audioRecStateRef.current.active && nextStrokes.length > prevCount) {
-                        timestamps = [...timestamps, audioRecStateRef.current.elapsedMs];
-                      } else if (nextStrokes.length === 0) {
-                        timestamps = [];
-                      }
-                      return {
-                        ...prev,
-                        inkStrokes: nextStrokes,
-                        inkImage: pngDataUrl || undefined,
-                        inkTimestamps: timestamps,
-                      };
-                    })
+                  onAudioChange={nextAudio =>
+                    setNoteModal(prev => (prev ? { ...prev, audioDataUrl: nextAudio } : prev))
                   }
-                  onRecognizedText={recognized =>
-                    setNoteModal(prev => {
-                      if (!prev) return prev;
-                      const merged = prev.body?.trim() ? `${prev.body.trim()}\n${recognized}` : recognized;
-                      return {
-                        ...prev,
-                        body: merged,
-                        originalText: prev.originalText ?? merged,
-                        displayMode: prev.displayMode === 'ink' ? 'both' : prev.displayMode || 'both',
-                      };
-                    })
-                  }
+                  onRecordingTick={(active, elapsedMs) => {
+                    audioRecStateRef.current = { active, elapsedMs };
+                  }}
                 />
               )}
 
+              {showInkPad && (
+                <div className="space-y-2 rounded-xl border border-current/15 p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">Handwriting Pad</span>
+                    <div className="flex flex-wrap gap-1">
+                      {([
+                        ['both', 'Ink + Text'],
+                        ['ink', 'Keep as Written'],
+                        ['text', 'Text Only'],
+                      ] as const).map(([m, label]) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setNoteModal({ ...noteModal, displayMode: m })}
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                            (noteModal.displayMode || 'both') === m ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-75'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <InkPad
+                    strokes={noteModal.inkStrokes || []}
+                    isDark={isDark}
+                    onChange={(nextStrokes: InkStroke[], pngDataUrl: string) =>
+                      setNoteModal(prev => {
+                        if (!prev) return prev;
+                        const prevCount = prev.inkStrokes?.length || 0;
+                        let timestamps = prev.inkTimestamps || [];
+                        if (audioRecStateRef.current.active && nextStrokes.length > prevCount) {
+                          timestamps = [...timestamps, audioRecStateRef.current.elapsedMs];
+                        } else if (nextStrokes.length === 0) {
+                          timestamps = [];
+                        }
+                        return {
+                          ...prev,
+                          inkStrokes: nextStrokes,
+                          inkImage: pngDataUrl || undefined,
+                          inkTimestamps: timestamps,
+                        };
+                      })
+                    }
+                    onRecognizedText={recognized =>
+                      setNoteModal(prev => {
+                        if (!prev) return prev;
+                        const merged = prev.body?.trim() ? `${prev.body.trim()}\n${recognized}` : recognized;
+                        return {
+                          ...prev,
+                          body: merged,
+                          originalText: prev.originalText ?? merged,
+                          displayMode: prev.displayMode === 'ink' ? 'both' : prev.displayMode || 'both',
+                        };
+                      })
+                    }
+                  />
+                </div>
+              )}
+
               <textarea
-                rows={4}
-                placeholder="Type or edit converted text here…"
+                ref={noteBodyRef}
+                rows={6}
+                placeholder="Type your note here, or tap Snap & Scan Notes above to pull words from a whiteboard or notebook photo…"
                 value={noteModal.body || ''}
                 onChange={e => setNoteModal({ ...noteModal, body: e.target.value })}
                 className={`w-full rounded-xl border px-3 py-2.5 text-xs leading-relaxed outline-none ${inputCls}`}
               />
+
+              {noteModal.photoAttachment && (
+                <div className="relative">
+                  <NotePhotoPreview src={noteModal.photoAttachment} alt="Attached note photo" className="max-h-40 w-full rounded-xl border border-current/15 object-cover" />
+                  <button
+                    type="button"
+                    aria-label="Remove attached photo"
+                    onClick={() => setNoteModal({ ...noteModal, photoAttachment: undefined })}
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
 
               <div className="space-y-1.5 rounded-xl border border-current/15 p-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -3933,119 +4246,8 @@ export default function Pda() {
                 )}
               </div>
 
-              {/* Learning Hub Subject Tags Bridge */}
-              <div className="rounded-xl border border-current/15 p-2.5">
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-70">
-                  Link to Learning Hub Subject Room
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {SUBJECT_CENTERS.map(center => {
-                    const tags = Array.isArray(noteModal.tags) ? noteModal.tags : [];
-                    const activeTag = tags.includes(center.tagSlug);
-                    return (
-                      <button
-                        key={center.id}
-                        type="button"
-                        onClick={() =>
-                          setNoteModal(prev => {
-                            if (!prev) return prev;
-                            const curr = Array.isArray(prev.tags) ? prev.tags : [];
-                            const nextTags = curr.includes(center.tagSlug)
-                              ? curr.filter(x => x !== center.tagSlug)
-                              : [...curr, center.tagSlug];
-                            return { ...prev, tags: nextTags };
-                          })
-                        }
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                          activeTag ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
-                        }`}
-                      >
-                        #{center.shortTitle}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               <input ref={photoGalleryRef} type="file" accept="image/*" className="hidden" onChange={e => handleWebPhotoFile(e.target.files)} />
               <input ref={photoCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => handleWebPhotoFile(e.target.files)} />
-
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => void handleAttachPhoto('gallery')}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  <ImageIcon size={12} /> {t('attachPhotoBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleAttachPhoto('camera')}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  <Camera size={12} /> {t('takePhotoBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowNotePhotoScan(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#45695a] px-2.5 py-1 text-[11px] font-semibold text-[#45695a]"
-                >
-                  <Sparkles size={12} /> {t('scanPhoto')}
-                </button>
-                <button
-                  type="button"
-                  disabled={locBusy}
-                  onClick={() => void handleTagLocation('note', 'coarse')}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
-                >
-                  <LocateFixed size={12} /> {t('approxLocationBtn')}
-                </button>
-                <button
-                  type="button"
-                  disabled={locBusy}
-                  onClick={() => void handleTagLocation('note', 'precise')}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
-                >
-                  <MapPin size={12} /> {t('preciseGpsBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDictWord('')}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  <BookMarked size={12} /> {t('dictionary')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const html = buildDocumentOfflineHtml({
-                      eyebrow: `Pocket PDA · ${noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')}`,
-                      title: noteModal.title || 'Untitled Note',
-                      subtitle: noteModal.date || today,
-                      badgeText: Array.isArray(noteModal.tags) && noteModal.tags.length ? noteModal.tags.map(x => '#' + x).join(' ') : undefined,
-                      sections: [{ heading: noteModal.title || 'Notes', body: noteModal.body || '(Empty)' }],
-                    });
-                    downloadOfflineHtmlFile('pocket-pda-note.html', html);
-                    setToast('Exported note as standalone .html');
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  <Download size={12} /> {t('exportHtmlBtn')}
-                </button>
-              </div>
-
-              {noteModal.photoAttachment && (
-                <div className="relative">
-                  <NotePhotoPreview src={noteModal.photoAttachment} alt="Attachment preview" className="max-h-36 w-full rounded-xl border border-current/15 object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setNoteModal({ ...noteModal, photoAttachment: undefined })}
-                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              )}
 
               {noteModal.locationTag && (
                 <div className="flex items-center justify-between rounded-xl border border-current/15 px-3 py-1.5 text-[11px]">
@@ -4058,20 +4260,138 @@ export default function Pda() {
                 </div>
               )}
 
-              {books.length > 0 && (
-                <select
-                  value={noteModal.bookId || ''}
-                  onChange={e => setNoteModal({ ...noteModal, bookId: e.target.value || undefined })}
-                  className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+              {/* Collapsed More Tools drawer for rare extras */}
+              <div className="rounded-xl border border-current/15">
+                <button
+                  type="button"
+                  data-testid="quick-note-more-tools-toggle"
+                  onClick={() => setShowMoreNoteTools(v => !v)}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-bold opacity-85 hover:opacity-100"
                 >
-                  <option value="">Link to a book (optional)</option>
-                  {books.map(b => (
-                    <option key={b.id} value={b.id}>
-                      {b.title}
-                    </option>
-                  ))}
-                </select>
-              )}
+                  <span>
+                    More Tools
+                    {(noteModal.tags?.length || noteModal.locationTag || noteModal.bookId)
+                      ? ` · ${[
+                          noteModal.tags?.length ? `${noteModal.tags.length} tag(s)` : '',
+                          noteModal.locationTag ? 'Location' : '',
+                          noteModal.bookId ? 'Book' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}`
+                      : ' (Location, Dictionary, Book, Export .HTML, Tags)'}
+                  </span>
+                  <ChevronDown size={14} className={showMoreNoteTools ? 'rotate-180 transition' : 'transition'} />
+                </button>
+
+                {showMoreNoteTools && (
+                  <div className="space-y-2.5 border-t border-current/10 p-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleAttachPhoto('gallery')}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        <ImageIcon size={12} /> {t('attachPhotoBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleAttachPhoto('camera')}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        <Camera size={12} /> {t('takePhotoBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={locBusy}
+                        onClick={() => void handleTagLocation('note', 'coarse')}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                      >
+                        <LocateFixed size={12} /> {t('approxLocationBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={locBusy}
+                        onClick={() => void handleTagLocation('note', 'precise')}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                      >
+                        <MapPin size={12} /> {t('preciseGpsBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDictWord('')}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        <BookMarked size={12} /> {t('dictionary')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const html = buildDocumentOfflineHtml({
+                            eyebrow: `Pocket PDA · ${noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')}`,
+                            title: noteModal.title || 'Untitled Note',
+                            subtitle: noteModal.date || today,
+                            badgeText: Array.isArray(noteModal.tags) && noteModal.tags.length ? noteModal.tags.map(x => '#' + x).join(' ') : undefined,
+                            sections: [{ heading: noteModal.title || 'Notes', body: noteModal.body || '(Empty)' }],
+                          });
+                          downloadOfflineHtmlFile('pocket-pda-note.html', html);
+                          setToast('Exported note as standalone .html');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        <Download size={12} /> {t('exportHtmlBtn')}
+                      </button>
+                    </div>
+
+                    <div className="rounded-xl border border-current/15 p-2">
+                      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                        Link to Learning Hub Subject Room
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {SUBJECT_CENTERS.map(center => {
+                          const tags = Array.isArray(noteModal.tags) ? noteModal.tags : [];
+                          const activeTag = tags.includes(center.tagSlug);
+                          return (
+                            <button
+                              key={center.id}
+                              type="button"
+                              onClick={() =>
+                                setNoteModal(prev => {
+                                  if (!prev) return prev;
+                                  const curr = Array.isArray(prev.tags) ? prev.tags : [];
+                                  const nextTags = curr.includes(center.tagSlug)
+                                    ? curr.filter(x => x !== center.tagSlug)
+                                    : [...curr, center.tagSlug];
+                                  return { ...prev, tags: nextTags };
+                                })
+                              }
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                                activeTag ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+                              }`}
+                            >
+                              #{center.shortTitle}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {books.length > 0 && (
+                      <select
+                        value={noteModal.bookId || ''}
+                        onChange={e => setNoteModal({ ...noteModal, bookId: e.target.value || undefined })}
+                        className={`w-full rounded-xl border px-3 py-2 outline-none ${inputCls}`}
+                      >
+                        <option value="">Link to a book (optional)</option>
+                        {books.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {b.title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => stepBackUi(() => setNoteModal(null))} className="rounded-full px-4 py-2 text-xs font-semibold opacity-75">Cancel</button>
@@ -4568,6 +4888,9 @@ export default function Pda() {
             setWednesdayPrompt(prompt);
             setShowStudyHelper(true);
           }}
+          onOpenBible={() => setShowBible(true)}
+          onOpenStillness={() => setShowStillnessStudio(true)}
+          onOpenNotes={() => setTab('notes')}
           onOpenAcademicStudio={() => {
             setAcademicTab('flashcards');
             setShowAcademicStudio(true);
@@ -4582,6 +4905,10 @@ export default function Pda() {
           books={books}
           events={store.events}
           onRouteHorizon={routeHorizonAction}
+          onOpenBible={() => setShowBible(true)}
+          onOpenStillness={() => setShowStillnessStudio(true)}
+          onOpenNotes={() => setTab('notes')}
+          onShare={payload => setSharePayload(payload)}
           onClose={() => stepBackUi(() => setShowAcademicStudio(false))}
           onImportEventsAndTasks={(newEvents, newTasks) => {
             updateStore(s => ({
@@ -4666,6 +4993,9 @@ export default function Pda() {
           }}
           onOpenUsageInsights={() => setShowUsage(true)}
           onOpenSystemCheck={() => setShowSystemCheck(true)}
+          onOpenFeedback={() => setShowFeedback(true)}
+          onOpenFieldManual={() => setShowFieldManual(true)}
+          onShare={payload => setSharePayload(payload)}
           onEnablePrayers={() => enableAllPrayerReminders()}
           onSnapshotRestored={msg => {
             setStore(loadPdaStore());
@@ -4828,6 +5158,56 @@ export default function Pda() {
         />
       )}
 
+      {miniWidgetPopped && !noteModal && (
+        <FloatingMiniWidget
+          nextTaskTitle={todayTasks.find(tsk => !tsk.completed)?.title}
+          onSnapScan={() => {
+            setTab('notes');
+            setShowInkPad(false);
+            setShowAudioBar(false);
+            setShowMoreNoteTools(false);
+            setShowNoteTemplates(false);
+            setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+            setShowNotePhotoScan(true);
+          }}
+          onQuickNote={() => {
+            setTab('notes');
+            setShowInkPad(false);
+            setShowAudioBar(false);
+            setShowMoreNoteTools(false);
+            setShowNoteTemplates(false);
+            setNoteModal({ title: '', body: '', kind: 'note', date: today, pinned: false, displayMode: 'both', inkStrokes: [] });
+          }}
+          onOpenWednesday={() => {
+            setWednesdayTab('companion');
+            setShowStudyHelper(true);
+          }}
+          onOpenBible={() => setShowBible(true)}
+        />
+      )}
+
+      {showFieldManual && (
+        <FieldManualModal onClose={() => setShowFieldManual(false)} />
+      )}
+
+      {showFeedback && (
+        <FeedbackModal
+          currentRoom={
+            showAcademicStudio
+              ? 'Academic Studio'
+              : showLearningHub
+                ? 'Learning Hub'
+                : showBible
+                  ? 'Holy Bible'
+                  : showStillnessStudio
+                    ? 'Stillness Studio'
+                    : `Home · ${tab}`
+          }
+          onClose={() => setShowFeedback(false)}
+          onShare={payload => setSharePayload(payload)}
+        />
+      )}
+
       {sharePayload && (
         <ShareSheetModal
           payload={sharePayload}
@@ -4922,6 +5302,7 @@ export default function Pda() {
                           ...prev,
                           photoAttachment: mediaRef,
                           body: extractedText ? `${prev.body ? `${prev.body}\n\n` : ''}${extractedText}` : prev.body,
+                          displayMode: prev.displayMode === 'ink' ? 'both' : prev.displayMode || 'both',
                         }
                       : prev
                   );

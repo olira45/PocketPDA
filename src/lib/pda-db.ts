@@ -245,6 +245,7 @@ export interface AndroidBridgeApi {
   getOtaStatusJson?: () => string;
   checkAndApplyOtaUpdate?: (reqId: string, remoteBaseUrl: string) => void;
   reloadLiveApp?: () => void;
+  updateHomeWidget?: (jsonPayload: string) => void;
 }
 
 export interface IncomingDeviceFile {
@@ -275,7 +276,7 @@ export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark III';
-export const APP_VERSION = '3.6.0';
+export const APP_VERSION = '3.7.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { BookOpen, ChevronDown, Download, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import { SabbathRestCurtain } from './SabbathRestCurtain';
+import { evaluateSabbathState, type SabbathState } from '../lib/sabbath';
 import type { Book } from '../lib/library-db';
 import {
   EDUCATION_STAGES,
@@ -42,6 +44,9 @@ interface LearningHubModalProps {
   onAskWednesday: (prompt: string) => void;
   onShare?: (payload: SharePayload) => void;
   onOpenAcademicStudio?: () => void;
+  onOpenBible?: () => void;
+  onOpenStillness?: () => void;
+  onOpenNotes?: () => void;
 }
 
 export default function LearningHubModal({
@@ -55,6 +60,9 @@ export default function LearningHubModal({
   onAskWednesday,
   onShare,
   onOpenAcademicStudio,
+  onOpenBible,
+  onOpenStillness,
+  onOpenNotes,
 }: LearningHubModalProps) {
   const { isDark } = useTheme();
   const { t } = useI18n();
@@ -70,6 +78,17 @@ export default function LearningHubModal({
   const [primer, setPrimer] = useState<OfflineSubjectPrimer | null>(null);
   const [peekOpen, setPeekOpen] = useState(false);
   const [peekStage, setPeekStage] = useState<EducationStage>('high_school');
+  const [sabbathState, setSabbathState] = useState<SabbathState>(() => evaluateSabbathState());
+
+  useEffect(() => {
+    const refresh = () => setSabbathState(evaluateSabbathState());
+    window.addEventListener('pocket-sabbath-changed', refresh);
+    window.addEventListener('pocket-quiet-focus-changed', refresh);
+    return () => {
+      window.removeEventListener('pocket-sabbath-changed', refresh);
+      window.removeEventListener('pocket-quiet-focus-changed', refresh);
+    };
+  }, []);
 
   useEffect(() => {
     if (propEducationStage) setEducationStage(propEducationStage);
@@ -188,6 +207,18 @@ export default function LearningHubModal({
       }
       contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
+      {sabbathState.sabbathActive ? (
+        <SabbathRestCurtain
+          toolName="Learning Hub"
+          sabbathState={sabbathState}
+          onOpenBible={onOpenBible}
+          onOpenStillness={onOpenStillness}
+          onOpenNotes={onOpenNotes}
+          onCloseRoom={onClose}
+          onOverrideApplied={() => setSabbathState(evaluateSabbathState())}
+        />
+      ) : (
+      <>
       {/* Inline One-Tap Grade Bubble Selector */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-current/12 bg-black/[0.025] px-3 py-2 dark:bg-white/[0.03]">
         <span className={`inline-flex items-center gap-1 pr-1 text-[10px] font-bold uppercase tracking-wider ${subText}`}>
@@ -663,6 +694,8 @@ export default function LearningHubModal({
             window.dispatchEvent(new CustomEvent('pocket-wednesday-action', { detail: { type: 'store-updated' } }));
           }}
         />
+      )}
+      </>
       )}
     </SpatialRoomShell>
   );

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Sparkles, X } from 'lucide-react';
 import { downscaleImageFileToJpeg, parseNumbersFromScannedText, scanPhotoImage } from '../lib/camera-measure';
 import { useI18n } from '../lib/i18n';
-import { loadGeminiApiKey, loadStudyPrefs } from '../lib/pda-db';
+import { callAndroidAsync, isRunningInAndroidApp, loadGeminiApiKey, loadStudyPrefs } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 
 interface PhotoScanSheetProps {
@@ -10,6 +10,31 @@ interface PhotoScanSheetProps {
   focus?: 'numbers-table' | 'study-notes';
   onClose: () => void;
   onApplyExtracted: (extractedText: string, photoDataUrl?: string) => void;
+}
+
+async function shrinkDataUrlForSync(rawUrl: string, maxDim = 960): Promise<{ dataUrl: string; base64: string }> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return { dataUrl: rawUrl, base64: rawUrl.includes(',') ? rawUrl.split(',')[1] || '' : rawUrl };
+  }
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * ratio));
+      canvas.height = Math.max(1, Math.round(img.height * ratio));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve({ dataUrl: rawUrl, base64: rawUrl.includes(',') ? rawUrl.split(',')[1] || '' : rawUrl });
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      resolve({ dataUrl, base64: dataUrl.split(',')[1] || '' });
+    };
+    img.onerror = () => resolve({ dataUrl: rawUrl, base64: rawUrl.includes(',') ? rawUrl.split(',')[1] || '' : rawUrl });
+    img.src = rawUrl;
+  });
 }
 
 export function PhotoScanSheet({ title, focus = 'study-notes', onClose, onApplyExtracted }: PhotoScanSheetProps) {
@@ -22,23 +47,53 @@ export function PhotoScanSheet({ title, focus = 'study-notes', onClose, onApplyE
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
+  async function processPhotoData(dataUrl: string, base64: string) {
+    setPreviewUrl(dataUrl);
+    const prefs = loadStudyPrefs();
+    const res = await scanPhotoImage({ base64, focus, apiKey: loadGeminiApiKey(), localOnly: prefs.localOnly });
+    setStatus(res.error || res.modeLabel);
+    if (res.extractedText) setText(res.extractedText);
+  }
+
   async function handleFile(files: FileList | null) {
     const file = files?.[0];
     if (!file) return;
     setBusy(true);
     setStatus('');
     try {
-      const { dataUrl, base64 } = await downscaleImageFileToJpeg(file);
-      setPreviewUrl(dataUrl);
-      const prefs = loadStudyPrefs();
-      const res = await scanPhotoImage({ base64, focus, apiKey: loadGeminiApiKey(), localOnly: prefs.localOnly });
-      setStatus(res.error || res.modeLabel);
-      if (res.extractedText) setText(res.extractedText);
+      const shrunk = await downscaleImageFileToJpeg(file, 960);
+      await processPhotoData(shrunk.dataUrl, shrunk.base64);
     } catch (e) {
       setStatus((e as Error).message || 'Could not scan photo.');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function triggerCapture(source: 'camera' | 'gallery') {
+    if (isRunningInAndroidApp() && window.AndroidBridge?.pickOrCapturePhoto) {
+      setBusy(true);
+      setStatus('');
+      try {
+        const res = await callAndroidAsync<{ ok?: boolean; dataUrl?: string; error?: string }>(
+          reqId => window.AndroidBridge?.pickOrCapturePhoto?.(reqId, source),
+          45000
+        );
+        if (res.ok && res.dataUrl) {
+          const shrunk = await shrinkDataUrlForSync(res.dataUrl, 960);
+          await processPhotoData(shrunk.dataUrl, shrunk.base64);
+        } else if (res.error && !res.error.includes('cancelled') && !res.error.includes('No photo')) {
+          setStatus(res.error);
+        }
+      } catch (e) {
+        setStatus((e as Error).message || 'Could not capture photo.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (source === 'camera') camRef.current?.click();
+    else galRef.current?.click();
   }
 
   const parsed = parseNumbersFromScannedText(text);
@@ -55,14 +110,14 @@ export function PhotoScanSheet({ title, focus = 'study-notes', onClose, onApplyE
           <button type="button" onClick={onClose}><X size={17} /></button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => camRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white">
+          <button type="button" disabled={busy} onClick={() => void triggerCapture('camera')} className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white">
             <Camera size={13} /> {busy ? 'Scanning…' : 'Take Photo'}
           </button>
-          <button type="button" disabled={busy} onClick={() => galRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3.5 py-1.5 text-xs font-semibold">
+          <button type="button" disabled={busy} onClick={() => void triggerCapture('gallery')} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3.5 py-1.5 text-xs font-semibold">
             <ImageIcon size={13} /> Choose Photo
           </button>
         </div>
-        {previewUrl && <img src={previewUrl} alt="Scan preview" className="max-h-36 w-full rounded-xl border border-current/15 object-cover" />}
+        {previewUrl && <img src={previewUrl} alt="Scan preview" className="max-h-40 w-full rounded-xl border border-current/15 object-cover" />}
         {status && <p className="text-[11px] font-semibold opacity-75">{status}</p>}
         <textarea rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Extracted text or numbers (or type quick notes offline)…" className={`w-full rounded-xl border p-2.5 text-xs ${inputCls}`} />
         {parsed.numbers.length > 0 && <p className="text-[11px] opacity-75">{parsed.summary}</p>}

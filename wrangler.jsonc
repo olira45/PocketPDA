@@ -9,7 +9,22 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/sync/*"]
+    "run_worker_first": [
+      "/api/sync/*",
+      "/api/feedback",
+      "/api/feedback/*",
+      "/admin",
+      "/admin/*",
+      "/wp-admin",
+      "/wp-admin/*",
+      "/.env",
+      "/.env.*",
+      "/vault-keys",
+      "/vault-keys/*",
+      "/master-keys",
+      "/master-keys/*",
+      "/config.json"
+    ]
   },
   "durable_objects": {
     "bindings": [

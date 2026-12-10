@@ -2,6 +2,7 @@ import type { Book } from './library-db';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText, serializeDelimited, type SheetData, type SlideItem } from './office-suite';
 import { toLocalDateIso, type PdaEvent, type PdaNote, type PdaTask } from './pda-db';
 import { callStudyGemini } from './study-helper';
+import { addDaysToIso, localIsoFromDate, parseLocalIsoDate, shiftDateOffSunday } from './sabbath';
 import { createZipArchive, readZipArchive } from './zip-suite';
 
 export type CitationStyle = 'mla' | 'apa' | 'chicago' | 'bibtex';
@@ -373,12 +374,19 @@ export async function inspectClassPackZip(bytes: Uint8Array): Promise<{
   };
 }
 
-export function syllabusItemsToStoreRecords(items: SyllabusExtractedItem[]): {
+export function syllabusItemsToStoreRecords(
+  items: SyllabusExtractedItem[],
+  opts: { protectSundayRest?: boolean } = {}
+): {
   events: PdaEvent[];
   tasks: PdaTask[];
+  shiftedCount: number;
 } {
+  const protectSundayRest = opts.protectSundayRest ?? true;
   const events: PdaEvent[] = [];
   const tasks: PdaTask[] = [];
+  let shiftedCount = 0;
+
   for (const it of items) {
     if (!it.selected) continue;
     if (it.kind === 'event') {
@@ -396,11 +404,18 @@ export function syllabusItemsToStoreRecords(items: SyllabusExtractedItem[]): {
         createdAt: Date.now(),
       });
     } else {
+      const shifted = protectSundayRest
+        ? shiftDateOffSunday(it.date, it.title, 'auto')
+        : { date: it.date, shiftedFromSunday: false, direction: null };
+      if (shifted.shiftedFromSunday) shiftedCount += 1;
+      const pacingNote = shifted.shiftedFromSunday
+        ? `${it.notes ? `${it.notes} · ` : ''}Mon–Sat pacing (moved off Sun ${it.date})`
+        : it.notes;
       tasks.push({
         id: crypto.randomUUID(),
         title: it.title,
-        notes: it.notes,
-        dueDate: it.date,
+        notes: pacingNote,
+        dueDate: shifted.date,
         dueTime: it.time || '',
         priority: /exam|midterm|final|paper|essay/i.test(it.title) ? 'high' : 'medium',
         completed: false,
@@ -408,7 +423,50 @@ export function syllabusItemsToStoreRecords(items: SyllabusExtractedItem[]): {
       });
     }
   }
-  return { events, tasks };
+  return { events, tasks, shiftedCount };
+}
+
+export function generateMondaySaturdayStudyPlan(
+  items: SyllabusExtractedItem[],
+  todayIso = localIsoFromDate()
+): PdaTask[] {
+  const plan: PdaTask[] = [];
+  const seenKey = new Set<string>();
+
+  for (const it of items) {
+    if (!it.selected) continue;
+    const targetDate = shiftDateOffSunday(it.date, it.title, 'saturday-before').date;
+    const offsets = it.kind === 'event' ? [-4, -2, -1] : [-3, -1];
+    offsets.forEach((offset, idx) => {
+      let candidate = addDaysToIso(targetDate, offset);
+      const parsed = parseLocalIsoDate(candidate);
+      if (parsed && parsed.getDay() === 0) {
+        candidate = addDaysToIso(candidate, -1);
+      }
+      if (candidate < todayIso) {
+        candidate = todayIso;
+        const tParsed = parseLocalIsoDate(candidate);
+        if (tParsed && tParsed.getDay() === 0) {
+          candidate = addDaysToIso(candidate, 1);
+        }
+      }
+      const key = `${candidate}::${it.title.toLowerCase()}::${idx}`;
+      if (seenKey.has(key)) return;
+      seenKey.add(key);
+
+      plan.push({
+        id: crypto.randomUUID(),
+        title: `Prep (${idx + 1}/${offsets.length}): ${it.title}`,
+        notes: `6-Day Mon–Sat syllabus pacing for ${it.date} (Sundays protected)`,
+        dueDate: candidate,
+        dueTime: '16:00',
+        priority: /exam|midterm|final|paper|essay/i.test(it.title) ? 'high' : 'medium',
+        completed: false,
+        createdAt: Date.now(),
+      });
+    });
+  }
+  return plan;
 }
 
 export function buildNoteSummaryForQr(note: Pick<PdaNote, 'title' | 'body' | 'date'>): string {

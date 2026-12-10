@@ -1,3 +1,24 @@
+import { computeFrameWidgetSummary, mergeFrameState } from '../src/lib/modular-frame';
+import { ALL_LIVE_SYNC_SLOTS } from '../src/lib/live-sync';
+import { buildDemoSafeOverlayStore, loadDemoSafeMode, saveDemoSafeMode } from '../src/lib/demo-safe';
+import { buildNotesExportPayload, buildStudyPlanExportPayload } from '../src/lib/export-bridge';
+import {
+  WEDNESDAY_RABBIT_MESSAGE,
+  buildWednesdayRabbitResponse,
+  isDecoyTrapPath,
+} from '../worker/wednesday-rabbit';
+import { createFullArk, verifyFullArk } from '../scripts/ark-core.mjs';
+import os from 'node:os';
+import {
+  clearSabbathEmergencyOverride,
+  evaluateSabbathState,
+  getMondayPreviewIso,
+  grantSabbathEmergencyOverride,
+  parseLocalIsoDate,
+  saveSabbathPrefs,
+  shiftDateOffSunday,
+} from '../src/lib/sabbath';
+import { generateMondaySaturdayStudyPlan } from '../src/lib/academic-db';
 import {
   EVERYDAY_MOMENTS,
   HINDRANCE_PROFILES,
@@ -1526,4 +1547,241 @@ testMark360('Mark III.6 Phase 2: Zero-Knowledge AES-256-GCM Live Sync, Sleeping 
   assertMark360.ok(wrangler.includes('PocketSyncVault'));
   assertMark360.ok(wrangler.includes('new_sqlite_classes'));
   assertMark360.ok(wrangler.includes('/api/sync/*'));
+});
+
+
+test('Batch 1 Quick Note remodel & Home Live Sync status badge guardrails', () => {
+  const pdaSrc = _readFileSync('src/pages/Pda.tsx', 'utf8');
+  assert.ok(pdaSrc.includes('const [showInkPad, setShowInkPad] = useState(false);'), 'InkPad must start collapsed by default');
+  assert.ok(pdaSrc.includes('data-testid="quick-note-capture-bar"'), '4-button Quick Note capture bar must exist');
+  assert.ok(pdaSrc.includes('Snap &amp; Scan Notes'), 'Snap & Scan Notes must sit in the top capture bar');
+  assert.ok(pdaSrc.includes('data-testid="quick-note-more-tools-toggle"'), 'Rare bottom tools must fold into More Tools drawer');
+  assert.ok(pdaSrc.includes('subscribeLiveSyncStatus(setLiveSyncStatus)'), 'Home screen must subscribe to Live Sync status');
+  assert.ok(pdaSrc.includes('data-testid="home-sync-status-badge"'), 'Home top-right sync badge must have testid');
+  assert.ok(pdaSrc.includes('Live Synced'), 'Home sync badge must show Live Synced when active');
+
+  const scanSrc = _readFileSync('src/components/PhotoScanSheet.tsx', 'utf8');
+  assert.ok(scanSrc.includes('downscaleImageFileToJpeg(file, 960)'), 'PhotoScanSheet must shrink photos cleanly to 960px');
+});
+
+
+test('Batch 2 Real Sunday Sabbath Hours, Emergency Override & Monday-Saturday 6-Day Syllabus Pacing', () => {
+  localStorage.clear();
+
+  // 1. Sunday rest window 8-8, 9-9, 10-10 activates on Sunday inside window and stays off on weekdays
+  const sunday10am = new Date(2026, 11, 13, 10, 30, 0); // Sun Dec 13, 2026 10:30 AM
+  const sunday830am = new Date(2026, 11, 13, 8, 30, 0); // Sun Dec 13, 2026 8:30 AM
+  const monday10am = new Date(2026, 11, 14, 10, 30, 0); // Mon Dec 14, 2026 10:30 AM
+
+  saveSabbathPrefs({ windowId: '9-9', overrideDateIso: null });
+  assert.equal(evaluateSabbathState(sunday10am, false).sabbathActive, true);
+  assert.equal(evaluateSabbathState(sunday830am, false).sabbathActive, false);
+  assert.equal(evaluateSabbathState(monday10am, false).sabbathActive, false);
+
+  saveSabbathPrefs({ windowId: '8-8', overrideDateIso: null });
+  assert.equal(evaluateSabbathState(sunday830am, false).sabbathActive, true);
+
+  // 2. 1-Tap Emergency Deadline Override unlocks today without breaking Monday
+  grantSabbathEmergencyOverride(sunday10am);
+  assert.equal(evaluateSabbathState(sunday10am).sabbathActive, false);
+  assert.equal(evaluateSabbathState(sunday10am).overriddenToday, true);
+  clearSabbathEmergencyOverride(sunday10am);
+  assert.equal(evaluateSabbathState(sunday10am).sabbathActive, true);
+
+  // 3. Monday preview helper maps Sunday -> Monday
+  assert.equal(getMondayPreviewIso('2026-12-13'), '2026-12-14');
+
+  // 4. 6-Day Mon-Sat Syllabus Pacing moves Sunday deadlines to Saturday & Sunday readings to Monday
+  const dueShift = shiftDateOffSunday('2026-12-13', 'Problem Set 4 Due');
+  assert.equal(dueShift.shiftedFromSunday, true);
+  assert.equal(dueShift.date, '2026-12-12'); // Saturday before
+
+  const readShift = shiftDateOffSunday('2026-12-13', 'Chapter 6 Reading');
+  assert.equal(readShift.shiftedFromSunday, true);
+  assert.equal(readShift.date, '2026-12-14'); // Monday after
+
+  const imported = syllabusItemsToStoreRecords(
+    [
+      { id: 's1', kind: 'task', title: 'Essay 2 Due', date: '2026-12-13', time: '23:59', notes: '', selected: true },
+      { id: 's2', kind: 'task', title: 'Read Plato Ch. 3', date: '2026-12-13', time: '09:00', notes: '', selected: true },
+    ],
+    { protectSundayRest: true }
+  );
+  assert.equal(imported.shiftedCount, 2);
+  assert.equal(imported.tasks[0].dueDate, '2026-12-12');
+  assert.equal(imported.tasks[1].dueDate, '2026-12-14');
+
+  // 5. Mon-Sat Study Block generator NEVER schedules a single block on Sunday
+  const studyPlan = generateMondaySaturdayStudyPlan(
+    [
+      { id: 'e1', kind: 'event', title: 'Philosophy Midterm', date: '2026-12-16', time: '10:00', notes: '', selected: true },
+      { id: 't1', kind: 'task', title: 'Final Paper Due', date: '2026-12-14', time: '17:00', notes: '', selected: true },
+    ],
+    '2026-12-10'
+  );
+  assert.ok(studyPlan.length >= 4);
+  for (const tsk of studyPlan) {
+    const d = parseLocalIsoDate(tsk.dueDate);
+    assert.ok(d && d.getDay() !== 0, `Study block must never land on Sunday: ${tsk.dueDate}`);
+  }
+
+  // 6. UI curtain & toggle guardrails present
+  const acadSrc = _readFileSync('src/components/AcademicStudioModal.tsx', 'utf8');
+  assert.ok(acadSrc.includes('SabbathRestCurtain'));
+  assert.ok(acadSrc.includes('toggle-syllabus-mon-sat'));
+});
+
+
+test('Batch 3 Cyber Judo Wednesday Rabbit Server Traps & Full-Code USB-C Ark Verification', async () => {
+  // 1. Wrangler run_worker_first covers all 6 decoy routes
+  const wrangler = _readFileSync('wrangler.jsonc', 'utf8');
+  for (const route of ['/admin', '/wp-admin', '/.env', '/vault-keys', '/master-keys', '/config.json']) {
+    assert.ok(wrangler.includes(route), `wrangler.jsonc must route ${route} through worker first`);
+    assert.equal(isDecoyTrapPath(route), true, `isDecoyTrapPath must match ${route}`);
+  }
+  assert.equal(isDecoyTrapPath('/.env.production'), true);
+  assert.equal(isDecoyTrapPath('/admin/login'), true);
+  assert.equal(isDecoyTrapPath('/'), false);
+  assert.equal(isDecoyTrapPath('/api/sync/ping'), false);
+
+  // 2. Worker decoy response serves 403 Wednesday Rabbit Sentinel + client-side math maze
+  const resp = buildWednesdayRabbitResponse('/wp-admin');
+  assert.equal(resp.status, 403);
+  assert.equal(resp.headers.get('X-Wednesday-Sentinel'), 'cyber-judo-rabbit');
+  const html = await resp.text();
+  assert.ok(html.includes(WEDNESDAY_RABBIT_MESSAGE));
+  assert.ok(html.includes('wednesdayDecoyHallway'));
+  assert.ok(html.includes('Wednesday Cartoon Sentinel Rabbit'));
+
+  // 3. Full-Code USB-C Ark packs source, offline Bible/lexicon vaults, git bundle, live build & detects tampering
+  const tmpDest = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-ark-test-'));
+  try {
+    const ark = createFullArk({
+      rootDir: process.cwd(),
+      destBaseDir: tmpDest,
+      skipBuild: true,
+      dateTag: '2026-12-10',
+    });
+    assert.ok(fs.existsSync(path.join(ark.arkDir, 'source', 'src', 'lib', 'wednesday.ts')));
+    assert.ok(fs.existsSync(path.join(ark.arkDir, 'offline-vaults', 'bible-full.json')));
+    assert.ok(fs.existsSync(path.join(ark.arkDir, 'offline-vaults', 'lexicon-academic.json')));
+    assert.ok(fs.existsSync(path.join(ark.arkDir, 'offline-vaults', 'learning-primers.json')));
+    assert.ok(fs.existsSync(path.join(ark.arkDir, 'git-bundle', 'pocket-library-full-history.bundle')));
+    assert.ok(fs.existsSync(path.join(ark.arkDir, 'live-build', 'index.html')));
+    assert.ok(ark.manifestSha256.length === 64);
+
+    const verifiedClean = verifyFullArk(ark.arkDir);
+    assert.equal(verifiedClean.valid, true);
+    assert.ok(verifiedClean.checked > 20);
+
+    // Tamper 1 file and confirm SHA-256 seal catches it immediately
+    const targetFile = path.join(ark.arkDir, 'source', 'package.json');
+    fs.appendFileSync(targetFile, '\n');
+    const verifiedTampered = verifyFullArk(ark.arkDir);
+    assert.equal(verifiedTampered.valid, false);
+    assert.ok(verifiedTampered.errors.some(e => e.includes('Tampered or corrupted file')));
+  } finally {
+    fs.rmSync(tmpDest, { recursive: true, force: true });
+  }
+});
+
+
+test('Batch 4 Tester Feedback Dropbox, Gemini/Drive Export Bridge, Demo-Safe Mode & Refresh Button', () => {
+  localStorage.clear();
+
+  // 1. Worker & Wrangler route /api/feedback cleanly
+  const wrangler = _readFileSync('wrangler.jsonc', 'utf8');
+  assert.ok(wrangler.includes('/api/feedback'));
+  const workerSrc = _readFileSync('worker/index.ts', 'utf8');
+  assert.ok(workerSrc.includes('feedback_inbox'));
+  assert.ok(workerSrc.includes("url.pathname === '/api/feedback'"));
+
+  // 2. Demo-Safe CBU overlay hides personal store without mutating real localStorage
+  savePdaStore({
+    ...EMPTY_PDA_STORE,
+    notes: [{ id: 'real-1', title: 'Private Journal', body: 'Personal secret', kind: 'journal', date: '2026-12-10', pinned: false, tags: [], createdAt: 1, updatedAt: 1 }],
+  });
+  saveDemoSafeMode(true);
+  assert.equal(loadDemoSafeMode(), true);
+  const demo = buildDemoSafeOverlayStore('2026-12-10');
+  assert.ok(demo.notes.some(n => /Lasallian|CBU|Campus/i.test(n.title + n.body)));
+  assert.ok(!demo.notes.some(n => n.title === 'Private Journal'));
+  assert.equal(loadPdaStore().notes[0].title, 'Private Journal');
+
+  // 3. 2-Tap Export for Gemini / Drive generates .md, .txt, .csv cleanly
+  const md = buildNotesExportPayload(demo.notes, 'md', '2026-12-10');
+  const txt = buildNotesExportPayload(demo.notes, 'txt', '2026-12-10');
+  const csv = buildNotesExportPayload(demo.notes, 'csv', '2026-12-10');
+  assert.match(md.filename || '', /.md$/);
+  assert.match(txt.filename || '', /.txt$/);
+  assert.match(csv.filename || '', /.csv$/);
+  assert.ok((md.text || '').includes('## '));
+  assert.ok((csv.text || '').includes('Title,Kind,Date,Tags,Body'));
+
+  const studyCsv = buildStudyPlanExportPayload({
+    syllabusItems: [{ id: '1', kind: 'task', title: 'Essay 1', date: '2026-12-12', time: '09:00', notes: '', selected: true }],
+    cards: [{ id: 'c1', deck: 'PHIL', front: 'Eudaimonia', back: 'Human flourishing', repetitions: 0, intervalDays: 0, easeFactor: 2.5, dueAt: 0, createdAt: 1 }],
+    examGoals: [],
+    format: 'csv',
+    dateIso: '2026-12-10',
+  });
+  assert.match(studyCsv.text || '', /Eudaimonia/);
+
+  // 4. UI guardrails: Feedback button, olira@cbu.edu, Refresh App Update (Keep My Data) & Export buttons exist
+  const fbSrc = _readFileSync('src/components/FeedbackModal.tsx', 'utf8');
+  assert.ok(fbSrc.includes('olira@cbu.edu'));
+  assert.ok(fbSrc.includes('/api/feedback'));
+  const setSrc = _readFileSync('src/components/SettingsModal.tsx', 'utf8');
+  assert.ok(setSrc.includes('Refresh App Update (Keep My Data)'));
+  assert.ok(setSrc.includes('toggle-demo-safe'));
+  const pdaSrc = _readFileSync('src/pages/Pda.tsx', 'utf8');
+  assert.ok(pdaSrc.includes('button-pda-feedback'));
+  const acadSrc = _readFileSync('src/components/AcademicStudioModal.tsx', 'utf8');
+  assert.ok(acadSrc.includes('ExportBridgeButton'));
+});
+
+
+test('Batch 5 Real Outer Widgets: Synced Desk Frame, Pixelbook Pop-Out, Native Android Wallpaper Widget & Shortcuts', () => {
+  // 1. Live Sync supports modular-frame & merges latest frame state cleanly
+  assert.ok(ALL_LIVE_SYNC_SLOTS.includes('modular-frame'));
+  const merged = mergeFrameState(
+    { module: 'empty', countdownLabel: 'Old', countdownDate: '2026-12-10', scratchText: '', updatedAt: 1000 },
+    { module: 'palm_folio', countdownLabel: 'Finals', countdownDate: '2026-12-15', scratchText: '', updatedAt: 5000 }
+  );
+  assert.equal(merged.changedLocal, true);
+  assert.equal(merged.merged.module, 'palm_folio');
+  const summary = computeFrameWidgetSummary(merged.merged, { palmSolved: 3, palmSymbols: 2 });
+  assert.equal(summary.badge, 'Palm Folio');
+  assert.ok(summary.body.includes('3/9 Trials'));
+
+  // 2. Native Android Wallpaper Widget & Shortcuts exist and are registered
+  const manifestXml = _readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+  assert.ok(manifestXml.includes('PocketWidgetProvider'));
+  assert.ok(manifestXml.includes('android.app.shortcuts'));
+  assert.ok(fs.existsSync('android/app/src/main/java/com/olira45/pocketlibrary/PocketWidgetProvider.java'));
+  assert.ok(fs.existsSync('android/app/src/main/res/layout/pocket_widget.xml'));
+  assert.ok(fs.existsSync('android/app/src/main/res/xml/pocket_widget_info.xml'));
+  const shortcutsXml = _readFileSync('android/app/src/main/res/xml/shortcuts.xml', 'utf8');
+  assert.ok(shortcutsXml.includes('scan-note'));
+
+  // 3. PWA manifest & Pda.tsx support Snap & Scan Note shortcut + FloatingMiniWidget
+  const pwaManifest = _readFileSync('public/manifest.json', 'utf8');
+  assert.ok(pwaManifest.includes('/?action=scan-note'));
+  const pdaSrc = _readFileSync('src/pages/Pda.tsx', 'utf8');
+  assert.ok(pdaSrc.includes('FloatingMiniWidget'));
+  assert.ok(pdaSrc.includes("act === 'scan-note'"));
+});
+
+test('Batch 6 Owner Field Manual (EN/ES/FR), README Blueprint & v3.7.0 Final Seal', () => {
+  assert.equal(APP_VERSION, '3.7.0');
+  const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
+  assert.equal(pkg.version, '3.7.0');
+  const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
+  assert.ok(manualSrc.includes("Owner's Field Manual"));
+  assert.ok(manualSrc.includes('Manual de Campo'));
+  assert.ok(manualSrc.includes('Manuel de Terrain'));
+  const readme = _readFileSync('README.md', 'utf8');
+  for (const k of ['Mark III Final', '3.7.0', 'PocketWidgetProvider.java', 'wednesday-rabbit.ts', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
+    assert.ok(readme.includes(k), k);
+  }
 });

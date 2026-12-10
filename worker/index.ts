@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { buildWednesdayRabbitResponse, isDecoyTrapPath } from './wednesday-rabbit';
 
 interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
@@ -49,6 +50,13 @@ export class PocketSyncVault extends DurableObject {
         k TEXT PRIMARY KEY,
         v TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS feedback_inbox (
+        id TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        message TEXT NOT NULL,
+        context_json TEXT NOT NULL
+      );
     `);
     this.initialized = true;
   }
@@ -75,7 +83,62 @@ export class PocketSyncVault extends DurableObject {
     }
     this.ensureSchema();
     const url = new URL(request.url);
+
+    if (isDecoyTrapPath(url.pathname)) {
+      return buildWednesdayRabbitResponse(url.pathname);
+    }
     const action = url.pathname.split('/').pop() || '';
+
+    // 0. Founder's Tester Feedback Dropbox (strictly non-private metadata only)
+    if (action === 'feedback') {
+      if (request.method === 'POST') {
+        let body: { category?: string; message?: string; context?: Record<string, unknown> };
+        try {
+          body = (await request.json()) as { category?: string; message?: string; context?: Record<string, unknown> };
+        } catch {
+          return jsonResp({ ok: false, error: 'Invalid feedback JSON' }, 400);
+        }
+        const message = String(body.message || '').trim().slice(0, 4000);
+        if (!message) return jsonResp({ ok: false, error: 'Feedback message is required' }, 400);
+        const category = String(body.category || 'feedback').trim().slice(0, 40);
+        const rawCtx = body.context && typeof body.context === 'object' ? body.context : {};
+        const safeCtx = {
+          room: String(rawCtx.room || 'home').slice(0, 64),
+          version: String(rawCtx.version || '').slice(0, 32),
+          theme: String(rawCtx.theme || '').slice(0, 24),
+          lang: String(rawCtx.lang || '').slice(0, 12),
+        };
+        const id = 'fb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+        const createdAt = Date.now();
+        this.ctx.storage.sql.exec(
+          'INSERT INTO feedback_inbox (id, created_at, category, message, context_json) VALUES (?, ?, ?, ?, ?)',
+          id,
+          createdAt,
+          category,
+          message,
+          JSON.stringify(safeCtx)
+        );
+        return jsonResp({ ok: true, id, savedAt: createdAt });
+      }
+      if (request.method === 'GET') {
+        const rows = this.ctx.storage.sql
+          .exec<{ id: string; created_at: number; category: string; message: string; context_json: string }>(
+            'SELECT id, created_at, category, message, context_json FROM feedback_inbox ORDER BY created_at DESC LIMIT 50'
+          )
+          .toArray();
+        return jsonResp({
+          ok: true,
+          count: rows.length,
+          items: rows.map(r => ({
+            id: r.id,
+            createdAt: r.created_at,
+            category: r.category,
+            message: r.message,
+            context: JSON.parse(r.context_json || '{}'),
+          })),
+        });
+      }
+    }
 
     // 1. Live Hibernatable WebSocket upgrade for instant cross-device sync pings
     if (action === 'ws' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
@@ -200,6 +263,13 @@ export class PocketSyncVault extends DurableObject {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/feedback') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+      const id = env.SYNC_VAULT.idFromName('founder-feedback-dropbox-v1');
+      const stub = env.SYNC_VAULT.get(id);
+      return stub.fetch(request);
+    }
 
     if (url.pathname === '/api/sync/ping') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });

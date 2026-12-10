@@ -59,6 +59,7 @@ import {
   type TrilogyProgress,
 } from '../components/palmFolioData';
 export { mergePalmFolioProgress };
+import { loadFrameState, mergeFrameState, saveFrameState, type FrameState } from './modular-frame';
 import {
   getDeskThreadState,
   initDeskThread,
@@ -92,7 +93,8 @@ export type LiveSyncSlotId =
   | 'academic-state'
   | 'shelf-bookmarks'
   | 'prefs-spiritual'
-  | 'palm-folio';
+  | 'palm-folio'
+  | 'modular-frame';
 
 export const ALL_LIVE_SYNC_SLOTS: ReadonlyArray<LiveSyncSlotId> = [
   'pda-tasks',
@@ -108,6 +110,7 @@ export const ALL_LIVE_SYNC_SLOTS: ReadonlyArray<LiveSyncSlotId> = [
   'shelf-bookmarks',
   'prefs-spiritual',
   'palm-folio',
+  'modular-frame',
 ];
 
 export interface LiveSyncStatus {
@@ -530,6 +533,10 @@ async function buildSlotEnvelope(slot: LiveSyncSlotId): Promise<SlotEnvelope<unk
       const progress = loadPalmFolioProgress();
       return { v: 1, updatedAt: progress.updatedAt || now, data: progress };
     }
+    case 'modular-frame': {
+      const frame = loadFrameState();
+      return { v: 1, updatedAt: frame.updatedAt || now, data: frame };
+    }
   }
 }
 
@@ -707,6 +714,16 @@ async function applyRemoteSlotEnvelope(slot: LiveSyncSlotId, env: SlotEnvelope<u
     const { merged, changedLocal } = mergePalmFolioProgress(local, remote);
     if (changedLocal) {
       savePalmFolioProgress(merged, { fromRemoteSync: true });
+    }
+    return changedLocal;
+  }
+  if (slot === 'modular-frame') {
+    const remote = env.data as Partial<FrameState> | null;
+    if (!remote || typeof remote !== 'object') return false;
+    const local = loadFrameState();
+    const { merged, changedLocal } = mergeFrameState(local, remote);
+    if (changedLocal) {
+      saveFrameState(merged, { fromRemoteSync: true });
     }
     return changedLocal;
   }

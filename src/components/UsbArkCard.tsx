@@ -296,6 +296,36 @@ export const UsbArkCard: React.FC<UsbArkCardProps> = ({ books, onSuccess }) => {
         </button>
       </div>
 
+      <div className="space-y-1.5 rounded-xl border border-current/15 bg-black/[0.03] p-3 text-[11px] dark:bg-white/[0.03]">
+        <p className="font-bold">
+          {copy(
+            'Full App Code + Git History + Bible Vault (Terminal USB-C Ark)',
+            'Código Completo + Historial Git + Bóveda Bíblica (Terminal)',
+            'Code Complet + Historique Git + Bible Hors-Ligne (Terminal)'
+          )}
+        </p>
+        <p className="opacity-80">
+          {copy(
+            'The buttons above seal your personal notes, tasks & progress. To copy the entire Pocket PDA & Wednesday source code, full git history, offline Bible/dictionary packs, and live build onto a USB-C drive, plug in your drive (Share with Linux) and run:',
+            'Los botones de arriba respaldan tus datos personales. Para copiar TODO el código de Pocket PDA, historial git, bóvedas bíblicas y la app compilada a tu USB-C, ejecuta:',
+            'Pour copier TOUT le code source, l’historique Git, la Bible hors-ligne et le build complet sur clé USB-C, exécutez :'
+          )}
+        </p>
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-current/15 bg-black/10 px-2.5 py-1.5 font-mono text-[11px] font-bold dark:bg-black/35">
+          <span>npm run ark</span>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText('npm run ark').catch(() => {});
+              setStatus('Copied "npm run ark" command to clipboard.');
+            }}
+            className="rounded-md bg-[#45695a] px-2 py-0.5 font-sans text-[10px] font-bold text-white"
+          >
+            Copy
+          </button>
+        </div>
+      </div>
+
       {status && (
         <p className="flex items-center gap-1.5 rounded-xl bg-[#45695a]/15 px-3 py-2 text-xs font-semibold text-[#2f5244] dark:text-[#98d4b7]">
           <CheckCircle2 size={14} className="shrink-0" /> {status}

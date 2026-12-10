@@ -19,6 +19,12 @@ import {
   Wind,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import { ExportBridgeButton } from './ExportBridgeButton';
+import type { SharePayload } from './ShareSheetModal';
+import { buildStudyPlanExportPayload } from '../lib/export-bridge';
+import { toLocalDateIso } from '../lib/pda-db';
+import { SabbathRestCurtain } from './SabbathRestCurtain';
+import { evaluateSabbathState, shiftDateOffSunday, type SabbathState } from '../lib/sabbath';
 import { HorizonRoutePicker } from './HorizonRoutePicker';
 import { localDateIsoFromDate, routeHorizonDirect, type HorizonRouteRequest } from '../lib/schedule-unified';
 import type { Book } from '../lib/library-db';
@@ -32,6 +38,7 @@ import {
   inspectClassPackZip,
   loadExamGoals,
   loadFlashcards,
+  generateMondaySaturdayStudyPlan,
   parseSyllabusText,
   parseSyllabusWithGemini,
   reviewFlashcard,
@@ -65,6 +72,10 @@ interface AcademicStudioModalProps {
   onImportEventsAndTasks: (events: PdaEvent[], tasks: PdaTask[]) => void;
   onRouteHorizon?: (req: HorizonRouteRequest) => void;
   onSaveGuideNote?: (title: string, body: string) => void;
+  onOpenBible?: () => void;
+  onOpenStillness?: () => void;
+  onOpenNotes?: () => void;
+  onShare?: (payload: SharePayload) => void;
   onClose: () => void;
 }
 
@@ -76,6 +87,10 @@ export default function AcademicStudioModal({
   onImportEventsAndTasks,
   onRouteHorizon,
   onSaveGuideNote,
+  onOpenBible,
+  onOpenStillness,
+  onOpenNotes,
+  onShare,
   onClose,
 }: AcademicStudioModalProps) {
   const { isDark } = useTheme();
@@ -104,10 +119,23 @@ export default function AcademicStudioModal({
   const [voiceAnswer, setVoiceAnswer] = useState('');
   const csvInputRef = useRef<HTMLInputElement>(null);
 
-  // Syllabus Planner state
+  // Sabbath Rest state
+  const [sabbathState, setSabbathState] = useState<SabbathState>(() => evaluateSabbathState());
+  useEffect(() => {
+    const refresh = () => setSabbathState(evaluateSabbathState());
+    window.addEventListener('pocket-sabbath-changed', refresh);
+    window.addEventListener('pocket-quiet-focus-changed', refresh);
+    return () => {
+      window.removeEventListener('pocket-sabbath-changed', refresh);
+      window.removeEventListener('pocket-quiet-focus-changed', refresh);
+    };
+  }, []);
+
+  // Syllabus Planner state (Mon-Sat 6-day pacing ON by default)
   const [syllabusRaw, setSyllabusRaw] = useState('');
   const [extracted, setExtracted] = useState<SyllabusExtractedItem[]>([]);
   const [syllabusBusy, setSyllabusBusy] = useState(false);
+  const [protectSunday, setProtectSunday] = useState(true);
   const sylInputRef = useRef<HTMLInputElement>(null);
 
   // Exam Pace state
@@ -272,13 +300,29 @@ export default function AcademicStudioModal({
   }
 
   function handleImportExtracted() {
-    const { events: evs, tasks } = syllabusItemsToStoreRecords(extracted);
+    const { events: evs, tasks, shiftedCount } = syllabusItemsToStoreRecords(extracted, {
+      protectSundayRest: protectSunday,
+    });
     if (evs.length === 0 && tasks.length === 0) {
       notify('Select at least one extracted item first.');
       return;
     }
     onImportEventsAndTasks(evs, tasks);
-    notify(`Added ${evs.length} event(s) and ${tasks.length} task(s) to Pocket PDA.`);
+    notify(
+      shiftedCount > 0
+        ? `Added ${evs.length} event(s) and ${tasks.length} task(s) (${shiftedCount} Sunday item(s) paced Mon–Sat).`
+        : `Added ${evs.length} event(s) and ${tasks.length} task(s) to Pocket PDA.`
+    );
+  }
+
+  function handleGenerateMonSatPlan() {
+    const studyBlocks = generateMondaySaturdayStudyPlan(extracted);
+    if (studyBlocks.length === 0) {
+      notify('Select at least one extracted syllabus item first.');
+      return;
+    }
+    onImportEventsAndTasks([], studyBlocks);
+    notify(`Scheduled ${studyBlocks.length} Mon–Sat study block(s) — Sundays kept clear.`);
   }
 
   // Exam Pace helpers
@@ -390,7 +434,30 @@ export default function AcademicStudioModal({
     <SpatialRoomShell
       breadcrumbs={[t('home'), t('academicStudioTitle')]}
       title={t('academicStudioTitle')}
-      subtitle={`${getEducationStageMeta(educationStage).shortLabel} · ${t('acadSubtitle')}`} rightActions={<span className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold">{getEducationStageMeta(educationStage).shortLabel}</span>}
+      subtitle={`${getEducationStageMeta(educationStage).shortLabel} · ${t('acadSubtitle')}`}
+      rightActions={
+        <div className="flex items-center gap-1.5">
+          {onShare && (
+            <ExportBridgeButton
+              compact
+              onSelectFormat={format =>
+                onShare(
+                  buildStudyPlanExportPayload({
+                    syllabusItems: extracted,
+                    cards,
+                    examGoals,
+                    format,
+                    dateIso: toLocalDateIso(),
+                  })
+                )
+              }
+            />
+          )}
+          <span className="rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold">
+            {getEducationStageMeta(educationStage).shortLabel}
+          </span>
+        </div>
+      }
       onBack={() => {
         stopSpeaking();
         stopListening();
@@ -399,6 +466,18 @@ export default function AcademicStudioModal({
       contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
 
+        {sabbathState.sabbathActive ? (
+          <SabbathRestCurtain
+            toolName="Academic Studio"
+            sabbathState={sabbathState}
+            onOpenBible={onOpenBible}
+            onOpenStillness={onOpenStillness}
+            onOpenNotes={onOpenNotes}
+            onCloseRoom={onClose}
+            onOverrideApplied={() => setSabbathState(evaluateSabbathState())}
+          />
+        ) : (
+        <>
         <div className="mb-3 flex flex-wrap gap-1.5">
           {([
             ['flashcards', `${t('tabFlashcards')} (${dueQueue.length})`, Layers],
@@ -741,6 +820,22 @@ export default function AcademicStudioModal({
                 placeholder={'Example:\n02/18/2026 Problem Set 1 Due\nMar 12, 2026 Midterm Exam at 10:00am\n2026-05-04 Final Paper Submission'}
                 className={`w-full rounded-2xl border p-3 outline-none ${inputCls}`}
               />
+              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#45695a]/30 bg-[#45695a]/5 px-3 py-2 text-xs">
+                <span>
+                  <strong>6-Day Syllabus Pacing (Mon–Sat)</strong>
+                  <span className={`ml-1.5 ${subText}`}>
+                    Automatically shifts Sunday coursework onto Saturday or Monday so Sunday stays free.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  data-testid="toggle-syllabus-mon-sat"
+                  checked={protectSunday}
+                  onChange={e => setProtectSunday(e.target.checked)}
+                  className="h-4 w-4 accent-[#45695a]"
+                />
+              </label>
+
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -759,13 +854,22 @@ export default function AcademicStudioModal({
                   <Sparkles size={13} /> Extract with Gemini AI
                 </button>
                 {extracted.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleImportExtracted}
-                    className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 font-semibold text-white"
-                  >
-                    <Check size={14} /> Import Selected ({extracted.filter(x => x.selected).length})
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleGenerateMonSatPlan}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#45695a]/45 bg-[#45695a]/10 px-3.5 py-2 font-semibold text-[#36594d] dark:text-[#b7d6c6]"
+                    >
+                      <CalendarPlus size={14} /> Plan Mon–Sat Study Blocks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleImportExtracted}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 font-semibold text-white"
+                    >
+                      <Check size={14} /> Import Selected ({extracted.filter(x => x.selected).length})
+                    </button>
+                  </>
                 )}
               </div>
 
@@ -792,7 +896,15 @@ export default function AcademicStudioModal({
                           <span className="font-semibold">{item.title}</span>
                         </div>
                         <p className={`text-[11px] ${subText}`}>
-                          {item.date} • {item.time}
+                          {(() => {
+                            const shift =
+                              protectSunday && item.kind === 'task'
+                                ? shiftDateOffSunday(item.date, item.title, 'auto')
+                                : { date: item.date, shiftedFromSunday: false, direction: null };
+                            return shift.shiftedFromSunday
+                              ? `${shift.date} • ${item.time} (Moved off Sun ${item.date} → ${shift.direction === 'saturday' ? 'Sat' : 'Mon'})`
+                              : `${item.date} • ${item.time}`;
+                          })()}
                         </p>
                       </div>
                     </label>
@@ -1013,6 +1125,8 @@ export default function AcademicStudioModal({
             </div>
           )}
         </div>
+        </>
+        )}
     </SpatialRoomShell>
   );
 }

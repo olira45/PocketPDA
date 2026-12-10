@@ -1,14 +1,16 @@
 {
   "name": "pocket-library",
   "private": true,
-  "version": "3.6.0",
+  "version": "3.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "node scripts/make-icons.mjs && node scripts/write-version.mjs && vite build && node scripts/stamp-sw-precache.mjs && node scripts/write-ota-manifest.mjs",
     "build:packs": "node scripts/build-offline-packs.mjs",
     "preview": "vite preview",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "ark": "node scripts/ark.mjs",
+    "ark:verify": "node scripts/ark.mjs --verify"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

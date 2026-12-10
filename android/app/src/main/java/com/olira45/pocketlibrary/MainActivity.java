@@ -1704,6 +1704,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void updateHomeWidget(String jsonPayload) {
+            PocketWidgetProvider.saveWidgetDataAndRefresh(getApplicationContext(), jsonPayload);
+        }
+
+        @JavascriptInterface
         public void reloadLiveApp() {
             runOnUiThread(() -> {
                 if (webView != null) {

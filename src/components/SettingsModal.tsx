@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
+  BookOpen,
   Brain,
   Cloud,
   Download,
+  MessageSquare,
   Monitor,
   Moon,
   RefreshCw,
@@ -16,6 +18,12 @@ import {
   X,
 } from 'lucide-react';
 import { CarrySyncCard } from './CarrySyncCard';
+import { ExportBridgeButton } from './ExportBridgeButton';
+import type { SharePayload } from './ShareSheetModal';
+import { buildNotesExportPayload, buildStudyPlanExportPayload } from '../lib/export-bridge';
+import { loadDemoSafeMode, saveDemoSafeMode } from '../lib/demo-safe';
+import { loadExamGoals, loadFlashcards } from '../lib/academic-db';
+import { loadPdaStore, toLocalDateIso } from '../lib/pda-db';
 import { LiveSyncCard } from './LiveSyncCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
@@ -79,6 +87,9 @@ interface SettingsModalProps {
   onOpenMemoryBank: () => void;
   onOpenUsageInsights: () => void;
   onOpenSystemCheck?: () => void;
+  onOpenFeedback?: () => void;
+  onOpenFieldManual?: () => void;
+  onShare?: (payload: SharePayload) => void;
   onEnablePrayers: () => void;
   onSnapshotRestored: (msg: string) => void;
   onDisplayPrefsChange?: (prefs: DisplayPrefs) => void;
@@ -90,6 +101,9 @@ export default function SettingsModal({
   onOpenMemoryBank,
   onOpenUsageInsights,
   onOpenSystemCheck,
+  onOpenFeedback,
+  onOpenFieldManual,
+  onShare,
   onEnablePrayers,
   onSnapshotRestored,
   onDisplayPrefsChange,
@@ -111,6 +125,7 @@ export default function SettingsModal({
   const [otaOrigin, setOtaOrigin] = useState<string>(loadOtaOrigin);
   const [otaStatus, setOtaStatus] = useState<NativeOtaStatus | null>(() => getNativeOtaStatus());
   const [otaSyncing, setOtaSyncing] = useState(false);
+  const [demoSafe, setDemoSafe] = useState<boolean>(loadDemoSafeMode);
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -519,7 +534,96 @@ export default function SettingsModal({
                 <span>{t('enable5PrayerReminders')}</span>
                 <span className="text-[#45695a]">Sync</span>
               </button>
+              {onOpenFieldManual && (
+                <button
+                  type="button"
+                  data-testid="button-settings-field-manual"
+                  onClick={() => {
+                    onClose();
+                    onOpenFieldManual();
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold hover:bg-black/5"
+                >
+                  <span className="flex items-center gap-1.5"><BookOpen size={14} className="text-[#45695a]" /> Owner&apos;s Field Manual (EN/ES/FR)</span>
+                  <span className="text-[#45695a]">Read</span>
+                </button>
+              )}
+              {onOpenFeedback && (
+                <button
+                  type="button"
+                  data-testid="button-settings-feedback"
+                  onClick={() => {
+                    onClose();
+                    onOpenFeedback();
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl border border-[#45695a]/35 bg-[#45695a]/10 px-3 py-2 font-semibold text-[#36594d] hover:bg-[#45695a]/15 dark:text-[#b7d6c6]"
+                >
+                  <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-[#45695a]" /> Tester Feedback (olira@cbu.edu)</span>
+                  <span className="text-[#45695a]">Send</span>
+                </button>
+              )}
             </div>
+          </div>
+
+          {/* Projector Demo-Safe Switch + 2-Tap Gemini / Drive Export */}
+          <div className="space-y-2.5 rounded-2xl border border-current/15 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-bold">Projector Demo-Safe Mode (Jan 19 CBU Showcase)</p>
+                <p className={`text-[11px] ${subText}`}>
+                  Hides private personal notes &amp; tasks behind clean college sample entries without touching your real data.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="toggle-demo-safe"
+                onClick={() => {
+                  const next = !demoSafe;
+                  setDemoSafe(next);
+                  saveDemoSafeMode(next);
+                  setStatusMsg(next ? 'Projector Demo-Safe Mode ON (CBU samples shown; real data safely hidden).' : 'Projector Demo-Safe Mode OFF (real personal desk restored).');
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  demoSafe ? 'bg-amber-600 text-white shadow-sm' : 'border border-current/25 hover:bg-black/5'
+                }`}
+              >
+                {demoSafe ? 'Demo Mode ON' : 'Demo Mode OFF'}
+              </button>
+            </div>
+
+            {onShare && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/10 pt-2.5">
+                <span className="text-[11px] font-semibold opacity-80">
+                  2-Tap Export for Gemini / Google Drive (.md, .txt, .csv):
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <ExportBridgeButton
+                    compact
+                    label="Export Notes for Gemini / Drive"
+                    onSelectFormat={format => {
+                      const storeData = loadPdaStore();
+                      onClose();
+                      onShare(buildNotesExportPayload(storeData.notes, format, toLocalDateIso()));
+                    }}
+                  />
+                  <ExportBridgeButton
+                    compact
+                    label="Export Study Plan for Gemini / Drive"
+                    onSelectFormat={format => {
+                      onClose();
+                      onShare(
+                        buildStudyPlanExportPayload({
+                          cards: loadFlashcards(),
+                          examGoals: loadExamGoals(),
+                          format,
+                          dateIso: toLocalDateIso(),
+                        })
+                      );
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* School Google Drive / OneDrive + Snapshots */}
@@ -679,7 +783,7 @@ export default function SettingsModal({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 font-semibold text-white shadow-sm disabled:opacity-50"
               >
                 <RefreshCw size={12} className={otaSyncing ? 'animate-spin' : ''} />
-                {otaSyncing ? 'Syncing…' : isRunningInAndroidApp() ? 'Sync Latest Update Now' : 'Check / Refresh Update'}
+                {otaSyncing ? 'Syncing…' : 'Refresh App Update (Keep My Data)'}
               </button>
             </div>
 

@@ -5,6 +5,12 @@ import {
   Clock, Layers, LocateFixed, Pencil, Plus, Trash2, Upload, X,
 } from 'lucide-react';
 import { SpatialRoomShell, SlideOutCloset } from './SpatialRoomShell';
+import {
+  evaluateSabbathState,
+  getMondayPreviewIso,
+  grantSabbathEmergencyOverride,
+  type SabbathState,
+} from '../lib/sabbath';
 import type { EventCategory, PdaEvent, PdaStore, PdaTask, ReminderKind, ReminderRepeat, TaskPriority } from '../lib/pda-db';
 import { PRAYER_TEMPLATES } from '../lib/bible-prayer';
 import {
@@ -63,6 +69,17 @@ export function CalendarRoom(props: CalendarRoomProps) {
     () => new Set(SCHEDULE_LAYER_META.map(l => l.id))
   );
   const [detailItem, setDetailItem] = useState<UnifiedDayItem | null>(null);
+  const [sabbathState, setSabbathState] = useState<SabbathState>(() => evaluateSabbathState());
+
+  useEffect(() => {
+    const refresh = () => setSabbathState(evaluateSabbathState());
+    window.addEventListener('pocket-sabbath-changed', refresh);
+    window.addEventListener('pocket-quiet-focus-changed', refresh);
+    return () => {
+      window.removeEventListener('pocket-sabbath-changed', refresh);
+      window.removeEventListener('pocket-quiet-focus-changed', refresh);
+    };
+  }, []);
 
   // Tasks Side Door inline state
   const [taskFilter, setTaskFilter] = useState<'open' | 'completed' | 'all'>('open');
@@ -415,20 +432,55 @@ export function CalendarRoom(props: CalendarRoomProps) {
           >
             <Layers size={13} /> {t('layersLabel')}
           </button>
-          <button
-            type="button"
-            data-testid="button-unified-add"
-            onClick={() => openUnifiedCreate(roomDoor === 'tasks' ? 'task' : roomDoor === 'reminders' ? 'reminder' : 'event')}
-            className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm"
-          >
-            <Plus size={14} /> {t('add')}
-          </button>
+          {!sabbathState.sabbathActive && (
+            <button
+              type="button"
+              data-testid="button-unified-add"
+              onClick={() => openUnifiedCreate(roomDoor === 'tasks' ? 'task' : roomDoor === 'reminders' ? 'reminder' : 'event')}
+              className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm"
+            >
+              <Plus size={14} /> {t('add')}
+            </button>
+          )}
         </div>
       }
     >
       {/* Hidden import inputs accessible from all doors */}
       <input ref={calFileRef} type="file" accept=".ics,.json,.txt" className="hidden" onChange={e => props.onImportCalFile(e.target.files)} />
       <input ref={taskFileRef} type="file" accept=".ics,.csv,.txt,.json" className="hidden" onChange={e => props.onImportTasksFile(e.target.files)} />
+
+      {sabbathState.sabbathActive && (
+        <div
+          data-testid="calendar-sabbath-readonly-bar"
+          className={`shrink-0 border-b px-3.5 py-2 text-xs sm:px-6 ${
+            isDark
+              ? 'border-[#5a8b76]/40 bg-[#16261f] text-[#d9efe2]'
+              : 'border-[#45695a]/30 bg-[#f1f6f1] text-[#22352c]'
+          }`}
+        >
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              Sabbath Rest · Read-Only Monday Calendar View (adding new work is paused)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => jumpToDateOnCalendar(getMondayPreviewIso(todayIso))}
+                className="rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#375548]"
+              >
+                Jump to Monday ({getMondayPreviewIso(todayIso)})
+              </button>
+              <button
+                type="button"
+                onClick={() => grantSabbathEmergencyOverride()}
+                className="rounded-full border border-amber-600/40 bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-900 dark:text-amber-200"
+              >
+                Override Today
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 3-Door Room Switcher: Calendar (Main Stage) | Tasks Side Door | Reminders Side Door */}
       <div className="shrink-0 border-b border-current/10 px-3.5 py-2 sm:px-6">

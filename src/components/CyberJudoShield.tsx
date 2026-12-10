@@ -231,6 +231,36 @@ export const CyberJudoShield: React.FC = () => {
         )}
       </div>
 
+      {/* 2b. Live Server Perimeter Traps (Cloudflare Worker) */}
+      <div className="space-y-1.5 border-t border-current/10 pt-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-bold">
+            {copy(
+              'Live Server Perimeter Traps · Wednesday Rabbit Sentinel',
+              'Trampas Activas en Servidor · Conejo Sentinel',
+              'Pièges Serveur Actifs · Sentinelle Lapin Wednesday'
+            )}
+          </p>
+          <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#36594d] dark:text-[#98d4b7]">
+            6 Doors Armed
+          </span>
+        </div>
+        <p className="text-[11px] opacity-80">
+          {copy(
+            'Anyone probing fake admin or secret key routes on our Cloudflare Worker hits the Wednesday Rabbit decoy hallway maze (burns intruder CPU, <1ms server cost):',
+            'Cualquier intruso que pruebe rutas falsas cae en el pasillo infinito del Conejo Wednesday (<1ms en servidor):',
+            'Toute intrusion sur ces fausses routes déclenche le labyrinthe client du Lapin Wednesday (<1ms serveur) :'
+          )}
+        </p>
+        <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+          {['/admin', '/wp-admin', '/.env', '/vault-keys', '/master-keys', '/config.json'].map(route => (
+            <span key={route} className="rounded-md border border-current/20 bg-black/5 px-2 py-0.5 font-bold dark:bg-white/5">
+              {route}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* 3. Posture Checklist */}
       <div className="space-y-1.5 border-t border-current/10 pt-2.5">
         <p className="text-[11px] font-bold">

@@ -1,0 +1,172 @@
+import { getNativeBridge } from './platform-bridge';
+
+export type FrameModuleId =
+  | 'empty'
+  | 'palm_folio'
+  | 'daily_proverb'
+  | 'next_task'
+  | 'countdown'
+  | 'scratchpad';
+
+export interface FrameState {
+  module: FrameModuleId;
+  countdownLabel: string;
+  countdownDate: string;
+  scratchText: string;
+  updatedAt?: number;
+}
+
+export const FRAME_STORAGE_KEY = 'pocket-pda-modular-frame-v1';
+export const MINI_WIDGET_OPEN_KEY = 'pocket-pda-mini-widget-popped-v1';
+
+const VALID_MODULES: ReadonlyArray<FrameModuleId> = [
+  'empty',
+  'palm_folio',
+  'daily_proverb',
+  'next_task',
+  'countdown',
+  'scratchpad',
+];
+
+export function defaultFrameState(): FrameState {
+  return {
+    module: 'empty',
+    countdownLabel: 'Semester Milestone',
+    countdownDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    scratchText: '',
+    updatedAt: 0,
+  };
+}
+
+export function normalizeFrameState(raw?: Partial<FrameState> | null): FrameState {
+  const def = defaultFrameState();
+  const mod = raw?.module && VALID_MODULES.includes(raw.module) ? raw.module : 'empty';
+  return {
+    module: mod,
+    countdownLabel: typeof raw?.countdownLabel === 'string' ? raw.countdownLabel : def.countdownLabel,
+    countdownDate: typeof raw?.countdownDate === 'string' && raw.countdownDate ? raw.countdownDate : def.countdownDate,
+    scratchText: typeof raw?.scratchText === 'string' ? raw.scratchText : '',
+    updatedAt: typeof raw?.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
+  };
+}
+
+export function loadFrameState(): FrameState {
+  try {
+    const raw = localStorage.getItem(FRAME_STORAGE_KEY);
+    if (!raw) return defaultFrameState();
+    return normalizeFrameState(JSON.parse(raw) as Partial<FrameState>);
+  } catch {
+    return defaultFrameState();
+  }
+}
+
+export function saveFrameState(next: FrameState, opts?: { fromRemoteSync?: boolean }): FrameState {
+  const normalized = normalizeFrameState({
+    ...next,
+    updatedAt: opts?.fromRemoteSync ? next.updatedAt || Date.now() : Date.now(),
+  });
+  try {
+    localStorage.setItem(FRAME_STORAGE_KEY, JSON.stringify(normalized));
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('pocket-frame-changed', { detail: normalized }));
+    if (!opts?.fromRemoteSync) {
+      window.dispatchEvent(new CustomEvent('pocket-live-sync-dirty', { detail: { slots: ['modular-frame'] } }));
+    }
+  }
+  return normalized;
+}
+
+export function mergeFrameState(
+  localRaw: Partial<FrameState> | null | undefined,
+  remoteRaw: Partial<FrameState> | null | undefined
+): { merged: FrameState; changedLocal: boolean } {
+  const local = normalizeFrameState(localRaw);
+  const remote = normalizeFrameState(remoteRaw);
+  const locTs = local.updatedAt || 0;
+  const remTs = remote.updatedAt || 0;
+  if (remTs > locTs) {
+    return { merged: remote, changedLocal: true };
+  }
+  return { merged: local, changedLocal: false };
+}
+
+export function loadMiniWidgetPopped(): boolean {
+  try {
+    return localStorage.getItem(MINI_WIDGET_OPEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMiniWidgetPopped(open: boolean): void {
+  try {
+    localStorage.setItem(MINI_WIDGET_OPEN_KEY, open ? 'true' : 'false');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pocket-mini-widget-changed', { detail: open }));
+    }
+  } catch {}
+}
+
+export function computeFrameWidgetSummary(
+  state: FrameState,
+  extras?: { nextTaskTitle?: string; palmSolved?: number; palmSymbols?: number }
+): { badge: string; body: string } {
+  switch (state.module) {
+    case 'palm_folio':
+      return {
+        badge: 'Palm Folio',
+        body: `${extras?.palmSolved ?? 0}/9 Trials · ${extras?.palmSymbols ?? 0}/6 Symbols`,
+      };
+    case 'daily_proverb':
+      return {
+        badge: 'Daily Wisdom',
+        body: 'Trust in the Lord with all your heart (Prov 3:5–6)',
+      };
+    case 'next_task':
+      return {
+        badge: 'Next Focus',
+        body: extras?.nextTaskTitle || 'All tasks caught up today',
+      };
+    case 'countdown': {
+      const target = new Date(`${state.countdownDate}T00:00:00`).getTime();
+      const todayStart = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00`).getTime();
+      const days = Math.round((target - todayStart) / 86400000);
+      const dayLabel = days === 0 ? 'Today!' : days > 0 ? `${days}d left` : `${Math.abs(days)}d ago`;
+      return {
+        badge: 'Countdown',
+        body: `${dayLabel} · ${state.countdownLabel || 'Milestone'}`,
+      };
+    }
+    case 'scratchpad':
+      return {
+        badge: 'Scratchpad',
+        body: state.scratchText.trim() || 'Tap to jot a quick note…',
+      };
+    default:
+      return {
+        badge: 'Desk Frame',
+        body: 'Calm open space · Tap Snap & Scan or Quick Note anytime',
+      };
+  }
+}
+
+export function pushFrameToAndroidWidget(
+  state: FrameState,
+  extras?: { nextTaskTitle?: string; palmSolved?: number; palmSymbols?: number }
+): void {
+  try {
+    const bridge = getNativeBridge();
+    if (!bridge?.updateHomeWidget) return;
+    const summary = computeFrameWidgetSummary(state, extras);
+    bridge.updateHomeWidget(
+      JSON.stringify({
+        title: 'Pocket PDA',
+        badge: summary.badge,
+        body: summary.body,
+        module: state.module,
+        updatedAt: Date.now(),
+      })
+    );
+  } catch {}
+}
