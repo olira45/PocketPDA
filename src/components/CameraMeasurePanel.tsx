@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, CircleDot, Download, Image as ImageIcon, NotebookPen, RotateCcw, Ruler, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { exportForgeDocument } from '../lib/document-forge';
 import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import {
   CALIBRATION_PRESETS,
@@ -223,7 +224,8 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
     setScanModeLabel(res.modeLabel);
     if (res.extractedText) setScanText(res.extractedText);
     if (res.error) setScanMsg(res.error);
-    else if (!res.usedAi) setScanMsg('Offline Quick Assist active — enter numbers or labels below to extract.');
+    else if (!res.usedAi && !res.extractedText) setScanMsg('Offline Quick Assist active — enter numbers or labels below to extract.');
+    else if (!res.usedAi && res.extractedText) setScanMsg(`${res.modeLabel} extracted text cleanly.`);
   }
 
   const inputCls = isDark ? 'border-white/15 bg-black/25 text-[#e6e4d8]' : 'border-[#dfd9c7] bg-white text-[#263e37]';
@@ -381,6 +383,35 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
               >
                 <Download size={11} /> .HTML
               </button>
+              {(['pdf', 'docx'] as const).map(fmt => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => {
+                    const doc = {
+                      title: targetMode === 'circle' ? `Diameter: ${metrics.diameterMm} mm` : `Length: ${metrics.lengthMm} mm`,
+                      subtitle: `Calibration: ${CALIBRATION_PRESETS[preset].label} (${metrics.pxPerMm} px/mm) · Tolerance ±${metrics.toleranceBandMm} mm`,
+                      summary: `Calibrated geometry report from Camera Measure & Scan Lab.`,
+                      sections: [
+                        {
+                          heading: 'Calibrated Geometry',
+                          bullets: [
+                            `Diameter / Length: ${metrics.diameterMm} mm (${metrics.diameterIn} in)`,
+                            `Radius: ${metrics.radiusMm} mm · Circumference: ${metrics.circumferenceMm} mm`,
+                            `Area: ${metrics.areaMm2} mm²`,
+                          ],
+                        },
+                        ...(scanText ? [{ heading: 'Extracted Photo Numbers / Text', bullets: scanText.split(/\r?\n/).filter(Boolean) }] : []),
+                      ],
+                      sources: ['Pocket PDA — Camera Measure & Scan'],
+                    };
+                    void exportForgeDocument(fmt, 'camera-measure-report', doc);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold"
+                >
+                  <Download size={11} /> .{fmt.toUpperCase()}
+                </button>
+              ))}
             </div>
           </div>
         </div>

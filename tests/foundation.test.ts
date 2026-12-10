@@ -55,7 +55,7 @@ import { BIBLE_SUITE_CORNERSTONE, PRAYER_TEMPLATES } from '../src/lib/bible-pray
 import { shouldIgnoreKeyboardShortcut } from '../src/lib/keyboard-hub';
 import { buildDocumentOfflineHtml, buildLearningHubOfflineHtml, buildFlashcardsOfflineHtml } from '../src/lib/offline-html-export';
 import { getDeviceViewportClass } from '../src/lib/platform-bridge';
-import { getSubjectForStage } from '../src/lib/learning-hub';
+import { getSubjectForStage , extractSubjectTagsFromText, noteMatchesSubject } from '../src/lib/learning-hub';
 import { getEducationStageMeta } from '../src/lib/pda-db';
 import * as nodeFs from 'node:fs';
 import * as nodePath from 'node:path';
@@ -118,7 +118,9 @@ import {
   retrieveGroundedPassages,
   runSourceNotebookQuery,
 } from '../src/lib/source-notebook';
-import { GEMINI_MODELS, getWednesdayBrainState } from '../src/lib/study-helper';
+import { GEMINI_MODELS, buildCrossAppContext, getWednesdayBrainState } from '../src/lib/study-helper';
+import { scanPhotoImage } from '../src/lib/camera-measure';
+import { generateForgeDocxBytes, generateForgePdfBytes, generateForgePptxBytes } from '../src/lib/document-forge';
 import { compareSemver, formatUpdateBannerText, isNewerBuildAvailable } from '../src/lib/update-checker';
 import { parseInlineEmphasis, stripMarkdownSyntax } from '../src/components/WednesdayRichText';
 import { applyMemoryTemplate, describeActiveMemoryFocus } from '../src/lib/wednesday-memory';
@@ -361,10 +363,10 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark III');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark IV');
   assert.equal(APP_VERSION, APP_VERSION);
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, new RegExp(`Pocket PDA — Mark III \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
+  assert.match(report, new RegExp(`Pocket PDA — Mark IV \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -498,11 +500,38 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
   ]);
   assert.equal(androidWebPick?.name, 'en-us-x-iom-local');
 
-  assert.equal(GEMINI_MODELS[0], 'gemini-3.5-flash-lite');
-  assert.ok(!GEMINI_MODELS.includes('gemini-2.5-flash-lite' as never));
+  assert.equal(GEMINI_MODELS[0], 'gemini-2.5-flash');
+  assert.ok(GEMINI_MODELS.includes('gemini-2.5-flash-lite'));
+  assert.ok(GEMINI_MODELS.includes('gemini-2.0-flash'));
+  assert.ok(!GEMINI_MODELS.includes('gemini-3.5-flash-lite' as never));
   assert.equal(getWednesdayBrainState(true, 'AIza123').label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
-  assert.equal(getWednesdayBrainState(false, '').label, 'MARK II ON-DEVICE BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)');
-  assert.equal(getWednesdayBrainState(false, 'AQ.testKey').label, 'HYBRID BRAIN (ON-DEVICE + GEMINI 3.5 CONNECTED)');
+  assert.equal(getWednesdayBrainState(false, '').label, 'ON-DEVICE LOCAL BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)');
+  assert.equal(getWednesdayBrainState(false, 'AQ.testKey', 'idle').label, 'LIVE GEMINI READY (ON-DEVICE + CLOUD KEY SAVED)');
+  assert.equal(getWednesdayBrainState(false, 'AQ.testKey', 'connected').mode, 'hybrid-gemini');
+  assert.match(getWednesdayBrainState(false, 'AQ.testKey', 'connected').label, /LIVE GEMINI CONNECTED/);
+  assert.match(getWednesdayBrainState(false, 'AQ.testKey', 'quota-rest').label, /QUOTA REST/);
+
+  const scopeStore = {
+    tasks: [{ id: 't1', title: 'Calc HW', notes: '', priority: 'high' as const, completed: false, createdAt: 1 }],
+    events: [{ id: 'e1', title: 'Chapel', date: '2099-01-01', startTime: '10:00', endTime: '11:00', category: 'study' as const, location: '', notes: '' }],
+    notes: [{ id: 'n1', title: 'Sermon Note', body: 'Grace and truth', kind: 'note' as const, date: '2026-12-10', updatedAt: 1 }],
+    reminders: [{ id: 'r1', title: 'Evening Prayer', triggerAt: Date.now() + 60000, repeat: 'daily' as const, enabled: true }],
+    contacts: [{ id: 'c1', name: 'Dr. Rivera', org: 'CBU', roleTag: 'Advisor', email: '', phone: '', notes: '' }],
+    sessions: [{ id: 's1', bookId: 'b1', bookTitle: 'Romans', date: '2026-12-10', minutes: 25, pagesRead: 10, notes: '' }],
+  };
+  const scopeBooks = [{ id: 'b1', title: 'Mere Christianity', author: 'C.S. Lewis', genre: 'Theology', totalPages: 200, currentPage: 50, addedAt: 1, fileName: 'mc.pdf', fileSize: 100 }];
+  const allOn = buildCrossAppContext(scopeStore, scopeBooks as never, {
+    books: true, tasks: true, events: true, notes: true, reminders: true, contacts: true, sessions: true,
+  });
+  for (const heading of ['BOOKS IN LIBRARY', 'RECENT STUDY SESSIONS', 'OPEN TASKS', 'UPCOMING CALENDAR', 'RECENT NOTES', 'ACTIVE REMINDERS', 'STUDY & PERSONAL CONTACTS']) {
+    assert.ok(allOn.includes(heading), 'Expected scope heading ' + heading);
+  }
+  const allOff = buildCrossAppContext(scopeStore, scopeBooks as never, {
+    books: false, tasks: false, events: false, notes: false, reminders: false, contacts: false, sessions: false,
+  });
+  assert.match(allOff, /No app sections selected/);
+  const wedModalSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/StudyHelperModal.tsx'), 'utf8');
+  assert.ok(wedModalSrc.includes("useEffect(() => () => { stopAllVoice(); }, [])"));
 });
 
 test('3-layer offline router eliminates question echoing, persists 20-turn Desk Thread, and supports Undo', async () => {
@@ -1772,16 +1801,93 @@ test('Batch 5 Real Outer Widgets: Synced Desk Frame, Pixelbook Pop-Out, Native A
   assert.ok(pdaSrc.includes("act === 'scan-note'"));
 });
 
-test('Batch 6 Owner Field Manual (EN/ES/FR), README Blueprint & v3.7.0 Final Seal', () => {
-  assert.equal(APP_VERSION, '3.7.0');
+test('Mark IV.2 Offline ML Kit Photo OCR Fallback & Real .PDF/.DOCX/.PPTX Exports', async () => {
+  const prevWin = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    AndroidBridge: {
+      recognizePageImage: (reqId: string) => {
+        const resolver = (globalThis as { window?: { __pocketAndroidResolve?: (id: string, json: string) => void } }).window?.__pocketAndroidResolve;
+        resolver?.(reqId, JSON.stringify({ ok: true, text: 'Mass: 12.5 g\nVolume: 4.2 mL' }));
+      },
+    },
+  };
+  try {
+    const ocrRes = await scanPhotoImage({ base64: 'ZmFrZQ==', focus: 'numbers-table', localOnly: true });
+    assert.equal(ocrRes.ok, true);
+    assert.equal(ocrRes.usedAi, false);
+    assert.match(ocrRes.modeLabel, /ML Kit OCR/);
+    assert.ok(ocrRes.extractedText.includes('12.5 g'));
+    assert.ok(ocrRes.parsed.numbers.includes(12.5));
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWin;
+  }
+
+  const docInput = {
+    title: 'Mark IV Verification Brief',
+    subtitle: 'Offline Forge Test',
+    summary: 'Validates PDF, DOCX, and PPTX generation without legacy footer stamps.',
+    sections: [{ heading: 'Core Result', bullets: ['100% offline deterministic export'] }],
+    sources: ['Pocket PDA Test Suite'],
+  };
+  const pdfText = new TextDecoder().decode(generateForgePdfBytes(docInput));
+  assert.ok(pdfText.startsWith('%PDF-1.4'));
+  assert.ok(pdfText.includes('Pocket PDA -- Mark IV'));
+  assert.ok(!pdfText.includes('Mark 1'));
+  const docxBytes = await generateForgeDocxBytes(docInput);
+  const pptxBytes = await generateForgePptxBytes(docInput);
+  assert.equal(docxBytes[0], 0x50);
+  assert.equal(docxBytes[1], 0x4b);
+  assert.equal(pptxBytes[0], 0x50);
+  assert.equal(pptxBytes[1], 0x4b);
+});
+
+test('Mark IV.3 Settings removes raw OAuth token inputs and provides token-free native bridges', () => {
+  const settingsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/SettingsModal.tsx'), 'utf8');
+  assert.ok(!settingsSrc.includes('Optional Google OAuth Access Token'));
+  assert.ok(!settingsSrc.includes('Optional Graph Access Token'));
+  assert.ok(settingsSrc.includes('Save Snapshot to Google Drive / OneDrive / Files'));
+  assert.ok(settingsSrc.includes('Import Device Calendar'));
+  assert.ok(settingsSrc.includes('2-Tap Export to Google Docs / Drive'));
+});
+
+test('Mark IV.4 Audio-Ink Timestamp Seek, Live #Subject Tag Routing & 1-Tap Flashcards', () => {
+  const tags = extractSubjectTagsFromText('Review #Math derivatives, #Science lab #1, and #Religion notes (#philosophy).');
+  assert.deepEqual(tags, ['math', 'science', 'religion', 'philosophy']);
+  assert.equal(noteMatchesSubject({ tags: [], title: 'Lecture 4', body: 'Discuss #history causes and #english prose' }, 'history', 'history'), true);
+  assert.equal(noteMatchesSubject({ tags: ['#math'], title: 'Homework', body: '' }, 'math', 'math'), true);
+  assert.equal(noteMatchesSubject({ tags: ['science'], title: 'Lab', body: '' }, 'religion', 'religion'), false);
+
+  const audioBarSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/AudioRecorderBar.tsx'), 'utf8');
+  assert.ok(audioBarSrc.includes('preload="metadata"'));
+  assert.ok(audioBarSrc.includes('pendingSeekRef'));
+  const pdaSrc = fs.readFileSync(path.join(process.cwd(), 'src/pages/Pda.tsx'), 'utf8');
+  assert.ok(pdaSrc.includes('extractSubjectTagsFromText'));
+  assert.ok(pdaSrc.includes('inkTimestamps: noteModal.inkTimestamps'));
+  const hubSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/LearningHubModal.tsx'), 'utf8');
+  assert.ok(hubSrc.includes('button-hub-generate-flashcards'));
+  assert.ok(hubSrc.includes('noteMatchesSubject'));
+});
+
+test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.0.0 Seal', () => {
+  assert.equal(APP_VERSION, '4.0.0');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.7.0');
+  assert.equal(pkg.version, '4.0.0');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
   assert.ok(manualSrc.includes('Manuel de Terrain'));
+  const judoSrc = _readFileSync('src/components/CyberJudoShield.tsx', 'utf8');
   const readme = _readFileSync('README.md', 'utf8');
-  for (const k of ['Mark III Final', '3.7.0', 'PocketWidgetProvider.java', 'wednesday-rabbit.ts', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
+  for (const k of ['Mark IV', '4.0.0', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
     assert.ok(readme.includes(k), k);
   }
+  for (const secret of ['/wp-admin', '/vault-keys', '/master-keys', 'Wednesday Rabbit']) {
+    assert.ok(!readme.includes(secret), `README must not leak ${secret}`);
+    assert.ok(!manualSrc.includes(secret), `FieldManualModal must not leak ${secret}`);
+    assert.ok(!judoSrc.includes(secret), `CyberJudoShield must not leak ${secret}`);
+  }
+  const workerSrc = _readFileSync('worker/index.ts', 'utf8');
+  assert.ok(workerSrc.includes('if (isDecoyTrapPath(url.pathname))'), 'Top-level worker fetch must guard decoy traps');
 });

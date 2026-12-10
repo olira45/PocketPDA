@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Download, NotebookPen, Play } from 'lucide-react';
+import { exportForgeDocument } from '../lib/document-forge';
 import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import { useI18n } from '../lib/i18n';
 import { runMonteCarloSimulation, type MonteCarloResult, type SimPresetId } from '../lib/monte-carlo';
@@ -232,6 +233,25 @@ export function MonteCarloSimPanel({ incomingTolerance, onSendToCalculator, onPo
             >
               <Download size={11} /> .HTML
             </button>
+            {(['pdf', 'docx', 'pptx'] as const).map(fmt => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => {
+                  const doc = {
+                    title: `${result.primaryPctLabel}: ${result.primaryPct}%`,
+                    subtitle: `${result.trials.toLocaleString()} client-side trials · Median ${result.median} ${result.metricUnit} (P10–P90: ${result.p10} to ${result.p90})`,
+                    summary: `X-Factor: ${result.xFactor.label} (${result.xFactor.impactPct}%) — ${result.xFactor.explanation}`,
+                    sections: [{ heading: 'Simulation Summary', bullets: result.summaryLines }],
+                    sources: ['Pocket PDA — Monte Carlo Simulation Lab'],
+                  };
+                  void exportForgeDocument(fmt, `monte-carlo-${result.preset}`, doc);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold"
+              >
+                <Download size={11} /> .{fmt.toUpperCase()}
+              </button>
+            ))}
           </div>
         </div>
       </div>

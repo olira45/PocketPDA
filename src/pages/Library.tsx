@@ -402,7 +402,7 @@ export default function Library() {
           <label className="relative min-w-0 max-w-full"><select data-testid="select-author-filter" value={author} onChange={e=>setAuthor(e.target.value)} className="max-w-[150px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{authors[0]}</option>{authors.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
           <label className="relative min-w-0 max-w-full"><select data-testid="select-genre-filter" value={genre} onChange={e=>setGenre(e.target.value)} className="max-w-[150px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{genres[0]}</option>{genres.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
           <label className="relative min-w-0 max-w-full"><select data-testid="select-tag-filter" value={tag} onChange={e=>setTag(e.target.value)} className="max-w-[140px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none"><option>{tags[0]}</option>{tags.slice(1).map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
-          <label className="relative min-w-0 max-w-full"><select data-testid="select-sort-books" value={sort} onChange={e=>setSort(e.target.value)} className="max-w-[170px] appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none">{sorts.map(([v,l])=><option value={v} key={v}>Sort: {l}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
+          <label className="relative min-w-0 max-w-full"><select data-testid="select-sort-books" value={sort} onChange={e=>setSort(e.target.value)} className="min-w-[180px] max-w-full appearance-none rounded-full border border-[#e4e2d8] bg-[#fbfaf4] py-2.5 pl-4 pr-9 text-xs font-semibold text-[#52685d] outline-none">{sorts.map(([v,l])=><option value={v} key={v}>Sort: {l}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#71817a]"/></label>
           <div className="flex rounded-full border border-[#e4e2d8] bg-[#fbfaf4] p-1">
             <button aria-label="Grid view" aria-pressed={view==='grid'} data-testid="button-grid-view" onClick={()=>setView('grid')} className={`rounded-full p-2 ${view==='grid'?'bg-[#e9ebdd] text-[#45695a]':'text-[#87928b]'}`}><LayoutGrid size={16}/></button>
             <button aria-label="List view" aria-pressed={view==='list'} data-testid="button-list-view" onClick={()=>setView('list')} className={`rounded-full p-2 ${view==='list'?'bg-[#e9ebdd] text-[#45695a]':'text-[#87928b]'}`}><List size={16}/></button>
@@ -427,12 +427,12 @@ export default function Library() {
               </button>
             </div>
           </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {unlinkedBookmarks.slice(0, 12).map((bm, i) => {
               const pct = Math.min(100, Math.round((bm.currentPage / Math.max(1, bm.totalPages)) * 100));
               return (
-                <div key={`bm-${i}`} className="rounded-xl border border-current/15 bg-black/[0.03] px-3 py-2 text-xs dark:bg-white/[0.04]">
-                  <div className="truncate font-semibold">{bm.title}</div>
+                <div key={`bm-${i}`} className="min-w-0 overflow-hidden rounded-xl border border-current/15 bg-black/[0.03] px-3 py-2 text-xs dark:bg-white/[0.04]">
+                  <div className="line-clamp-2 [overflow-wrap:anywhere] font-semibold">{bm.title}</div>
                   <div className="truncate text-[10px] opacity-70">{bm.author || '—'} · p. {bm.currentPage}/{bm.totalPages} ({pct}%)</div>
                   <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-current/15">
                     <div className="h-full rounded-full bg-[#45695a]" style={{ width: `${pct}%` }} />

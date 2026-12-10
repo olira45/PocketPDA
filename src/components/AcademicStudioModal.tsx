@@ -53,6 +53,7 @@ import {
 import { downloadIcsCalendarEvent, importCalendarFromText } from '../lib/importers';
 import type { SheetData, SlideItem } from '../lib/office-suite';
 import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
+import { exportForgeDocument } from '../lib/document-forge';
 import { buildFlashcardsOfflineHtml } from '../lib/offline-html-export';
 import { exportBinaryFile, exportDownloadFile, getEducationStageMeta, loadEducationStage, loadGeminiApiKey, type EducationStage, type PdaEvent, type PdaTask } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
@@ -646,6 +647,31 @@ export default function AcademicStudioModal({
                   >
                     Offline .HTML
                   </button>
+                  {(['pdf', 'docx', 'pptx'] as const).map(fmt => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      disabled={cards.length === 0}
+                      onClick={() => {
+                        const doc = {
+                          title: 'Pocket PDA Flashcards',
+                          subtitle: `${getEducationStageMeta(educationStage).label} · ${cards.length} SM-2 cards`,
+                          summary: `Study deck of ${cards.length} active SM-2 flashcards exported offline.`,
+                          sections: cards.slice(0, 40).map((c, idx) => ({
+                            heading: `${idx + 1}. [${c.deck}] ${c.front}`,
+                            bullets: [`Answer: ${c.back}`],
+                          })),
+                          sources: ['Pocket PDA — Academic Studio (SM-2)'],
+                        };
+                        void exportForgeDocument(fmt, 'pocket-pda-flashcards', doc).then(() =>
+                          notify(`Exported ${cards.length} flashcards as .${fmt.toUpperCase()}.`)
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-45"
+                    >
+                      <Download size={11} /> .{fmt.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
               </div>
 

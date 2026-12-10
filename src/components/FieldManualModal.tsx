@@ -28,9 +28,9 @@ const CHAPTERS: ManualChapter[] = [
       fr: '1. Qu’est-ce que Pocket PDA & Promesse de Confidentialité',
     },
     summary: {
-      en: `Pocket PDA Mark III Final (v${APP_VERSION}) is a private, offline-first study, life, and faith organizer for your Pixel phone, Pixelbook, and desktop browsers.`,
-      es: `Pocket PDA Mark III Final (v${APP_VERSION}) es tu organizador privado y sin conexión para estudio, vida diaria y fe en Pixel, Pixelbook y navegador.`,
-      fr: `Pocket PDA Mark III Final (v${APP_VERSION}) est votre compagnon privé et hors-ligne d’étude, d’organisation et de foi sur Pixel, Pixelbook et ordinateur.`,
+      en: `Pocket PDA Mark IV (v${APP_VERSION}) is a private, offline-first study, life, and faith organizer for your Pixel phone, Pixelbook, and desktop browsers.`,
+      es: `Pocket PDA Mark IV (v${APP_VERSION}) es tu organizador privado y sin conexión para estudio, vida diaria y fe en Pixel, Pixelbook y navegador.`,
+      fr: `Pocket PDA Mark IV (v${APP_VERSION}) est votre compagnon privé et hors-ligne d’étude, d’organisation et de foi sur Pixel, Pixelbook et ordinateur.`,
     },
     bullets: {
       en: [
@@ -291,21 +291,21 @@ const CHAPTERS: ManualChapter[] = [
     bullets: {
       en: [
         'Zero-Knowledge AES-256-GCM Live Sync: Link your Pixel & Pixelbook once with a PPDA-... key. Everything encrypts on-device across 14 synced slots before touching Cloudflare Durable Objects.',
-        'Wednesday Rabbit Server Traps: Anyone poking fake routes (/admin, /wp-admin, /.env, /vault-keys, /master-keys, /config.json) hits the Wednesday Rabbit Sentinel math maze using <1ms of server time.',
+        'Edge Decoy Tarpit: Automated scanners probing unexpected server routes are deflected into a client-side decoy tarpit using <1ms of server CPU while your real sync vault stays deadbolted.',
         'Projector Demo-Safe Switch: In Settings, toggle Demo Mode ON before presenting to hide personal data behind clean Christian Brothers University sample entries without altering your real data.',
-        'Full-Code USB-C Ark (`npm run ark`): Copies all app source code, full Git history, offline Bible/lexicon vaults, and live build onto a USB-C drive with a SHA-256 tamper seal (`npm run ark:verify`).',
+        'Full-Code USB-C Ark (npm run ark): Copies all app source code, full Git history, offline Bible/lexicon vaults, and live build onto a USB-C drive with a SHA-256 tamper seal (npm run ark:verify).',
       ],
       es: [
         'Sincronización AES-256-GCM: Enlaza Pixel y Pixelbook con tu clave PPDA-...; todo se cifra antes de salir del dispositivo.',
-        'Trampas Conejo Wednesday: Rutas falsas en Cloudflare atrapan intrusos en un laberinto matemático local.',
+        'Trampa Perimetral en Cloudflare: Rutas falsas desvían a los escáneres automáticos hacia un laberinto matemático local sin usar CPU del servidor.',
         'Modo Demo Seguro para Proyector: Oculta datos personales tras ejemplos universitarios de CBU sin borrar nada.',
-        'Arca USB-C Completa (`npm run ark`): Copia código fuente, historial Git, bóvedas bíblicas y compilación con sello SHA-256.',
+        'Arca USB-C Completa (npm run ark): Copia código fuente, historial Git, bóvedas bíblicas y compilación con sello SHA-256.',
       ],
       fr: [
         'Synchro AES-256-GCM : Associez Pixel et Pixelbook via votre clé PPDA-... ; tout est chiffré localement.',
-        'Pièges Lapin Wednesday : Les fausses routes bloquent les curieux dans un labyrinthe mathématique côté client.',
+        'Piège Périmétrique Cloudflare : Les sondes automatisées sur des routes inattendues sont redirigées vers un labyrinthe mathématique côté client.',
         'Mode Démo Projecteur : Masque vos données privées derrière des exemples CBU propres.',
-        'Arche USB-C Complète (`npm run ark`) : Sauvegarde code source, historique Git, Bible hors-ligne et build avec sceau SHA-256.',
+        'Arche USB-C Complète (npm run ark) : Sauvegarde code source, historique Git, Bible hors-ligne et build avec sceau SHA-256.',
       ],
     },
   },
@@ -366,7 +366,7 @@ export default function FieldManualModal({ onClose }: FieldManualModalProps) {
       zIndexClass="z-[65]"
       breadcrumbs={[t('home'), lang === 'es' ? 'Manual de Campo' : lang === 'fr' ? 'Manuel de Terrain' : "Owner's Field Manual"]}
       title={lang === 'es' ? 'Manual de Campo del Propietario' : lang === 'fr' ? 'Manuel de Terrain du Propriétaire' : "Owner's Field Manual"}
-      subtitle={`Pocket PDA — Mark III Final (v${APP_VERSION}) · EN / ES / FR`}
+      subtitle={`Pocket PDA — Mark IV (v${APP_VERSION}) · EN / ES / FR`}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >

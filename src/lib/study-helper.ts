@@ -14,14 +14,68 @@ import {
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
 
-export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'] as const;
+export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'] as const;
 
 export type WednesdayBrainMode = 'strict-local' | 'offline-no-key' | 'hybrid-gemini';
+export type GeminiRuntimeStatus = 'idle' | 'connected' | 'quota-rest' | 'error';
+
+type GeminiStatusListener = (status: GeminiRuntimeStatus) => void;
+let geminiRuntimeStatus: GeminiRuntimeStatus = 'idle';
+let geminiRuntimeModel = '';
+let geminiQuotaRestUntil = 0;
+const geminiStatusListeners = new Set<GeminiStatusListener>();
+
+function emitGeminiStatus() {
+  const st = getGeminiRuntimeStatus();
+  geminiStatusListeners.forEach(fn => {
+    try { fn(st); } catch {}
+  });
+}
+
+export function getGeminiRuntimeStatus(): GeminiRuntimeStatus {
+  if (geminiRuntimeStatus === 'quota-rest' && Date.now() > geminiQuotaRestUntil) {
+    geminiRuntimeStatus = 'idle';
+    geminiQuotaRestUntil = 0;
+  }
+  return geminiRuntimeStatus;
+}
+
+export function subscribeGeminiRuntimeStatus(fn: GeminiStatusListener): () => void {
+  geminiStatusListeners.add(fn);
+  return () => {
+    geminiStatusListeners.delete(fn);
+  };
+}
+
+export function resetGeminiRuntimeStatus(): void {
+  geminiRuntimeStatus = 'idle';
+  geminiRuntimeModel = '';
+  geminiQuotaRestUntil = 0;
+  emitGeminiStatus();
+}
+
+function recordGeminiSuccess(model: string): void {
+  geminiRuntimeStatus = 'connected';
+  geminiRuntimeModel = model;
+  geminiQuotaRestUntil = 0;
+  emitGeminiStatus();
+}
+
+function recordGeminiFailure(status: number, message: string): void {
+  if (status === 429 || /quota|resource_exhausted|rate.?limit/i.test(message)) {
+    geminiRuntimeStatus = 'quota-rest';
+    geminiQuotaRestUntil = Date.now() + 5 * 60 * 1000;
+  } else {
+    geminiRuntimeStatus = 'error';
+  }
+  emitGeminiStatus();
+}
 
 export function getWednesdayBrainState(
   localOnly: boolean,
-  apiKey: string
-): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean } {
+  apiKey: string,
+  runtimeStatus: GeminiRuntimeStatus = getGeminiRuntimeStatus()
+): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean; runtimeStatus: GeminiRuntimeStatus } {
   const hasKey = Boolean(apiKey.trim());
   if (localOnly) {
     return {
@@ -29,21 +83,51 @@ export function getWednesdayBrainState(
       label: 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)',
       isLocalOnly: true,
       hasKey,
+      runtimeStatus,
     };
   }
   if (!hasKey) {
     return {
       mode: 'offline-no-key',
-      label: 'MARK II ON-DEVICE BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)',
+      label: 'ON-DEVICE LOCAL BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)',
       isLocalOnly: false,
       hasKey: false,
+      runtimeStatus,
+    };
+  }
+  if (runtimeStatus === 'quota-rest') {
+    return {
+      mode: 'strict-local',
+      label: 'QUOTA REST MODE (GEMINI COOLING DOWN — ON-DEVICE ACTIVE)',
+      isLocalOnly: false,
+      hasKey: true,
+      runtimeStatus,
+    };
+  }
+  if (runtimeStatus === 'error') {
+    return {
+      mode: 'offline-no-key',
+      label: 'ON-DEVICE LOCAL BRAIN (CLOUD UNREACHABLE — FALLBACK ACTIVE)',
+      isLocalOnly: false,
+      hasKey: true,
+      runtimeStatus,
+    };
+  }
+  if (runtimeStatus === 'connected') {
+    return {
+      mode: 'hybrid-gemini',
+      label: `LIVE GEMINI CONNECTED (${geminiRuntimeModel || GEMINI_MODELS[0]})`,
+      isLocalOnly: false,
+      hasKey: true,
+      runtimeStatus,
     };
   }
   return {
     mode: 'hybrid-gemini',
-    label: 'HYBRID BRAIN (ON-DEVICE + GEMINI 3.5 CONNECTED)',
+    label: 'LIVE GEMINI READY (ON-DEVICE + CLOUD KEY SAVED)',
     isLocalOnly: false,
     hasKey: true,
+    runtimeStatus,
   };
 }
 
@@ -132,6 +216,7 @@ export async function verifyGeminiConnection(
   }
   let firstErr = '';
   let lastErr = 'Could not reach Gemini.';
+  let lastStatus = 0;
   for (const model of GEMINI_MODELS) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 12000);
@@ -149,11 +234,13 @@ export async function verifyGeminiConnection(
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         error?: { message?: string };
       };
+      lastStatus = res.status;
       if (res.ok && data.candidates?.length) {
+        recordGeminiSuccess(model);
         return {
           ok: true,
           model,
-          message: `Connected cleanly to ${model}. Hybrid Brain is ready.`,
+          message: `Connected cleanly to ${model}. Live Gemini is ready.`,
         };
       }
       lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`; if (!firstErr) firstErr = lastErr;
@@ -167,6 +254,7 @@ export async function verifyGeminiConnection(
       window.clearTimeout(timer);
     }
   }
+  recordGeminiFailure(lastStatus, firstErr || lastErr);
   return { ok: false, message: `Verification failed: ${firstErr || lastErr}` };
 }
 
@@ -177,6 +265,7 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
   }
   let firstErr = '';
   let lastErr = 'Could not reach Gemini.';
+  let lastStatus = 0;
   for (const model of GEMINI_MODELS) {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 18000);
@@ -194,9 +283,10 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         error?: { message?: string };
       };
+      lastStatus = res.status;
       if (res.ok) {
         const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-        if (out) return out; lastErr = `[${model}] Empty response.`; if (firstErr === '') firstErr = lastErr; }
+        if (out) { recordGeminiSuccess(model); return out; } lastErr = `[${model}] Empty response.`; if (firstErr === '') firstErr = lastErr; }
       lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`; if (firstErr === '') firstErr = lastErr;
       if (isInvalidKeyError(res.status, lastErr)) break;
     } catch (e) {
@@ -209,6 +299,7 @@ export async function callStudyGemini(apiKey: string, prompt: string): Promise<s
       window.clearTimeout(timer);
     }
   }
+  recordGeminiFailure(lastStatus, firstErr || lastErr);
   throw new Error(firstErr || lastErr);
 }
 
@@ -407,6 +498,13 @@ export function runLocalStudyAssistant(
       if (reading.length === 0) lines.push('• No unfinished books on shelf.');
       else reading.slice(0, 4).forEach(b => lines.push(`• ${b.title} (Page ${b.currentPage}/${b.totalPages})`));
     }
+    if (scopes.reminders) {
+      const rems = store.reminders.filter(r => r.enabled).slice(0, 4);
+      if (rems.length > 0) {
+        lines.push(`\nActive Reminders (${rems.length}):`);
+        rems.forEach(r => lines.push(`• ${r.title}`));
+      }
+    }
     if (scopes.sessions) {
       const minsToday = store.sessions.filter(s => s.date === today).reduce((acc, s) => acc + s.minutes, 0);
       lines.push(`\nStudy Logged Today: ${minsToday} min`);
@@ -506,9 +604,19 @@ export function runLocalStudyAssistant(
       hits.push(`• [Note] ${n.title}: ${n.body.slice(0, 100)}`);
     });
   }
+  if (scopes.reminders) {
+    store.reminders.filter(r => r.enabled && matches(r.title)).slice(0, 4).forEach(r => {
+      hits.push(`• [Reminder] ${r.title}`);
+    });
+  }
   if (scopes.contacts) {
     store.contacts.filter(c => matches(`${c.name} ${c.roleTag || ''} ${c.org} ${c.notes}`)).slice(0, 4).forEach(c => {
       hits.push(`• [Contact] ${c.name}${c.roleTag ? ` (${c.roleTag})` : ''}`);
+    });
+  }
+  if (scopes.sessions) {
+    store.sessions.filter(se => matches(`${se.bookTitle} ${se.notes || ''}`)).slice(0, 4).forEach(se => {
+      hits.push(`• [Session] ${se.date}: ${se.bookTitle} (${se.minutes} min)`);
     });
   }
   return hits.length > 0

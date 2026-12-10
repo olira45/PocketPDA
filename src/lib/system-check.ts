@@ -449,9 +449,9 @@ export function collectSystemCheckSnapshot(input: {
       'qr-share-backup',
       'Files & Sharing',
       'Offline QR Share Sheet, Backups & Cloud Hooks',
-      'Scannable QR SVGs for notes/links, full JSON device snapshots, and optional Google Drive / OneDrive OAuth upload.',
-      cloudCfg.googleAccessToken || cloudCfg.onedriveAccessToken ? 'ready' : 'available',
-      'Offline QR generator & JSON backup ready; Drive/OneDrive token hooks optional.'
+      'Scannable QR SVGs for notes/links, full JSON device snapshots, and token-free native Google Drive / OneDrive / Files saving.',
+      'ready',
+      'Offline QR generator, JSON backup & token-free Drive/OneDrive picker ready.'
     ),
     mk(
       'calculator',

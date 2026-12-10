@@ -1,3 +1,4 @@
+import { callAndroidAsync } from './pda-db';
 import { GEMINI_MODELS } from './study-helper';
 
 export interface Point2D {
@@ -196,6 +197,25 @@ export async function scanPhotoImage(params: {
         window.clearTimeout(timer);
       }
     }
+    const bridge = typeof window !== 'undefined' ? window.AndroidBridge : undefined;
+    if (params.base64 && typeof bridge?.recognizePageImage === 'function') {
+      try {
+        const ocr = await callAndroidAsync<{ ok?: boolean; text?: string; error?: string }>(
+          reqId => bridge.recognizePageImage!(reqId, params.base64),
+          25000
+        );
+        const text = (ocr?.text || '').trim();
+        if (ocr?.ok && text) {
+          return {
+            ok: true,
+            usedAi: false,
+            modeLabel: 'On-Device ML Kit OCR (Offline Fallback)',
+            extractedText: text,
+            parsed: parseNumbersFromScannedText(text),
+          };
+        }
+      } catch {}
+    }
     return {
       ok: false,
       usedAi: false,
@@ -204,6 +224,54 @@ export async function scanPhotoImage(params: {
       parsed: parseNumbersFromScannedText(''),
       error: `Vision fallback (${lastErr}) — use Offline Quick Entry or visual calipers.`,
     };
+  }
+  const bridge = typeof window !== 'undefined' ? window.AndroidBridge : undefined;
+  if (params.base64 && typeof bridge?.recognizePageImage === 'function') {
+    try {
+      const ocr = await callAndroidAsync<{ ok?: boolean; text?: string; error?: string }>(
+        reqId => bridge.recognizePageImage!(reqId, params.base64),
+        25000
+      );
+      const text = (ocr?.text || '').trim();
+      if (ocr?.ok && text) {
+        return {
+          ok: true,
+          usedAi: false,
+          modeLabel: params.localOnly ? 'On-Device ML Kit OCR (Local-Only)' : 'On-Device ML Kit OCR (Offline)',
+          extractedText: text,
+          parsed: parseNumbersFromScannedText(text),
+        };
+      }
+      if (ocr?.ok) {
+        return {
+          ok: true,
+          usedAi: false,
+          modeLabel: 'On-Device ML Kit OCR (No text found)',
+          extractedText: '',
+          parsed: parseNumbersFromScannedText(''),
+          error: 'On-device OCR scanned the photo cleanly, but found no readable text. Type notes or numbers below.',
+        };
+      }
+      if (ocr?.error) {
+        return {
+          ok: false,
+          usedAi: false,
+          modeLabel: 'On-Device ML Kit OCR',
+          extractedText: '',
+          parsed: parseNumbersFromScannedText(''),
+          error: ocr.error,
+        };
+      }
+    } catch (e) {
+      return {
+        ok: false,
+        usedAi: false,
+        modeLabel: 'On-Device ML Kit OCR',
+        extractedText: '',
+        parsed: parseNumbersFromScannedText(''),
+        error: (e as Error).message || 'On-device OCR did not complete.',
+      };
+    }
   }
   return {
     ok: true,

@@ -142,9 +142,9 @@ export default function StillnessStudioModal({
   const { lang, t } = useI18n();
   const ui = {
     en: {
-      door1: '{ui.door1}',
+      door1: 'Door 1 · Meditate',
       door2: 'Door 2 · Reflect & Psych',
-      parkBtn: '{ui.parkBtn}',
+      parkBtn: '+ Park a Thought',
       parkShort: 'Park',
       parkPlaceholder: '4-word capture (e.g., email professor Friday)…',
       orRouteNow: 'Or route now:',
@@ -163,10 +163,10 @@ export default function StillnessStudioModal({
       oledWakeActive: 'OLED Eyes-Closed · Screen Wake Lock Active',
       oledAudioKeep: 'OLED Eyes-Closed · WebView Audio Keep-Awake',
       oledManual: 'OLED Eyes-Closed · Manual Screen Timeout',
-      oledWarn: '{ui.oledWarn}',
-      tapToWake: '{ui.tapToWake}',
+      oledWarn: 'Android WebView blocked native Wake Lock — silent audio keep-awake is active (adjust screen timeout ≥ 2 min if it dims).',
+      tapToWake: 'Tap anywhere to wake screen',
       savedReflection: 'Saved reflection straight to Notes & Journal and logged to your Mountain Climb.',
-      optionalBridge: '{ui.optionalBridge}',
+      optionalBridge: 'Optional Bridge (Meditate + Reflect Together):',
     },
     es: {
       door1: 'Puerta 1 · Meditar',
@@ -745,10 +745,8 @@ export default function StillnessStudioModal({
               setEyesClosedOled(false);
             }}
             className="rounded-full border border-white/15 px-4 py-1.5 text-xs text-[#8fb39d]"
-          >
-            + Park a Thought
-          </button>
-          <span className="text-[11px] opacity-45">Tap anywhere to wake screen</span>
+          >{ui.parkBtn}</button>
+          <span className="text-[11px] opacity-45">{ui.tapToWake}</span>
         </div>
       </div>
     );
@@ -776,9 +774,7 @@ export default function StillnessStudioModal({
                 ? 'border-[#45695a] bg-[#45695a] text-white'
                 : softCls
             }`}
-          >
-            Door 1 · Meditate
-          </button>
+          >{ui.door1}</button>
           <button
             type="button"
             onClick={() => setDoor('reflect')}
@@ -1222,7 +1218,7 @@ export default function StillnessStudioModal({
                     </div>
 
                     <div>
-                      <p className="mb-1.5 text-[11px] font-semibold opacity-70">Optional Bridge (Meditate + Reflect Together):</p>
+                      <p className="mb-1.5 text-[11px] font-semibold opacity-70">{ui.optionalBridge}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {([
                           ['none', 'Pure Stillness'],

@@ -1015,3 +1015,35 @@ export function assignBookToSubject(bookId: string, subject: SubjectId | null): 
   saveSubjectBookMap(map);
   return { ...map };
 }
+
+const SUBJECT_TAG_SLUGS = new Set<SubjectId>(['math', 'english', 'history', 'science', 'philosophy', 'religion']);
+
+export function extractSubjectTagsFromText(text: string): SubjectId[] {
+  if (!text) return [];
+  const found = new Set<SubjectId>();
+  const re = /(?:^|[\s(\[])#([a-z]+)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const slug = m[1].toLowerCase() as SubjectId;
+    if (SUBJECT_TAG_SLUGS.has(slug)) found.add(slug);
+  }
+  return Array.from(found);
+}
+
+export function noteMatchesSubject(
+  note: { tags?: string[]; title?: string; body?: string },
+  subjectId: SubjectId,
+  tagSlug: string
+): boolean {
+  const targetSlug = tagSlug.toLowerCase();
+  const targetId = subjectId.toLowerCase();
+  const tags = Array.isArray(note.tags) ? note.tags : [];
+  if (tags.some(t => {
+    const clean = t.replace(/^#/, '').trim().toLowerCase();
+    return clean === targetSlug || clean === targetId;
+  })) return true;
+  const titleLow = (note.title || '').toLowerCase();
+  if (titleLow.includes(targetSlug)) return true;
+  const extracted = extractSubjectTagsFromText(`${note.title || ''}\n${note.body || ''}`);
+  return extracted.includes(subjectId) || extracted.includes(targetSlug as SubjectId);
+}

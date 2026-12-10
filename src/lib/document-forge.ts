@@ -1,4 +1,5 @@
 import { buildPptxBytes, type SlideItem } from './office-suite';
+import { exportBinaryFile } from './pda-db';
 import { createZipArchive } from './zip-suite';
 
 export interface ForgeConceptSlide {
@@ -81,11 +82,11 @@ export async function generateForgePptxBytes(doc: ForgeDocumentInput): Promise<U
       id: 'forge-s1',
       title,
       bullets: [
-        doc.subtitle || 'Pocket PDA — Mark 1 Source Notebook Brief',
+        doc.subtitle || 'Pocket PDA — Mark IV Source Notebook Brief',
         doc.author ? `Prepared by ${doc.author}` : `Sources cited: ${doc.sources.length}`,
         ...wrapLine(doc.summary, 78).slice(0, 3),
       ].filter(Boolean),
-      notes: doc.sources.length ? `Sources: ${doc.sources.slice(0, 4).join(' ; ')}` : 'Pocket PDA — Mark 1',
+      notes: doc.sources.length ? `Sources: ${doc.sources.slice(0, 4).join(' ; ')}` : 'Pocket PDA — Mark IV',
     },
   ];
 
@@ -335,7 +336,7 @@ export function generateForgePdfBytes(doc: ForgeDocumentInput): Uint8Array {
     // Page footer rule + centered page number + doc title
     const footerTitle = escapePdfLiteral((doc.title || 'Pocket PDA Study Brief').slice(0, 48));
     ops.push('0.8 w 54 48 m 558 48 l S');
-    ops.push(`BT /F1 8.5 Tf 54 34 Td (Pocket PDA -- Mark 1 | ${footerTitle}) Tj ET`);
+    ops.push(`BT /F1 8.5 Tf 54 34 Td (Pocket PDA -- Mark IV | ${footerTitle}) Tj ET`);
     ops.push(`BT /F1 8.5 Tf 488 34 Td (Page ${pIdx + 1} of ${totalPages}) Tj ET`);
 
     const streamStr = ops.join('\n');
@@ -378,4 +379,31 @@ export function generateForgePdfBytes(doc: ForgeDocumentInput): Uint8Array {
     pos += c.length;
   }
   return out;
+}
+
+export async function exportForgeDocument(
+  format: 'pdf' | 'docx' | 'pptx',
+  baseFilename: string,
+  doc: ForgeDocumentInput
+): Promise<void> {
+  const safeBase = (baseFilename || 'pocket-pda-export').replace(/\.(pdf|docx|pptx)$/i, '');
+  if (format === 'pdf') {
+    exportBinaryFile(`${safeBase}.pdf`, 'application/pdf', generateForgePdfBytes(doc));
+    return;
+  }
+  if (format === 'docx') {
+    const bytes = await generateForgeDocxBytes(doc);
+    exportBinaryFile(
+      `${safeBase}.docx`,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      bytes
+    );
+    return;
+  }
+  const bytes = await generateForgePptxBytes(doc);
+  exportBinaryFile(
+    `${safeBase}.pptx`,
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    bytes
+  );
 }

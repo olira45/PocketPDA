@@ -1131,7 +1131,7 @@ export async function runWednesdayCommand(
       action: errandReply.action || reflectReply.action || { type: 'store-updated' },
       undo: errandReply.undo,
       usedAi: reflectReply.usedAi,
-      modeLabel: reflectReply.modeLabel || 'Mark II · Compound Synthesis',
+      modeLabel: reflectReply.modeLabel || 'On-Device · Compound Synthesis',
       gear: reflectReply.gear || 'pastoral_brother',
       turnMeta: reflectReply.turnMeta,
       topic: reflectReply.topic || errandReply.topic,
@@ -1209,7 +1209,7 @@ export async function runWednesdayCommand(
       text: reply,
       spokenText: reply,
       usedAi: false,
-      modeLabel: 'Mark II · Formation Core',
+      modeLabel: 'On-Device · Formation Core',
       topic: 'Five-Fold Formation & Influences',
     });
   }
@@ -1236,7 +1236,7 @@ export async function runWednesdayCommand(
         text: promptMsg,
         spokenText: promptMsg,
         usedAi: false,
-        modeLabel: isTeachBack ? 'Mark II · Teach It Back' : undefined,
+        modeLabel: isTeachBack ? 'On-Device · Teach It Back' : undefined,
         testMyGraspPending: true,
         topic: isTeachBack ? `Teach It Back${activeSrc.label ? `: ${activeSrc.label}` : ''}` : activeSrc.label || 'Test My Grasp',
         referencedSource: activeSrc.citation || activeSrc.label,
@@ -1271,7 +1271,7 @@ export async function runWednesdayCommand(
         text: tb.replyText,
         spokenText: tb.replyText,
         usedAi: false,
-        modeLabel: 'Mark II · Teach It Back',
+        modeLabel: 'On-Device · Teach It Back',
         testMyGraspPending: false,
         topic: activeSrc.label || 'Teach It Back',
         referencedSource: activeSrc.citation || activeSrc.label,
@@ -1506,7 +1506,7 @@ export async function runWednesdayCommand(
       text: reply,
       spokenText: reply,
       usedAi: false,
-      modeLabel: 'Mark II · Lesson Scaffolding',
+      modeLabel: 'On-Device · Lesson Scaffolding',
       topic: src.label,
       referencedSource: src.citation || src.label,
       turnMeta: {
@@ -1541,7 +1541,7 @@ export async function runWednesdayCommand(
         text: guidance.text,
         spokenText: guidance.text,
         usedAi: false,
-        modeLabel: 'Mark II · Older-Brother Lesson',
+        modeLabel: 'On-Device · Older-Brother Lesson',
         turnMeta: { gear: 'lesson', activeConcept: 'Everyday Explanations', usedAnalogyIds: [guidance.analogyId] },
       });
     }
@@ -1563,7 +1563,7 @@ export async function runWednesdayCommand(
           text: out,
           spokenText: out,
           usedAi: true,
-          modeLabel: 'Hybrid Brain · Gemini 3.5',
+          modeLabel: 'Hybrid Brain · Live Gemini',
           topic: targetLabel || 'Plain-Language Lesson',
           referencedSource: src.citation || targetLabel,
         });
@@ -1582,7 +1582,7 @@ export async function runWednesdayCommand(
       text: offlineLesson.text,
       spokenText: offlineLesson.text,
       usedAi: false,
-      modeLabel: 'Mark II · Older-Brother Lesson',
+      modeLabel: 'On-Device · Older-Brother Lesson',
       topic: targetLabel || 'Plain-Language Lesson',
       referencedSource: src.citation || targetLabel,
       turnMeta: {
@@ -1748,7 +1748,7 @@ export async function runWednesdayCommand(
       text: reply,
       spokenText: reply,
       usedAi: false,
-      modeLabel: `Mark II · ${timeSlot} Briefing`,
+      modeLabel: `On-Device · ${timeSlot} Briefing`,
       topic: `${timeSlot} Briefing`,
       referencedSource: v.reference,
     });
@@ -2129,7 +2129,7 @@ export async function runWednesdayCommand(
         text: tb.replyText,
         spokenText: tb.replyText,
         usedAi: false,
-        modeLabel: 'Mark II · Teach It Back',
+        modeLabel: 'On-Device · Teach It Back',
         testMyGraspPending: false,
         topic: activeSrc.label || 'Teach It Back',
         referencedSource: activeSrc.citation || activeSrc.label,
@@ -2163,7 +2163,7 @@ export async function runWednesdayCommand(
       text: reply,
       spokenText: reply,
       usedAi: false,
-      modeLabel: 'Mark II · Desk Context Digest',
+      modeLabel: 'On-Device · Desk Context Digest',
       topic: 'Desk Context Digest',
     });
   }
@@ -2199,7 +2199,7 @@ export async function runWednesdayCommand(
         text: answer,
         spokenText: answer,
         usedAi: true,
-        modeLabel: hybridBundle.intent === 'personal-desk-or-faith' ? 'Hybrid Brain · Gemini 3.5' : 'Hybrid Brain · Focused Direct',
+        modeLabel: hybridBundle.intent === 'personal-desk-or-faith' ? 'Hybrid Brain · Live Gemini' : 'Hybrid Brain · Focused Direct',
         topic: hybridBundle.includeDeskDump ? lastActiveTopic || q.slice(0, 60) : q.slice(0, 60),
         referencedSource:
           hybridBundle.includeDeskDump && deskSnapshot.readerBook
@@ -2227,7 +2227,7 @@ export async function runWednesdayCommand(
         text: directOffline.text,
         spokenText: directOffline.text,
         usedAi: false,
-        modeLabel: hybridBundle.intent === 'sports' ? 'Mark II · Sports Truth-First' : 'Mark II · Direct Math/Odds',
+        modeLabel: hybridBundle.intent === 'sports' ? 'On-Device · Sports Truth-First' : 'On-Device · Direct Math/Odds',
         topic: q.slice(0, 60),
         actionChips: directOffline.chips,
       });
@@ -2241,7 +2241,7 @@ export async function runWednesdayCommand(
       const chipLabel =
         lang === 'es' ? 'Abrir Studio de Calma' : lang === 'fr' ? 'Ouvrir Studio de Sérénité' : 'Open Stillness Studio';
       const modeLbl =
-        lang === 'es' ? 'Mark II · Coach de Psicología y Metacognición' : lang === 'fr' ? 'Mark II · Coach Psychologie & Métacognition' : 'Mark II · Psychology & Metacognition Coach';
+        lang === 'es' ? 'On-Device · Coach de Psicología y Metacognición' : lang === 'fr' ? 'On-Device · Coach Psychologie & Métacognition' : 'On-Device · Psychology & Metacognition Coach';
       return finalize({
         text: coachSnippet,
         spokenText: coachSnippet,
@@ -2261,7 +2261,7 @@ export async function runWednesdayCommand(
       text: synthesis.text,
       spokenText: synthesis.text,
       usedAi: false,
-      modeLabel: 'Mark II · Gentleman Counsel',
+      modeLabel: 'On-Device · Gentleman Counsel',
       gear: 'pastoral_brother',
       topic: synthesis.topic,
       actionChips: synthesis.chips,
@@ -2282,7 +2282,7 @@ export async function runWednesdayCommand(
           text: nanoOut,
           spokenText: nanoOut,
           usedAi: false,
-          modeLabel: 'Mark II · On-Device AI',
+          modeLabel: 'On-Device · On-Device AI',
           topic: lastActiveTopic || q.slice(0, 60),
         });
       }
@@ -2305,7 +2305,7 @@ export async function runWednesdayCommand(
           text: simplified.text,
           spokenText: simplified.text,
           usedAi: false,
-          modeLabel: 'Mark II · Simpler Breakdown',
+          modeLabel: 'On-Device · Simpler Breakdown',
           gear: 'lesson',
           topic: lastActiveTopic,
           referencedSource: lastReferencedSource,
@@ -2341,7 +2341,7 @@ export async function runWednesdayCommand(
           text: reply,
           spokenText: reply,
           usedAi: false,
-          modeLabel: 'Mark II · Turn-2 Memory',
+          modeLabel: 'On-Device · Turn-2 Memory',
           topic: lastActiveTopic,
           referencedSource: localMore?.topSource || lastReferencedSource,
           turnMeta: {
@@ -2364,7 +2364,7 @@ export async function runWednesdayCommand(
           text: volley.text,
           spokenText: volley.text,
           usedAi: false,
-          modeLabel: 'Mark II · Cooperative Stress-Test',
+          modeLabel: 'On-Device · Cooperative Stress-Test',
           gear: 'volley',
           topic: lastActiveTopic,
           referencedSource: lastReferencedSource,
@@ -2402,7 +2402,7 @@ export async function runWednesdayCommand(
         text: volley.text,
         spokenText: volley.text,
         usedAi: false,
-        modeLabel: 'Mark II · Formation Volley',
+        modeLabel: 'On-Device · Formation Volley',
         topic: q.slice(0, 60),
         referencedSource: localHits.topSource,
         turnMeta: {
@@ -2485,7 +2485,7 @@ export async function runWednesdayCommand(
             text: lMeta.text,
             spokenText: lMeta.text,
             usedAi: false,
-            modeLabel: 'Mark II · Older-Brother Lesson',
+            modeLabel: 'On-Device · Older-Brother Lesson',
             topic: q.slice(0, 60),
             referencedSource: topVaultSource,
             turnMeta: {
@@ -2506,7 +2506,7 @@ export async function runWednesdayCommand(
           text: vMeta.text,
           spokenText: vMeta.text,
           usedAi: false,
-          modeLabel: 'Mark II · Formation Volley',
+          modeLabel: 'On-Device · Formation Volley',
           topic: q.slice(0, 60),
           referencedSource: topVaultSource,
           turnMeta: {
@@ -2548,7 +2548,7 @@ export async function runWednesdayCommand(
       text: vMeta.text,
       spokenText: vMeta.text,
       usedAi: false,
-      modeLabel: 'Mark II · Formation Volley',
+      modeLabel: 'On-Device · Formation Volley',
       topic: q.slice(0, 60),
       turnMeta: {
         gear: 'volley',

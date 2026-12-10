@@ -7,7 +7,7 @@ const verMatch = pdaDbSrc.match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
 const labelMatch = pdaDbSrc.match(/APP_RELEASE_LABEL\s*=\s*['"]([^'"]+)['"]/);
 const version = verMatch?.[1] || '3.0.0';
 const releaseBase = labelMatch?.[1] || 'Pocket PDA — Mark III';
-const codename = releaseBase.includes('—') ? releaseBase.split('—')[1].trim() : 'Mark III';
+const codename = releaseBase.includes('—') ? releaseBase.split('—')[1].trim() : 'Mark IV';
 
 const payload = {
   version,

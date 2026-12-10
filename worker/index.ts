@@ -264,6 +264,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    if (isDecoyTrapPath(url.pathname)) {
+      return buildWednesdayRabbitResponse(url.pathname);
+    }
+
     if (url.pathname === '/api/feedback') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
       const id = env.SYNC_VAULT.idFromName('founder-feedback-dropbox-v1');

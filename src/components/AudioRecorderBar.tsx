@@ -39,6 +39,7 @@ export default function AudioRecorderBar({
   const timerRef = useRef<number | null>(null);
   const startAtRef = useRef<number>(0);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -145,10 +146,15 @@ export default function AudioRecorderBar({
   function seekToMs(ms: number) {
     const el = audioElRef.current;
     if (!el || !audioDataUrl) return;
-    el.currentTime = Math.max(0, ms / 1000);
+    const sec = Math.max(0, ms / 1000);
+    if (el.readyState === 0) {
+      pendingSeekRef.current = sec;
+    } else {
+      try { el.currentTime = sec; } catch {}
+    }
     setPlayMs(ms);
     if (el.paused) {
-      void el.play();
+      void el.play().catch(() => {});
       setPlaying(true);
     }
   }
@@ -208,6 +214,7 @@ export default function AudioRecorderBar({
                 aria-label="Remove recorded audio"
                 onClick={() => {
                   onAudioChange(undefined);
+                  onRecordingTick?.(false, 0);
                   setPlaying(false);
                   setPlayMs(0);
                 }}
@@ -224,6 +231,13 @@ export default function AudioRecorderBar({
         <audio
           ref={audioElRef}
           src={resolvedAudioUrl}
+          preload="metadata"
+          onLoadedMetadata={e => {
+            if (pendingSeekRef.current !== null) {
+              try { e.currentTarget.currentTime = pendingSeekRef.current; } catch {}
+              pendingSeekRef.current = null;
+            }
+          }}
           onTimeUpdate={e => setPlayMs(Math.round(e.currentTarget.currentTime * 1000))}
           onEnded={() => setPlaying(false)}
           className="hidden"

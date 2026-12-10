@@ -40,13 +40,16 @@ import {
   buildCrossAppContext,
   callStudyGemini,
   getFormationPromptBlock,
+  getGeminiRuntimeStatus,
   getWednesdayBrainState,
+  resetGeminiRuntimeStatus,
   runLocalStudyAssistant,
+  subscribeGeminiRuntimeStatus,
   verifyGeminiConnection,
   type StudyActionKind,
 } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
-import { startListening, stopListening, stopSpeaking, subscribeVoiceState, type VoiceStatusSnapshot } from '../lib/voice-service';
+import { startListening, stopAllVoice, stopListening, stopSpeaking, subscribeVoiceState, type VoiceStatusSnapshot } from '../lib/voice-service';
 import {
   WEDNESDAY_ACRONYM,
   WEDNESDAY_FULL_NAME,
@@ -167,6 +170,7 @@ export default function StudyHelperModal({
   const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
   const [cardChecks, setCardChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [savedCardMsgIds, setSavedCardMsgIds] = useState<Record<string, boolean>>({});
+  const [geminiRuntime, setGeminiRuntime] = useState(getGeminiRuntimeStatus);
 
   useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
   useEffect(() => {
@@ -175,6 +179,8 @@ export default function StudyHelperModal({
     return () => window.removeEventListener('pocket-education-stage-changed', fn);
   }, []);
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
+  useEffect(() => subscribeGeminiRuntimeStatus(setGeminiRuntime), []);
+  useEffect(() => () => { stopAllVoice(); }, []);
   useEffect(() => subscribeDeskThread(setThread), []);
   useEffect(() => subscribeActiveDesk(setDeskSnap), []);
 
@@ -227,6 +233,7 @@ export default function StudyHelperModal({
   function handleKeyChange(val: string) {
     setApiKey(val);
     saveGeminiApiKey(val);
+    resetGeminiRuntimeStatus();
     setConnResult(null);
   }
 
@@ -290,7 +297,7 @@ export default function StudyHelperModal({
         appendDeskTurn(promptText, {
           text: res.text,
           usedAi: res.usedAi,
-          modeLabel: res.modeLabel || (res.usedAi ? 'Hybrid Brain · Gemini 3.5' : 'Mark II · On-Device'),
+          modeLabel: res.modeLabel || (res.usedAi ? 'Hybrid Brain · Live Gemini' : 'On-Device · Local Brain'),
           gear: res.gear,
           turnMeta: res.turnMeta,
           topic: res.topic,
@@ -337,12 +344,16 @@ export default function StudyHelperModal({
 
       const langName = APP_LANG_LABELS[lang].name;
       const formationSpec = getFormationPromptBlock(taskPrompt, langName, store, books, educationStage);
-      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA.\n${formationSpec}\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
+      const recentBlock = thread.messages
+        .slice(-6)
+        .map(m => `${m.role === 'user' ? 'USER' : 'W.E.D.N.E.S.D.A.Y.'}: ${m.text}`)
+        .join('\n');
+      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA.\n${formationSpec}${recentBlock ? `\n\nRECENT CONVERSATION:\n${recentBlock}` : ''}\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
       const result = await callStudyGemini(apiKey, fullPrompt);
       appendDeskTurn(labelForTurn, {
         text: result,
         usedAi: true,
-        modeLabel: 'Hybrid Brain · Gemini 3.5',
+        modeLabel: 'Hybrid Brain · Live Gemini',
         topic: labelForTurn,
       });
       speakWednesdayReply(result, lang);
@@ -410,14 +421,18 @@ export default function StudyHelperModal({
     ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
-  const brain = getWednesdayBrainState(prefs.localOnly, apiKey);
+  const handleClose = () => {
+    stopAllVoice();
+    onClose();
+  };
+  const brain = getWednesdayBrainState(prefs.localOnly, apiKey, geminiRuntime);
   const stageMeta = getEducationStageMeta(educationStage);
 
   return (
     <SpatialRoomShell
       breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.']}
       title="W.E.D.N.E.S.D.A.Y. Companion"
-      onBack={onClose}
+      onBack={handleClose}
       contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
       <div
@@ -718,7 +733,7 @@ export default function StudyHelperModal({
                         </div>
                         <div className="whitespace-pre-wrap">
                           {msg.role === 'wednesday' ? (
-                            <WednesdayRichText text={msg.text} books={books} onNavigate={onClose} />
+                            <WednesdayRichText text={msg.text} books={books} onNavigate={handleClose} />
                           ) : (
                             msg.text
                           )}

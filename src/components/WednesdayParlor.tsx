@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PalmFolioTrilogy } from './PalmFolioTrilogy';
+import { loadPalmFolioProgress } from './palmFolioData';
 import {
   BookmarkPlus,
   CheckCircle2,
@@ -580,6 +581,10 @@ export function WednesdayParlor({
     () => Object.keys(palmState.sealKeysUnlocked).length,
     [palmState.sealKeysUnlocked]
   );
+  const trilogySolvedCount = useMemo(
+    () => Object.values(loadPalmFolioProgress().solvedTrials || {}).filter(Boolean).length,
+    [activeGame]
+  );
 
   const isChapterCipherDecoded = Boolean(palmState.cipherSolvedByChapter[activeChapter.number]);
   const isChapterSealUnlocked = Boolean(palmState.sealKeysUnlocked[activeChapter.number]);
@@ -743,7 +748,7 @@ export function WednesdayParlor({
             <div className="flex items-start justify-between gap-2">
               <PalmFolioEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#b88635]/20 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {solvedSealsCount}/7 {t('sealsLabel')}
+                {trilogySolvedCount}/9 {t('sealsLabel')}
               </span>
             </div>
             <div className="mt-2">

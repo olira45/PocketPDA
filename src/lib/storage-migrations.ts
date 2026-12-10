@@ -1,8 +1,9 @@
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 const SCHEMA_META_KEY = 'pocket-library-schema-meta-v1';
 
 export interface SchemaMeta {
   schemaVersion: number;
+  appVersion?: string;
   migratedAt: number;
 }
 
@@ -44,6 +45,7 @@ export function migrateLocalStorageSchemaIfNeeded(): SchemaMeta {
 
   const next: SchemaMeta = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
+    appVersion: '4.0.0',
     migratedAt: Date.now(),
   };
   try {

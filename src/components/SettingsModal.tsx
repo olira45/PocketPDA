@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Brain,
+  Calendar,
   Cloud,
   Download,
   MessageSquare,
@@ -23,24 +24,18 @@ import type { SharePayload } from './ShareSheetModal';
 import { buildNotesExportPayload, buildStudyPlanExportPayload } from '../lib/export-bridge';
 import { loadDemoSafeMode, saveDemoSafeMode } from '../lib/demo-safe';
 import { loadExamGoals, loadFlashcards } from '../lib/academic-db';
-import { loadPdaStore, toLocalDateIso } from '../lib/pda-db';
+import { importCalendarFromText } from '../lib/importers';
+import { callAndroidAsync, loadPdaStore, savePdaStore, toLocalDateIso, type PdaEvent } from '../lib/pda-db';
 import { LiveSyncCard } from './LiveSyncCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
   buildFullSnapshot,
-  downloadLatestFromGoogleDrive,
-  downloadLatestFromOneDrive,
   exportSnapshotLocally,
   exportSnapshotWithNativePicker,
   getLastExternalBackupLabel,
   listRecoveryPoints,
-  loadCloudSyncConfig,
   restoreFullSnapshot,
   restoreRecoveryPoint,
-  saveCloudSyncConfig,
-  uploadSnapshotToGoogleDrive,
-  uploadSnapshotToOneDrive,
-  type CloudSyncConfig,
   type RecoveryPointEntry,
 } from '../lib/cloud-sync';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
@@ -114,7 +109,7 @@ export default function SettingsModal({
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
   const [dispPrefs, setDispPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
   const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
-  const [cloudCfg, setCloudCfg] = useState<CloudSyncConfig>(loadCloudSyncConfig);
+  const calImportRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [testingGemini, setTestingGemini] = useState(false);
@@ -155,11 +150,6 @@ export default function SettingsModal({
     setDispPrefs(next);
     saveDisplayPrefs(next);
     onDisplayPrefsChange?.(next);
-  }
-
-  function updateCloud(next: CloudSyncConfig) {
-    setCloudCfg(next);
-    saveCloudSyncConfig(next);
   }
 
   async function handleExportLocal() {
@@ -207,37 +197,94 @@ export default function SettingsModal({
     }
   }
 
-  async function handleCloudUpload(provider: 'google' | 'onedrive') {
+  function mergeCalendarEventsIntoStore(incoming: PdaEvent[]): number {
+    if (incoming.length === 0) return 0;
+    const store = loadPdaStore();
+    const existing = new Set(store.events.map(e => `${e.title.toLowerCase()}::${e.date}::${e.startTime}`));
+    const fresh = incoming.filter(e => !existing.has(`${e.title.toLowerCase()}::${e.date}::${e.startTime}`));
+    if (fresh.length > 0) {
+      savePdaStore({ ...store, events: [...store.events, ...fresh] });
+      window.dispatchEvent(new Event('pocket-live-sync-applied'));
+    }
+    return fresh.length;
+  }
+
+  async function handleSettingsCalendarFile(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
     setBusy(true);
     setStatusMsg('');
     try {
-      const snap = await buildFullSnapshot(books);
-      const msg =
-        provider === 'google'
-          ? await uploadSnapshotToGoogleDrive(cloudCfg.googleAccessToken, snap)
-          : await uploadSnapshotToOneDrive(cloudCfg.onedriveAccessToken, snap);
-      updateCloud({ ...cloudCfg, lastCloudSyncAt: Date.now(), lastProvider: provider });
+      const incoming = importCalendarFromText(await file.text());
+      if (incoming.length === 0) {
+        setStatusMsg('No calendar events found in that .ics file.');
+        return;
+      }
+      const added = mergeCalendarEventsIntoStore(incoming);
+      const msg = added > 0
+        ? `Imported ${added} calendar event${added === 1 ? '' : 's'} into Pocket PDA.`
+        : 'All calendar events in that file are already on your calendar.';
+      onSnapshotRestored(msg);
       setStatusMsg(msg);
-    } catch (e) {
-      setStatusMsg((e as Error).message || 'Cloud upload failed.');
+    } catch {
+      setStatusMsg('Could not import calendar file.');
     } finally {
       setBusy(false);
+      if (calImportRef.current) calImportRef.current.value = '';
     }
   }
 
-  async function handleCloudRestore(provider: 'google' | 'onedrive') {
+  async function handleSettingsCalendarImport() {
+    if (!isRunningInAndroidApp() || !window.AndroidBridge?.requestCalendarImport) {
+      calImportRef.current?.click();
+      return;
+    }
     setBusy(true);
     setStatusMsg('');
     try {
-      const raw =
-        provider === 'google'
-          ? await downloadLatestFromGoogleDrive(cloudCfg.googleAccessToken)
-          : await downloadLatestFromOneDrive(cloudCfg.onedriveAccessToken);
-      const msg = await restoreFullSnapshot(raw, books);
+      const res = await callAndroidAsync<{
+        ok?: boolean;
+        events?: Array<{ title?: string; dtstart?: number; dtend?: number; location?: string; description?: string }>;
+        error?: string;
+      }>(reqId => window.AndroidBridge?.requestCalendarImport?.(reqId), 30000);
+      if (!res.ok || !Array.isArray(res.events)) {
+        setStatusMsg(res.error || 'Could not import device calendar.');
+        return;
+      }
+      const fmt = (ms: number) => {
+        const d = new Date(ms);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return {
+          date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+          time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        };
+      };
+      const incoming: PdaEvent[] = [];
+      for (const raw of res.events) {
+        const title = (raw.title || '').trim();
+        if (!title || !raw.dtstart) continue;
+        const start = fmt(raw.dtstart);
+        const end = fmt(raw.dtend || raw.dtstart + 3600000);
+        incoming.push({
+          id: crypto.randomUUID(),
+          title,
+          date: start.date,
+          startTime: start.time,
+          endTime: end.time,
+          category: 'personal',
+          location: (raw.location || '').trim(),
+          notes: (raw.description || 'Imported from Android Calendar').trim(),
+          createdAt: Date.now(),
+        });
+      }
+      const added = mergeCalendarEventsIntoStore(incoming);
+      const msg = added > 0
+        ? `Imported ${added} event${added === 1 ? '' : 's'} from Android Calendar.`
+        : 'All recent device calendar events are already imported.';
       onSnapshotRestored(msg);
       setStatusMsg(msg);
     } catch (e) {
-      setStatusMsg((e as Error).message || 'Cloud restore failed.');
+      setStatusMsg((e as Error).message || 'Calendar import failed.');
     } finally {
       setBusy(false);
     }
@@ -698,7 +745,7 @@ export default function SettingsModal({
                 onClick={() => void handleExportNativePicker()}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#45695a] px-3 py-2 font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
               >
-                <Cloud size={14} /> Save to Drive / iCloud
+                <Cloud size={14} /> Save Snapshot to Google Drive / OneDrive / Files
               </button>
               <button
                 type="button"
@@ -710,43 +757,42 @@ export default function SettingsModal({
               </button>
             </div>
 
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <div className="space-y-1.5 rounded-xl border border-current/12 p-2.5">
-                <p className="font-semibold">Google Drive API Hook</p>
-                <input
-                  type="password"
-                  value={cloudCfg.googleAccessToken}
-                  onChange={e => updateCloud({ ...cloudCfg, googleAccessToken: e.target.value })}
-                  placeholder="Optional Google OAuth Access Token…"
-                  className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] outline-none ${inputCls}`}
-                />
-                <div className="flex gap-1.5">
-                  <button type="button" disabled={busy} onClick={() => void handleCloudUpload('google')} className="flex-1 rounded-lg bg-[#45695a] py-1 text-[11px] font-semibold text-white">
-                    Upload
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => void handleCloudRestore('google')} className="flex-1 rounded-lg border border-current/20 py-1 text-[11px] font-semibold">
-                    Restore
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 rounded-xl border border-current/12 p-2.5">
-                <p className="font-semibold">Microsoft OneDrive Graph Hook</p>
-                <input
-                  type="password"
-                  value={cloudCfg.onedriveAccessToken}
-                  onChange={e => updateCloud({ ...cloudCfg, onedriveAccessToken: e.target.value })}
-                  placeholder="Optional Graph Access Token…"
-                  className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] outline-none ${inputCls}`}
-                />
-                <div className="flex gap-1.5">
-                  <button type="button" disabled={busy} onClick={() => void handleCloudUpload('onedrive')} className="flex-1 rounded-lg bg-[#45695a] py-1 text-[11px] font-semibold text-white">
-                    Upload
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => void handleCloudRestore('onedrive')} className="flex-1 rounded-lg border border-current/20 py-1 text-[11px] font-semibold">
-                    Restore
-                  </button>
-                </div>
+            <input ref={calImportRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={e => void handleSettingsCalendarFile(e.target.files)} />
+            <div className="rounded-xl border border-current/12 bg-black/[0.02] p-3 dark:bg-white/[0.03]">
+              <p className="font-semibold">Token-Free Device &amp; Cloud Bridges (No Login Tokens Needed)</p>
+              <p className={`mt-0.5 text-[11px] ${subText}`}>
+                Save directly through your device&apos;s Google Drive, OneDrive, iCloud, or Files picker, import device calendars, or send notes &amp; study plans straight to Google Docs / Drive.
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-testid="button-settings-native-drive-save"
+                  onClick={() => void handleExportNativePicker()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#45695a] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                >
+                  <Cloud size={13} /> Save Snapshot to Google Drive / OneDrive / Files
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-testid="button-settings-import-calendar"
+                  onClick={() => void handleSettingsCalendarImport()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
+                >
+                  <Calendar size={13} /> Import Device Calendar (.ics / Android)
+                </button>
+                {onShare && (
+                  <ExportBridgeButton
+                    compact
+                    label="2-Tap Export to Google Docs / Drive"
+                    onSelectFormat={format => {
+                      const storeData = loadPdaStore();
+                      onClose();
+                      onShare(buildNotesExportPayload(storeData.notes, format, toLocalDateIso()));
+                    }}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -792,14 +838,14 @@ export default function SettingsModal({
                 <label className="block text-[10px] font-bold uppercase tracking-wider opacity-75">
                   Live Cloudflare OTA Host (Auto-Syncs on Launch)
                 </label>
-                <div className="flex gap-1.5">
+                <div className="flex flex-col gap-1.5 sm:flex-row">
                   <input
                     type="url"
                     value={otaOrigin}
                     onChange={e => setOtaOrigin(e.target.value)}
                     onBlur={() => setOtaOrigin(saveOtaOrigin(otaOrigin))}
                     placeholder={DEFAULT_OTA_ORIGIN}
-                    className={`min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-[11px] outline-none ${inputCls}`}
+                    className={`w-full min-w-0 flex-1 rounded-xl border px-2.5 py-1.5 text-[10px] outline-none sm:text-[11px] ${inputCls}`}
                   />
                   <button
                     type="button"

@@ -275,8 +275,8 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark III';
-export const APP_VERSION = '3.7.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark IV';
+export const APP_VERSION = '4.0.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -509,10 +509,26 @@ if (typeof window !== 'undefined') {
   };
 }
 
+function ensureAndroidResolverAttached(): void {
+  if (typeof window !== 'undefined' && typeof window.__pocketAndroidResolve !== 'function') {
+    window.__pocketAndroidResolve = (reqId: string, payloadJson: string) => {
+      const handler = pendingAndroidCallbacks.get(reqId);
+      if (!handler) return;
+      pendingAndroidCallbacks.delete(reqId);
+      try {
+        handler(JSON.parse(payloadJson) as Record<string, unknown>);
+      } catch {
+        handler({ ok: false, error: 'Could not read response from device.' });
+      }
+    };
+  }
+}
+
 export function callAndroidAsync<T extends Record<string, unknown>>(
   invoke: (reqId: string) => void,
   timeoutMs = 45000
 ): Promise<T> {
+  ensureAndroidResolverAttached();
   return new Promise((resolve, reject) => {
     const reqId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const timer = window.setTimeout(() => {

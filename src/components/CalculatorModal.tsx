@@ -446,7 +446,7 @@ export default function CalculatorModal({
               ? `Matrix (${matSize}x${matSize} ${matAction}):\n${matrixOutput}`
               : engTab === 'vector'
                 ? `3D Vectors Dot: ${formatCleanNumber(vectorResult.dot)} | Cross: (${vectorResult.cross.map(formatCleanNumber).join(', ')})`
-                : unitConvertedText,
+                : engTab === "solvers" ? "Ohm / RLC / Projectile Solver" : unitConvertedText,
         prompt: `Explain simply how this engineering ${engTab} calculation works in real life.`,
       };
     }
@@ -679,7 +679,7 @@ export default function CalculatorModal({
               {/* Clickable History Tape */}
               <div className="rounded-2xl border border-current/15 p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">History Tape</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">{t('historyLabel')}</span>
                   {history.length > 0 && (
                     <button type="button" onClick={() => setHistory([])} className="inline-flex items-center gap-1 text-[10px] opacity-65 hover:opacity-100">
                       <Trash2 size={11} /> Clear
@@ -687,7 +687,7 @@ export default function CalculatorModal({
                   )}
                 </div>
                 {history.length === 0 ? (
-                  <p className={`py-6 text-center text-[11px] ${subText}`}>Solved expressions appear here—tap any line to reuse it.</p>
+                  <p className={`py-6 text-center text-[11px] ${subText}`}>{t('noCalcYet')}</p>
                 ) : (
                   <div className="max-h-72 space-y-1.5 overflow-y-auto">
                     {history.map(h => (

@@ -444,8 +444,8 @@ const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: ()
             type="text"
             value={answer}
             onChange={e => setAnswer(e.target.value)}
-            placeholder={copy(lang, 'Enter decoded words (4 + 5)...', 'Escribe la clave en inglés (4 + 5)...', 'Saisir les mots en anglais (4 + 5)...')}
-            className="flex-1 rounded-xl border border-[#8c6d46]/50 bg-white px-3 py-2 font-mono text-sm uppercase text-[#1c1917] focus:outline-none focus:ring-2 focus:ring-[#b88635]"
+            placeholder={copy(lang, 'Decoded words (4 + 5)...', 'Clave inglés (4 + 5)...', 'Mots anglais (4 + 5)...')}
+            className="min-w-0 flex-1 rounded-xl border border-[#8c6d46]/50 bg-white px-3 py-2 font-mono text-xs uppercase text-[#1c1917] focus:outline-none focus:ring-2 focus:ring-[#b88635] sm:text-sm"
           />
           <button
             type="button"

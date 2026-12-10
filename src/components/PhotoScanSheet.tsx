@@ -51,7 +51,9 @@ export function PhotoScanSheet({ title, focus = 'study-notes', onClose, onApplyE
     setPreviewUrl(dataUrl);
     const prefs = loadStudyPrefs();
     const res = await scanPhotoImage({ base64, focus, apiKey: loadGeminiApiKey(), localOnly: prefs.localOnly });
-    setStatus(res.error || res.modeLabel);
+    if (res.error) setStatus(res.error);
+    else if (res.extractedText) setStatus(`${res.modeLabel} extracted text cleanly.`);
+    else setStatus(`${res.modeLabel} — type or paste notes below (Android APK includes offline ML Kit OCR).`);
     if (res.extractedText) setText(res.extractedText);
   }
 

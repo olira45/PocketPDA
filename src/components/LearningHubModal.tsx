@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, ChevronDown, Download, ExternalLink, GraduationCap, NotebookPen, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronDown, Download, ExternalLink, GraduationCap, Layers, NotebookPen, Plus, Sparkles } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import { SabbathRestCurtain } from './SabbathRestCurtain';
 import { evaluateSabbathState, type SabbathState } from '../lib/sabbath';
@@ -20,6 +20,7 @@ import {
   getSubjectForStage,
   getSubjectsForStage,
   loadSubjectBookMap,
+  noteMatchesSubject,
   type SubjectId,
 } from '../lib/learning-hub';
 import { getOfflineSubjectPrimer, type OfflineSubjectPrimer } from '../lib/offline-packs';
@@ -29,7 +30,8 @@ import { loadPdaStore, savePdaStore, toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 import { PhotoScanSheet } from './PhotoScanSheet';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
-import { extractKeyTermsNlp } from '../lib/wednesday-offline-nlp';
+import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
+import { buildOfflineFlashcardCandidates, extractKeyTermsNlp, materializeSelectedFlashcards } from '../lib/wednesday-offline-nlp';
 import type { SharePayload } from './ShareSheetModal';
 import SourceNotebookPanel from './SourceNotebookPanel';
 
@@ -79,6 +81,7 @@ export default function LearningHubModal({
   const [peekOpen, setPeekOpen] = useState(false);
   const [peekStage, setPeekStage] = useState<EducationStage>('high_school');
   const [sabbathState, setSabbathState] = useState<SabbathState>(() => evaluateSabbathState());
+  const [flashcardNotice, setFlashcardNotice] = useState('');
 
   useEffect(() => {
     const refresh = () => setSabbathState(evaluateSabbathState());
@@ -116,6 +119,7 @@ export default function LearningHubModal({
     } else {
       setPrimer(null);
     }
+    setFlashcardNotice('');
     setActiveDeskSnapshot({ activeSubject: { id: active.id, title: active.title } });
     return () => {
       cancelled = true;
@@ -137,11 +141,7 @@ export default function LearningHubModal({
       b.genre.toLowerCase().includes(active.tagSlug) ||
       b.tags.some(t => t.toLowerCase().includes(active.tagSlug))
   );
-  const subjectNotes = notes.filter(
-    n =>
-      n.tags.some(t => t.toLowerCase() === active.tagSlug || t.toLowerCase() === active.id) ||
-      n.title.toLowerCase().includes(active.tagSlug)
-  );
+  const subjectNotes = notes.filter(n => noteMatchesSubject(n, active.id, active.tagSlug));
   const subjectKeyTerms = extractKeyTermsNlp(
     subjectNotes.map(n => `${n.title}. ${n.body}`).join('\n'),
     6
@@ -552,9 +552,48 @@ export default function LearningHubModal({
             </div>
 
             <div className="space-y-2 rounded-2xl border border-current/15 p-3.5">
-              <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
-                Notes Tagged #{active.tagSlug} ({subjectNotes.length})
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                  Notes Tagged #{active.tagSlug} ({subjectNotes.length})
+                </p>
+                <button
+                  type="button"
+                  data-testid="button-hub-generate-flashcards"
+                  disabled={subjectNotes.length === 0}
+                  onClick={() => {
+                    const combined = subjectNotes.map(n => `${n.title}. ${n.body || ''}`).join('\n');
+                    const candidates = buildOfflineFlashcardCandidates(combined, active.shortTitle, undefined, undefined, undefined, 6);
+                    const created = materializeSelectedFlashcards(candidates);
+                    if (created.length === 0) {
+                      setFlashcardNotice('Add a little more detail to your subject notes first.');
+                      return;
+                    }
+                    const existing = loadFlashcards();
+                    const seenFronts = new Set(existing.map(c => c.front.trim().toLowerCase()));
+                    const fresh = created.filter(c => !seenFronts.has(c.front.trim().toLowerCase()));
+                    if (fresh.length === 0) {
+                      setFlashcardNotice(`Flashcards for these ${active.shortTitle} notes are already in Academic Studio.`);
+                      return;
+                    }
+                    saveFlashcards([...fresh, ...existing]);
+                    window.dispatchEvent(new Event('pocket-live-sync-applied'));
+                    setFlashcardNotice(`Created ${fresh.length} SM-2 flashcard${fresh.length === 1 ? '' : 's'} in ${active.shortTitle}!`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-40"
+                >
+                  <Layers size={11} /> 1-Tap Flashcards
+                </button>
+              </div>
+              {flashcardNotice && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#45695a]/30 bg-[#45695a]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#2f5244] dark:text-[#b7d6c6]">
+                  <span>{flashcardNotice}</span>
+                  {onOpenAcademicStudio && (
+                    <button type="button" onClick={onOpenAcademicStudio} className="underline">
+                      Open Academic Studio
+                    </button>
+                  )}
+                </div>
+              )}
               {subjectNotes.length === 0 ? (
                 <p className={`py-3 ${subText}`}>Save a takeaway above or tag any PDA note with #{active.tagSlug}.</p>
               ) : (

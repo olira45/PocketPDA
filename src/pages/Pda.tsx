@@ -102,12 +102,13 @@ import {
 import { formatLexicalNoteBody, getWordOfTheDay, loadWordHistory, pronounceWord } from '../lib/dictionary';
 import { restoreFullSnapshot, saveDailyRecoveryPointIfNeeded } from '../lib/cloud-sync';
 import { importCarryAnywhereSyncCode } from '../lib/desk-sync';
+import { exportForgeDocument } from '../lib/document-forge';
 import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import { saveVaultFile, type VaultFile } from '../lib/files-vault';
 import { runGlobalOfflineSearch, type GlobalSearchHit, type GlobalSearchJumpTarget } from '../lib/global-search';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import { downloadIcsCalendarEvent, importCalendarFromText, importTasksFromText } from '../lib/importers';
-import { SUBJECT_CENTERS, type SubjectId } from '../lib/learning-hub';
+import { SUBJECT_CENTERS, type SubjectId , extractSubjectTagsFromText} from '../lib/learning-hub';
 import type { Book } from '../lib/library-db';
 import { getBooks, saveBook } from '../lib/library-db';
 import {
@@ -388,6 +389,7 @@ export default function Pda() {
   }));
   const noteBodyRef = useRef<HTMLTextAreaElement>(null);
   const audioRecStateRef = useRef<{ active: boolean; elapsedMs: number }>({ active: false, elapsedMs: 0 });
+  useEffect(() => { if (!noteModal) audioRecStateRef.current = { active: false, elapsedMs: 0 }; }, [noteModal]);
   const photoGalleryRef = useRef<HTMLInputElement>(null);
   const photoCameraRef = useRef<HTMLInputElement>(null);
 
@@ -1305,7 +1307,7 @@ export default function Pda() {
       kind: noteModal.kind || 'note',
       date: noteModal.date || today,
       pinned: Boolean(noteModal.pinned),
-      tags: Array.isArray(noteModal.tags) ? noteModal.tags : [],
+      tags: Array.from(new Set([...(Array.isArray(noteModal.tags) ? noteModal.tags.map(t => t.replace(/^#/, '').trim().toLowerCase()).filter(Boolean) : []), ...extractSubjectTagsFromText(`${title}\n${body}`)])),
       inkStrokes: noteModal.inkStrokes,
       inkImage: noteModal.inkImage,
       audioDataUrl: noteModal.audioDataUrl,
@@ -1322,6 +1324,7 @@ export default function Pda() {
       ...s,
       notes: noteModal.id ? s.notes.map(n => (n.id === item.id ? item : n)) : [item, ...s.notes],
     }));
+    audioRecStateRef.current = { active: false, elapsedMs: 0 };
     setNoteModal(null);
     try { localStorage.removeItem('pocket-pda-draft-note-v1'); } catch {}
     setToast('Note saved.');
@@ -1856,11 +1859,11 @@ export default function Pda() {
   const dailyVerse = useMemo(() => {
     void bibleProgressTick;
     return getDailyVerse(today, lang);
-  }, [today, bibleProgressTick]);
+  }, [today, bibleProgressTick, lang]);
   const recentVerseThread = useMemo(() => {
     void bibleProgressTick;
     return getRecentDailyVerses(4, today, lang);
-  }, [today, bibleProgressTick]);
+  }, [today, bibleProgressTick, lang]);
 
   function enableAllPrayerReminders(timesOverride?: Record<PrayerKey, string>) {
     void ensureAndroidNotifOptIn();
@@ -2103,7 +2106,7 @@ export default function Pda() {
                 <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
                 <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
                   {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                  <span className="hidden sm:inline"> · Mark III</span>
+                  <span className="hidden sm:inline"> · Mark IV</span>
                 </span>
               </span>
             </button>
@@ -2154,7 +2157,7 @@ export default function Pda() {
               )}
             </button>
           </div>
-          <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 sm:justify-end sm:gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
               <label
                 title={`Language: ${APP_LANG_LABELS[lang].name}`}
                 className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold whitespace-nowrap transition sm:h-9 sm:px-3 sm:text-xs ${
@@ -2452,11 +2455,11 @@ export default function Pda() {
             {/* Unified Today Card — Calendar Events, Matured Reminders & Same-Day Tasks */}
             <div data-testid="card-unified-today" className={`w-full min-w-0 overflow-hidden rounded-2xl border shadow-sm ${cardCls}`}>
               {todayBriefing.totalCount === 0 ? (
-                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3.5 py-2.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="h-2 w-2 shrink-0 rounded-full bg-[#45695a]" />
                     <span className="text-xs font-semibold">{t('today')}</span>
-                    <span className={`truncate text-xs ${subText}`}>· {t('allCaughtUp')}</span>
+                    <span className={`text-xs ${subText}`}>· {t('allCaughtUp')}</span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2.5 text-[11px] font-semibold">
                     <button
@@ -4278,7 +4281,7 @@ export default function Pda() {
                         ]
                           .filter(Boolean)
                           .join(', ')}`
-                      : ' (Location, Dictionary, Book, Export .HTML, Tags)'}
+                      : ' (Location, Dictionary, Book, Export .HTML/.PDF/.DOCX, Tags)'}
                   </span>
                   <ChevronDown size={14} className={showMoreNoteTools ? 'rotate-180 transition' : 'transition'} />
                 </button>
@@ -4339,6 +4342,38 @@ export default function Pda() {
                         className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
                       >
                         <Download size={12} /> {t('exportHtmlBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const doc = {
+                            title: noteModal.title || 'Untitled Note',
+                            subtitle: `${noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')} · ${noteModal.date || today}`,
+                            summary: (noteModal.body || '(Empty)').slice(0, 260),
+                            sections: [{ heading: noteModal.title || 'Notes', bullets: (noteModal.body || '(Empty)').split(/\r?\n/).filter(Boolean) }],
+                            sources: Array.isArray(noteModal.tags) ? noteModal.tags.map(x => '#' + x) : [],
+                          };
+                          void exportForgeDocument('pdf', 'pocket-pda-note', doc).then(() => setToast('Exported note as .PDF'));
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        <Download size={12} /> .PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const doc = {
+                            title: noteModal.title || 'Untitled Note',
+                            subtitle: `${noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')} · ${noteModal.date || today}`,
+                            summary: (noteModal.body || '(Empty)').slice(0, 260),
+                            sections: [{ heading: noteModal.title || 'Notes', bullets: (noteModal.body || '(Empty)').split(/\r?\n/).filter(Boolean) }],
+                            sources: Array.isArray(noteModal.tags) ? noteModal.tags.map(x => '#' + x) : [],
+                          };
+                          void exportForgeDocument('docx', 'pocket-pda-note', doc).then(() => setToast('Exported note as .DOCX'));
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        <Download size={12} /> .DOCX
                       </button>
                     </div>
 

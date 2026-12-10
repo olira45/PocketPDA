@@ -197,7 +197,7 @@ export const WednesdayVocationalSpine: React.FC<WednesdayVocationalSpineProps> =
         </div>
 
         {/* Virtue Spine Checkboxes */}
-        <div className="mt-3 grid grid-cols-2 gap-1.5">
+        <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {virtueList.map(v => {
             const active = spine.virtues[v.key];
             return (
@@ -216,8 +216,8 @@ export const WednesdayVocationalSpine: React.FC<WednesdayVocationalSpineProps> =
                     : 'border-current/15 opacity-75 hover:opacity-100'
                 }`}
               >
-                <CheckCircle2 size={13} className={active ? 'text-[#45695a]' : 'opacity-35'} />
-                <span className="truncate">{v.label}</span>
+                <CheckCircle2 size={13} className={"shrink-0 " + (active ? "text-[#45695a]" : "opacity-35")} />
+                <span className="leading-snug">{v.label}</span>
               </button>
             );
           })}
