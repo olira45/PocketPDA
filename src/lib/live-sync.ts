@@ -53,6 +53,13 @@ import {
 } from './psychology-core';
 import { loadOtaOrigin } from './update-checker';
 import {
+  loadPalmFolioProgress,
+  mergePalmFolioProgress,
+  savePalmFolioProgress,
+  type TrilogyProgress,
+} from '../components/palmFolioData';
+export { mergePalmFolioProgress };
+import {
   getDeskThreadState,
   initDeskThread,
   replaceDeskThreadState,
@@ -84,7 +91,8 @@ export type LiveSyncSlotId =
   | 'stillness-state'
   | 'academic-state'
   | 'shelf-bookmarks'
-  | 'prefs-spiritual';
+  | 'prefs-spiritual'
+  | 'palm-folio';
 
 export const ALL_LIVE_SYNC_SLOTS: ReadonlyArray<LiveSyncSlotId> = [
   'pda-tasks',
@@ -99,6 +107,7 @@ export const ALL_LIVE_SYNC_SLOTS: ReadonlyArray<LiveSyncSlotId> = [
   'academic-state',
   'shelf-bookmarks',
   'prefs-spiritual',
+  'palm-folio',
 ];
 
 export interface LiveSyncStatus {
@@ -517,6 +526,10 @@ async function buildSlotEnvelope(slot: LiveSyncSlotId): Promise<SlotEnvelope<unk
       };
       return { v: 1, updatedAt: now, data: payload };
     }
+    case 'palm-folio': {
+      const progress = loadPalmFolioProgress();
+      return { v: 1, updatedAt: progress.updatedAt || now, data: progress };
+    }
   }
 }
 
@@ -686,6 +699,16 @@ async function applyRemoteSlotEnvelope(slot: LiveSyncSlotId, env: SlotEnvelope<u
     if (remote.wednesdayPrefs) saveWednesdayPrefs(remote.wednesdayPrefs);
     if (remote.studyPrefs) saveStudyPrefs(remote.studyPrefs);
     return changed;
+  }
+  if (slot === 'palm-folio') {
+    const remote = env.data as Partial<TrilogyProgress> | null;
+    if (!remote || typeof remote !== 'object') return false;
+    const local = loadPalmFolioProgress();
+    const { merged, changedLocal } = mergePalmFolioProgress(local, remote);
+    if (changedLocal) {
+      savePalmFolioProgress(merged, { fromRemoteSync: true });
+    }
+    return changedLocal;
   }
   return false;
 }

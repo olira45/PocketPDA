@@ -292,6 +292,11 @@ class PalmFolioAudioEngine {
     this.staticFilter = null;
     this.staticGain = null;
   }
+
+  public stopAll() {
+    this.stopLiveTone();
+    this.stopRadioStatic();
+  }
 }
 
 export const folioAudio = new PalmFolioAudioEngine();

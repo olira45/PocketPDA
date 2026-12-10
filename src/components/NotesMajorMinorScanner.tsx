@@ -1,9 +1,10 @@
 // NotesMajorMinorScanner.tsx
-// 100% Offline Major Pillars vs. Minor Details Scanner + Course Major/Minor Tagging
+// 100% Offline Major Pillars vs. Minor Details Scanner + Course Major/Minor Tagging + Teach-Back to Wednesday
 
 import React, { useMemo } from 'react';
 import {
   CheckCircle2,
+  GraduationCap,
   Layers,
   ListTree,
   ScanSearch,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
+import { setActiveDeskSnapshot, summonWednesdayDrawer } from '../lib/wednesday-desk';
 import {
   extractKeyTermsNlp,
   extractRankedSentences,
@@ -141,12 +143,33 @@ export const NotesMajorMinorScanner: React.FC<NotesMajorMinorScannerProps> = ({
     onApplyOutline(sections.join('\n'));
   };
 
+  const handleTeachBack = () => {
+    const noteTitle = title.trim() || copy(lang, 'Current Note Pillars', 'Pilares de esta Nota', 'Piliers de cette Note');
+    const summaryContext =
+      analysis.majors.length > 0
+        ? `Major Pillars:\n- ${analysis.majors.join('\n- ')}\n\nFull Note:\n${body.trim()}`
+        : body.trim();
+    setActiveDeskSnapshot({
+      activeNote: {
+        id: 'active-scanner-note',
+        title: noteTitle,
+        body: summaryContext,
+      },
+    });
+    summonWednesdayDrawer({
+      roomTitle: noteTitle,
+      mode: 'teach-back',
+      prompt: 'Teach it back',
+      autoSend: true,
+    });
+  };
+
   return (
     <div
       className={`mt-2 space-y-3 rounded-2xl border p-3.5 shadow-sm ${
         isDark
           ? 'border-emerald-500/30 bg-[#15221c] text-[#e6e4d8]'
-          : 'border-[#45695a]/35 bg-[#f7f4ea] text-[#263e37]'
+          : 'border-[#45695a]/35 bg-[#f7f4ea] text-[#1c1917]'
       }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-current/15 pb-2">
@@ -156,7 +179,7 @@ export const NotesMajorMinorScanner: React.FC<NotesMajorMinorScannerProps> = ({
             <p className="text-xs font-black">
               {copy(lang, 'Major / Minor Note Scanner', 'Escáner Mayor / Menor', 'Scanner Majeur / Mineur')}
             </p>
-            <p className="text-[10px] opacity-70">
+            <p className="text-[10px] opacity-75">
               {analysis.majors.length} {copy(lang, 'Major', 'Mayores', 'Majeurs')} · {analysis.minors.length}{' '}
               {copy(lang, 'Minor', 'Menores', 'Mineurs')} · {analysis.keyTerms.length}{' '}
               {copy(lang, 'Terms', 'Términos', 'Termes')}
@@ -174,7 +197,7 @@ export const NotesMajorMinorScanner: React.FC<NotesMajorMinorScannerProps> = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-70">
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-75">
           <Tag size={11} /> {copy(lang, 'Track:', 'Rama:', 'Voie :')}
         </span>
         <button
@@ -278,6 +301,15 @@ export const NotesMajorMinorScanner: React.FC<NotesMajorMinorScannerProps> = ({
             >
               <Sparkles size={12} />
               {copy(lang, 'Flashcards from Majors', 'Tarjetas de Mayores', 'Cartes des Majeurs')}
+            </button>
+            <button
+              type="button"
+              disabled={!body.trim()}
+              onClick={handleTeachBack}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#45695a]/45 bg-[#ebf2ee] px-3 py-1.5 text-[11px] font-bold text-[#1f3b31] shadow-sm hover:bg-[#dfeae4] disabled:opacity-45 dark:border-emerald-400/35 dark:bg-[#243d32] dark:text-[#d9efe2]"
+            >
+              <GraduationCap size={13} />
+              {copy(lang, 'Teach-Back to Wednesday', 'Explicar a Wednesday', 'Expliquer à Wednesday')}
             </button>
           </div>
         </>

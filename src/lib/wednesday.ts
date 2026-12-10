@@ -96,6 +96,9 @@ import {
   buildFormationVolleyReplyWithMeta,
   checkPairedExtremes,
   discernConversationGear,
+  WEDNESDAY_PRONOUN_AND_CREATOR_RULES,
+  buildCreatorOriginResponse,
+  isCreatorOrPopsQuestion,
   isFormationBackgroundQuestion,
   selectEverydayAnalogy,
   stripTrailingUnsolicitedQuestion,
@@ -1146,9 +1149,26 @@ export async function runWednesdayCommand(
     });
   }
 
+  // 0. Creator / Pops Origin Question (STRICTLY ONLY WHEN EXPLICITLY ASKED)
+  if (isCreatorOrPopsQuestion(norm)) {
+    const reply = buildCreatorOriginResponse(lang);
+    return finalize({
+      text: reply,
+      spokenText: reply,
+      usedAi: false,
+      modeLabel: 'W.E.D.N.E.S.D.A.Y. · Origin',
+      topic: 'Creator of W.E.D.N.E.S.D.A.Y.',
+    });
+  }
+
   // 0. Automatic Name / Acronym Trigger (always deterministic offline & online)
   if (isNameOrAcronymQuestion(norm)) {
-    const reply = `${WEDNESDAY_IDENTITY_LINE}\n\nI am Wednesday—your calm, observant study partner here in Pocket PDA, ready whenever you need a hand with reading, flashcards, notes, schedule, or Scripture.`;
+    const reply =
+      lang === 'es'
+        ? `${WEDNESDAY_IDENTITY_LINE}\n\nSoy Wednesday—tu compañero de estudio tranquilo y atento aquí en Pocket PDA, siempre listo para ayudarte con lecturas, tarjetas, apuntes, horario o Escritura.`
+        : lang === 'fr'
+          ? `${WEDNESDAY_IDENTITY_LINE}\n\nJe suis Wednesday—ton compagnon d’étude calme et attentif ici dans Pocket PDA, toujours prêt à t’aider avec tes lectures, cartes, notes, ton agenda ou les Écritures.`
+          : `${WEDNESDAY_IDENTITY_LINE}\n\nI am Wednesday—your calm, observant study partner here in Pocket PDA, ready whenever you need a hand with reading, flashcards, notes, schedule, or Scripture.`;
     return finalize({
       text: reply,
       spokenText: reply,

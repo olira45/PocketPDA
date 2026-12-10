@@ -1,6 +1,66 @@
 // palmFolioData.ts
 // Complete 3-Book, 9-Trial Mystery & Teaching Data (EN / ES / FR)
 
+export const FOLIO_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const PROGRESSIVE_RATCHET_START = 3;
+export const PROGRESSIVE_RATCHET_STEP = 1;
+export const TRIAL1_PLAINTEXT = 'SEEK LIGHT';
+
+export function normalizeMod26(value: number): number {
+  return ((value % 26) + 26) % 26;
+}
+
+export function encodeProgressiveRatchet(
+  plain: string,
+  startShift = PROGRESSIVE_RATCHET_START,
+  step = PROGRESSIVE_RATCHET_STEP
+): string {
+  let letterPos = 0;
+  return plain
+    .toUpperCase()
+    .split('')
+    .map(ch => {
+      const idx = FOLIO_ALPHABET.indexOf(ch);
+      if (idx === -1) return ch;
+      const shift = normalizeMod26(startShift + letterPos * step);
+      letterPos += 1;
+      return FOLIO_ALPHABET[normalizeMod26(idx + shift)];
+    })
+    .join('');
+}
+
+export function decodeProgressiveRatchet(
+  cipher: string,
+  startShift = PROGRESSIVE_RATCHET_START,
+  step = PROGRESSIVE_RATCHET_STEP
+): string {
+  let letterPos = 0;
+  return cipher
+    .toUpperCase()
+    .split('')
+    .map(ch => {
+      const idx = FOLIO_ALPHABET.indexOf(ch);
+      if (idx === -1) return ch;
+      const shift = normalizeMod26(startShift + letterPos * step);
+      letterPos += 1;
+      return FOLIO_ALPHABET[normalizeMod26(idx - shift)];
+    })
+    .join('');
+}
+
+export const TRIAL1_CIPHERTEXT = encodeProgressiveRatchet(TRIAL1_PLAINTEXT);
+
+export const TRIAL_INSCRIPTION_SLOTS: Partial<Record<number, number[]>> = {
+  1: [4, 5],
+  2: [5, 6],
+  3: [3],
+  4: [4],
+  6: [5],
+  9: [5],
+};
+
+export const ALL_MORSE_LETTERS = FOLIO_ALPHABET.split('');
+
 export type FolioLang = 'en' | 'es' | 'fr';
 
 export type SymbolId =
@@ -244,31 +304,31 @@ export const FOLIO_TRIALS: FolioTrial[] = [
       fr: 'Changer de Perspective',
     },
     archivistNote: {
-      en: 'Journal Margin: "Those who never step outside their first assumption read only gibberish. Shift the brass ring by 3 notches—and note the Lantern (L) in the corner." Ciphertext: VHHN OLJKW.',
-      es: 'Margen del Diario: «Quien no cambia su primera suposición solo lee sinsentidos. Gira el anillo 3 muescas y recuerda la Linterna (L) en la esquina». Cifrado: VHHN OLJKW.',
-      fr: 'Marge du Journal : « Qui ne remet jamais en cause son premier regard ne lit que du bruit. Décalez l’anneau de 3 crans et retenez la Lanterne (L). » Texte chiffré : VHHN OLJKW.',
+      en: 'Journal Margin: "A fixed habit is easily cracked—this brass gear ratchets forward +1 notch after every single letter. Begin at notch -3 for letter #1, then -4, -5, -6... Note the Lantern (L) in the corner." Ciphertext: VIJQ SQPRE.',
+      es: 'Margen del Diario: «Un giro fijo se descifra demasiado fácil—este engranaje avanza +1 muesca tras cada letra. Empieza en -3 para la letra #1, luego -4, -5, -6... Recuerda la Linterna (L)». Cifrado clásico (inglés): VIJQ SQPRE.',
+      fr: 'Marge du Journal : « Un décalage fixe cède trop vite—ce cliquet avance de +1 cran après chaque lettre. Commencez à -3 pour la 1re lettre, puis -4, -5, -6... Retenez la Lanterne (L). » Texte chiffré (anglais classique) : VIJQ SQPRE.',
     },
     teachesSymbol: 'lantern',
     hints: {
       skillTitle: {
-        en: 'How a Caesar Shift Works',
-        es: 'Cómo Funciona el Cifrado César',
-        fr: 'Comment Fonctionne le Chiffre de César',
+        en: 'How a Progressive Ratchet Cipher Works',
+        es: 'Cómo Funciona el Trinquete Progresivo',
+        fr: 'Comment Fonctionne le Cliquet Progressif',
       },
       step1TeachSkill: {
-        en: 'A Caesar cipher shifts every letter in the alphabet forward by a fixed number. To read it back, align the inner wheel so each cipher letter points back to its true plain letter.',
-        es: 'Un cifrado César desplaza cada letra un número fijo de posiciones. Para leerlo, alinea el anillo interior para retroceder ese mismo número.',
-        fr: 'Le chiffre de César décale chaque lettre d’un nombre fixe. Pour le lire, alignez la roue afin de reculer de ce même nombre.',
+        en: 'Unlike a flat Caesar shift where every letter uses the same offset, a Progressive Ratchet increases the shift by +1 after each letter: letter #1 uses -3, letter #2 uses -4, letter #3 uses -5, and so on (spaces do not advance the gear). Because the gear keeps moving, repeated plain letters never produce the same cipher letter.',
+        es: 'A diferencia del César fijo, el Trinquete Progresivo suma +1 tras cada letra: la letra #1 usa -3, la #2 usa -4, la #3 usa -5 y así sucesivamente (los espacios no mueven el engranaje). Así, letras repetidas nunca dan la misma letra cifrada.',
+        fr: 'Contrairement au chiffre de César fixe, le Cliquet Progressif ajoute +1 après chaque lettre : la 1re lettre utilise -3, la 2e -4, la 3e -5, etc. (les espaces ne font pas tourner le cliquet). Deux lettres identiques ne donnent donc plus le même chiffre.',
       },
       step2SpotPattern: {
-        en: 'Look at the two double-letters in the first word: VHHN. In everyday English watchwords, double vowels like EE or OO appear often (H − 3 = E).',
-        es: 'Observa las letras repetidas en la primera palabra: VHHN. Retroceder 3 desde H te da E (la doble vocal en SEEK).',
-        fr: 'Observez les lettres doubles dans VHHN : reculer H de 3 rangs donne E (la double voyelle de SEEK).',
+        en: 'Look at letters #2 (I at -4) and #3 (J at -5) in VIJQ: I shifted back 4 lands on E, and J shifted back 5 ALSO lands on E! Meanwhile letter #1 (V at -3) lands on S.',
+        es: 'Mira las letras #2 (I con -4) y #3 (J con -5) en VIJQ: retroceder 4 desde I da E, y retroceder 5 desde J también da E. La letra #1 (V con -3) da S.',
+        fr: 'Observez les lettres #2 (I à -4) et #3 (J à -5) dans VIJQ : reculer I de 4 donne E, et reculer J de 5 donne aussi E ! La 1re lettre (V à -3) donne S.',
       },
       step3GuidedMove: {
-        en: 'Rotate the Brass Wheel to Shift = 3. Notice V→S, H→E, K→H, reading the classical watchword: SEEK LIGHT.',
-        es: 'Gira la Rueda de Latón al Desplazamiento = 3. Verás V→S, H→E, revelando la consigna clásica: SEEK LIGHT.',
-        fr: 'Tournez la roue sur Décalage = 3. V→S et H→E révèlent la devise classique : SEEK LIGHT.',
+        en: 'Decode each notched letter one by one: #1 V(-3)=S, #2 I(-4)=E, #3 J(-5)=E, #4 Q(-6)=K, then #5 S(-7)=L, #6 Q(-8)=I, #7 P(-9)=G, #8 R(-10)=H, #9 E(-11)=T — revealing the classical watchword: SEEK LIGHT.',
+        es: 'Descifra letra por letra: #1 V(-3)=S, #2 I(-4)=E, #3 J(-5)=E, #4 Q(-6)=K; luego #5 S(-7)=L, #6 Q(-8)=I, #7 P(-9)=G, #8 R(-10)=H, #9 E(-11)=T — revelando la consigna clásica: SEEK LIGHT.',
+        fr: 'Décodez lettre par lettre : #1 V(-3)=S, #2 I(-4)=E, #3 J(-5)=E, #4 Q(-6)=K, puis #5 S(-7)=L, #6 Q(-8)=I, #7 P(-9)=G, #8 R(-10)=H, #9 E(-11)=T — la devise classique : SEEK LIGHT.',
       },
     },
     completionInsight: {
@@ -640,7 +700,7 @@ export const FOLIO_TRIALS: FolioTrial[] = [
       es: 'Final del Archivista: «Coloca los Libros I, II y III lado a lado bajo la luz UV. Une los bordes rasgados, coloca los tres Símbolos Pilar y descifra el latido final».',
       fr: 'Final de l’Archiviste : « Réunissez les Livres I, II et III sous la lampe UV. Raccordez les marges déchirées, placez les trois Piliers et décodez le dernier signal. »',
     },
-    unlocksMorseLetters: ['G'],
+    unlocksMorseLetters: ALL_MORSE_LETTERS,
     hints: {
       skillTitle: {
         en: 'Synthesizing All Three Folios',
@@ -698,3 +758,163 @@ export const UI_COPY = {
     fr: 'Maître Archiviste — Les Trois Folios Réunis',
   },
 };
+
+export const PALM_FOLIO_STORAGE_KEY = 'pocket-palm-folio-trilogy-v1';
+
+const CANONICAL_SYMBOL_ORDER: SymbolId[] = [
+  'lantern',
+  'anchor',
+  'hourglass',
+  'scale',
+  'compass',
+  'olive',
+];
+
+export interface TrilogyProgress {
+  activeTrialId: number;
+  unlockedUpTo: number;
+  solvedTrials: Record<number, boolean>;
+  unlockedSymbols: SymbolId[];
+  unlockedMorse: string[];
+  updatedAt?: number;
+}
+
+export const DEFAULT_TRILOGY_PROGRESS: TrilogyProgress = {
+  activeTrialId: 1,
+  unlockedUpTo: 1,
+  solvedTrials: {},
+  unlockedSymbols: [],
+  unlockedMorse: [],
+  updatedAt: 0,
+};
+
+function clampTrialId(n: unknown): number {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return 1;
+  return Math.min(9, Math.max(1, Math.trunc(num)));
+}
+
+export function normalizeTrilogyProgress(raw?: Partial<TrilogyProgress> | null): TrilogyProgress {
+  const solvedTrials: Record<number, boolean> = {};
+  const symbolSet = new Set<SymbolId>(
+    Array.isArray(raw?.unlockedSymbols)
+      ? raw!.unlockedSymbols.filter((s): s is SymbolId => s in CORE_SYMBOLS)
+      : []
+  );
+  const morseSet = new Set<string>(
+    Array.isArray(raw?.unlockedMorse)
+      ? raw!.unlockedMorse
+          .map(ch => String(ch).toUpperCase())
+          .filter(ch => ALL_MORSE_LETTERS.includes(ch))
+      : []
+  );
+
+  let highestSolvedNext = 1;
+  if (raw?.solvedTrials && typeof raw.solvedTrials === 'object') {
+    for (const trial of FOLIO_TRIALS) {
+      if (raw.solvedTrials[trial.id]) {
+        solvedTrials[trial.id] = true;
+        highestSolvedNext = Math.max(highestSolvedNext, Math.min(9, trial.id + 1));
+        if (trial.teachesSymbol) symbolSet.add(trial.teachesSymbol);
+        trial.unlocksMorseLetters?.forEach(ch => morseSet.add(ch));
+      }
+    }
+  }
+
+  const unlockedUpTo = Math.min(
+    9,
+    Math.max(1, clampTrialId(raw?.unlockedUpTo ?? 1), highestSolvedNext)
+  );
+  const activeTrialId = Math.min(unlockedUpTo, clampTrialId(raw?.activeTrialId ?? 1));
+
+  return {
+    activeTrialId,
+    unlockedUpTo,
+    solvedTrials,
+    unlockedSymbols: CANONICAL_SYMBOL_ORDER.filter(s => symbolSet.has(s)),
+    unlockedMorse: ALL_MORSE_LETTERS.filter(ch => morseSet.has(ch)),
+    updatedAt: typeof raw?.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
+  };
+}
+
+export function loadPalmFolioProgress(): TrilogyProgress {
+  try {
+    const raw = localStorage.getItem(PALM_FOLIO_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_TRILOGY_PROGRESS, solvedTrials: {}, unlockedSymbols: [], unlockedMorse: [] };
+    return normalizeTrilogyProgress(JSON.parse(raw) as Partial<TrilogyProgress>);
+  } catch {
+    return { ...DEFAULT_TRILOGY_PROGRESS, solvedTrials: {}, unlockedSymbols: [], unlockedMorse: [] };
+  }
+}
+
+export function savePalmFolioProgress(
+  progress: TrilogyProgress,
+  opts?: { fromRemoteSync?: boolean }
+): TrilogyProgress {
+  const normalized = normalizeTrilogyProgress({
+    ...progress,
+    updatedAt: opts?.fromRemoteSync ? progress.updatedAt || Date.now() : Date.now(),
+  });
+  try {
+    localStorage.setItem(PALM_FOLIO_STORAGE_KEY, JSON.stringify(normalized));
+  } catch {
+    // Ignore storage errors
+  }
+  if (!opts?.fromRemoteSync && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('pocket-live-sync-dirty', { detail: { slots: ['palm-folio'] } }));
+  }
+  return normalized;
+}
+
+export function mergePalmFolioProgress(
+  localRaw: Partial<TrilogyProgress> | null | undefined,
+  remoteRaw: Partial<TrilogyProgress> | null | undefined
+): { merged: TrilogyProgress; changedLocal: boolean } {
+  const local = normalizeTrilogyProgress(localRaw);
+  const remote = normalizeTrilogyProgress(remoteRaw);
+
+  const solvedTrials: Record<number, boolean> = {};
+  const symbolSet = new Set<SymbolId>([...local.unlockedSymbols, ...remote.unlockedSymbols]);
+  const morseSet = new Set<string>([...local.unlockedMorse, ...remote.unlockedMorse]);
+
+  let highestSolvedNext = 1;
+  for (const trial of FOLIO_TRIALS) {
+    if (local.solvedTrials[trial.id] || remote.solvedTrials[trial.id]) {
+      solvedTrials[trial.id] = true;
+      highestSolvedNext = Math.max(highestSolvedNext, Math.min(9, trial.id + 1));
+      if (trial.teachesSymbol) symbolSet.add(trial.teachesSymbol);
+      trial.unlocksMorseLetters?.forEach(ch => morseSet.add(ch));
+    }
+  }
+
+  const unlockedUpTo = Math.min(
+    9,
+    Math.max(local.unlockedUpTo, remote.unlockedUpTo, highestSolvedNext)
+  );
+  const localTs = local.updatedAt || 0;
+  const remoteTs = remote.updatedAt || 0;
+  const rawActive =
+    remoteTs > localTs
+      ? remote.activeTrialId
+      : localTs > remoteTs
+      ? local.activeTrialId
+      : Math.max(local.activeTrialId, remote.activeTrialId);
+
+  const merged: TrilogyProgress = {
+    activeTrialId: Math.min(unlockedUpTo, Math.max(1, rawActive)),
+    unlockedUpTo,
+    solvedTrials,
+    unlockedSymbols: CANONICAL_SYMBOL_ORDER.filter(s => symbolSet.has(s)),
+    unlockedMorse: ALL_MORSE_LETTERS.filter(ch => morseSet.has(ch)),
+    updatedAt: Math.max(localTs, remoteTs),
+  };
+
+  const changedLocal =
+    merged.unlockedUpTo > local.unlockedUpTo ||
+    Object.keys(merged.solvedTrials).some(k => !local.solvedTrials[Number(k)]) ||
+    merged.unlockedSymbols.length > local.unlockedSymbols.length ||
+    merged.unlockedMorse.length > local.unlockedMorse.length ||
+    (remoteTs > localTs && merged.activeTrialId !== local.activeTrialId);
+
+  return { merged, changedLocal };
+}

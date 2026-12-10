@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
-import { ArrowLeft, ChevronRight, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Sparkles, X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
+import { registerSpatialRoom, summonWednesdayDrawer } from '../lib/wednesday-desk';
 
 export interface SpatialRoomShellProps {
   breadcrumbs: string[];
@@ -13,13 +15,15 @@ export interface SpatialRoomShellProps {
   zIndexClass?: string;
   contentClassName?: string;
   fixedHeightBody?: boolean;
+  hideWednesdaySummon?: boolean;
 }
 
 /**
  * Full-screen spatial room shell with GPU-only 200ms doorway glide,
  * `overflow: clip` outer frame (preserving nested position: sticky),
- * spacious 2-row header, and generous bottom clearance above the
- * floating Wednesday button.
+ * spacious 2-row header with docked Ask Wednesday summon pill, and
+ * automatic hiding of the bottom-right floating bubble so bottom
+ * action buttons (Save / Unseal) are never covered.
  */
 export function SpatialRoomShell({
   breadcrumbs,
@@ -32,8 +36,25 @@ export function SpatialRoomShell({
   zIndexClass = 'z-40',
   contentClassName = 'mx-auto w-full max-w-5xl px-3.5 py-4 sm:px-6 sm:py-5',
   fixedHeightBody = false,
+  hideWednesdaySummon = false,
 }: SpatialRoomShellProps) {
   const { isDark } = useTheme();
+  const { lang } = useI18n();
+
+  useEffect(() => {
+    return registerSpatialRoom(title);
+  }, [title]);
+
+  const isOwnWednesdayRoom = /\b(wednesday\s*\/\s*(study|estudio|étude)|study companion|compañero de estudio|compagnon d'étude)\b/i.test(
+    `${title} ${breadcrumbs.join(' ')}`
+  );
+  const isGameRoom = /\b(palm folio|parlor|sala de pensamiento|salon de réflexion|chess|word rack|poetry|hermetic|ajedrez|échecs)\b/i.test(
+    `${title} ${breadcrumbs.join(' ')}`
+  );
+  const showDockedWednesday = !hideWednesdaySummon && !isOwnWednesdayRoom;
+
+  const askLabel =
+    lang === 'es' ? 'Preguntar a Wednesday' : lang === 'fr' ? 'Demander à Wednesday' : 'Ask Wednesday';
 
   return (
     <div
@@ -60,7 +81,7 @@ export function SpatialRoomShell({
             <button
               type="button"
               onClick={onBack}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 ${
+              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 ${
                 isDark ? 'border-white/20 bg-white/5 text-[#e6e4d8]' : 'border-[#d6d1be] bg-[#f8f6ee] text-[#263e37]'
               }`}
             >
@@ -68,9 +89,30 @@ export function SpatialRoomShell({
               <span>{backLabel}</span>
             </button>
 
-            {rightActions && (
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">{rightActions}</div>
-            )}
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+              {rightActions}
+              {showDockedWednesday && (
+                <button
+                  type="button"
+                  data-testid="docked-ask-wednesday-pill"
+                  onClick={() =>
+                    summonWednesdayDrawer({
+                      roomTitle: title,
+                      mode: isGameRoom ? 'nudge' : 'ask',
+                    })
+                  }
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    isDark
+                      ? 'border-emerald-400/35 bg-[#243d32] text-[#d9efe2] hover:bg-[#2c4b3d]'
+                      : 'border-[#45695a]/40 bg-[#ebf2ee] text-[#1f3b31] hover:bg-[#dfeae4]'
+                  }`}
+                >
+                  <Sparkles size={13} />
+                  <span className="hidden sm:inline">{askLabel}</span>
+                  <span className="sm:hidden">Wednesday</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="min-w-0">
@@ -97,7 +139,7 @@ export function SpatialRoomShell({
         <div className="flex min-h-0 flex-1 flex-col overflow-x-clip">{children}</div>
       ) : (
         <div className="flex-1 overflow-y-auto overflow-x-clip">
-          <div className="pb-28">
+          <div className="pb-16">
             <div className={contentClassName}>{children}</div>
           </div>
         </div>

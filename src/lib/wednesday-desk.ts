@@ -14,10 +14,19 @@ export interface ActiveDeskSnapshot {
   activeView: string;
   activeModal?: string;
   sideClosetOpen?: boolean;
+  openRoomCount?: number;
+  activeRoomTitle?: string;
   readerBook?: ActiveReaderContext | null;
   activeNote?: { id: string; title: string; body: string } | null;
   activeSubject?: { id: SubjectId; title: string } | null;
   updatedAt: number;
+}
+
+export interface WednesdaySummonDetail {
+  prompt?: string;
+  autoSend?: boolean;
+  roomTitle?: string;
+  mode?: 'ask' | 'nudge' | 'teach-back';
 }
 
 export interface WednesdayUndoPayload {
@@ -84,8 +93,12 @@ const THREAD_DB_NAME = 'pocket-wednesday-desk-db';
 const THREAD_STORE_NAME = 'desk';
 const THREAD_KEY = 'active-thread';
 
+const openRoomStack: string[] = [];
+
 let activeDeskSnapshot: ActiveDeskSnapshot = {
   activeView: 'home',
+  openRoomCount: 0,
+  activeRoomTitle: '',
   readerBook: null,
   activeNote: null,
   activeSubject: null,
@@ -109,6 +122,30 @@ export function setActiveDeskSnapshot(patch: Partial<ActiveDeskSnapshot>): void 
       fn(activeDeskSnapshot);
     } catch {}
   });
+}
+
+export function registerSpatialRoom(roomTitle: string): () => void {
+  openRoomStack.push(roomTitle);
+  setActiveDeskSnapshot({
+    openRoomCount: openRoomStack.length,
+    activeRoomTitle: openRoomStack[openRoomStack.length - 1] || '',
+  });
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const idx = openRoomStack.lastIndexOf(roomTitle);
+    if (idx >= 0) openRoomStack.splice(idx, 1);
+    setActiveDeskSnapshot({
+      openRoomCount: openRoomStack.length,
+      activeRoomTitle: openRoomStack[openRoomStack.length - 1] || '',
+    });
+  };
+}
+
+export function summonWednesdayDrawer(detail?: WednesdaySummonDetail): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<WednesdaySummonDetail>('pocket-wednesday-summon', { detail: detail ?? {} }));
 }
 
 export function subscribeActiveDesk(fn: (snap: ActiveDeskSnapshot) => void): () => void {

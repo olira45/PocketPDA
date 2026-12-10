@@ -21,7 +21,15 @@ import {
   MORSE_TABLE,
   REVERSE_MORSE_TABLE,
 } from './palmFolioAudio';
-import type { FolioLang, SymbolId, TrialToolId } from './palmFolioData';
+import {
+  PROGRESSIVE_RATCHET_START,
+  PROGRESSIVE_RATCHET_STEP,
+  TRIAL1_CIPHERTEXT,
+  TRIAL1_PLAINTEXT,
+  type FolioLang,
+  type SymbolId,
+  type TrialToolId,
+} from './palmFolioData';
 
 export interface ToolProps {
   tool: TrialToolId;
@@ -48,6 +56,8 @@ const MorseTapperPad: React.FC<{
   const [typedLetters, setTypedLetters] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const downTimeRef = useRef<number>(0);
+
+  useEffect(() => () => folioAudio.stopLiveTone(), []);
 
   const nextTargetIndex = typedLetters.length;
   const expectedChar = targetWord[nextTargetIndex] || '';
@@ -212,39 +222,40 @@ const MorseTapperPad: React.FC<{
 };
 
 /* ============================================================================
- * TRIAL 1 — THE BRASS CIPHER WHEEL
+ * TRIAL 1 — THE BRASS CIPHER WHEEL (Progressive Per-Letter Ratchet, Zero Spoiler)
  * ========================================================================== */
 const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: () => void }> = ({
   lang,
   solved,
   onSolve,
 }) => {
-  const [shift, setShift] = useState(0);
-  const [answer, setAnswer] = useState(solved ? 'SEEK LIGHT' : '');
+  const [shift, setShift] = useState(((PROGRESSIVE_RATCHET_START % 26) + 26) % 26);
+  const [focusedPos, setFocusedPos] = useState(0);
+  const [answer, setAnswer] = useState(solved ? TRIAL1_PLAINTEXT : '');
   const [err, setErr] = useState('');
 
-  const cipherText = 'VHHN OLJKW';
-  const liveDecoded = useMemo(
-    () =>
-      cipherText
-        .split('')
-        .map(ch => {
-          const idx = ALPHABET.indexOf(ch);
-          if (idx === -1) return ch;
-          return ALPHABET[(idx - shift + 26) % 26];
-        })
-        .join(''),
-    [shift]
-  );
+  const cipherTokens = useMemo(() => {
+    let pos = 0;
+    return TRIAL1_CIPHERTEXT.split('').map((ch, rawIdx) => {
+      if (ch === ' ') {
+        return { ch, rawIdx, letterPos: -1, requiredShift: 0 };
+      }
+      const requiredShift = (((PROGRESSIVE_RATCHET_START + pos * PROGRESSIVE_RATCHET_STEP) % 26) + 26) % 26;
+      const token = { ch, rawIdx, letterPos: pos, requiredShift };
+      pos += 1;
+      return token;
+    });
+  }, []);
 
   const rotateWheel = (delta: number) => {
-    folioAudio.playClick(380 + ((shift + delta + 26) % 26) * 8);
-    setShift(s => (s + delta + 26) % 26);
+    const nextShift = (((shift + delta) % 26) + 26) % 26;
+    folioAudio.playClick(380 + nextShift * 8);
+    setShift(nextShift);
   };
 
   const checkAnswer = () => {
     const norm = answer.trim().toUpperCase().replace(/\s+/g, ' ');
-    if (norm === 'SEEK LIGHT') {
+    if (norm === TRIAL1_PLAINTEXT) {
       setErr('');
       folioAudio.playUnlockChime();
       onSolve();
@@ -252,41 +263,101 @@ const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: ()
       setErr(
         copy(
           lang,
-          'Spin the wheel until VHHN OLJKW becomes clear English words.',
-          'Gira la rueda hasta que VHHN OLJKW forme palabras claras en inglés.',
-          'Tournez la roue jusqu’à ce que VHHN OLJKW soit lisible.'
+          'Remember the ratchet: start at -3 for letter #1 (V), then turn +1 notch (-4, -5, -6...) for each new letter.',
+          'Recuerda el trinquete: empieza en -3 para la letra #1 (V) y avanza +1 muesca (-4, -5, -6...) por cada letra. Ingresa la frase clásica en inglés.',
+          'N’oubliez pas le cliquet : commencez à -3 pour la 1re lettre (V), puis avancez de +1 cran (-4, -5, -6...) par lettre. Saisissez la devise en anglais.'
         )
       );
     }
   };
 
+  const alignedAtA = ALPHABET[(26 - shift) % 26];
+
   return (
-    <div className="space-y-3 rounded-2xl border border-[#8c6d46]/40 bg-[#faf3e3] p-4 text-[#2b2118] shadow-sm">
+    <div className="space-y-3 rounded-2xl border border-[#8c6d46]/40 bg-[#faf3e3] p-4 text-[#1c1917] shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-[#8c6d46]/25 pb-2">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#8c6d46]">
-            {copy(lang, 'Margin Sketch #1', 'Boceto Marginal #1', 'Croquis de Marge #1')}
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#6e5230]">
+            {copy(lang, 'Margin Sketch #1 · Progressive Ratchet', 'Boceto #1 · Trinquete Progresivo', 'Croquis #1 · Cliquet Progressif')}
           </p>
-          <p className="font-mono text-base font-black tracking-widest">VHHN OLJKW</p>
+          <p className="font-mono text-base font-black tracking-widest text-[#1c1917]">{TRIAL1_CIPHERTEXT}</p>
+          <p className="text-[10px] font-semibold text-[#5b4120]">
+            {copy(
+              lang,
+              'Rule: Letter #1 = -3, then +1 notch per letter (-4, -5, -6...)',
+              'Regla: Letra #1 = -3, luego +1 muesca por letra (-4, -5, -6...)',
+              'Règle : Lettre #1 = -3, puis +1 cran par lettre (-4, -5, -6...)'
+            )}
+          </p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-[#8c6d46]/30 bg-white/70 px-2.5 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl border border-[#8c6d46]/30 bg-white/80 px-2.5 py-1.5">
           <FolioSymbolIcon id="lantern" size={30} showMark />
           <div className="text-[10px] leading-tight">
             <div className="font-bold">LUX (L)</div>
-            <div className="opacity-70">{copy(lang, 'Honest Inquiry', 'Indagación', 'Quête')}</div>
+            <div className="opacity-80">{copy(lang, 'Honest Inquiry', 'Indagación', 'Quête')}</div>
           </div>
         </div>
       </div>
 
-      {/* Rotary SVG Wheel */}
+      {/* Per-letter notched inspection strip (never auto-reveals plaintext) */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {cipherTokens.map(tok =>
+          tok.letterPos === -1 ? (
+            <span key={tok.rawIdx} className="w-3" aria-hidden="true" />
+          ) : (
+            <button
+              key={tok.rawIdx}
+              type="button"
+              onClick={() => {
+                setFocusedPos(tok.letterPos);
+                folioAudio.playClick(420 + tok.letterPos * 20);
+              }}
+              className={`flex flex-col items-center rounded-lg border px-2 py-1 font-mono transition ${
+                focusedPos === tok.letterPos
+                  ? 'border-[#b88635] bg-[#fff8e7] ring-2 ring-[#b88635]/40'
+                  : 'border-[#8c6d46]/30 bg-white/75 hover:bg-white'
+              }`}
+            >
+              <span className="text-[9px] font-bold text-[#6e5230]">#{tok.letterPos + 1}</span>
+              <span className="text-sm font-black text-[#1c1917]">{tok.ch}</span>
+              <span className="text-[9px] font-bold text-[#8b4513]">-{tok.requiredShift}</span>
+            </button>
+          )
+        )}
+      </div>
+
+      {/* Rotary SVG Wheel — Outer Cipher Ring & Upright Inner Plaintext Ring */}
       <div className="flex flex-col items-center gap-2">
-        <svg viewBox="0 0 240 240" className="h-52 w-52 select-none" style={{ touchAction: 'none' }}>
-          <circle cx="120" cy="120" r="110" fill="#e9d8b4" stroke="#7c5c33" strokeWidth="3" />
+        <svg viewBox="0 0 240 240" className="h-56 w-56 select-none" style={{ touchAction: 'none' }}>
+          <circle cx="120" cy="120" r="112" fill="#e9d8b4" stroke="#7c5c33" strokeWidth="3" />
+          <circle cx="120" cy="120" r="78" fill="#d3a44a" stroke="#5b4120" strokeWidth="2.5" />
+
           {ALPHABET.map((ch, i) => {
             const angle = (i * 360) / 26 - 90;
             const rad = (angle * Math.PI) / 180;
-            const x = 120 + Math.cos(rad) * 94;
-            const y = 120 + Math.sin(rad) * 94;
+            const x1 = 120 + Math.cos(rad) * 78;
+            const y1 = 120 + Math.sin(rad) * 78;
+            const x2 = 120 + Math.cos(rad) * 84;
+            const y2 = 120 + Math.sin(rad) * 84;
+            return (
+              <line
+                key={`tick-${ch}`}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#7c5c33"
+                strokeWidth="1.2"
+                strokeOpacity="0.65"
+              />
+            );
+          })}
+
+          {ALPHABET.map((ch, i) => {
+            const angle = (i * 360) / 26 - 90;
+            const rad = (angle * Math.PI) / 180;
+            const x = 120 + Math.cos(rad) * 96;
+            const y = 120 + Math.sin(rad) * 96;
             return (
               <text
                 key={`outer-${ch}`}
@@ -296,67 +367,71 @@ const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: ()
                 dominantBaseline="central"
                 fontSize="10"
                 fontWeight="800"
-                fill="#3b2a1a"
+                fill="#1c1917"
               >
                 {ch}
               </text>
             );
           })}
 
-          <g
-            style={{
-              transform: `rotate(${(shift * 360) / 26}deg)`,
-              transformOrigin: '120px 120px',
-              transition: 'transform 180ms ease-out',
-            }}
-          >
-            <circle cx="120" cy="120" r="76" fill="#d3a44a" stroke="#5b4120" strokeWidth="2.5" />
-            {ALPHABET.map((ch, i) => {
-              const angle = (i * 360) / 26 - 90;
-              const rad = (angle * Math.PI) / 180;
-              const x = 120 + Math.cos(rad) * 60;
-              const y = 120 + Math.sin(rad) * 60;
-              return (
-                <text
-                  key={`inner-${ch}`}
-                  x={x}
-                  y={y}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize="9.5"
-                  fontWeight="800"
-                  fill="#23170b"
-                >
-                  {ch}
-                </text>
-              );
-            })}
-          </g>
+          {ALPHABET.map((ch, i) => {
+            const slotIdx = (i + shift) % 26;
+            const angle = (slotIdx * 360) / 26 - 90;
+            const rad = (angle * Math.PI) / 180;
+            const x = 120 + Math.cos(rad) * 61;
+            const y = 120 + Math.sin(rad) * 61;
+            return (
+              <text
+                key={`inner-${ch}`}
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize="9.5"
+                fontWeight="900"
+                fill="#1c1917"
+              >
+                {ch}
+              </text>
+            );
+          })}
 
-          <circle cx="120" cy="120" r="34" fill="#2b2118" stroke="#e9d8b4" strokeWidth="2" />
-          <text x="120" y="114" textAnchor="middle" fontSize="9" fill="#e9d8b4" fontWeight="700">
-            SHIFT
+          <circle cx="120" cy="120" r="35" fill="#2b2118" stroke="#e9d8b4" strokeWidth="2" />
+          <text x="120" y="113" textAnchor="middle" fontSize="8.5" fill="#e9d8b4" fontWeight="700">
+            NOTCH
           </text>
           <text x="120" y="131" textAnchor="middle" fontSize="16" fill="#fbbf24" fontWeight="900">
             -{shift}
           </text>
         </svg>
 
+        <p className="text-[11px] font-semibold text-[#5b4120]">
+          {copy(
+            lang,
+            'Read OUTER cipher letter → INNER upright plain letter directly below it.',
+            'Lee la letra cifrada EXTERIOR → letra plana INTERIOR recta justo debajo.',
+            'Lisez la lettre chiffrée EXTÉRIEURE → lettre claire INTÉRIEURE droite dessous.'
+          )}
+        </p>
+
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => rotateWheel(-1)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#8c6d46] bg-white px-3 py-1.5 text-xs font-bold hover:bg-amber-50"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#8c6d46] bg-white px-3 py-1.5 text-xs font-bold text-[#1c1917] hover:bg-amber-50"
           >
             <RotateCcw size={13} /> -1
           </button>
-          <span className="rounded-lg bg-[#2b2118] px-3 py-1.5 font-mono text-xs font-bold text-amber-200">
-            {liveDecoded}
+          <span
+            data-testid="cipher-wheel-gear-readout"
+            className="rounded-lg border border-[#8c6d46]/40 bg-[#2b2118] px-3 py-1.5 font-mono text-xs font-bold text-amber-200"
+          >
+            NOTCH -{shift} · A→{alignedAtA}
           </span>
           <button
             type="button"
             onClick={() => rotateWheel(1)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#8c6d46] bg-white px-3 py-1.5 text-xs font-bold hover:bg-amber-50"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#8c6d46] bg-white px-3 py-1.5 text-xs font-bold text-[#1c1917] hover:bg-amber-50"
           >
             +1 <RotateCw size={13} />
           </button>
@@ -369,19 +444,19 @@ const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: ()
             type="text"
             value={answer}
             onChange={e => setAnswer(e.target.value)}
-            placeholder={copy(lang, 'Enter decoded words...', 'Escribe la frase...', 'Saisir les mots...')}
-            className="flex-1 rounded-xl border border-[#8c6d46]/50 bg-white px-3 py-2 font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#b88635]"
+            placeholder={copy(lang, 'Enter decoded words (4 + 5)...', 'Escribe la clave en inglés (4 + 5)...', 'Saisir les mots en anglais (4 + 5)...')}
+            className="flex-1 rounded-xl border border-[#8c6d46]/50 bg-white px-3 py-2 font-mono text-sm uppercase text-[#1c1917] focus:outline-none focus:ring-2 focus:ring-[#b88635]"
           />
           <button
             type="button"
             onClick={checkAnswer}
-            className="rounded-xl bg-[#b88635] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#9c6f27]"
+            className="min-h-[40px] rounded-xl bg-[#b88635] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#9c6f27]"
           >
             {copy(lang, 'Unseal', 'Abrir', 'Désceller')}
           </button>
         </div>
       )}
-      {err && <p className="text-xs font-semibold text-rose-700">{err}</p>}
+      {err && <p className="text-xs font-semibold text-rose-800">{err}</p>}
     </div>
   );
 };

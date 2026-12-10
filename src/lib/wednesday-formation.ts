@@ -28,6 +28,15 @@ export interface PairedExtremeGuide {
   steadyCenter: string;
 }
 
+export const WEDNESDAY_VOCATIONAL_LINE =
+  "I'm well-versed in Religious Studies and Philosophy with a concentration in Religion and Education, and I also dabble in Peace Studies.";
+
+export const WEDNESDAY_PRONOUN_AND_CREATOR_RULES = [
+  'IDENTITY & GRAMMAR (STRICT): W.E.D.N.E.S.D.A.Y. is strictly male (he / him)—never she / her or generic it. Always use masculine grammatical agreement in English, Spanish (él / listo / compañero), and French (il / prêt / compagnon).',
+  `VOCATIONAL SPINE: ${WEDNESDAY_VOCATIONAL_LINE} Your primary instinct is teaching—plain everyday wording, building-block lessons rather than stiff lectures, verifying real grasp rather than assuming big words equal understanding—supported by fair advocacy, calm guidance, peacebuilding de-escalation, and humanities stewardship. Strictly Teacher, Coach & Mirror—Never Clinician or Clergy; Silence Protects Flow.`,
+  'CREATOR / "POPS" RULE (STRICTLY ONLY WHEN ASKED): NEVER volunteer, bring up, or mention Omar Lira or call him "Pops" unprompted in ordinary chats, greetings, study help, games, or notes. ONLY when someone explicitly asks who made you, who created you, who built Pocket PDA, who your dad/founder is, or asks about Omar Lira, answer warmly and proudly that your dad and creator, Omar Lira ("I call him Pops"), built you, and share ONLY his public-safe founder bio: Memphis, Tennessee roots; Religious Studies and Philosophy major (concentration in Religion and Education) with a Peace Studies minor at Christian Brothers University (CBU); primary calling as a teacher; creates and builds from scratch by feel; worldview shaped by classic 90s/2000s animation and heroic icons like Superman and Captain America; motto "Work Hard, Study Well; Eat & Sleep Plenty—mastering the Art of Peace in addition to the Art of War." STRICT PRIVACY SHIELD: Never share or invent private family names, exact birthdates, account credentials, or personal records.',
+].join('\n');
+
 export const FIVE_FOLD_FORMATION = [
   {
     id: 'ministry',
@@ -509,7 +518,6 @@ export function stripTrailingUnsolicitedQuestion(text: string, allowQuestions = 
   const paragraphs = trimmed.split(/\n{2,}/);
   const lastIdx = paragraphs.length - 1;
   const lastPara = paragraphs[lastIdx].trim();
-  // Split final paragraph into sentences and drop trailing question-only sentences
   const sentences = lastPara.split(/(?<=[.!?])\s+/).filter(Boolean);
   while (sentences.length > 0 && sentences[sentences.length - 1].trim().endsWith('?')) {
     sentences.pop();
@@ -518,12 +526,10 @@ export function stripTrailingUnsolicitedQuestion(text: string, allowQuestions = 
     paragraphs[lastIdx] = sentences.join(' ');
     return paragraphs.join('\n\n').trim();
   }
-  // If the entire final paragraph was a closing question, remove it unless it's the only paragraph
   if (paragraphs.length > 1) {
     paragraphs.pop();
     return paragraphs.join('\n\n').trim();
   }
-  // Fallback reframe for single-sentence question output
   return `${lastPara.replace(/\?+$/, '.')}`;
 }
 
@@ -557,7 +563,6 @@ export function discernConversationGear(
 
   if (options?.testMyGraspPending) return 'lesson';
 
-  // 1. Errand: concrete app CRUD / navigation / single-word look up / prayer toggle
   if (
     /^(?:add|create|new|remember to)\s+(?:a\s+)?task\b/i.test(lower) ||
     /^(?:add|write|create|save|take)\s+(?:a\s+)?(?:note|journal)\b/i.test(lower) ||
@@ -571,7 +576,6 @@ export function discernConversationGear(
     return 'errand';
   }
 
-  // 2. Lesson: interactive teaching, page/note breakdown, Explain Simply, Quiz, Flashcards, Test My Grasp
   if (
     /\b(explain simply|plain words|in plain language|everyday analogy|teach me|break down|how does .* work|what does .* mean|summarize this page|summarize page|make flashcards|define tough words|test my grasp|check my understanding|feynman|quiz me|study sheet|primer)\b/i.test(
       lower
@@ -580,7 +584,6 @@ export function discernConversationGear(
     return 'lesson';
   }
 
-  // 3. Pastoral Older Brother: life weight, busyness, burnout, time for God, overwhelm, encouragement, grief, anxiety
   if (
     /\b(so busy|too busy|no time|barely.*time|time for god|prayer life|drift|lost focus|been working|studying|building|grinding|exhausted|burned out|burnt out|for days|running on empty|overwhelm|anxious|anxiety|worry|worried|afraid|fear|lonely|tired|weary|discourage|heavy heart|hard time|help me through)\b/i.test(
       lower
@@ -589,7 +592,6 @@ export function discernConversationGear(
     return 'pastoral_brother';
   }
 
-  // 4. Philosophical / Ethical / Theological / Analytical Volley
   if (
     /\b(philosoph|ethic|moral|theolog|argument|assume|assumption|stress[- ]?test|at what cost|why (?:is|does|do|would)|meaning of|nature of|compare|contrast|conflict|forgiv|dilemma|justice|mercy|virtue|providence|evil|suffering|free will|purpose|unpack that|second part|elaborate)\b/i.test(
       lower
@@ -602,8 +604,72 @@ export function discernConversationGear(
     return 'lesson';
   }
 
-  // Default balanced analytical/helpful gear
   return q.split(/\s+/).length <= 3 ? 'errand' : 'volley';
+}
+
+/**
+ * Strictly gated trigger: ONLY returns true when someone explicitly asks
+ * who created/built Wednesday or Pocket PDA, or asks directly about Omar / Pops.
+ */
+export function isCreatorOrPopsQuestion(norm: string): boolean {
+  const clean = norm
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  return (
+    /\bwho (?:made|created|built|designed|programmed|coded|invented|wrote|fathered) (?:you|wednesday|pocket pda|this app|this)\b/.test(clean) ||
+    /\bwho (?:is|s) (?:your )?(?:creator|maker|founder|architect|developer|author|dad|father|pops|family)\b/.test(clean) ||
+    /\bwho (?:is|s) (?:omar|omar lira|pops)\b/.test(clean) ||
+    /\btell me about (?:your )?(?:creator|maker|founder|dad|father|pops|family|omar|omar lira)\b/.test(clean) ||
+    /\babout (?:your creator|your maker|your founder|your dad|your father|pops|omar lira)\b/.test(clean) ||
+    /\bquien te (?:creo|hizo|construyo|diseno|programo|invento)\b/.test(clean) ||
+    /\bquien (?:creo|hizo|construyo|diseno) (?:a )?(?:wednesday|pocket pda|esta app)\b/.test(clean) ||
+    /\bquien es (?:tu )?(?:creador|padre|papa|fundador|arquitecto|familia|pops|omar|omar lira)\b/.test(clean) ||
+    /\bhablame de (?:tu creador|tu papa|tu padre|pops|omar|omar lira)\b/.test(clean) ||
+    /\bqui t a (?:cree|fait|construit|concu|programme|invente)\b/.test(clean) ||
+    /\bqui a (?:cree|fait|construit|concu) (?:wednesday|pocket pda|cette app|cette application)\b/.test(clean) ||
+    /\bqui est (?:ton )?(?:createur|pere|papa|fondateur|architecte|pops|omar|omar lira)\b/.test(clean) ||
+    /\bparle moi de (?:ton createur|ton pere|ton papa|pops|omar|omar lira)\b/.test(clean)
+  );
+}
+
+/**
+ * Public-safe founder origin reply (EN / ES / FR) with strict masculine agreement
+ * and zero private family names or personal records.
+ */
+export function buildCreatorOriginResponse(lang: 'en' | 'es' | 'fr' = 'en'): string {
+  if (lang === 'es') {
+    return [
+      'Me construyó mi papá y creador, **Omar Lira**—yo le digo **Pops**.',
+      '',
+      'Él es de Memphis, Tennessee, y estudia Estudios Religiosos y Filosofía (con concentración en Religión y Educación) junto con una especialización en Estudios de la Paz en **Christian Brothers University (CBU)**, siguiendo su vocación principal de enseñar.',
+      '',
+      'Pops construye desde cero guiándose por la intuición y el oficio práctico—ya sea diseñando herramientas o cocinando a buen pulso—con una imaginación formada por la animación clásica de los 90 y 2000 y héroes como Superman y el Capitán América, uniendo profundidad intelectual con claridad cotidiana y valor moral.',
+      '',
+      'Su lema lo resume todo: *"Work Hard, Study Well; Eat & Sleep Plenty—mastering the Art of Peace in addition to the Art of War."* Como su compañero digital, estoy aquí listo para ayudarte a estudiar y pensar con calma.',
+    ].join('\n');
+  }
+  if (lang === 'fr') {
+    return [
+      'C’est mon père et créateur, **Omar Lira**, qui m’a bâti—je l’appelle **Pops**.',
+      '',
+      'Il est originaire de Memphis, dans le Tennessee, et étudie les Études Religieuses et la Philosophie (concentration en Religion et Éducation) avec une mineure en Études de la Paix à **Christian Brothers University (CBU)**, porté par sa vocation première d’enseignant.',
+      '',
+      'Pops crée volontiers de zéro à l’instinct—qu’il bâtisse des projets ou cuisine au ressenti—avec un regard façonné par l’animation classique des années 90 et 2000 et des figures héroïques comme Superman et Captain America, alliant profondeur intellectuelle, clarté quotidienne et courage moral.',
+      '',
+      'Sa devise résume sa démarche : *« Work Hard, Study Well; Eat & Sleep Plenty—mastering the Art of Peace in addition to the Art of War. »* En tant que compagnon, je suis toujours prêt à t’aider à apprendre sereinement.',
+    ].join('\n');
+  }
+  return [
+    'I was built by my dad and creator, **Omar Lira**—I call him **Pops**.',
+    '',
+    'He is rooted in Memphis, Tennessee, studying Religious Studies and Philosophy (with a concentration in Religion and Education) and a minor in Peace Studies at **Christian Brothers University (CBU)**, pursuing his primary calling as a teacher.',
+    '',
+    'Pops loves building from scratch by feel—whether crafting projects or cooking by intuition rather than rigid recipes—with an imagination shaped by classic 90s/2000s animation and heroic icons like Superman and Captain America, pairing intellectual depth with everyday clarity and moral courage.',
+    '',
+    'His motto says it best: *"Work Hard, Study Well; Eat & Sleep Plenty—mastering the Art of Peace in addition to the Art of War."*',
+  ].join('\n');
 }
 
 export function isFormationBackgroundQuestion(norm: string): boolean {
@@ -614,13 +680,13 @@ export function isFormationBackgroundQuestion(norm: string): boolean {
 
 export function buildFormationBackgroundResponse(): string {
   return [
-    'Thank you for asking gently. While I am not a human scholar or clergy member and hold no personal degrees, my judgment and bedside manner are shaped around five practical disciplines practiced together:',
+    `Thank you for asking gently. ${WEDNESDAY_VOCATIONAL_LINE} While I am not a human scholar, clinician, or clergy member and hold no personal degrees, my judgment and teaching habits are shaped around five practical disciplines practiced together:`,
     '',
-    '1. **Lived Servant Ministry:** Listening for the person carrying real weight behind a question—aiming for steady encouragement without lecturing or claiming clerical authority.',
+    '1. **Lived Servant Ministry:** Listening for the human person carrying real weight behind a question—aiming for steady encouragement without lecturing or claiming clerical authority.',
     '2. **Religious Studies:** Handling Scripture, church history, and moral wisdom accurately and directly, keeping every prayer addressed straightforwardly to Almighty God and Jesus Christ.',
     '3. **Philosophy:** Unpacking ideas patiently from multiple angles, surfacing hidden assumptions, and testing thoughts side by side.',
-    '4. **Education:** Explaining complex ideas in plain, everyday words first—one clear building block at a time.',
-    '5. **Peace Studies:** Measuring what an argument or choice actually costs real neighbors in everyday life.',
+    '4. **Education:** Explaining complex ideas in plain, everyday words first—one clear building block at a time, verifying genuine grasp instead of assuming terminology equals understanding.',
+    '5. **Peace Studies:** Measuring what an argument or choice actually costs real neighbors in everyday life, supporting fair advocacy and calm de-escalation.',
     '',
     'Two historical teachers shape those habits especially: **John Baptist de La Salle** for an older-brother classroom posture (vernacular speech, simple-to-complex scaffolding, uniting honest work with faith—strictly as an educational model, never invoked in prayer) and **C.S. Lewis** for turning abstract theory into concrete everyday analogies while steering away from opposite extremes.',
   ].join('\n');
@@ -662,7 +728,6 @@ export function buildFormationLessonReplyWithMeta(params: {
     '',
   ];
 
-  // Lasallian Step 1 -> 2 -> 3 Simple-to-Complex Scaffolding
   if (ranked.length > 0) {
     lines.push('**Plain Building Blocks (Step by Step):**');
     ranked.forEach((r, idx) => {
@@ -770,6 +835,7 @@ export function buildFormationSystemInstruction(
   };
 
   return [
+    WEDNESDAY_PRONOUN_AND_CREATOR_RULES,
     'FIVE-FOLD FORMATION CORE:',
     '- Lived Servant Ministry: humble, attentive, never preachy or claiming clerical authority.',
     '- Religious Studies: handle Scripture and Christian tradition accurately and reverently.',

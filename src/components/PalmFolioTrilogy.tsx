@@ -1,7 +1,7 @@
 // PalmFolioTrilogy.tsx
 // 3-Book, 9-Trial Interactive Mystery & Teaching Shell for The Palm Folio
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   HelpCircle,
   Lock,
   PanelRightOpen,
+  Radio,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -20,50 +21,30 @@ import { CipherMakerDrawer } from './CipherMakerDrawer';
 import { PalmFolioToolRenderer } from './PalmFolioTools';
 import { FolioSymbolIcon } from './PalmFolioSymbols';
 import { SlideOutCloset, SpatialRoomShell } from './SpatialRoomShell';
-import { folioAudio, MORSE_FAMILIES, MORSE_TABLE } from './palmFolioAudio';
+import {
+  buildMorseSequence,
+  folioAudio,
+  MORSE_FAMILIES,
+  MORSE_TABLE,
+  REVERSE_MORSE_TABLE,
+} from './palmFolioAudio';
 import {
   CORE_SYMBOLS,
+  DEFAULT_TRILOGY_PROGRESS,
   FOLIO_BOOKS,
   FOLIO_TRIALS,
+  loadPalmFolioProgress,
+  savePalmFolioProgress,
+  TRIAL_INSCRIPTION_SLOTS,
   UI_COPY,
+  type FolioLang,
   type SymbolId,
+  type TrilogyProgress,
 } from './palmFolioData';
 import { useI18n } from '../lib/i18n';
 
-const TRILOGY_STORAGE_KEY = 'pocket-palm-folio-trilogy-v1';
-
-interface TrilogyProgress {
-  activeTrialId: number;
-  unlockedUpTo: number;
-  solvedTrials: Record<number, boolean>;
-  unlockedSymbols: SymbolId[];
-  unlockedMorse: string[];
-}
-
-const DEFAULT_PROGRESS: TrilogyProgress = {
-  activeTrialId: 1,
-  unlockedUpTo: 1,
-  solvedTrials: {},
-  unlockedSymbols: [],
-  unlockedMorse: [],
-};
-
-function loadProgress(): TrilogyProgress {
-  try {
-    const raw = localStorage.getItem(TRILOGY_STORAGE_KEY);
-    if (!raw) return DEFAULT_PROGRESS;
-    const parsed = JSON.parse(raw) as Partial<TrilogyProgress>;
-    return {
-      activeTrialId: Math.min(9, Math.max(1, parsed.activeTrialId || 1)),
-      unlockedUpTo: Math.min(9, Math.max(1, parsed.unlockedUpTo || 1)),
-      solvedTrials: parsed.solvedTrials || {},
-      unlockedSymbols: Array.isArray(parsed.unlockedSymbols) ? parsed.unlockedSymbols : [],
-      unlockedMorse: Array.isArray(parsed.unlockedMorse) ? parsed.unlockedMorse : [],
-    };
-  } catch {
-    return DEFAULT_PROGRESS;
-  }
-}
+const tr = (lang: FolioLang, en: string, es: string, fr: string) =>
+  lang === 'es' ? es : lang === 'fr' ? fr : en;
 
 interface PalmFolioTrilogyProps {
   closetOpen: boolean;
@@ -77,26 +58,81 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   onBack,
 }) => {
   const { lang, t } = useI18n();
-  const [progress, setProgress] = useState<TrilogyProgress>(loadProgress);
+  const folioLang: FolioLang = lang;
+  const [progress, setProgress] = useState<TrilogyProgress>(loadPalmFolioProgress);
   const [hintStep, setHintStep] = useState<0 | 1 | 2 | 3>(0);
   const [drawerTab, setDrawerTab] = useState<'hints' | 'compendium'>('hints');
   const [muted, setMuted] = useState(false);
   const [showCipherMaker, setShowCipherMaker] = useState(false);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(TRILOGY_STORAGE_KEY, JSON.stringify(progress));
-    } catch {
-      // Ignore storage errors
+  // Compendium audio preview & Free-Practice Brass Telegraph Key state
+  const [playingMorseChar, setPlayingMorseChar] = useState<string | null>(null);
+  const [practiceDualPaddle, setPracticeDualPaddle] = useState(false);
+  const [practiceBuffer, setPracticeBuffer] = useState('');
+  const [practiceMessage, setPracticeMessage] = useState('');
+  const [practicePlayingBack, setPracticePlayingBack] = useState(false);
+
+  const keyDownAtRef = useRef<number>(0);
+  const autoCommitTimerRef = useRef<number | null>(null);
+  const audioTimersRef = useRef<number[]>([]);
+
+  const clearScheduledAudio = useCallback(() => {
+    audioTimersRef.current.forEach(id => window.clearTimeout(id));
+    audioTimersRef.current = [];
+    if (autoCommitTimerRef.current !== null) {
+      window.clearTimeout(autoCommitTimerRef.current);
+      autoCommitTimerRef.current = null;
     }
-  }, [progress]);
+    keyDownAtRef.current = 0;
+    setPlayingMorseChar(null);
+    setPracticePlayingBack(false);
+    folioAudio.stopAll();
+  }, []);
+
+  // Audio lifecycle cleanup on unmount, background/tab switch, trial change, or drawer teardown
+  useEffect(() => () => clearScheduledAudio(), [clearScheduledAudio]);
+
+  useEffect(() => {
+    clearScheduledAudio();
+  }, [progress.activeTrialId, clearScheduledAudio]);
+
+  useEffect(() => {
+    if (!closetOpen || drawerTab !== 'compendium') {
+      clearScheduledAudio();
+    }
+  }, [closetOpen, drawerTab, clearScheduledAudio]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') clearScheduledAudio();
+    };
+    const onPageHide = () => clearScheduledAudio();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [clearScheduledAudio]);
 
   useEffect(() => {
     folioAudio.setMuted(muted);
   }, [muted]);
 
+  // Listen for remote Live Sync updates applied to 'palm-folio'
+  useEffect(() => {
+    const onLiveSynced = (ev: Event) => {
+      const slots = (ev as CustomEvent<{ slots?: string[] }>).detail?.slots;
+      if (!slots || slots.includes('palm-folio')) {
+        setProgress(loadPalmFolioProgress());
+      }
+    };
+    window.addEventListener('pocket-live-sync-applied', onLiveSynced);
+    return () => window.removeEventListener('pocket-live-sync-applied', onLiveSynced);
+  }, []);
+
   const activeTrial = useMemo(
-    () => FOLIO_TRIALS.find(tr => tr.id === progress.activeTrialId) || FOLIO_TRIALS[0],
+    () => FOLIO_TRIALS.find(tItem => tItem.id === progress.activeTrialId) || FOLIO_TRIALS[0],
     [progress.activeTrialId]
   );
 
@@ -106,31 +142,36 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   );
 
   const solvedCount = useMemo(
-    () => Object.values(progress.solvedTrials).filter(Boolean).length,
+    () => FOLIO_TRIALS.filter(tItem => Boolean(progress.solvedTrials[tItem.id])).length,
     [progress.solvedTrials]
   );
 
   const isTrialSolved = Boolean(progress.solvedTrials[activeTrial.id]);
   const isTrilogyComplete = solvedCount >= 9;
+  const activeSlotLengths = TRIAL_INSCRIPTION_SLOTS[activeTrial.id];
+
+  const commitLocalProgress = useCallback((updater: (prev: TrilogyProgress) => TrilogyProgress) => {
+    setProgress(prev => savePalmFolioProgress(updater(prev)));
+  }, []);
 
   const selectTrial = (trialId: number) => {
     if (trialId > progress.unlockedUpTo) return;
     folioAudio.playClick(460);
     setHintStep(0);
-    setProgress(prev => ({ ...prev, activeTrialId: trialId }));
+    commitLocalProgress(prev => ({ ...prev, activeTrialId: trialId }));
   };
 
   const selectBook = (bookId: 1 | 2 | 3) => {
-    const firstInBook = FOLIO_TRIALS.find(tr => tr.book === bookId);
+    const firstInBook = FOLIO_TRIALS.find(tItem => tItem.book === bookId);
     if (!firstInBook || firstInBook.id > progress.unlockedUpTo) return;
     const latestInBook = [...FOLIO_TRIALS]
       .reverse()
-      .find(tr => tr.book === bookId && tr.id <= progress.unlockedUpTo);
+      .find(tItem => tItem.book === bookId && tItem.id <= progress.unlockedUpTo);
     selectTrial((latestInBook || firstInBook).id);
   };
 
   const handleSolveActiveTrial = () => {
-    setProgress(prev => {
+    commitLocalProgress(prev => {
       const nextSymbols = new Set<SymbolId>(prev.unlockedSymbols);
       if (activeTrial.teachesSymbol) nextSymbols.add(activeTrial.teachesSymbol);
 
@@ -148,9 +189,15 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   };
 
   const handleResetTrail = () => {
+    clearScheduledAudio();
     folioAudio.playClick(300);
     setHintStep(0);
-    setProgress(DEFAULT_PROGRESS);
+    commitLocalProgress(() => ({
+      ...DEFAULT_TRILOGY_PROGRESS,
+      solvedTrials: {},
+      unlockedSymbols: [],
+      unlockedMorse: [],
+    }));
     onSetClosetOpen(false);
   };
 
@@ -159,21 +206,128 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
     onSetClosetOpen(true);
   };
 
+  const playCompendiumLetter = (ch: string) => {
+    clearScheduledAudio();
+    setPlayingMorseChar(ch);
+    const steps = buildMorseSequence(ch, 110);
+    let elapsed = 0;
+
+    steps.forEach(step => {
+      audioTimersRef.current.push(
+        window.setTimeout(() => {
+          if (step.type !== 'gap') {
+            folioAudio.playMorsePulse(110, step.type === 'dah', 650);
+          }
+        }, elapsed)
+      );
+      elapsed += step.durationMs;
+    });
+
+    audioTimersRef.current.push(
+      window.setTimeout(() => {
+        setPlayingMorseChar(null);
+      }, elapsed + 40)
+    );
+  };
+
+  const flushPracticeBuffer = useCallback((buf: string) => {
+    if (!buf) return;
+    const decoded = REVERSE_MORSE_TABLE[buf] || '?';
+    setPracticeMessage(prev => (prev + decoded).slice(-48));
+    setPracticeBuffer('');
+  }, []);
+
+  const appendPracticeSymbol = useCallback(
+    (sym: '.' | '-') => {
+      if (autoCommitTimerRef.current !== null) {
+        window.clearTimeout(autoCommitTimerRef.current);
+      }
+      setPracticeBuffer(prev => {
+        const next = (prev + sym).slice(0, 6);
+        autoCommitTimerRef.current = window.setTimeout(() => {
+          autoCommitTimerRef.current = null;
+          setPracticeBuffer(latest => {
+            if (latest) {
+              const decoded = REVERSE_MORSE_TABLE[latest] || '?';
+              setPracticeMessage(msg => (msg + decoded).slice(-48));
+            }
+            return '';
+          });
+        }, 680);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handlePracticeKeyDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    keyDownAtRef.current = performance.now();
+    folioAudio.startLiveTone(640);
+  };
+
+  const handlePracticeKeyUp = (e: React.PointerEvent) => {
+    e.preventDefault();
+    folioAudio.stopLiveTone();
+    if (!keyDownAtRef.current) return;
+    const heldMs = performance.now() - keyDownAtRef.current;
+    keyDownAtRef.current = 0;
+    appendPracticeSymbol(heldMs >= 220 ? '-' : '.');
+  };
+
+  const cancelPracticeKey = () => {
+    if (keyDownAtRef.current) {
+      folioAudio.stopLiveTone();
+      keyDownAtRef.current = 0;
+    }
+  };
+
+  const playPracticeMessage = () => {
+    const text = practiceMessage.trim();
+    if (!text) return;
+    clearScheduledAudio();
+    setPracticePlayingBack(true);
+    const steps = buildMorseSequence(text, 105);
+    let elapsed = 0;
+
+    steps.forEach(step => {
+      audioTimersRef.current.push(
+        window.setTimeout(() => {
+          if (step.type !== 'gap') {
+            folioAudio.playMorsePulse(105, step.type === 'dah', 640);
+          }
+        }, elapsed)
+      );
+      elapsed += step.durationMs;
+    });
+
+    audioTimersRef.current.push(
+      window.setTimeout(() => {
+        setPracticePlayingBack(false);
+      }, elapsed + 50)
+    );
+  };
+
+  const liveBufferMatch = practiceBuffer ? REVERSE_MORSE_TABLE[practiceBuffer] || '?' : '—';
+
   return (
     <SpatialRoomShell
       zIndexClass="z-50"
       backLabel={t('gamesParlor')}
-      breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', UI_COPY.gameTitle[lang]]}
-      title={UI_COPY.gameTitle[lang]}
-      subtitle={`${solvedCount} / 9 ${UI_COPY.solvedBadge[lang]} · ${UI_COPY.bookLabel[lang]} ${activeBook.roman}: ${activeBook.title[lang]}`}
-      onBack={onBack}
+      breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', UI_COPY.gameTitle[folioLang]]}
+      title={UI_COPY.gameTitle[folioLang]}
+      subtitle={`${solvedCount} / 9 ${UI_COPY.solvedBadge[folioLang]} · ${UI_COPY.bookLabel[folioLang]} ${activeBook.roman}: ${activeBook.title[folioLang]}`}
+      onBack={() => {
+        clearScheduledAudio();
+        onBack();
+      }}
       rightActions={
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setMuted(m => !m)}
-            className="inline-flex items-center gap-1 rounded-full border border-current/25 px-2.5 py-1.5 text-xs font-semibold hover:bg-black/5"
-            aria-label={muted ? UI_COPY.soundOff[lang] : UI_COPY.soundOn[lang]}
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-current/25 px-2.5 py-1.5 text-xs font-semibold hover:bg-black/5"
+            aria-label={muted ? UI_COPY.soundOff[folioLang] : UI_COPY.soundOn[folioLang]}
           >
             {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
           </button>
@@ -181,29 +335,30 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
           <button
             type="button"
             onClick={() => openDrawer('compendium')}
-            className="inline-flex items-center gap-1 rounded-full border border-current/25 px-2.5 py-1.5 text-xs font-semibold hover:bg-black/5"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-current/25 px-2.5 py-1.5 text-xs font-semibold hover:bg-black/5"
           >
-            <BookOpen size={13} /> {progress.unlockedSymbols.length}/6
+            <BookOpen size={13} /> {progress.unlockedSymbols.length}/6 · 26
           </button>
 
           <button
             type="button"
             onClick={() => openDrawer('hints')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
           >
-            <PanelRightOpen size={13} /> {UI_COPY.hintsBtn[lang]} ({hintStep}/3)
+            <PanelRightOpen size={13} /> {UI_COPY.hintsBtn[folioLang]} ({hintStep}/3)
           </button>
         </div>
       }
     >
       <div className="mx-auto max-w-2xl space-y-3 pb-6">
+        {/* Book Switcher — min-h anchored for EN/ES/FR stability */}
         <div className="grid grid-cols-3 gap-1.5">
           {FOLIO_BOOKS.map(book => {
             const firstId = (book.id - 1) * 3 + 1;
             const unlocked = firstId <= progress.unlockedUpTo;
             const isCurrent = book.id === activeBook.id;
             const bookSolved = FOLIO_TRIALS.filter(
-              tr => tr.book === book.id && progress.solvedTrials[tr.id]
+              tItem => tItem.book === book.id && progress.solvedTrials[tItem.id]
             ).length;
 
             return (
@@ -212,7 +367,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                 type="button"
                 disabled={!unlocked}
                 onClick={() => selectBook(book.id)}
-                className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                className={`flex min-h-[70px] flex-col items-start justify-between rounded-xl border px-3 py-2 text-left transition ${
                   isCurrent
                     ? 'border-[#8c6d46] bg-[#faf3e3] text-[#2b2118] shadow-sm ring-2 ring-[#b88635]/40'
                     : unlocked
@@ -222,30 +377,31 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
               >
                 <div className="flex w-full items-center justify-between text-[10px] font-black uppercase tracking-wider">
                   <span style={{ color: book.accentHex }}>
-                    {UI_COPY.bookLabel[lang]} {book.roman}
+                    {UI_COPY.bookLabel[folioLang]} {book.roman}
                   </span>
                   {unlocked ? <span>{bookSolved}/3</span> : <Lock size={11} />}
                 </div>
-                <div className="mt-0.5 line-clamp-1 text-xs font-extrabold">{book.title[lang]}</div>
-                <div className="text-[10px] opacity-70">{book.rank[lang]}</div>
+                <div className="mt-0.5 line-clamp-1 w-full text-xs font-extrabold">{book.title[folioLang]}</div>
+                <div className="line-clamp-1 w-full text-[10px] opacity-70">{book.rank[folioLang]}</div>
               </button>
             );
           })}
         </div>
 
+        {/* Trial Switcher — min-h anchored */}
         <div className="grid grid-cols-3 gap-1.5">
-          {FOLIO_TRIALS.filter(tr => tr.book === activeBook.id).map(tr => {
-            const unlocked = tr.id <= progress.unlockedUpTo;
-            const solved = Boolean(progress.solvedTrials[tr.id]);
-            const isCurrent = tr.id === activeTrial.id;
+          {FOLIO_TRIALS.filter(tItem => tItem.book === activeBook.id).map(tItem => {
+            const unlocked = tItem.id <= progress.unlockedUpTo;
+            const solved = Boolean(progress.solvedTrials[tItem.id]);
+            const isCurrent = tItem.id === activeTrial.id;
 
             return (
               <button
-                key={tr.id}
+                key={tItem.id}
                 type="button"
                 disabled={!unlocked}
-                onClick={() => selectTrial(tr.id)}
-                className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                onClick={() => selectTrial(tItem.id)}
+                className={`flex min-h-[42px] items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
                   isCurrent
                     ? 'border-[#b88635] bg-[#b88635] text-white shadow'
                     : solved
@@ -255,40 +411,73 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                     : 'cursor-not-allowed border-current/10 bg-black/5 opacity-40'
                 }`}
               >
-                <span>
-                  #{tr.id} · {tr.subtitle[lang].split(' ')[0]}
+                <span className="truncate">
+                  #{tItem.id} · {tItem.subtitle[folioLang].split(' ')[0]}
                 </span>
-                {solved ? <CheckCircle2 size={13} /> : !unlocked ? <Lock size={12} /> : <Compass size={12} />}
+                <span className="shrink-0">
+                  {solved ? <CheckCircle2 size={13} /> : !unlocked ? <Lock size={12} /> : <Compass size={12} />}
+                </span>
               </button>
             );
           })}
         </div>
 
-        <div className="rounded-2xl border border-[#8c6d46]/40 bg-[#faf3e3] p-4 text-[#2b2118] shadow-sm space-y-2">
+        {/* Trial Header & Bilingual Inscription Slot Anchor */}
+        <div className="space-y-2 rounded-2xl border border-[#8c6d46]/40 bg-[#faf3e3] p-4 text-[#2b2118] shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: activeBook.accentHex }}>
-                {UI_COPY.bookLabel[lang]} {activeBook.roman} · {activeBook.rank[lang]}
+                {UI_COPY.bookLabel[folioLang]} {activeBook.roman} · {activeBook.rank[folioLang]}
               </p>
-              <h2 className="text-base font-black">{activeTrial.title[lang]}</h2>
-              <p className="text-xs font-semibold opacity-75">{activeTrial.subtitle[lang]}</p>
+              <h2 className="text-base font-black">{activeTrial.title[folioLang]}</h2>
+              <p className="text-xs font-semibold opacity-75">{activeTrial.subtitle[folioLang]}</p>
             </div>
             {isTrialSolved && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-1 text-[11px] font-bold text-white">
-                <CheckCircle2 size={12} /> {UI_COPY.solvedBadge[lang]}
+                <CheckCircle2 size={12} /> {UI_COPY.solvedBadge[folioLang]}
               </span>
             )}
           </div>
 
           <p className="rounded-xl border border-[#8c6d46]/25 bg-white/75 p-3 text-xs leading-relaxed">
-            {activeTrial.archivistNote[lang]}
+            {activeTrial.archivistNote[folioLang]}
           </p>
+
+          {activeSlotLengths && activeSlotLengths.length > 0 && (
+            <div
+              data-testid="bilingual-slot-anchor"
+              className="flex min-h-[38px] flex-wrap items-center justify-between gap-2 rounded-xl border border-[#8c6d46]/30 bg-[#f3e7ce] px-3 py-1.5"
+            >
+              <span className="text-[11px] font-bold text-[#5b4120]">
+                {tr(
+                  folioLang,
+                  `Classical Watchword Slots (${activeSlotLengths.join(' + ')}):`,
+                  `Casillas de Clave Inglesa (${activeSlotLengths.join(' + ')}):`,
+                  `Cases du Mot-Clé Anglais (${activeSlotLengths.join(' + ')}) :`
+                )}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeSlotLengths.map((len, wordIdx) => (
+                  <div key={`${activeTrial.id}-w-${wordIdx}`} className="flex items-center gap-1">
+                    {Array.from({ length: len }).map((_, charIdx) => (
+                      <span
+                        key={`${wordIdx}-${charIdx}`}
+                        className="inline-flex h-5 w-4 items-center justify-center rounded border border-[#8c6d46]/45 bg-white/90 font-mono text-[10px] font-black text-[#5b4120]"
+                      >
+                        _
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <PalmFolioToolRenderer
           key={activeTrial.id}
           tool={activeTrial.tool}
-          lang={lang}
+          lang={folioLang}
           solved={isTrialSolved}
           onSolve={handleSolveActiveTrial}
         />
@@ -300,10 +489,10 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
               <div className="space-y-1 text-xs leading-relaxed">
                 <p className="font-black uppercase tracking-wider text-[#2f5244]">
                   {isTrilogyComplete && activeTrial.id === 9
-                    ? UI_COPY.trilogyComplete[lang]
-                    : activeBook.title[lang]}
+                    ? UI_COPY.trilogyComplete[folioLang]
+                    : activeBook.title[folioLang]}
                 </p>
-                <p>{activeTrial.completionInsight[lang]}</p>
+                <p>{activeTrial.completionInsight[folioLang]}</p>
               </div>
             </div>
 
@@ -312,10 +501,10 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                 <FolioSymbolIcon id={activeTrial.teachesSymbol} size={34} showMark />
                 <div className="text-xs">
                   <div className="font-bold">
-                    {CORE_SYMBOLS[activeTrial.teachesSymbol].name[lang]} (
+                    {CORE_SYMBOLS[activeTrial.teachesSymbol].name[folioLang]} (
                     {CORE_SYMBOLS[activeTrial.teachesSymbol].latinMark})
                   </div>
-                  <div className="opacity-80">{CORE_SYMBOLS[activeTrial.teachesSymbol].meaning[lang]}</div>
+                  <div className="opacity-80">{CORE_SYMBOLS[activeTrial.teachesSymbol].meaning[folioLang]}</div>
                 </div>
               </div>
             )}
@@ -326,19 +515,29 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                 onClick={() => selectTrial(activeTrial.id + 1)}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#45695a] py-2.5 text-xs font-black text-white shadow hover:bg-[#375548]"
               >
-                {UI_COPY.nextTrial[lang]} <ChevronRight size={14} />
+                {UI_COPY.nextTrial[folioLang]} <ChevronRight size={14} />
               </button>
             )}
           </div>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => openDrawer('compendium')}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold opacity-85 hover:opacity-100"
+          >
+            <Radio size={12} />{' '}
+            {tr(folioLang, 'Telegraph & 26-Letter Morse', 'Telégrafo y Morse (26)', 'Télégraphe & Morse (26)')}
+          </button>
+
           <button
             type="button"
             onClick={() => setShowCipherMaker(v => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold opacity-80 hover:opacity-100"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold opacity-85 hover:opacity-100"
           >
-            <Wrench size={12} /> Cipher Maker Studio
+            <Wrench size={12} />{' '}
+            {tr(folioLang, 'Cipher Maker Studio', 'Estudio de Cifrado', 'Atelier de Chiffrement')}
           </button>
         </div>
 
@@ -347,82 +546,275 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
 
       <SlideOutCloset
         open={closetOpen}
-        title={drawerTab === 'hints' ? UI_COPY.hintsBtn[lang] : UI_COPY.compendium[lang]}
-        subtitle={activeTrial.title[lang]}
-        onClose={() => onSetClosetOpen(false)}
+        title={drawerTab === 'hints' ? UI_COPY.hintsBtn[folioLang] : UI_COPY.compendium[folioLang]}
+        subtitle={activeTrial.title[folioLang]}
+        onClose={() => {
+          clearScheduledAudio();
+          onSetClosetOpen(false);
+        }}
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#8c6d46]/30 p-1">
             <button
               type="button"
               onClick={() => setDrawerTab('hints')}
-              className={`rounded-lg py-1.5 text-xs font-bold ${
+              className={`min-h-[34px] rounded-lg py-1.5 text-xs font-bold ${
                 drawerTab === 'hints' ? 'bg-[#b88635] text-white' : 'opacity-75'
               }`}
             >
               <HelpCircle size={12} className="mr-1 inline" />
-              {UI_COPY.hintsBtn[lang]}
+              {UI_COPY.hintsBtn[folioLang]}
             </button>
             <button
               type="button"
               onClick={() => setDrawerTab('compendium')}
-              className={`rounded-lg py-1.5 text-xs font-bold ${
+              className={`min-h-[34px] rounded-lg py-1.5 text-xs font-bold ${
                 drawerTab === 'compendium' ? 'bg-[#45695a] text-white' : 'opacity-75'
               }`}
             >
               <BookOpen size={12} className="mr-1 inline" />
-              {UI_COPY.compendium[lang]}
+              {UI_COPY.compendium[folioLang]}
             </button>
           </div>
 
           {drawerTab === 'hints' ? (
             <div className="space-y-3 rounded-xl border border-[#8c6d46]/30 p-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-black">{activeTrial.hints.skillTitle[lang]}</p>
+                <p className="text-xs font-black">{activeTrial.hints.skillTitle[folioLang]}</p>
                 <button
                   type="button"
                   onClick={() => setHintStep(s => (s < 3 ? ((s + 1) as 0 | 1 | 2 | 3) : 0))}
                   className="rounded-full bg-[#b88635] px-2.5 py-1 text-[11px] font-bold text-white"
                 >
-                  {hintStep < 3 ? `${UI_COPY.nextHint[lang]} (${hintStep}/3)` : 'Reset Steps'}
+                  {hintStep < 3
+                    ? `${UI_COPY.nextHint[folioLang]} (${hintStep}/3)`
+                    : tr(folioLang, 'Reset Steps', 'Reiniciar Pasos', 'Réinitialiser')}
                 </button>
               </div>
 
               {hintStep === 0 && (
                 <p className="text-xs opacity-75">
-                  {lang === 'es'
-                    ? 'Cada paso enseña la habilidad real antes de mostrar la primera jugada.'
-                    : lang === 'fr'
-                    ? 'Chaque étape enseigne la méthode réelle avant de montrer le premier geste.'
-                    : 'Each step teaches the real-world code or symbol skill before guiding your first move.'}
+                  {tr(
+                    folioLang,
+                    'Each step teaches the real-world code or symbol skill before guiding your first move.',
+                    'Cada paso enseña la habilidad real antes de mostrar la primera jugada.',
+                    'Chaque étape enseigne la méthode réelle avant de montrer le premier geste.'
+                  )}
                 </p>
               )}
 
               {hintStep >= 1 && (
                 <div className="rounded-lg bg-[#8c6d46]/10 p-2.5 text-xs leading-relaxed">
-                  <strong>{UI_COPY.stepLabel[lang]} 1 (Skill):</strong> {activeTrial.hints.step1TeachSkill[lang]}
+                  <strong>
+                    {UI_COPY.stepLabel[folioLang]} 1 ({tr(folioLang, 'Skill', 'Habilidad', 'Méthode')}):
+                  </strong>{' '}
+                  {activeTrial.hints.step1TeachSkill[folioLang]}
                 </div>
               )}
               {hintStep >= 2 && (
                 <div className="rounded-lg bg-[#8c6d46]/10 p-2.5 text-xs leading-relaxed">
-                  <strong>{UI_COPY.stepLabel[lang]} 2 (Pattern):</strong> {activeTrial.hints.step2SpotPattern[lang]}
+                  <strong>
+                    {UI_COPY.stepLabel[folioLang]} 2 ({tr(folioLang, 'Pattern', 'Patrón', 'Motif')}):
+                  </strong>{' '}
+                  {activeTrial.hints.step2SpotPattern[folioLang]}
                 </div>
               )}
               {hintStep >= 3 && (
                 <div className="rounded-lg bg-[#45695a]/15 p-2.5 text-xs leading-relaxed">
-                  <strong>{UI_COPY.stepLabel[lang]} 3 (First Move):</strong> {activeTrial.hints.step3GuidedMove[lang]}
+                  <strong>
+                    {UI_COPY.stepLabel[folioLang]} 3 ({tr(folioLang, 'First Move', 'Primer Paso', 'Premier Geste')}):
+                  </strong>{' '}
+                  {activeTrial.hints.step3GuidedMove[folioLang]}
                 </div>
               )}
             </div>
           ) : (
             <div className="space-y-4">
+              {/* Free-Practice Brass Telegraph Key */}
+              <div className="space-y-2.5 rounded-xl border border-[#8c6d46]/40 bg-[#f6ebd3] p-3 text-[#2c1f14]">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#6e5230]">
+                    {tr(folioLang, 'Free-Practice Telegraph Key', 'Práctica Libre de Telégrafo', 'Clé Morse Libre')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPracticeDualPaddle(v => !v)}
+                    className="rounded-full border border-[#8c6d46]/40 bg-white/80 px-2 py-0.5 text-[10px] font-bold hover:bg-white"
+                  >
+                    {practiceDualPaddle
+                      ? tr(folioLang, 'Single Key', 'Llave Única', 'Clé Unique')
+                      : tr(folioLang, 'Dit / Dah Paddles', 'Paletas Dit / Dah', 'Palettes Dit / Dah')}
+                  </button>
+                </div>
+
+                <div className="rounded-lg bg-[#2b2118] px-2.5 py-2 font-mono text-xs text-amber-200 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span>
+                      {tr(folioLang, 'Pulse:', 'Pulso:', 'Signal :')}{' '}
+                      <strong className="tracking-[0.2em] text-white">{practiceBuffer || '—'}</strong>
+                    </span>
+                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-black text-amber-300">
+                      → {liveBufferMatch}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-amber-200/15 pt-1">
+                    <span className="min-h-[18px] break-all font-bold tracking-wider text-emerald-300">
+                      {practiceMessage || tr(folioLang, '(tap to compose)', '(pulsa para escribir)', '(frappez pour écrire)')}
+                    </span>
+                  </div>
+                </div>
+
+                {!practiceDualPaddle ? (
+                  <button
+                    type="button"
+                    onPointerDown={handlePracticeKeyDown}
+                    onPointerUp={handlePracticeKeyUp}
+                    onPointerCancel={cancelPracticeKey}
+                    onPointerLeave={cancelPracticeKey}
+                    style={{ touchAction: 'none' }}
+                    className="flex w-full select-none flex-col items-center justify-center rounded-xl border-2 border-[#7c5c33] bg-gradient-to-b from-[#d8a74a] to-[#a97626] py-3 text-white shadow active:translate-y-0.5"
+                  >
+                    <span className="text-xs font-black tracking-wide">
+                      {tr(folioLang, 'HOLD BRASS KEY', 'PULSAR LLAVE', 'MAINTENIR LA CLÉ')}
+                    </span>
+                    <span className="text-[10px] opacity-90">
+                      {tr(folioLang, '<0.22s = · Dit  |  ≥0.22s = — Dah', 'Corto = · Dit  |  Largo = — Dah', 'Bref = · Dit  |  Long = — Dah')}
+                    </span>
+                  </button>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        folioAudio.playMorsePulse(105, false);
+                        appendPracticeSymbol('.');
+                      }}
+                      className="rounded-xl border-2 border-[#7c5c33] bg-gradient-to-b from-[#d8a74a] to-[#b88635] py-2.5 text-xs font-black text-white shadow active:translate-y-0.5"
+                    >
+                      · DIT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        folioAudio.playMorsePulse(105, true);
+                        appendPracticeSymbol('-');
+                      }}
+                      className="rounded-xl border-2 border-[#5b4120] bg-gradient-to-b from-[#9c6f27] to-[#74511a] py-2.5 text-xs font-black text-white shadow active:translate-y-0.5"
+                    >
+                      — DAH
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-4 gap-1 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      flushPracticeBuffer(practiceBuffer);
+                      setPracticeMessage(m => (m.endsWith(' ') || !m ? m : `${m} `));
+                    }}
+                    className="rounded-lg border border-[#8c6d46]/40 bg-white/80 py-1.5 hover:bg-white"
+                  >
+                    ␣ {tr(folioLang, 'Space', 'Espacio', 'Espace')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={playPracticeMessage}
+                    disabled={!practiceMessage.trim()}
+                    className="rounded-lg border border-[#45695a]/40 bg-[#45695a] py-1.5 text-white disabled:opacity-40"
+                  >
+                    <Volume2 size={11} className="mr-0.5 inline" />
+                    {practicePlayingBack ? '...' : tr(folioLang, 'Play', 'Oír', 'Lire')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (practiceBuffer) {
+                        setPracticeBuffer('');
+                      } else {
+                        setPracticeMessage(m => m.slice(0, -1));
+                      }
+                    }}
+                    className="rounded-lg border border-[#8c6d46]/40 bg-white/80 py-1.5 hover:bg-white"
+                  >
+                    ⌫ {tr(folioLang, 'Back', 'Borrar', 'Eff.')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearScheduledAudio();
+                      setPracticeBuffer('');
+                      setPracticeMessage('');
+                    }}
+                    className="rounded-lg border border-[#8c6d46]/40 bg-white/80 py-1.5 hover:bg-white"
+                  >
+                    {tr(folioLang, 'Clear', 'Limpiar', 'Vider')}
+                  </button>
+                </div>
+              </div>
+
+              {/* 26-Letter Playable Morse Compendium */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-black uppercase tracking-wider opacity-75">
+                    {tr(
+                      folioLang,
+                      '26-Letter Morse Compendium',
+                      'Compendio Morse (26 Letras)',
+                      'Compendium Morse (26 Lettres)'
+                    )}
+                  </p>
+                  <span className="text-[10px] font-bold opacity-70">
+                    {progress.unlockedMorse.length}/26 {tr(folioLang, 'earned', 'ganadas', 'acquises')}
+                  </span>
+                </div>
+                <div className="space-y-2 rounded-xl border border-[#8c6d46]/30 p-2.5 text-xs">
+                  {MORSE_FAMILIES.map(fam => (
+                    <div key={fam.id} className="space-y-1">
+                      <div className="text-[10px] font-bold opacity-70">{fam.label}</div>
+                      <div className="flex flex-wrap gap-1">
+                        {fam.letters.map(ch => {
+                          const earned = progress.unlockedMorse.includes(ch);
+                          const isPlaying = playingMorseChar === ch;
+                          return (
+                            <button
+                              key={ch}
+                              type="button"
+                              onClick={() => playCompendiumLetter(ch)}
+                              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
+                                isPlaying
+                                  ? 'border-[#b88635] bg-[#b88635] text-white'
+                                  : earned
+                                  ? 'border-[#45695a]/50 bg-[#45695a]/15 hover:bg-[#45695a]/25'
+                                  : 'border-current/20 bg-white/60 hover:bg-amber-50'
+                              }`}
+                              title={`${ch}: ${MORSE_TABLE[ch]}`}
+                            >
+                              <span>{ch}</span>
+                              <span className="opacity-85">{MORSE_TABLE[ch]}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Margin Symbols Compendium */}
               <div className="space-y-2">
                 <p className="text-xs font-black uppercase tracking-wider opacity-75">
-                  Unlocked Margin Symbols ({progress.unlockedSymbols.length}/6)
+                  {tr(folioLang, 'Unlocked Margin Symbols', 'Símbolos Desbloqueados', 'Symboles Débloqués')} (
+                  {progress.unlockedSymbols.length}/6)
                 </p>
                 {progress.unlockedSymbols.length === 0 ? (
                   <p className="rounded-xl border border-current/15 p-3 text-xs opacity-70">
-                    Complete Trial I to record your first classical margin symbol.
+                    {tr(
+                      folioLang,
+                      'Complete Trial I to record your first classical margin symbol.',
+                      'Completa la Prueba I para registrar tu primer símbolo clásico.',
+                      'Terminez l’Épreuve I pour noter votre premier symbole.'
+                    )}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -436,45 +828,15 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                           <FolioSymbolIcon id={symId} size={30} showMark />
                           <div className="text-xs leading-snug">
                             <div className="font-bold">
-                              {sym.name[lang]} · {sym.latinWord} ({sym.latinMark})
+                              {sym.name[folioLang]} · {sym.latinWord} ({sym.latinMark})
                             </div>
-                            <div className="opacity-85">{sym.meaning[lang]}</div>
+                            <div className="opacity-85">{sym.meaning[folioLang]}</div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
                 )}
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-black uppercase tracking-wider opacity-75">
-                  Morse Rhythm Compendium
-                </p>
-                <div className="space-y-1.5 rounded-xl border border-[#8c6d46]/30 p-2.5 text-xs">
-                  {MORSE_FAMILIES.map(fam => (
-                    <div key={fam.id} className="space-y-1">
-                      <div className="text-[10px] font-bold opacity-70">{fam.label}</div>
-                      <div className="flex flex-wrap gap-1">
-                        {fam.letters.map(ch => {
-                          const earned = progress.unlockedMorse.includes(ch);
-                          return (
-                            <span
-                              key={ch}
-                              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                                earned
-                                  ? 'border-[#45695a]/50 bg-[#45695a]/15'
-                                  : 'border-current/15 opacity-35'
-                              }`}
-                            >
-                              {ch} {earned ? MORSE_TABLE[ch] : '?'}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
           )}
@@ -484,7 +846,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
             onClick={handleResetTrail}
             className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-current/20 px-3 py-2 text-xs font-semibold opacity-80 hover:opacity-100"
           >
-            <RotateCcw size={12} /> Reset Folio Trail
+            <RotateCcw size={12} /> {tr(folioLang, 'Reset Folio Trail', 'Reiniciar Folio', 'Réinitialiser le Folio')}
           </button>
         </div>
       </SlideOutCloset>

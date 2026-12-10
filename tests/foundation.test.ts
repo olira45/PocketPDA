@@ -49,6 +49,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import './mark2-guardrails.test';
+import './palm-folio.test';
 import {
   buildClassPackZip,
   calculateReadingPace,

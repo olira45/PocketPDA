@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Maximize2, Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-react';
+import { GraduationCap, Maximize2, Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { getBooks, type Book } from '../lib/library-db';
 import { loadGeminiApiKey, loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
@@ -25,6 +25,7 @@ import {
   subscribeDeskThread,
   type ActiveDeskSnapshot,
   type DeskThreadState,
+  type WednesdaySummonDetail,
 } from '../lib/wednesday';
 
 const BUBBLE_POS_KEY = 'pocket-library-bubble-pos-v2';
@@ -75,6 +76,7 @@ export default function FloatingWednesdayBubble() {
     return clampBubbleCoords(r.rx * (window.innerWidth - 48), r.ry * (window.innerHeight - 48));
   });
   const [panelOpen, setPanelOpen] = useState(false);
+  const [summonContext, setSummonContext] = useState<WednesdaySummonDetail | null>(null);
   const [cmdInput, setCmdInput] = useState('');
   const [thread, setThread] = useState<DeskThreadState>(getDeskThreadState);
   const [deskSnap, setDeskSnap] = useState<ActiveDeskSnapshot>(getActiveDeskSnapshot);
@@ -91,6 +93,8 @@ export default function FloatingWednesdayBubble() {
     origY: number;
     moved: boolean;
   } | null>(null);
+
+  const executePromptRef = useRef<(text: string) => Promise<void>>(async () => {});
 
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
   useEffect(() => subscribeDeskThread(setThread), []);
@@ -118,6 +122,23 @@ export default function FloatingWednesdayBubble() {
       window.removeEventListener('orientationchange', onResize);
     };
   }, [ratioPos]);
+
+  useEffect(() => {
+    const onSummon = (ev: Event) => {
+      const detail = (ev as CustomEvent<WednesdaySummonDetail>).detail || {};
+      setSummonContext(detail);
+      setPanelOpen(true);
+      if (detail.prompt) {
+        if (detail.autoSend) {
+          void executePromptRef.current(detail.prompt);
+        } else {
+          setCmdInput(detail.prompt);
+        }
+      }
+    };
+    window.addEventListener('pocket-wednesday-summon', onSummon);
+    return () => window.removeEventListener('pocket-wednesday-summon', onSummon);
+  }, []);
 
   async function executePrompt(text: string) {
     const clean = text.trim();
@@ -154,6 +175,8 @@ export default function FloatingWednesdayBubble() {
       setBusy(false);
     }
   }
+
+  executePromptRef.current = executePrompt;
 
   async function handleBubbleTap() {
     if (voiceSnap.state === 'listening' || voiceSnap.state === 'speaking') {
@@ -242,11 +265,15 @@ export default function FloatingWednesdayBubble() {
   }
 
   const isActive = voiceSnap.state === 'listening' || voiceSnap.state === 'speaking';
-  const hiddenInWednesdayOrCloset =
+  const hiddenCompletely =
     deskSnap.activeModal === 'wednesday' || Boolean(deskSnap.sideClosetOpen);
-  if (hiddenInWednesdayOrCloset) {
+  if (hiddenCompletely) {
     return null;
   }
+
+  // Inside any SpatialRoomShell modal/game/form, hide the bottom-right bubble
+  // so Save / Unseal buttons stay unobstructed; Wednesday docks cleanly to the top header pill.
+  const dockedInsideRoom = (deskSnap.openRoomCount ?? 0) > 0;
   const openOnLeft = typeof window !== 'undefined' && coords.x > window.innerWidth / 2;
   const openAbove = typeof window !== 'undefined' && coords.y > window.innerHeight / 2;
   const latestWedIdx = [...thread.messages].map((m, idx) => ({ m, idx })).reverse().find(x => x.m.role === 'wednesday')?.idx ?? -1;
@@ -254,18 +281,23 @@ export default function FloatingWednesdayBubble() {
   const latestUser = latestWedIdx > 0 ? thread.messages[latestWedIdx - 1] : null;
   const studyPrefs = loadStudyPrefs();
   const brain = getWednesdayBrainState(studyPrefs.localOnly, loadGeminiApiKey());
+  const isNudgeMode = summonContext?.mode === 'nudge';
+
+  const panelPositionStyle = dockedInsideRoom
+    ? { top: '56px', right: '12px' }
+    : {
+        left: openOnLeft ? undefined : Math.max(12, coords.x),
+        right: openOnLeft ? Math.max(12, window.innerWidth - coords.x - 54) : undefined,
+        top: openAbove ? undefined : Math.min(window.innerHeight - 280, coords.y + 62),
+        bottom: openAbove ? Math.min(window.innerHeight - 280, window.innerHeight - coords.y + 10) : undefined,
+      };
 
   return (
     <>
       {panelOpen && (
         <div
-          style={{
-            left: openOnLeft ? undefined : Math.max(12, coords.x),
-            right: openOnLeft ? Math.max(12, window.innerWidth - coords.x - 54) : undefined,
-            top: openAbove ? undefined : Math.min(window.innerHeight - 280, coords.y + 62),
-            bottom: openAbove ? Math.min(window.innerHeight - 280, window.innerHeight - coords.y + 10) : undefined,
-          }}
-          className={`fixed z-40 w-[min(92vw,350px)] rounded-2xl border p-3 shadow-2xl backdrop-blur-md ${
+          style={panelPositionStyle}
+          className={`fixed z-[55] w-[min(92vw,360px)] rounded-2xl border p-3 shadow-2xl backdrop-blur-md ${
             isDark
               ? 'border-white/15 bg-[#1b2923]/95 text-[#e6e4d8]'
               : 'border-[#dcd7c5] bg-[#fffdf7]/95 text-[#263e37]'
@@ -273,9 +305,9 @@ export default function FloatingWednesdayBubble() {
         >
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#45695a]">
+              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#45695a] dark:text-[#8fd0b0]">
                 <Sparkles size={12} />
-                Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : 'Standby'}
+                Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : dockedInsideRoom ? (summonContext?.roomTitle || deskSnap.activeRoomTitle || 'Docked') : 'Standby'}
               </span>
               <p className="whitespace-normal break-words text-[9px] font-semibold uppercase tracking-wide opacity-65">{brain.label}</p>
             </div>
@@ -318,7 +350,7 @@ export default function FloatingWednesdayBubble() {
                 type="button"
                 disabled={busy}
                 onClick={() => void executePrompt('Summarize this page')}
-                className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a]"
+                className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a] dark:text-[#8fd0b0]"
               >
                 Summarize p.{deskSnap.readerBook.currentPage}
               </button>
@@ -333,11 +365,63 @@ export default function FloatingWednesdayBubble() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void executePrompt('Define tough words here')}
-                className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                onClick={() => void executePrompt('Teach it back')}
+                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
               >
-                Tough words
+                <GraduationCap size={10} /> Teach-Back
               </button>
+            </div>
+          )}
+
+          {dockedInsideRoom && !deskSnap.readerBook && (
+            <div className="mb-2 flex flex-wrap items-center gap-1">
+              {isNudgeMode ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void executePrompt(
+                        `Give me a calm non-spoiler Socratic nudge for ${summonContext?.roomTitle || deskSnap.activeRoomTitle || 'this puzzle'} without giving away the answer.`
+                      )
+                    }
+                    className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a] dark:text-[#8fd0b0]"
+                  >
+                    Non-spoiler nudge
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void executePrompt(
+                        `Explain the thinking skill behind ${summonContext?.roomTitle || deskSnap.activeRoomTitle || 'this game'} in plain everyday words without spoiling the answer.`
+                      )
+                    }
+                    className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                  >
+                    Plain-English tip
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void executePrompt('Explain simply what I am working on here')}
+                    className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a] dark:text-[#8fd0b0]"
+                  >
+                    Explain simply
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void executePrompt('Teach it back')}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                  >
+                    <GraduationCap size={10} /> Teach-Back
+                  </button>
+                </>
+              )}
             </div>
           )}
 
@@ -352,11 +436,11 @@ export default function FloatingWednesdayBubble() {
           )}
 
           {noteToast && (
-            <p className="mb-2 rounded-xl bg-[#45695a]/15 px-2.5 py-1 text-[11px] font-semibold text-[#45695a]">{noteToast}</p>
+            <p className="mb-2 rounded-xl bg-[#45695a]/15 px-2.5 py-1 text-[11px] font-semibold text-[#45695a] dark:text-[#8fd0b0]">{noteToast}</p>
           )}
 
           {(busy || latestWed) && (
-            <div className="mb-2 max-h-40 overflow-y-auto rounded-xl border border-current/10 px-2.5 py-2 text-xs leading-relaxed">
+            <div className="mb-2 max-h-44 overflow-y-auto rounded-xl border border-current/10 px-2.5 py-2 text-xs leading-relaxed">
               {busy ? (
                 'Working on it…'
               ) : latestWed ? (
@@ -434,30 +518,32 @@ export default function FloatingWednesdayBubble() {
         </div>
       )}
 
-      <button
-        type="button"
-        data-testid="floating-wednesday-bubble"
-        aria-label={isActive ? 'Stop Wednesday voice' : 'Activate Wednesday voice companion (draggable)'}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        style={{ left: `${coords.x}px`, top: `${coords.y}px`, touchAction: 'none' }}
-        className={`fixed z-40 flex h-12 w-12 select-none items-center justify-center rounded-full border-2 shadow-xl transition-colors ${
-          voiceSnap.state === 'listening'
-            ? 'border-white bg-[#b24b3a] text-white'
-            : voiceSnap.state === 'speaking'
-              ? 'border-white bg-[#36594d] text-white'
-              : 'border-white/60 bg-[#45695a] text-white hover:bg-[#3b5c4e]'
-        }`}
-      >
-        <div className="flex h-5 items-center gap-[3px]" aria-hidden="true">
-          <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-2.5'}`} style={{ animationDelay: '0ms' }} />
-          <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-4'}`} style={{ animationDelay: '150ms' }} />
-          <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-3'}`} style={{ animationDelay: '300ms' }} />
-          <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-4.5'}`} style={{ animationDelay: '450ms' }} />
-          <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-2'}`} style={{ animationDelay: '600ms' }} />
-        </div>
-      </button>
+      {!dockedInsideRoom && (
+        <button
+          type="button"
+          data-testid="floating-wednesday-bubble"
+          aria-label={isActive ? 'Stop Wednesday voice' : 'Activate Wednesday voice companion (draggable)'}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          style={{ left: `${coords.x}px`, top: `${coords.y}px`, touchAction: 'none' }}
+          className={`fixed z-40 flex h-12 w-12 select-none items-center justify-center rounded-full border-2 shadow-xl transition-colors ${
+            voiceSnap.state === 'listening'
+              ? 'border-white bg-[#b24b3a] text-white'
+              : voiceSnap.state === 'speaking'
+                ? 'border-white bg-[#36594d] text-white'
+                : 'border-white/60 bg-[#45695a] text-white hover:bg-[#3b5c4e]'
+          }`}
+        >
+          <div className="flex h-5 items-center gap-[3px]" aria-hidden="true">
+            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-2.5'}`} style={{ animationDelay: '0ms' }} />
+            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-4'}`} style={{ animationDelay: '150ms' }} />
+            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-3'}`} style={{ animationDelay: '300ms' }} />
+            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-4.5'}`} style={{ animationDelay: '450ms' }} />
+            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-2'}`} style={{ animationDelay: '600ms' }} />
+          </div>
+        </button>
+      )}
     </>
   );
 }
