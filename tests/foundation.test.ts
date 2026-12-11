@@ -1950,3 +1950,5 @@ test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing 
 });
 
 import './tinpet-sprint2.test';
+
+import './tinpet-sprint3.test';
