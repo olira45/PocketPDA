@@ -1,11 +1,11 @@
-# Pocket PDA — Mark IV (`v4.1.8`)
+# Pocket PDA — Mark IV (`v4.1.9`)
 
-**Pocket PDA — Mark IV (`v4.1.8`)** is a private, offline-first personal study companion, PDF library, academic studio, Holy Bible & prayer suite, 6-mode graphing calculator, 4-game Thinking Parlor (3-Book, 9-Trial *Palm Folio Trilogy*), universal file workbench, NEXRAD weather room, and zero-knowledge encrypted cross-device organizer for **Android (`com.olira45.pocketlibrary`, `versionCode 21`)** and **Web / PWA**.
+**Pocket PDA — Mark IV (`v4.1.9`)** is a private, offline-first personal study companion, PDF library, academic studio, Holy Bible & prayer suite, 6-mode graphing calculator, 4-game Thinking Parlor (3-Book, 9-Trial *Palm Folio Trilogy*), universal file workbench, NEXRAD weather room, and zero-knowledge encrypted cross-device organizer for **Android (`com.olira45.pocketlibrary`, `versionCode 22`)** and **Web / PWA**.
 
 * **Live Web / PWA & Worker:** https://pocket-library.o-lira45.workers.dev
 * **GitHub:** `olira45/PocketPDA` (`main`) | **Owner's Manual:** `FieldManualModal.tsx` (`EN / ES / FR`) | **License:** MIT
 
-## Verified Footprint (`v4.1.8`)
+## Verified Footprint (`v4.1.9`)
 | Artifact / Folder | Size | Notes |
 | --- | --- | --- |
 | `public/packs/bible-full.json` | **4.1 MB** | 66-book Bible (31,102 verses, 1,189 chapters) |
@@ -15,7 +15,7 @@
 | `dist/` total production build | **16 MB** | Built web shell (~3.49 MB) + offline packs + PDF worker |
 | `android/app/build/outputs/apk/debug/app-debug.apk` | **91 MB** | Android APK with baked `assets/www/`, ML Kit OCR/Ink & native widget |
 
-## Core Features Added & Hardened in Mark IV (`v4.1.8`)
+## Core Features Added & Hardened in Mark IV (`v4.1.9`)
 1. **Quick Note & Scan (`Pda.tsx`, `PhotoScanSheet.tsx`, `AudioRecorderBar.tsx`, `InkPad.tsx`):** Giant Ink Pad, Audio Bar, Templates & rare tools (`More Tools` drawer) start collapsed. Clean 4-button bar (`Type` | `Snap & Scan Notes` | `Record Lecture` | `Draw / Ink`) sits right below Note Title; photos shrink to max `960px` JPEG with editable extracted text.
 2. **Real Sunday Sabbath & 6-Day Mon–Sat Pacing (`sabbath.ts`, `SundaySabbathBanner.tsx`, `SabbathRestCurtain.tsx`, `AcademicStudioModal.tsx`, `LearningHubModal.tsx`, `CalendarRoom.tsx`):** Selectable Sunday rest hours (`8–8`, `9–9`, `10–10`, `Manual`) + 1-tap Emergency Override. Calm rest curtain pauses heavy drills while Bible, Prayers, Stillness, Notes & Read-Only Monday Calendar stay open; Syllabus Planner schedules Mon–Sat (`Plan Mon–Sat Study Blocks`).
 3. **Zero-Knowledge Live Sync (`live-sync.ts`, `worker/index.ts`):** Client-side AES-256-GCM across **14 slots** (`pda-tasks`, `pda-events`, `pda-reminders`, `pda-notes`, `pda-contacts`, `pda-sessions`, `wednesday-thread`, `wednesday-memory`, `stillness-state`, `academic-state`, `shelf-bookmarks`, `prefs-spiritual`, `palm-folio`, `modular-frame`) with Home **`● Live Synced`** badge.
@@ -37,7 +37,7 @@
 * **`IndexedDB`:** `pocket-library`, `pocket-library-files-v1`, `pocket-library-search-index`, `pocket-offline-vault-v2`, `pocket-recovery-snapshots-v1`, `pocket-note-media-db`, `pocket-source-index-db`, `pocket-weather-db-v1`, `pocket-wednesday-desk-db`
 * **`sessionStorage` / `CacheStorage`:** `pocket-jump-page`, `pocket-pending-wednesday-action`, `pocket-pda-share-v1`
 
-## Every-File Repository Blueprint (`v4.1.8`)
+## Every-File Repository Blueprint (`v4.1.9`)
 * **Root:** `index.html`, `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `wrangler.jsonc`, `README.md`, `LICENSE`, `.gitignore`
 * **`src/` & `src/pages/`:** `main.tsx`, `App.tsx`, `index.css`, `pages/Pda.tsx`, `pages/Library.tsx`, `pages/Reader.tsx`
 * **`src/components/` (49):** `AcademicStudioModal.tsx`, `AudioRecorderBar.tsx`, `BackupModal.tsx`, `BibleModal.tsx`, `BookEditor.tsx`, `BrassDecoderWheel.tsx`, `CalculatorModal.tsx`, `CalendarRoom.tsx`, `CameraMeasurePanel.tsx`, `CarrySyncCard.tsx`, `CipherMakerDrawer.tsx`, `CyberJudoShield.tsx`, `DictionaryModal.tsx`, `ExportBridgeButton.tsx`, `FeedbackModal.tsx`, `FieldManualModal.tsx`, `FloatingMiniWidget.tsx`, `FloatingWednesdayBubble.tsx`, `HorizonRoutePicker.tsx`, `InkPad.tsx`, `LearningHubModal.tsx`, `LiveSyncCard.tsx`, `ModularEmptyFrameWidget.tsx`, `MonteCarloSimPanel.tsx`, `NotesMajorMinorScanner.tsx`, `PalmFolioSymbols.tsx`, `PalmFolioTools.tsx`, `PalmFolioTrilogy.tsx`, `PhotoScanSheet.tsx`, `SabbathRestCurtain.tsx`, `SettingsModal.tsx`, `ShareSheetModal.tsx`, `SourceNotebookPanel.tsx`, `SpatialRoomShell.tsx`, `StillnessStudioModal.tsx`, `StudyHelperModal.tsx`, `SundaySabbathBanner.tsx`, `SystemCheckModal.tsx`, `Torah613Tab.tsx`, `UniversalSuiteModal.tsx`, `UsageInsightsModal.tsx`, `UsbArkCard.tsx`, `WeatherRoom.tsx`, `WednesdayGameEmblems.tsx`, `WednesdayParlor.tsx`, `WednesdayRichText.tsx`, `WednesdayVocationalSpine.tsx`, `WwjdTab.tsx`, `palmFolioAudio.ts`, `palmFolioData.ts`
@@ -56,7 +56,7 @@
 - `npm run ark:verify -- <ark-folder>` — Verify USB-C Ark integrity
 - `./scripts/build-apk.sh` — Build standalone Android `app-debug.apk`
 
-## One Core, Every Screen (`v4.1.8`)
+## One Core, Every Screen (`v4.1.9`)
 - **Nvidia Shield TV:** `LEANBACK_LAUNCHER`, landscape `tv_banner.png`, crisp D-pad `:focus-visible` rings, and 10-foot `html.tv-mode` scaling.
 - **Native Pixel Integration:** Live `PocketWidgetProvider.java` home-screen desk widget sync plus Google Assistant / Gemini `OPEN_APP_FEATURE` App Actions in `shortcuts.xml`.
 - **Bootable SD-Card Pocket OS:** Offline Linux kiosk blueprint in `docs/POCKET_OS_SD_BLUEPRINT.md` and `npm run pocket-os:prep` (`scripts/prep-pocket-os.mjs`).

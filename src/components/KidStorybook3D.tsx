@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, Sparkles, Volume2 } from 'lucide-react';
-import { speakUtterance, stopSpeaking } from '../lib/voice-service';
+import { speakStoryPassage, speakUtterance, stopSpeaking } from '../lib/voice-service';
 
 export interface BibleStoryChapter {
   id: string;
@@ -284,9 +284,8 @@ export default function KidStorybook3D({
   useEffect(() => {
     setShowTapSecret(false);
     try {
-      speakUtterance({
-        text: `${chapter.title}. ${chapter.narration}`,
-        rate: 0.94,
+      void speakStoryPassage(`${chapter.title}. ${chapter.narration}`, {
+        baseRate: 0.91,
         source: 'kid-storybook',
       });
     } catch {}
@@ -649,7 +648,7 @@ export default function KidStorybook3D({
           <button
             type="button"
             onClick={() =>
-              speakUtterance({ text: `${chapter.title}. ${chapter.narration}`, rate: 0.94, source: 'kid-storybook' })
+              void speakStoryPassage(`${chapter.title}. ${chapter.narration}`, { baseRate: 0.91, source: 'kid-storybook' })
             }
             className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-bold"
           >

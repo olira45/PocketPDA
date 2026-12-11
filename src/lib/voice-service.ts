@@ -282,7 +282,9 @@ export function pickWebVoice(
         if (normalizeLang(v.lang).toLowerCase() === target) s += 3;
         if (isExplicitMale) s += 16;
         if (isFemale) s -= 18;
-        if (n.includes('enhanced') || n.includes('premium') || n.includes('natural') || n.includes('neural') || n.includes('online')) s += 2;
+        if (n.includes('natural') || n.includes('neural') || n.includes('wavenet') || n.includes('studio')) s += 22;
+        if (n.includes('online') || n.includes('enhanced') || n.includes('premium')) s += 14;
+        if (n.includes('espeak') || n.includes('compact') || n.includes('robot')) s -= 25;
         return s;
       };
       return score(b) - score(a);
@@ -695,4 +697,46 @@ export async function startListening(lang: AppLang = 'en'): Promise<{ ok: boolea
 
   updateSnapshot({ state: 'idle', error: 'Voice listening is unavailable here; please type your command.' });
   return { ok: false, error: 'Voice listening is unavailable in this browser; please type your command.' };
+}
+
+/**
+ * Expressive sentence-by-sentence storybook narrator with natural breath pauses
+ * and gentle pitch/cadence variation on quoted dialogue.
+ */
+export async function speakStoryPassage(
+  passage: string,
+  options?: { lang?: AppLang; baseRate?: number; source?: string; onDone?: () => void }
+): Promise<void> {
+  stopSpeaking();
+  unlockSpeechOnGesture();
+  const token = ++poemPlaybackToken;
+  const clean = normalizeForSpeech(passage);
+  if (!clean) {
+    options?.onDone?.();
+    return;
+  }
+  const sentences = clean
+    .split(/(?<=[.!?])\s+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  for (let i = 0; i < sentences.length; i++) {
+    if (token !== poemPlaybackToken) break;
+    const line = sentences[i];
+    const isQuoteOrExclaim = line.includes('“') || line.includes('"') || line.endsWith('!');
+    const rate = (options?.baseRate ?? 0.91) * (isQuoteOrExclaim ? 0.97 : 1.0);
+    const ok = await speakSingleUnitWithoutReset(line, token, {
+      lang: options?.lang || 'en',
+      rate,
+      source: options?.source || 'kid-storybook',
+    });
+    if (!ok || token !== poemPlaybackToken) break;
+    if (i + 1 < sentences.length) {
+      await new Promise<void>(r => window.setTimeout(r, 380));
+    }
+  }
+  if (token === poemPlaybackToken) {
+    updateSnapshot({ state: 'idle' });
+    options?.onDone?.();
+  }
 }
