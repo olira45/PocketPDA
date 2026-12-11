@@ -153,3 +153,32 @@ test('Tinpet OS Sprint 3: PocketTinpetKernel 5-layer boot, adapter mount, Tier 0
   assert.equal(postShutdown.ok, false);
   assert.equal(postShutdown.error?.code, 'INVALID_ARGS');
 });
+
+test('Tinpet OS Sprint 4: tinpet-runtime singleton boot, modality persistence & snapshot notifications', async () => {
+  const {
+    ALL_OS_MODALITIES,
+    ensureTinpetBooted,
+    getTinpetRuntimeSnapshot,
+    subscribeTinpetRuntime,
+    switchTinpetModality,
+  } = await import('../src/lib/tinpet-runtime');
+
+  assert.equal(ALL_OS_MODALITIES.length, 4);
+  const kernel = await ensureTinpetBooted();
+  assert.equal(kernel.isBooted(), true);
+
+  const seen: string[] = [];
+  const unsub = subscribeTinpetRuntime((snap) => seen.push(snap.modality));
+
+  const carSnap = await switchTinpetModality('CAR_DESK');
+  assert.equal(carSnap.modality, 'CAR_DESK');
+  assert.equal(carSnap.policy.maxA2UICardDensity, 'glanceable');
+  assert.equal(carSnap.policy.maxDisclosedTools, 4);
+
+  const pdaSnap = await switchTinpetModality('POCKET_PDA');
+  assert.equal(pdaSnap.modality, 'POCKET_PDA');
+  assert.equal(getTinpetRuntimeSnapshot().modality, 'POCKET_PDA');
+  assert.deepEqual(seen, ['CAR_DESK', 'POCKET_PDA']);
+
+  unsub();
+});
