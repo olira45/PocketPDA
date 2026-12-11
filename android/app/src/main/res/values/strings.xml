@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Pocket PDA</string>
     <string name="widget_label">Pocket PDA Desk Frame</string>
+    <string name="widget_desc">Quick launch for Scan Note, Quick Note, Wednesday, and Bible</string>
     <string name="shortcut_scan_short">Scan Note</string>
     <string name="shortcut_scan_long">Snap &amp; Scan Note</string>
     <string name="shortcut_note_short">Quick Note</string>

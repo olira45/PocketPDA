@@ -1,5 +1,5 @@
-POCKET PDA — FULL CODE USB-C ARK (v4.1.1, commit 6d13a15)
-Sealed: 2026-12-10T22:58:43.091Z
+POCKET PDA — FULL CODE USB-C ARK (v4.1.1, commit 5799dd3)
+Sealed: 2026-12-10T22:59:33.707Z
 
 WHAT IS INSIDE THIS ARK:
 1. source/         - Complete Pocket PDA & Wednesday source code + Android project

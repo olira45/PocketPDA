@@ -34,6 +34,7 @@ import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import { buildOfflineFlashcardCandidates, extractKeyTermsNlp, materializeSelectedFlashcards } from '../lib/wednesday-offline-nlp';
 import type { SharePayload } from './ShareSheetModal';
 import SourceNotebookPanel from './SourceNotebookPanel';
+import KidGamesHub from './KidGamesHub';
 
 interface LearningHubModalProps {
   initialSubject?: SubjectId;
@@ -74,7 +75,7 @@ export default function LearningHubModal({
   const [educationStage, setEducationStage] = useState<EducationStage>(
     () => propEducationStage ?? loadEducationStage()
   );
-  const [centerView, setCenterView] = useState<'guide' | 'notebook'>(initialView);
+  const [centerView, setCenterView] = useState<'guide' | 'notebook' | 'games'>(initialView);
   const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
   const [drillNote, setDrillNote] = useState('');
   const [primer, setPrimer] = useState<OfflineSubjectPrimer | null>(null);
@@ -277,10 +278,22 @@ export default function LearningHubModal({
           >
             {t('sourceNotebookLabel')}
           </button>
+          <button
+            type="button"
+            data-testid="button-hub-games"
+            onClick={() => setCenterView('games')}
+            className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'games' ? 'bg-[#45695a] text-white' : 'opacity-75'}`}
+          >
+            Games
+          </button>
         </div>
       </div>
 
-      {centerView === 'notebook' ? (
+      {centerView === 'games' ? (
+        <div className="flex-1 overflow-y-auto pr-0.5">
+          <KidGamesHub educationStage={educationStage} isDark={isDark} />
+        </div>
+      ) : centerView === 'notebook' ? (
         <div className="flex-1 overflow-y-auto pr-0.5">
           <SourceNotebookPanel
             key={active.id}

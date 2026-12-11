@@ -1,3 +1,5 @@
+const __verMatch = readFileSync(resolve('src/lib/pda-db.ts'), 'utf8').match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+const __appVer = __verMatch?.[1] || '4.1.2';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';

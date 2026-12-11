@@ -13,4 +13,5 @@ cd android
 ./gradlew assembleDebug
 echo "APK ready at: $ROOT_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
 
+cd "$ROOT_DIR"
 node scripts/sync-all-drops.mjs

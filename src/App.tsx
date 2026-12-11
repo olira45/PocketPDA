@@ -2,12 +2,15 @@ import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from '
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen, RefreshCw } from 'lucide-react';
 import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
+import KidModeDesk from './components/KidModeDesk';
+import { loadPdaStore, savePdaStore, toLocalDateIso, type EducationStage } from './lib/pda-db';
+import { type Book } from './lib/library-db';
 import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { I18nProvider } from './lib/i18n';
 import { startLiveSyncEngine } from './lib/live-sync';
-import { isKioskMode, isRunningOnTv } from './lib/pda-db';
+import { isKioskMode, isRunningOnTv, loadEducationStage } from './lib/pda-db';
 import { scheduleBackgroundVaultUnpack } from './lib/offline-packs';
 import { ThemeProvider } from './lib/theme';
 import { applyPendingAppUpdate, initUpdateChecker, subscribeAppUpdate, type AppUpdateState } from './lib/update-checker';
@@ -134,6 +137,52 @@ function NotFound() {
   );
 }
 
+function KidModeGuard({ children }: { children: ReactNode }) {
+  const [stage, setStage] = useState<EducationStage>(() => loadEducationStage());
+  const [books] = useState<Book[]>(() => loadPdaStore().books ?? []);
+  const [notes, setNotes] = useState<ReturnType<typeof loadPdaStore>['notes']>(() => loadPdaStore().notes);
+
+  useEffect(() => {
+    const onStage = (ev: Event) => {
+      const next = (ev as CustomEvent<EducationStage>).detail;
+      if (next) setStage(next);
+      else setStage(loadEducationStage());
+    };
+    const onStore = () => setNotes(loadPdaStore().notes);
+    window.addEventListener('pocket-education-stage-changed', onStage);
+    window.addEventListener('pocket-wednesday-action', onStore);
+    return () => {
+      window.removeEventListener('pocket-education-stage-changed', onStage);
+      window.removeEventListener('pocket-wednesday-action', onStore);
+    };
+  }, []);
+
+  if (stage === 'elementary') {
+    return (
+      <KidModeDesk
+        books={books}
+        notes={notes}
+        onSaveToNotes={(title, body, tags) => {
+          const st = loadPdaStore();
+          const now = Date.now();
+          savePdaStore({
+            ...st,
+            notes: [
+              { id: crypto.randomUUID(), title, body, kind: 'note', date: toLocalDateIso(), pinned: false, tags, createdAt: now, updatedAt: now },
+              ...st.notes,
+            ],
+          });
+          setNotes(loadPdaStore().notes);
+        }}
+        onAskWednesday={prompt => {
+          window.dispatchEvent(new CustomEvent('pocket-wednesday-action', { detail: { type: 'ask', prompt } }));
+        }}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
 export default function App() {
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
 
@@ -165,6 +214,7 @@ export default function App() {
               </button>
             </div>
           )}
+          <KidModeGuard>
           <Switch>
             <Route path="/" component={Pda} />
             <Route path="/pda" component={Pda} />
@@ -172,6 +222,7 @@ export default function App() {
             <Route path="/read/:id" component={Reader} />
             <Route component={NotFound} />
           </Switch>
+          </KidModeGuard>
           <GlobalCompanionAndTracking />
         </RoutedErrorBoundary>
       </I18nProvider>

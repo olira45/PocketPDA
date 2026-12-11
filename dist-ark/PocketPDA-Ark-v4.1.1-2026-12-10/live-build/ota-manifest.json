@@ -3,8 +3,8 @@
   "version": "4.1.1",
   "codename": "Mark IV",
   "releaseLabel": "Pocket PDA — Mark IV (v4.1.1)",
-  "builtAt": "2026-12-10T22:58:30.029Z",
-  "bundleHash": "fdf577865bf1942030d26aab22eeea9e60746e082f2580ba28ebae32e18b57ba",
+  "builtAt": "2026-12-10T22:59:18.452Z",
+  "bundleHash": "85f1cb47d3f018be8dbd318e175b1d959aa777fdd786321f5e5b107e4de188fe",
   "totalShellBytes": 3756727,
   "totalPackBytes": 12096217,
   "files": [
@@ -15,7 +15,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "bddbd98d66469f9dd696df8f4aa04110ddabbc2d647b39d7fc000efe7e6d00a2",
+      "sha256": "e4821d1625280f95016812dc2741150edfc7131402bd9bdf6448ae40e23f8663",
       "bytes": 144
     },
     {
