@@ -6,6 +6,12 @@ import day4Img from '../assets/genesis/day4.jpg';
 import day5Img from '../assets/genesis/day5.jpg';
 import day6Img from '../assets/genesis/day6.jpg';
 import day7Img from '../assets/genesis/day7.jpg';
+import edenImg from '../assets/genesis/eden.jpg';
+import mistakeImg from '../assets/genesis/mistake.jpg';
+import leavingImg from '../assets/genesis/leaving.jpg';
+import cainAbelImg from '../assets/genesis/cain-abel.jpg';
+import sethImg from '../assets/genesis/seth.jpg';
+import enochNoahImg from '../assets/genesis/enoch-noah.jpg';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Pause, Play, SkipBack, SkipForward, Sparkles, Volume2 } from 'lucide-react';
 import { speakStoryWithWordSync, stopSpeaking } from '../lib/voice-service';
@@ -32,10 +38,10 @@ interface CreationPage {
   wonderQuestion: string;
 }
 
-const GENESIS_ONE_PAGES: CreationPage[] = [
+const GENESIS_PAGES: CreationPage[] = [
   {
     id: 'before',
-    dayLabel: 'Before Day 1',
+    dayLabel: 'Page 1 · Before Day 1',
     title: 'Darkness & Deep Waters',
     scriptureRef: 'Genesis 1:1–2',
     imageSrc: beforeImg,
@@ -46,7 +52,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day1',
-    dayLabel: 'Day 1',
+    dayLabel: 'Page 2 · Day 1',
     title: 'Let There Be Light: Day & Night',
     scriptureRef: 'Genesis 1:3–5',
     imageSrc: day1Img,
@@ -57,7 +63,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day2',
-    dayLabel: 'Day 2',
+    dayLabel: 'Page 3 · Day 2',
     title: 'The Sky & Clouds Above',
     scriptureRef: 'Genesis 1:6–8',
     imageSrc: day2Img,
@@ -68,7 +74,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day3',
-    dayLabel: 'Day 3',
+    dayLabel: 'Page 4 · Day 3',
     title: 'Dry Land, Rolling Seas & Fruit Trees',
     scriptureRef: 'Genesis 1:9–13',
     imageSrc: day3Img,
@@ -79,7 +85,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day4',
-    dayLabel: 'Day 4',
+    dayLabel: 'Page 5 · Day 4',
     title: 'The Sun, the Moon & Sparkling Stars',
     scriptureRef: 'Genesis 1:14–19',
     imageSrc: day4Img,
@@ -90,7 +96,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day5',
-    dayLabel: 'Day 5',
+    dayLabel: 'Page 6 · Day 5',
     title: 'Fish in the Seas & Birds in the Sky',
     scriptureRef: 'Genesis 1:20–23',
     imageSrc: day5Img,
@@ -101,7 +107,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day6',
-    dayLabel: 'Day 6',
+    dayLabel: 'Page 7 · Day 6',
     title: 'Cute Animals & People',
     scriptureRef: 'Genesis 1:24–31',
     imageSrc: day6Img,
@@ -112,7 +118,7 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   },
   {
     id: 'day7',
-    dayLabel: 'Day 7',
+    dayLabel: 'Page 8 · Day 7',
     title: 'Peaceful Sunset Rest',
     scriptureRef: 'Genesis 2:1–3',
     imageSrc: day7Img,
@@ -120,6 +126,72 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
     narration:
       "On Day Seven, the whole world was finished and full of beauty. The sun dipped low in a warm orange and pink sky. God rested from all His work, blessed the seventh day, and made it a quiet, peaceful day to rest and say, 'Thank You, God.'",
     wonderQuestion: 'Take one big, cozy deep breath and rest just like God did on Day Seven.',
+  },
+  {
+    id: 'eden',
+    dayLabel: 'Page 9 · Eden',
+    title: 'The Garden of Eden & Naming the Animals',
+    scriptureRef: 'Genesis 2:4–25',
+    imageSrc: edenImg,
+    ambient: 'meadow',
+    narration:
+      "God planted a sparkling, sunny garden called Eden, with a clear river—splash, splash—and yummy fruit trees everywhere! God brought all the animals to Adam to give each one a name. 'You are Bunny!' Hop, hop! 'You are Elephant!' Stomp, stomp! Then God made Eve to be Adam’s best friend so they could love each other and care for the garden together.",
+    wonderQuestion: 'Point to the little bird on Adam’s hand—can you give a little tweet?',
+  },
+  {
+    id: 'mistake',
+    dayLabel: 'Page 10 · The Mistake',
+    title: 'The Mistake in the Garden',
+    scriptureRef: 'Genesis 3:1–13',
+    imageSrc: mistakeImg,
+    ambient: 'harp',
+    narration:
+      "In the pretty garden, God gave Adam and Eve one big rule to keep them safe: 'Do not eat from that one special tree.' But one day, they didn’t listen. Uh-oh! They took a bite—crunch, crunch—and hid behind the big green leaves. 'Where are you?' God called softly. Even when we make a mistake, God still loves us.",
+    wonderQuestion: 'Can you peek out from behind your hands like Adam and Eve?',
+  },
+  {
+    id: 'leaving',
+    dayLabel: 'Page 11 · New Home',
+    title: 'Leaving the Garden',
+    scriptureRef: 'Genesis 3:21–24',
+    imageSrc: leavingImg,
+    ambient: 'meadow',
+    narration:
+      'Because they broke the rule, Adam and Eve had to leave the special garden. Step, step, step! God made them cozy clothes and stayed close by to help them work, plant seeds, and care for their new home outside the gate.',
+    wonderQuestion: 'Let’s march our feet—step, step, step—just like Adam and Eve walking out of the garden!',
+  },
+  {
+    id: 'cain-abel',
+    dayLabel: 'Page 12 · Brothers',
+    title: 'Cain and Abel',
+    scriptureRef: 'Genesis 4:1–15',
+    imageSrc: cainAbelImg,
+    ambient: 'meadow',
+    narration:
+      'Soon, Adam and Eve had two little boys named Cain and Abel. Cain grew yummy food in the dirt—dig, dig, dig. Abel took care of fluffy white sheep—baa, baa! One day, Cain felt super mad and jealous inside, and he hurt his brother. That made God very sad. God wants us to use gentle hands and share love with our family.',
+    wonderQuestion: 'Can you show me gentle, kind hands?',
+  },
+  {
+    id: 'seth',
+    dayLabel: 'Page 13 · Baby Seth',
+    title: 'Baby Seth',
+    scriptureRef: 'Genesis 4:25–26',
+    imageSrc: sethImg,
+    ambient: 'night',
+    narration:
+      'God saw how sad Adam and Eve were, so He gave them a brand-new baby boy named Seth! Shhh… look at little baby Seth sleeping so sweetly. Seth grew up loving God, praying, and reminding everyone that God always keeps His promises.',
+    wonderQuestion: "Shhh… can you wave softly and say 'hi' to baby Seth?",
+  },
+  {
+    id: 'enoch-noah',
+    dayLabel: 'Page 14 · Walking With God',
+    title: 'Walking With God: From Seth to Noah',
+    scriptureRef: 'Genesis 5:1–32',
+    imageSrc: enochNoahImg,
+    ambient: 'harp',
+    narration:
+      'As baby Seth grew up, his family grew bigger and bigger—grandpas, moms, dads, and lots of little kids! One man in that family named Enoch loved God so much that he walked and talked with God every single day—step by step, side by side. And soon, in that same family, a kind boy named Noah was born, who would one day build a great big boat!',
+    wonderQuestion: 'Can you take two happy steps in place like Enoch walking with God?',
   },
 ];
 
@@ -131,7 +203,7 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
   const stopNarrationRef = useRef<(() => void) | null>(null);
 
-  const page = GENESIS_ONE_PAGES[pageIdx % GENESIS_ONE_PAGES.length];
+  const page = GENESIS_PAGES[pageIdx % GENESIS_PAGES.length];
   const words = useMemo(() => page.narration.split(/\s+/).filter(Boolean), [page.narration]);
 
   useEffect(() => {
@@ -162,7 +234,7 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
       source: 'genesis-one-story',
       onWordIndex: idx => setActiveWordIdx(idx),
       onDone: () => {
-        if (pageIdx + 1 < GENESIS_ONE_PAGES.length) {
+        if (pageIdx + 1 < GENESIS_PAGES.length) {
           window.setTimeout(() => setPageIdx(p => p + 1), 750);
         } else {
           setIsPlaying(false);
@@ -195,7 +267,7 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
           </span>
           <div className="min-w-0">
             <h3 className="font-display text-base font-extrabold leading-snug">{page.title}</h3>
-            <p className="mt-0.5 text-xs opacity-75">{page.scriptureRef} • Genesis Chapter 1</p>
+            <p className="mt-0.5 text-xs opacity-75">{page.scriptureRef} • Genesis Chapters 1–5</p>
           </div>
         </div>
 
@@ -272,11 +344,11 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
             onClick={() => {
               setIsPlaying(false);
               setActiveWordIdx(-1);
-              setPageIdx(p => (p - 1 + GENESIS_ONE_PAGES.length) % GENESIS_ONE_PAGES.length);
+              setPageIdx(p => (p - 1 + GENESIS_PAGES.length) % GENESIS_PAGES.length);
             }}
             className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold hover:bg-white/25"
           >
-            <SkipBack size={14} /> Prev Day
+            <SkipBack size={14} /> Prev Page
           </button>
 
           <button
@@ -296,18 +368,18 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
             onClick={() => {
               setIsPlaying(false);
               setActiveWordIdx(-1);
-              setPageIdx(p => (p + 1) % GENESIS_ONE_PAGES.length);
+              setPageIdx(p => (p + 1) % GENESIS_PAGES.length);
             }}
             className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold hover:bg-white/25"
           >
-            Next Day <SkipForward size={14} />
+            Next Page <SkipForward size={14} />
           </button>
         </div>
       </div>
 
-      {/* Day 1 – Day 7 Pill Selector */}
+      {/* Page 1 – Page 14 Pill Selector */}
       <div className="flex flex-wrap justify-center gap-1.5">
-        {GENESIS_ONE_PAGES.map((p, idx) => (
+        {GENESIS_PAGES.map((p, idx) => (
           <button
             key={p.id}
             type="button"
@@ -320,7 +392,7 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
               pageIdx === idx ? 'bg-emerald-700 text-white' : 'border border-current/25'
             }`}
           >
-            {p.dayLabel}
+            {p.dayLabel.replace(/^Page \d+ · /, `${idx + 1}. `)}
           </button>
         ))}
       </div>
