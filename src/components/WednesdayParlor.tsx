@@ -22,7 +22,8 @@ import { CipherMakerDrawer } from './CipherMakerDrawer';
 import { SlideOutCloset, SpatialRoomShell } from './SpatialRoomShell';
 import { lookupWordOfflineAsync, type LexicalEntry } from '../lib/dictionary';
 import { useI18n } from '../lib/i18n';
-import { stopSpeaking, speakPoemStanzas } from '../lib/voice-service';
+import { stopSpeaking, speakPoemStanzas, speakUtterance } from '../lib/voice-service';
+import { playAppSound, startAmbientSoundscape, stopAmbientSoundscape } from '../lib/sound-fx';
 import {
   applyChessMove,
   createInitialChessState,
@@ -238,6 +239,17 @@ export function WednesdayParlor({
 
   // --- Palm Folio State ---
   const [palmState, setPalmState] = useState<HermeticProgressState>(loadHermeticProgress);
+  const [chessTheme, setChessTheme] = useState<'sage' | 'walnut' | 'slate'>('sage');
+  const [poetryAmbience, setPoetryAmbience] = useState<'none' | 'campfire' | 'harp'>('none');
+
+  useEffect(() => {
+    if (activeGame !== 'poetry' || poetryAmbience === 'none') {
+      stopAmbientSoundscape();
+      return;
+    }
+    startAmbientSoundscape(poetryAmbience);
+    return () => stopAmbientSoundscape();
+  }, [activeGame, poetryAmbience]);
   const [cipherInput, setCipherInput] = useState('');
   const [sealInput, setSealInput] = useState('');
   const [palmFeedback, setPalmFeedback] = useState('');
@@ -425,6 +437,7 @@ export function WednesdayParlor({
   };
 
   const handleShuffleRack = () => {
+    playAppSound('page');
     setWordState(prev => {
       const next = [...prev.rackOrder];
       for (let i = next.length - 1; i > 0; i--) {
@@ -851,8 +864,19 @@ export function WednesdayParlor({
                 const isInCheckSq =
                   g.status === 'check' && piece?.type === 'k' && piece.color === g.turn;
 
-                let bgClass = isLight ? 'bg-[#f4ecd8]' : 'bg-[#6e8c7d]';
-                if (isLast) bgClass = isLight ? 'bg-[#e6da9c]' : 'bg-[#7d9c6c]';
+                let bgClass =
+                  chessTheme === 'walnut'
+                    ? isLight
+                      ? 'bg-[#f5ebd6]'
+                      : 'bg-[#7c5338]'
+                    : chessTheme === 'slate'
+                      ? isLight
+                        ? 'bg-[#e7ecee]'
+                        : 'bg-[#465763]'
+                      : isLight
+                        ? 'bg-[#f4ecd8]'
+                        : 'bg-[#6e8c7d]';
+                if (isLast) bgClass = isLight ? 'bg-[#e6da9c]' : 'bg-[#8a9a5b]';
                 if (isSelected) bgClass = 'bg-[#d8b75c]';
                 if (isInCheckSq) bgClass = 'bg-[#d96b5b]';
 
@@ -889,11 +913,21 @@ export function WednesdayParlor({
           </div>
 
           {/* Fixed-height status & Wednesday commentary slot strictly BELOW board so squares never shift */}
-          <div className="flex h-16 items-center overflow-y-auto rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 px-3 py-2 text-xs">
+          <div className="flex h-16 items-center justify-between gap-2 overflow-y-auto rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 px-3 py-2 text-xs">
             {wednesdayThinking ? (
               <span className="font-semibold">Wednesday is studying the board…</span>
             ) : (
-              <span className="line-clamp-2 font-medium">{g.wednesdayRemark}</span>
+              <>
+                <span className="line-clamp-2 font-medium">{g.wednesdayRemark}</span>
+                <button
+                  type="button"
+                  onClick={() => speakUtterance({ text: g.wednesdayRemark, rate: 0.96, source: 'chess-parlor' })}
+                  title="Hear Wednesday's remark"
+                  className="shrink-0 rounded-full border border-current/20 p-1.5 hover:bg-black/5"
+                >
+                  <Volume2 size={13} />
+                </button>
+              </>
             )}
           </div>
 
@@ -954,6 +988,32 @@ export function WednesdayParlor({
               >
                 Flip Sides ({chessBundle.playerColor === 'w' ? 'Switch to Black' : 'Switch to White'})
               </button>
+              <div className="pt-1">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wider opacity-65">Board Craft</p>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'sage', label: 'Sage' },
+                      { id: 'walnut', label: 'Walnut' },
+                      { id: 'slate', label: 'Slate' },
+                    ] as const
+                  ).map(th => (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => {
+                        playAppSound('tap');
+                        setChessTheme(th.id);
+                      }}
+                      className={`rounded-lg border py-1.5 text-[11px] font-semibold ${
+                        chessTheme === th.id ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20'
+                      }`}
+                    >
+                      {th.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="space-y-2 rounded-xl border border-current/15 p-3">
@@ -1279,6 +1339,25 @@ export function WednesdayParlor({
                   <Square size={11} /> {t('stopVoice')}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap');
+                  setPoetryAmbience(a => (a === 'none' ? 'campfire' : a === 'campfire' ? 'harp' : 'none'));
+                }}
+                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 font-semibold ${
+                  poetryAmbience !== 'none'
+                    ? 'border-[#8c6d46] bg-[#8c6d46] text-white'
+                    : 'border-current/20 hover:bg-black/5'
+                }`}
+              >
+                <Sparkles size={12} />{' '}
+                {poetryAmbience === 'none'
+                  ? 'Room Tone: Off'
+                  : poetryAmbience === 'campfire'
+                    ? 'Fireside Hearth'
+                    : 'Parlor Harp'}
+              </button>
             </div>
             <button
               type="button"
@@ -1326,13 +1405,14 @@ export function WednesdayParlor({
                   <button
                     key={idx}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      playAppSound(idx === activePoem.correctIndex ? 'chime' : 'tap');
                       setPoetryState(prev => ({
                         ...prev,
                         selectedChoice: idx,
                         turnSolved: idx === activePoem.correctIndex || prev.turnSolved,
-                      }))
-                    }
+                      }));
+                    }}
                     className={`parlor-ghost-transition flex w-full items-start gap-2 rounded-xl border px-3 py-2 text-left ${btnStyle}`}
                   >
                     <span className="font-bold">{String.fromCharCode(65 + idx)}.</span>
