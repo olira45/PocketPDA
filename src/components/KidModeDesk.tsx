@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Lock, Pencil, Shapes, Sparkles, Trophy, Unlock, Volume2 } from 'lucide-react';
+import { BookOpen, Lock, Pencil, Shapes, Sparkles, Trophy, Unlock, Volume2, X } from 'lucide-react';
 import { saveEducationStage, type PdaNote } from '../lib/pda-db';
 import { getDailyVerse } from '../lib/bible-prayer';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
 import { useTheme } from '../lib/theme';
 import KidGamesHub from './KidGamesHub';
-import InkPad from './InkPad';
+import InkPad, { type InkStroke } from './InkPad';
 import BibleModal from './BibleModal';
 import type { Book } from '../lib/library-db';
 
@@ -40,13 +40,14 @@ export default function KidModeDesk({
   onAskWednesday: (prompt: string) => void;
 }) {
   const { isDark } = useTheme();
-  const [activity, setActivity] = useState<'home' | 'hoops' | 'shapes' | 'story' | 'chalkboard'>('home');
+  const [activity, setActivity] = useState<'home' | 'football3d' | 'crossover3d' | 'shapes' | 'story' | 'chalkboard'>('home');
   const [showExitGate, setShowExitGate] = useState(false);
   const [challenge, setChallenge] = useState<MathGateChallenge>(() => makeFourthFifthGradeChallenge());
   const [guessInput, setGuessInput] = useState('');
   const [holdProgress, setHoldProgress] = useState(0);
   const [gateError, setGateError] = useState('');
   const [showBibleReader, setShowBibleReader] = useState(false);
+  const [chalkStrokes, setChalkStrokes] = useState<InkStroke[]>([]);
   const holdTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -55,6 +56,17 @@ export default function KidModeDesk({
   }, []);
 
   const verse = getDailyVerse();
+
+  const closeExitGate = () => {
+    if (holdTimerRef.current) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHoldProgress(0);
+    setGuessInput('');
+    setGateError('');
+    setShowExitGate(false);
+  };
 
   const startHoldToExit = () => {
     setGateError('');
@@ -87,10 +99,7 @@ export default function KidModeDesk({
     }
     const parsed = Number(guessInput.trim());
     if (parsed === challenge.answer) {
-      setShowExitGate(false);
-      setGuessInput('');
-      setHoldProgress(0);
-      setGateError('');
+      closeExitGate();
       saveEducationStage('undergraduate');
     } else {
       setGateError('Not quite—check your multiplication or division and try again.');
@@ -108,22 +117,21 @@ export default function KidModeDesk({
   return (
     <div
       data-testid="kid-mode-desk"
-      className={`min-h-[100dvh] px-4 py-5 transition-colors ${
+      className={`min-h-[100dvh] px-3 py-3 transition-colors sm:px-4 sm:py-5 ${
         isDark ? 'bg-[#111d18] text-[#eef2ee]' : 'bg-[#f6f2e7] text-[#223830]'
       }`}
     >
-      <div className="mx-auto max-w-4xl space-y-5">
-        {/* Top Kid Mode Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#45695a]/25 bg-[#45695a]/10 px-4 py-3.5">
+      <div className="mx-auto max-w-4xl space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-[#45695a]/25 bg-[#45695a]/10 px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
-              <Sparkles size={22} />
+            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
+              <Sparkles size={20} />
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#45695a] dark:text-[#86c7ad]">
                 K–5 Kid Mode · Locked Play &amp; Study Desk
               </p>
-              <h1 className="font-display text-2xl font-bold">Pocket PDA Kids</h1>
+              <h1 className="font-display text-xl font-bold sm:text-2xl">Pocket PDA Kids</h1>
             </div>
           </div>
 
@@ -134,7 +142,7 @@ export default function KidModeDesk({
                 onClick={() => setActivity('home')}
                 className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-bold text-white"
               >
-                All Kid Activities
+                Back to Games
               </button>
             )}
             <button
@@ -148,44 +156,52 @@ export default function KidModeDesk({
               }}
               className="inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-white/70 px-3.5 py-2 text-xs font-bold text-[#223830] dark:bg-black/30 dark:text-[#eef2ee]"
             >
-              <Lock size={13} /> Grown-Up / 4th–5th Unlock
+              <Lock size={13} /> Grown-Up Unlock
             </button>
           </div>
         </header>
 
-        {/* 4th/5th-Grade Math + 2s Hold Exit Gate */}
         {showExitGate && (
           <div
             data-testid="kid-mode-exit-gate"
-            className="rounded-3xl border-2 border-[#45695a] bg-[#fffdf7] p-5 text-[#223830] shadow-md dark:bg-[#192822] dark:text-[#eef2ee]"
+            className="rounded-3xl border-2 border-[#45695a] bg-[#fffdf7] p-5 text-[#223830] shadow-lg dark:bg-[#192822] dark:text-[#eef2ee]"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold">Unlock Full Pocket PDA</h2>
               <button
                 type="button"
-                onClick={() => setShowExitGate(false)}
-                className="rounded-full border border-current/20 px-3 py-1 text-xs font-semibold"
+                onClick={closeExitGate}
+                className="inline-flex items-center gap-1 rounded-full bg-[#d96b27] px-3.5 py-1.5 text-xs font-bold text-white"
               >
-                Stay in Kid Mode
+                <X size={14} /> Cancel / Stay Here
               </button>
             </div>
             <p className="mt-1 text-xs opacity-80">
-              Protected so little kids stay in K–5 Kid Mode. Hold the button for 2 seconds and solve the 4th/5th-grade math check.
+              Hold for 2 seconds and solve the math check to exit Kid Mode—or tap Cancel above anytime.
             </p>
 
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
                 data-testid="kid-gate-hold-btn"
                 onPointerDown={startHoldToExit}
                 onPointerUp={cancelHoldToExit}
                 onPointerLeave={cancelHoldToExit}
-                className="w-full rounded-2xl border border-[#45695a]/40 bg-[#45695a]/15 px-4 py-3 text-xs font-bold"
+                className="flex-1 rounded-2xl border border-[#45695a]/40 bg-[#45695a]/15 px-4 py-3 text-xs font-bold"
               >
                 {holdProgress >= 100
                   ? 'Hold Complete — Now Enter the Answer Below'
                   : `Press & Hold for 2 Seconds (${holdProgress}%)`}
               </button>
+              {holdProgress > 0 && (
+                <button
+                  type="button"
+                  onClick={cancelHoldToExit}
+                  className="rounded-2xl border border-current/25 px-3 py-2 text-xs font-bold"
+                >
+                  Reset Hold
+                </button>
+              )}
             </div>
 
             <form onSubmit={handleUnlockSubmit} className="mt-3 flex flex-wrap items-center gap-2">
@@ -212,39 +228,65 @@ export default function KidModeDesk({
 
         {activity === 'home' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Tile 1: Reading & Spelling Hoops */}
-            <div className="rounded-3xl border border-[#d96b27]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
+            <div className="rounded-3xl border border-[#15803d]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#d96b27]/15 text-[#d96b27]">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#15803d]/15 text-[#15803d]">
                   <Trophy size={24} />
                 </div>
                 <button
                   type="button"
-                  onClick={() => speakLabel('Reading and Spelling Hoops. Make goals in a row until a miss!')}
-                  aria-label="Read Reading and Spelling Hoops aloud"
+                  onClick={() => speakLabel('3D Football Touchdown Run. Swipe left and right to score touchdowns!')}
                   className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
                 >
                   <Volume2 size={15} />
                 </button>
               </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Reading &amp; Spelling Hoops</h2>
+              <h2 className="font-display mt-3 text-2xl font-bold">3D Football Run</h2>
               <p className="mt-1 text-xs opacity-80">
-                Kindergarten &amp; 1st Grade streak basketball—shoot letters and words until your first miss.
+                3D behind-the-player stadium! Swipe left or right to run through the right letter or number for a Touchdown.
               </p>
               <button
                 type="button"
                 data-testid="kid-tile-hoops"
                 onClick={() => {
-                  setActivity('hoops');
-                  speakLabel('Reading and Spelling Hoops');
+                  setActivity('football3d');
+                  speakLabel('3D Football Run');
                 }}
-                className="mt-4 w-full rounded-2xl bg-[#d96b27] py-3 text-sm font-bold text-white shadow-sm"
+                className="mt-4 w-full rounded-2xl bg-[#15803d] py-3 text-sm font-bold text-white shadow-sm"
               >
-                Play Hoops
+                Play 3D Football
               </button>
             </div>
 
-            {/* Tile 2: Connect-the-Dots Shapes */}
+            <div className="rounded-3xl border border-[#d96b27]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
+              <div className="flex items-start justify-between">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#d96b27]/15 text-[#d96b27]">
+                  <Sparkles size={24} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakLabel('3D Basketball Crossover. Cross over the defender and dunk it!')}
+                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
+                >
+                  <Volume2 size={15} />
+                </button>
+              </div>
+              <h2 className="font-display mt-3 text-2xl font-bold">3D Crossover &amp; Dunk</h2>
+              <p className="mt-1 text-xs opacity-80">
+                3D court crossover! Pick the matching letter or number to drop the defender and slam it home.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivity('crossover3d');
+                  speakLabel('3D Basketball Crossover');
+                }}
+                className="mt-4 w-full rounded-2xl bg-[#d96b27] py-3 text-sm font-bold text-white shadow-sm"
+              >
+                Play 3D Crossover
+              </button>
+            </div>
+
             <div className="rounded-3xl border border-[#366b58]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
                 <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#366b58]/15 text-[#366b58]">
@@ -252,23 +294,22 @@ export default function KidModeDesk({
                 </div>
                 <button
                   type="button"
-                  onClick={() => speakLabel('Connect the Dots Shapes. Connect the numbered dots to build shapes!')}
-                  aria-label="Read Connect the Dots Shapes aloud"
+                  onClick={() => speakLabel('Magic Shapes. Connect the dots to unlock stickers!')}
                   className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
                 >
                   <Volume2 size={15} />
                 </button>
               </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Connect-the-Dots Shapes</h2>
+              <h2 className="font-display mt-3 text-2xl font-bold">Magic Shape Reveal</h2>
               <p className="mt-1 text-xs opacity-80">
-                Connect numbered dots in order to build circles, triangles, squares, hexagons, octagons, and polygons.
+                Connect numbered dots to reveal rockets, treasure chests, basketballs, and stars.
               </p>
               <button
                 type="button"
                 data-testid="kid-tile-shapes"
                 onClick={() => {
                   setActivity('shapes');
-                  speakLabel('Connect the Dots Shapes');
+                  speakLabel('Magic Shape Reveal');
                 }}
                 className="mt-4 w-full rounded-2xl bg-[#366b58] py-3 text-sm font-bold text-white shadow-sm"
               >
@@ -276,44 +317,6 @@ export default function KidModeDesk({
               </button>
             </div>
 
-            {/* Tile 3: Bible & Story Time */}
-            <div className="rounded-3xl border border-[#45695a]/30 bg-[#fffdf7] p-5 dark:bg-[#192822]">
-              <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#45695a]/15 text-[#45695a]">
-                  <BookOpen size={24} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakLabel(`Today's verse is ${verse.ref}: ${verse.text}`)}
-                  aria-label="Read today's verse aloud"
-                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
-                >
-                  <Volume2 size={15} />
-                </button>
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Story &amp; Verse Time</h2>
-              <p className="mt-1 text-xs opacity-80">
-                {verse.ref}: &ldquo;{verse.text}&rdquo;
-              </p>
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowBibleReader(true)}
-                  className="flex-1 rounded-2xl bg-[#45695a] py-3 text-xs font-bold text-white"
-                >
-                  Open Bible
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAskWednesday(`Explain ${verse.ref} simply for a kindergarten or 1st grade kid.`)}
-                  className="rounded-2xl border border-current/20 px-4 py-3 text-xs font-bold"
-                >
-                  Ask Wednesday
-                </button>
-              </div>
-            </div>
-
-            {/* Tile 4: Chalkboard & Drawing Pad */}
             <div className="rounded-3xl border border-[#45695a]/30 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
                 <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#45695a]/15 text-[#45695a]">
@@ -321,30 +324,49 @@ export default function KidModeDesk({
                 </div>
                 <button
                   type="button"
-                  onClick={() => speakLabel('Drawing Chalkboard. Draw letters, numbers, or pictures!')}
-                  aria-label="Read Drawing Chalkboard aloud"
+                  onClick={() => speakLabel(`Big Chalkboard and Story Time. Today's verse is ${verse.ref}: ${verse.text}`)}
                   className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
                 >
                   <Volume2 size={15} />
                 </button>
               </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Drawing Chalkboard</h2>
+              <h2 className="font-display mt-3 text-2xl font-bold">Big Chalkboard &amp; Verse</h2>
               <p className="mt-1 text-xs opacity-80">
-                Practice writing letters, numbers, and shapes on a safe kid board ({books.length} books &amp; {notes.length} adult notes safely locked).
+                Full-screen drawing board that keeps every stroke ({chalkStrokes.length} strokes saved) + {verse.ref} ({books.length} books &amp; {notes.length} notes locked).
               </p>
-              <button
-                type="button"
-                onClick={() => setActivity('chalkboard')}
-                className="mt-4 w-full rounded-2xl border-2 border-[#45695a] py-3 text-xs font-bold text-[#45695a] dark:text-[#86c7ad]"
-              >
-                Open Chalkboard
-              </button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActivity('chalkboard')}
+                  className="flex-1 rounded-2xl bg-[#45695a] py-3 text-xs font-bold text-white"
+                >
+                  Open Full Chalkboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBibleReader(true)}
+                  className="rounded-2xl border border-current/20 px-3.5 py-3 text-xs font-bold"
+                >
+                  <BookOpen size={14} className="inline mr-1" /> Verse
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAskWednesday(`Explain ${verse.ref} simply for a kindergarten kid.`)}
+                  className="rounded-2xl border border-current/20 px-3.5 py-3 text-xs font-bold"
+                >
+                  Ask Wednesday
+                </button>
+              </div>
             </div>
           </div>
         )}
 
-        {activity === 'hoops' && (
-          <KidGamesHub educationStage="elementary" defaultGame="hoops" showGradeSelector={false} isDark={isDark} />
+        {activity === 'football3d' && (
+          <KidGamesHub educationStage="elementary" defaultGame="football3d" showGradeSelector={false} isDark={isDark} />
+        )}
+
+        {activity === 'crossover3d' && (
+          <KidGamesHub educationStage="elementary" defaultGame="crossover3d" showGradeSelector={false} isDark={isDark} />
         )}
 
         {activity === 'shapes' && (
@@ -352,11 +374,14 @@ export default function KidModeDesk({
         )}
 
         {activity === 'chalkboard' && (
-          <div className="rounded-3xl border border-current/15 bg-[#fffdf7] p-4 dark:bg-[#192822]">
-            <h2 className="font-display mb-3 text-xl font-bold">Kid Chalkboard</h2>
+          <div className="min-h-[calc(100dvh-5.5rem)] rounded-3xl border border-current/15 bg-[#fffdf7] p-3 dark:bg-[#192822] sm:p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Full-Screen Chalkboard</h2>
+              <span className="text-xs opacity-70">Strokes stay until you tap Clear</span>
+            </div>
             <InkPad
-              strokes={[]}
-              onChange={() => {}}
+              strokes={chalkStrokes}
+              onChange={setChalkStrokes}
               onRecognizedText={txt => {
                 if (txt.trim()) {
                   onSaveToNotes('Kid Chalkboard Drawing', txt.trim(), ['kid-mode', 'k-5']);

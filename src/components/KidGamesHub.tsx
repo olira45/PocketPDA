@@ -1,21 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import * as THREE from 'three';
 import { Award, CheckCircle2, RotateCcw, Shapes, Sparkles, Star, Trophy, Volume2 } from 'lucide-react';
 import type { EducationStage } from '../lib/pda-db';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
 
-type GameId = 'hoops' | 'shapes';
-type SportId = 'football' | 'basketball' | 'tennis';
+type GameId = 'football3d' | 'crossover3d' | 'shapes';
 type TargetMode = 'mix' | 'numbers' | 'letters';
-
-interface FallingBall {
-  id: number;
-  x: number;
-  y: number;
-  vy: number;
-  label: string;
-  isTarget: boolean;
-  radius: number;
-}
 
 interface ShapeSpec {
   id: string;
@@ -34,36 +24,6 @@ const STICKERS_KEY = 'pocket-pda-shape-stickers-v2';
 
 const NUMBERS_POOL = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const LETTERS_POOL = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'M', 'O', 'P', 'R', 'S', 'T'];
-
-const SPORTS: Record<SportId, { label: string; emoji: string; scoreWord: string; bgTop: string; bgBottom: string; ballColor: string; ballStroke: string }> = {
-  football: {
-    label: 'Football',
-    emoji: '🏈',
-    scoreWord: 'TOUCHDOWN!!',
-    bgTop: '#15803d',
-    bgBottom: '#166534',
-    ballColor: '#92400e',
-    ballStroke: '#fef3c7',
-  },
-  basketball: {
-    label: 'Basketball',
-    emoji: '🏀',
-    scoreWord: 'SLAM DUNK!!',
-    bgTop: '#d97706',
-    bgBottom: '#b45309',
-    ballColor: '#f97316',
-    ballStroke: '#7c2d12',
-  },
-  tennis: {
-    label: 'Tennis',
-    emoji: '🎾',
-    scoreWord: 'SUPER ACE!!',
-    bgTop: '#0284c7',
-    bgBottom: '#0369a1',
-    ballColor: '#a3e635',
-    ballStroke: '#3f6212',
-  },
-};
 
 const SHAPES_BANK: ShapeSpec[] = [
   {
@@ -150,28 +110,30 @@ function getAudioCtx(): AudioContext | null {
   return audioCtx;
 }
 
-function playSfx(kind: 'catch' | 'boing' | 'dot' | 'fanfare'): void {
+function playSfx(kind: 'score' | 'crossover' | 'boing' | 'dot' | 'fanfare'): void {
   const ctx = getAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
   try {
-    if (kind === 'catch' || kind === 'dot') {
+    if (kind === 'score' || kind === 'dot' || kind === 'crossover') {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(kind === 'catch' ? 580 : 480, now);
-      osc.frequency.exponentialRampToValueAtTime(kind === 'catch' ? 980 : 780, now + 0.11);
+      const startF = kind === 'crossover' ? 320 : 520;
+      const endF = kind === 'crossover' ? 760 : 980;
+      osc.frequency.setValueAtTime(startF, now);
+      osc.frequency.exponentialRampToValueAtTime(endF, now + 0.14);
       gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
       osc.connect(gain).connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.15);
+      osc.stop(now + 0.17);
     } else if (kind === 'boing') {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(130, now + 0.18);
+      osc.frequency.exponentialRampToValueAtTime(125, now + 0.18);
       gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.connect(gain).connect(ctx.destination);
@@ -183,7 +145,7 @@ function playSfx(kind: 'catch' | 'boing' | 'dot' | 'fanfare'): void {
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, now + idx * 0.075);
-        gain.gain.setValueAtTime(0.2, now + idx * 0.075);
+        gain.gain.setValueAtTime(0.22, now + idx * 0.075);
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.28);
         osc.connect(gain).connect(ctx.destination);
         osc.start(now + idx * 0.075);
@@ -199,6 +161,48 @@ function speakKid(text: string): void {
   } catch {}
 }
 
+function makeBlockyAvatar(torsoHex: number, headHex: number): THREE.Group {
+  const group = new THREE.Group();
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 1.3, 0.65),
+    new THREE.MeshStandardMaterial({ color: torsoHex, roughness: 0.5 })
+  );
+  torso.position.y = 1.45;
+  group.add(torso);
+
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.95, 0.95),
+    new THREE.MeshStandardMaterial({ color: headHex, roughness: 0.45 })
+  );
+  head.position.y = 2.6;
+  group.add(head);
+
+  const legGeo = new THREE.BoxGeometry(0.42, 0.8, 0.45);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const leftLeg = new THREE.Mesh(legGeo, legMat);
+  leftLeg.position.set(-0.28, 0.4, 0);
+  leftLeg.name = 'leftLeg';
+  group.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(legGeo, legMat);
+  rightLeg.position.set(0.28, 0.4, 0);
+  rightLeg.name = 'rightLeg';
+  group.add(rightLeg);
+
+  const armGeo = new THREE.BoxGeometry(0.35, 1.0, 0.38);
+  const leftArm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ color: headHex }));
+  leftArm.position.set(-0.75, 1.5, 0);
+  leftArm.name = 'leftArm';
+  group.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ color: headHex }));
+  rightArm.position.set(0.75, 1.5, 0);
+  rightArm.name = 'rightArm';
+  group.add(rightArm);
+
+  return group;
+}
+
 function pickRandomTarget(mode: TargetMode, prev?: string): { value: string; kind: 'number' | 'letter' } {
   const useNumbers = mode === 'numbers' || (mode === 'mix' && Math.random() < 0.5);
   const pool = useNumbers ? NUMBERS_POOL : LETTERS_POOL;
@@ -208,7 +212,7 @@ function pickRandomTarget(mode: TargetMode, prev?: string): { value: string; kin
 }
 
 export default function KidGamesHub({
-  defaultGame = 'hoops',
+  defaultGame = 'football3d',
   isDark = false,
 }: {
   educationStage?: EducationStage;
@@ -217,10 +221,9 @@ export default function KidGamesHub({
   isDark?: boolean;
 }) {
   const [game, setGame] = useState<GameId>(defaultGame);
-  const [sport, setSport] = useState<SportId>('football');
   const [targetMode, setTargetMode] = useState<TargetMode>('mix');
   const [target, setTarget] = useState<{ value: string; kind: 'number' | 'letter' }>(() => pickRandomTarget('mix'));
-  const [driveCount, setDriveCount] = useState(0); // 0..3 -> 3 catches = TOUCHDOWN!
+  const [scoreCount, setScoreCount] = useState(0);
   const [trophies, setTrophies] = useState<number>(() => {
     try {
       return Number(localStorage.getItem(TROPHIES_KEY) || '0') || 0;
@@ -235,27 +238,25 @@ export default function KidGamesHub({
       return 0;
     }
   });
-  const [bannerMsg, setBannerMsg] = useState('Slide your finger to run and catch the ball!');
+  const [statusMsg, setStatusMsg] = useState('Swipe left or right to run down the 3D stadium!');
 
-  // 60fps Finger-Drag Field State
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [crossStep, setCrossStep] = useState<'dribble' | 'dunk'>('dribble');
+  const [crossChoices, setCrossChoices] = useState<[string, string]>(() => ['2', '5']);
+  const [crossAnswer, setCrossAnswer] = useState<string>('2');
+
+  const mountRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
-  const gameRef = useRef({
-    playerX: 180,
-    targetX: 180,
-    balls: [] as FallingBall[],
-    nextBallId: 1,
-    spawnTimer: 0,
-    celebrationTimer: 0,
-    celebrationText: '',
-    confetti: [] as Array<{ x: number; y: number; vx: number; vy: number; color: string; life: number }>,
-    sport: 'football' as SportId,
+  const simRef = useRef({
+    playerX: 0,
+    targetX: 0,
+    game: defaultGame as GameId,
     target: { value: '4', kind: 'number' as 'number' | 'letter' },
     targetMode: 'mix' as TargetMode,
-    driveCount: 0,
+    scoreCount: 0,
+    crossStep: 'dribble' as 'dribble' | 'dunk',
+    crossTrigger: 0,
   });
 
-  // Shapes 2.0 State
   const [shapeIdx, setShapeIdx] = useState(0);
   const [nextDotIdx, setNextDotIdx] = useState(0);
   const [freeDrawPoints, setFreeDrawPoints] = useState<Array<{ x: number; y: number }>>([]);
@@ -275,287 +276,248 @@ export default function KidGamesHub({
   const isShapeComplete = nextDotIdx >= currentShape.dots.length;
 
   useEffect(() => {
-    gameRef.current.sport = sport;
-    gameRef.current.target = target;
-    gameRef.current.targetMode = targetMode;
-    gameRef.current.driveCount = driveCount;
-  }, [sport, target, targetMode, driveCount]);
+    simRef.current.game = game;
+    simRef.current.target = target;
+    simRef.current.targetMode = targetMode;
+    simRef.current.scoreCount = scoreCount;
+    simRef.current.crossStep = crossStep;
+  }, [game, target, targetMode, scoreCount, crossStep]);
+
+  useEffect(() => {
+    const pool = target.kind === 'number' ? NUMBERS_POOL : LETTERS_POOL;
+    const decoy = pool.filter(x => x !== target.value)[Math.floor(Math.random() * (pool.length - 1))];
+    const pair: [string, string] = Math.random() < 0.5 ? [target.value, decoy] : [decoy, target.value];
+    setCrossChoices(pair);
+    setCrossAnswer(target.value);
+  }, [target]);
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const spawnConfetti = (originX: number, originY: number, count = 24) => {
-    const colors = ['#f97316', '#eab308', '#22c55e', '#38bdf8', '#a855f7', '#ec4899'];
-    for (let i = 0; i < count; i++) {
-      gameRef.current.confetti.push({
-        x: originX,
-        y: originY,
-        vx: (Math.random() - 0.5) * 7,
-        vy: -Math.random() * 6 - 1.5,
-        color: colors[i % colors.length],
-        life: 1.0 + Math.random() * 0.5,
+  const recordGoal = (label: string, kindWord: string) => {
+    const nextScore = scoreCount + 1;
+    if (nextScore >= 3) {
+      setScoreCount(0);
+      playSfx('fanfare');
+      setStatusMsg(`🏆 ${kindWord} You scored ${label} and earned a Trophy!`);
+      speakKid(`${kindWord} Awesome job!`);
+      setTrophies(prev => {
+        const u = prev + 1;
+        try {
+          localStorage.setItem(TROPHIES_KEY, String(u));
+        } catch {}
+        return u;
       });
+    } else {
+      setScoreCount(nextScore);
+      playSfx('score');
+      setStatusMsg(`⭐ Nice! ${label} (${nextScore}/3 to ${kindWord})`);
+      speakKid(`${label}!`);
+    }
+    setTotalCatches(prev => {
+      const u = prev + 1;
+      try {
+        localStorage.setItem(CATCHES_KEY, String(u));
+      } catch {}
+      return u;
+    });
+    const nextT = pickRandomTarget(targetMode, target.value);
+    setTarget(nextT);
+  };
+
+  useEffect(() => {
+    if (game === 'shapes') return;
+    const container = mountRef.current;
+    if (!container) return;
+
+    const width = Math.max(280, container.clientWidth || 360);
+    const height = Math.max(240, container.clientHeight || 300);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(game === 'football3d' ? 0x38bdf8 : 0x1e293b);
+    scene.fog = new THREE.FogExp2(game === 'football3d' ? 0x7dd3fc : 0x1e293b, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(56, width / height, 0.1, 140);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    dirLight.position.set(8, 16, 10);
+    scene.add(dirLight);
+
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: game === 'football3d' ? 0x16a34a : 0xd97706,
+      roughness: 0.7,
+    });
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(16, 0.5, 90), groundMat);
+    ground.position.set(0, -0.25, -25);
+    scene.add(ground);
+
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+    for (let z = -60; z <= 10; z += 7) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(14, 0.04, 0.25), lineMat);
+      strip.position.set(0, 0.02, z);
+      scene.add(strip);
+    }
+
+    const player = makeBlockyAvatar(0xfacc15, 0xfde68a);
+    player.position.set(0, 0, 2);
+    scene.add(player);
+
+    const defender = makeBlockyAvatar(0xdc2626, 0xfca5a5);
+    defender.position.set(2.5, 0, -18);
+    scene.add(defender);
+
+    const gateGroup = new THREE.Group();
+    const pillarL = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 3.6, 0.6),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.4 })
+    );
+    pillarL.position.set(-2.4, 1.8, 0);
+    const pillarR = pillarL.clone();
+    pillarR.position.set(2.4, 1.8, 0);
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry(5.4, 0.8, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.35 })
+    );
+    banner.position.set(0, 3.6, 0);
+    gateGroup.add(pillarL, pillarR, banner);
+    gateGroup.position.set(-2.5, 0, -24);
+    scene.add(gateGroup);
+
+    const ballMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 16, 16),
+      new THREE.MeshStandardMaterial({
+        color: game === 'football3d' ? 0x92400e : 0xf97316,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.25,
+      })
+    );
+    ballMesh.position.set(0, 1.3, 1.1);
+    scene.add(ballMesh);
+
+    if (game === 'football3d') {
+      camera.position.set(0, 5.4, 8.6);
+      camera.lookAt(0, 1.6, -12);
+    } else {
+      camera.position.set(0, 4.8, 8.2);
+      camera.lookAt(0, 1.8, -8);
+    }
+
+    let rafId = 0;
+    let clock = 0;
+    let gateLane = -2.8;
+
+    const animate = () => {
+      clock += 0.025;
+      const s = simRef.current;
+
+      s.playerX += (s.targetX - s.playerX) * 0.16;
+      s.playerX = Math.max(-5.2, Math.min(5.2, s.playerX));
+      player.position.x = s.playerX;
+
+      const swing = Math.sin(clock * 7) * 0.65;
+      const lLeg = player.getObjectByName('leftLeg');
+      const rLeg = player.getObjectByName('rightLeg');
+      if (lLeg && rLeg) {
+        lLeg.rotation.x = swing;
+        rLeg.rotation.x = -swing;
+      }
+
+      if (s.game === 'football3d') {
+        defender.position.z += 0.14;
+        defender.position.x = Math.sin(clock * 1.4) * 3.6;
+        if (defender.position.z > 4.5) defender.position.z = -28;
+
+        gateGroup.position.z += 0.22;
+        gateGroup.position.x = gateLane;
+
+        if (Math.abs(gateGroup.position.z - player.position.z) < 1.3) {
+          if (Math.abs(player.position.x - gateGroup.position.x) < 2.6) {
+            recordGoal(s.target.value, 'TOUCHDOWN!!');
+          }
+          gateGroup.position.z = -34;
+          gateLane = [-3.2, 0, 3.2][Math.floor(Math.random() * 3)];
+        }
+
+        if (Math.hypot(player.position.x - defender.position.x, player.position.z - defender.position.z) < 1.5) {
+          defender.position.z = -26;
+          playSfx('boing');
+        }
+
+        ballMesh.position.set(player.position.x + 0.75, 1.2 + Math.abs(Math.sin(clock * 8)) * 0.4, player.position.z - 0.5);
+      } else {
+        defender.position.z = -3.5;
+        defender.position.x += (player.position.x * 0.65 - defender.position.x) * 0.08;
+
+        if (s.crossTrigger === 1) {
+          defender.position.x += 2.6;
+          defender.rotation.z = 0.65;
+          player.position.y = Math.abs(Math.sin(clock * 8)) * 0.7;
+        } else if (s.crossTrigger === 2) {
+          player.position.y = Math.sin(Math.min(1, clock * 3) * Math.PI) * 2.2;
+          ballMesh.position.set(player.position.x, 3.2 + player.position.y * 0.5, -5.5);
+        } else {
+          defender.rotation.z = 0;
+          player.position.y = 0;
+          ballMesh.position.set(
+            player.position.x + Math.sin(clock * 5) * 0.7,
+            1.1 + Math.abs(Math.sin(clock * 9)) * 0.85,
+            player.position.z - 0.9
+          );
+        }
+      }
+
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    };
+
+    rafId = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(rafId);
+      renderer.dispose();
+    };
+  }, [game]);
+
+  const handleFieldPointer = (e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const norm = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    simRef.current.targetX = norm * 5;
+  };
+
+  const handleCrossoverPick = (choice: string) => {
+    if (choice === crossAnswer) {
+      if (crossStep === 'dribble') {
+        playSfx('crossover');
+        simRef.current.crossTrigger = 1;
+        setCrossStep('dunk');
+        setStatusMsg('🔥 ANKLE BREAKER! Defender dropped! Pick again for the SLAM DUNK!');
+        speakKid('Nice crossover! Now dunk it!');
+        const nextT = pickRandomTarget(targetMode, target.value);
+        setTarget(nextT);
+        window.setTimeout(() => {
+          simRef.current.crossTrigger = 0;
+        }, 650);
+      } else {
+        simRef.current.crossTrigger = 2;
+        recordGoal(choice, 'SLAM DUNK!!');
+        setCrossStep('dribble');
+        window.setTimeout(() => {
+          simRef.current.crossTrigger = 0;
+        }, 700);
+      }
+    } else {
+      playSfx('boing');
+      setStatusMsg(`Defender stayed in front! Look for ${crossAnswer}!`);
+      speakKid(`Look for ${crossAnswer}!`);
     }
   };
 
-  // Main 60fps Finger-Drag Sports Loop
-  useEffect(() => {
-    if (game !== 'hoops') return;
-    let rafId = 0;
-    let t = 0;
-
-    const loop = () => {
-      t += 0.016;
-      const canvas = canvasRef.current;
-      if (!canvas) {
-        rafId = requestAnimationFrame(loop);
-        return;
-      }
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        rafId = requestAnimationFrame(loop);
-        return;
-      }
-
-      const W = canvas.width;
-      const H = canvas.height;
-      const g = gameRef.current;
-      const sp = SPORTS[g.sport];
-
-      // Smoothly move player toward finger position
-      g.playerX += (g.targetX - g.playerX) * 0.24;
-      g.playerX = Math.max(26, Math.min(W - 26, g.playerX));
-
-      // Spawn falling balls gently for a 4-year-old
-      g.spawnTimer += 0.016;
-      if (g.spawnTimer >= 1.25 && g.balls.length < 4) {
-        g.spawnTimer = 0;
-        const pool = g.target.kind === 'number' ? NUMBERS_POOL : LETTERS_POOL;
-        const needTarget = !g.balls.some(b => b.isTarget) || Math.random() < 0.55;
-        let label = g.target.value;
-        if (!needTarget) {
-          const decoys = pool.filter(v => v !== g.target.value);
-          label = decoys[Math.floor(Math.random() * decoys.length)];
-        }
-        g.balls.push({
-          id: g.nextBallId++,
-          x: 34 + Math.random() * (W - 68),
-          y: -24,
-          vy: 1.35 + Math.random() * 0.55,
-          label,
-          isTarget: label === g.target.value,
-          radius: 22,
-        });
-      }
-
-      // Draw Field / Court Background
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, sp.bgTop);
-      grad.addColorStop(1, sp.bgBottom);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Field / Court markings
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 2;
-      if (g.sport === 'football') {
-        for (let y = 45; y < H; y += 52) {
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(W, y);
-          ctx.stroke();
-        }
-        // Endzone tint at bottom
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
-        ctx.fillRect(0, H - 56, W, 56);
-      } else if (g.sport === 'basketball') {
-        ctx.beginPath();
-        ctx.arc(W / 2, H - 10, 72, Math.PI, 0);
-        ctx.stroke();
-      } else {
-        ctx.strokeRect(18, 16, W - 36, H - 32);
-        ctx.beginPath();
-        ctx.moveTo(W / 2, 16);
-        ctx.lineTo(W / 2, H - 16);
-        ctx.stroke();
-      }
-
-      // Update & Draw Falling Balls
-      const playerY = H - 36;
-      for (let i = g.balls.length - 1; i >= 0; i--) {
-        const b = g.balls[i];
-        b.y += b.vy;
-
-        // Check catch collision
-        const dx = b.x - g.playerX;
-        const dy = b.y - (playerY - 14);
-        const dist = Math.hypot(dx, dy);
-
-        if (dist < b.radius + 26) {
-          g.balls.splice(i, 1);
-          if (b.isTarget) {
-            const nextDrive = g.driveCount + 1;
-            g.driveCount = nextDrive >= 3 ? 0 : nextDrive;
-            setDriveCount(g.driveCount);
-            setTotalCatches(prev => {
-              const u = prev + 1;
-              try {
-                localStorage.setItem(CATCHES_KEY, String(u));
-              } catch {}
-              return u;
-            });
-
-            if (nextDrive >= 3) {
-              playSfx('fanfare');
-              spawnConfetti(g.playerX, playerY - 24, 42);
-              g.celebrationTimer = 1.6;
-              g.celebrationText = sp.scoreWord;
-              setBannerMsg(`${sp.emoji} ${sp.scoreWord} You earned a Trophy!`);
-              speakKid(`${sp.scoreWord} Awesome job!`);
-              setTrophies(prev => {
-                const u = prev + 1;
-                try {
-                  localStorage.setItem(TROPHIES_KEY, String(u));
-                } catch {}
-                return u;
-              });
-            } else {
-              playSfx('catch');
-              spawnConfetti(b.x, b.y, 18);
-              setBannerMsg(`YES! You caught ${b.label}! (${nextDrive}/3 to ${sp.scoreWord})`);
-              speakKid(`Yes! ${b.label}!`);
-            }
-
-            // Pick a fresh target & clear old balls
-            const nextT = pickRandomTarget(g.targetMode, g.target.value);
-            g.target = nextT;
-            g.balls = [];
-            setTarget(nextT);
-          } else {
-            playSfx('boing');
-            setBannerMsg(`Oops, that was ${b.label}! Slide to catch ${g.target.value}!`);
-          }
-          continue;
-        }
-
-        if (b.y > H + 30) {
-          g.balls.splice(i, 1);
-          continue;
-        }
-
-        // Draw Ball
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        if (b.isTarget) {
-          ctx.shadowColor = '#facc15';
-          ctx.shadowBlur = 14;
-        }
-        ctx.fillStyle = sp.ballColor;
-        ctx.strokeStyle = sp.ballStroke;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        if (g.sport === 'football') {
-          ctx.ellipse(0, 0, b.radius + 4, b.radius - 4, -0.25, 0, Math.PI * 2);
-        } else {
-          ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
-        }
-        ctx.fill();
-        ctx.stroke();
-
-        // Bold White Letter/Number on Ball
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '900 22px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(b.label, 0, 1);
-        ctx.restore();
-      }
-
-      // Draw Elijah's Runner Player
-      ctx.save();
-      ctx.translate(g.playerX, playerY);
-      const bob = Math.abs(Math.sin(t * 10)) * 3;
-      // Shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.beginPath();
-      ctx.ellipse(0, 18, 22, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Jersey
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-16, -20 - bob, 32, 30, 8);
-      ctx.fill();
-      ctx.stroke();
-      // Arms raised to catch!
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-16, -12 - bob);
-      ctx.lineTo(-28, -28 - bob);
-      ctx.moveTo(16, -12 - bob);
-      ctx.lineTo(28, -28 - bob);
-      ctx.stroke();
-      // Head / Helmet
-      ctx.fillStyle = '#fde68a';
-      ctx.beginPath();
-      ctx.arc(0, -32 - bob, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.arc(-4, -33 - bob, 1.8, 0, Math.PI * 2);
-      ctx.arc(4, -33 - bob, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Confetti
-      for (let i = g.confetti.length - 1; i >= 0; i--) {
-        const c = g.confetti[i];
-        c.x += c.vx;
-        c.y += c.vy;
-        c.vy += 0.16;
-        c.life -= 0.016;
-        if (c.life <= 0) {
-          g.confetti.splice(i, 1);
-          continue;
-        }
-        ctx.fillStyle = c.color;
-        ctx.fillRect(c.x, c.y, 7, 7);
-      }
-
-      // Big TOUCHDOWN / SLAM DUNK overlay
-      if (g.celebrationTimer > 0) {
-        g.celebrationTimer -= 0.016;
-        ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,0.45)';
-        ctx.fillRect(24, H / 2 - 36, W - 48, 72);
-        ctx.fillStyle = '#facc15';
-        ctx.font = '900 30px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(g.celebrationText, W / 2, H / 2);
-        ctx.restore();
-      }
-
-      rafId = requestAnimationFrame(loop);
-    };
-
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [game]);
-
-  const updateFingerX = (e: PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    gameRef.current.targetX = x;
-  };
-
-  // Shapes helpers
   const selectShape = (idx: number) => {
     setShapeIdx(idx);
     setNextDotIdx(0);
@@ -604,28 +566,42 @@ export default function KidGamesHub({
 
   return (
     <div className="space-y-4">
-      {/* Top Game Switcher */}
       <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 ${cardSurface}`}>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             data-testid="kid-game-hoops"
-            onClick={() => setGame('hoops')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-              game === 'hoops' ? 'bg-[#15803d] text-white shadow-sm' : 'border border-current/20 opacity-80'
+            onClick={() => {
+              setGame('football3d');
+              setCrossStep('dribble');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+              game === 'football3d' ? 'bg-[#15803d] text-white shadow-sm' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Trophy size={14} /> Touchdown &amp; Dunk (Swipe!)
+            <Trophy size={14} /> 3D Football Run
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGame('crossover3d');
+              setCrossStep('dribble');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+              game === 'crossover3d' ? 'bg-[#d96b27] text-white shadow-sm' : 'border border-current/20 opacity-80'
+            }`}
+          >
+            🏀 3D Crossover
           </button>
           <button
             type="button"
             data-testid="kid-game-shapes"
             onClick={() => setGame('shapes')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
               game === 'shapes' ? 'bg-[#366b58] text-white shadow-sm' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Shapes size={14} /> Magic Shape Reveal
+            <Shapes size={14} /> Magic Shapes
           </button>
         </div>
 
@@ -634,31 +610,26 @@ export default function KidGamesHub({
             <Award size={14} /> Trophies: {trophies}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-[#15803d]/15 px-3 py-1 text-[#15803d] dark:text-[#86efac]">
-            <Star size={14} /> Catches: {totalCatches}
+            <Star size={14} /> Scores: {totalCatches}
           </span>
         </div>
       </div>
 
-      {game === 'hoops' ? (
+      {game !== 'shapes' ? (
         <div className={`rounded-3xl border p-4 sm:p-5 ${cardSurface}`}>
-          {/* Sport & Mode Selector */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {(Object.keys(SPORTS) as SportId[]).map(sId => (
-                <button
-                  key={sId}
-                  type="button"
-                  onClick={() => setSport(sId)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${
-                    sport === sId ? 'bg-[#15803d] text-white shadow-sm' : 'border border-current/20 opacity-80'
-                  }`}
-                >
-                  {SPORTS[sId].emoji} {SPORTS[sId].label}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400/60 bg-amber-400/15 px-4 py-2.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                {game === 'football3d'
+                  ? `Swipe Left/Right into Goal (${scoreCount}/3 to TOUCHDOWN!!)`
+                  : `${crossStep === 'dribble' ? 'Crossover Move' : 'Jump Dunk'} (${scoreCount}/3 to SLAM DUNK!!)`}
+              </p>
+              <p className="font-display text-2xl font-extrabold sm:text-3xl">
+                Find: <span className="text-[#c25614] dark:text-amber-300">{target.value}</span>
+              </p>
             </div>
 
-            <div className="flex items-center gap-1 text-[11px]">
+            <div className="flex items-center gap-1.5">
               {(['mix', 'numbers', 'letters'] as TargetMode[]).map(m => (
                 <button
                   key={m}
@@ -667,60 +638,60 @@ export default function KidGamesHub({
                     setTargetMode(m);
                     const nextT = pickRandomTarget(m);
                     setTarget(nextT);
-                    gameRef.current.balls = [];
-                    speakKid(`Catch the ${nextT.kind} ${nextT.value}!`);
+                    speakKid(`Find ${nextT.value}!`);
                   }}
-                  className={`rounded-full px-2.5 py-1 font-bold uppercase ${
-                    targetMode === m ? 'bg-[#d96b27] text-white' : 'border border-current/15 opacity-75'
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${
+                    targetMode === m ? 'bg-[#15803d] text-white' : 'border border-current/20 opacity-80'
                   }`}
                 >
                   {m}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => speakKid(`Find the ${target.kind} ${target.value}!`)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#d96b27] px-3.5 py-2 text-xs font-bold text-white shadow-sm"
+              >
+                <Volume2 size={14} /> Say It!
+              </button>
             </div>
           </div>
 
-          {/* Big Glowing Target Callout */}
-          <div className="mt-3 flex items-center justify-between rounded-2xl border-2 border-amber-400/60 bg-amber-400/15 px-4 py-2.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
-                Slide Your Finger to Catch ({driveCount}/3 to {SPORTS[sport].scoreWord})
-              </p>
-              <p className="font-display text-2xl font-extrabold sm:text-3xl">
-                Catch: <span className="text-[#c25614] dark:text-amber-300">{target.value}</span>
-              </p>
+          <div
+            ref={mountRef}
+            onPointerDown={e => {
+              draggingRef.current = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              handleFieldPointer(e);
+            }}
+            onPointerMove={e => {
+              if (draggingRef.current || e.buttons > 0) handleFieldPointer(e);
+            }}
+            onPointerUp={() => {
+              draggingRef.current = false;
+            }}
+            className="mt-3 h-72 w-full touch-none select-none overflow-hidden rounded-2xl border-2 border-[#15803d]/40 shadow-inner sm:h-80"
+          />
+
+          {game === 'crossover3d' && (
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              {crossChoices.map((choice, idx) => (
+                <button
+                  key={`${choice}-${idx}`}
+                  type="button"
+                  onClick={() => handleCrossoverPick(choice)}
+                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#d96b27]/45 bg-[#d96b27]/15 py-3.5 text-2xl font-extrabold transition active:scale-95"
+                >
+                  <span className="text-[11px] font-bold uppercase opacity-75">
+                    {idx === 0 ? '⬅️ Cross Left' : 'Cross Right ➡️'}
+                  </span>
+                  <span>{choice}</span>
+                </button>
+              ))}
             </div>
-            <button
-              type="button"
-              onClick={() => speakKid(`Catch the ${target.kind} ${target.value}!`)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#d96b27] px-4 py-2 text-xs font-bold text-white shadow-sm"
-            >
-              <Volume2 size={15} /> Say It!
-            </button>
-          </div>
+          )}
 
-          {/* 60fps Interactive Finger-Drag Field */}
-          <div className="mt-3 overflow-hidden rounded-2xl border-2 border-[#15803d]/40 shadow-inner">
-            <canvas
-              ref={canvasRef}
-              width={360}
-              height={320}
-              onPointerDown={e => {
-                draggingRef.current = true;
-                e.currentTarget.setPointerCapture(e.pointerId);
-                updateFingerX(e);
-              }}
-              onPointerMove={e => {
-                if (draggingRef.current || e.buttons > 0) updateFingerX(e);
-              }}
-              onPointerUp={() => {
-                draggingRef.current = false;
-              }}
-              className="block h-80 w-full touch-none select-none sm:h-96"
-            />
-          </div>
-
-          <p className="mt-2 text-center text-xs font-bold text-[#15803d] dark:text-[#86efac]">{bannerMsg}</p>
+          <p className="mt-2.5 text-center text-xs font-bold text-[#15803d] dark:text-[#86efac]">{statusMsg}</p>
         </div>
       ) : (
         <div className={`rounded-3xl border p-4 sm:p-5 ${cardSurface}`}>

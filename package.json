@@ -1,7 +1,7 @@
 {
   "name": "pocket-library",
   "private": true,
-  "version": "4.1.4",
+  "version": "4.1.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,10 +16,12 @@
     "sync-drops": "node scripts/sync-all-drops.mjs"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^5.4.296",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "three": "^0.187.0",
     "wouter": "^3.3.5"
   },
   "devDependencies": {
