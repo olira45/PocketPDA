@@ -1,3 +1,11 @@
+import beforeImg from '../assets/genesis/before.jpg';
+import day1Img from '../assets/genesis/day1.jpg';
+import day2Img from '../assets/genesis/day2.jpg';
+import day3Img from '../assets/genesis/day3.jpg';
+import day4Img from '../assets/genesis/day4.jpg';
+import day5Img from '../assets/genesis/day5.jpg';
+import day6Img from '../assets/genesis/day6.jpg';
+import day7Img from '../assets/genesis/day7.jpg';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Pause, Play, SkipBack, SkipForward, Sparkles, Volume2 } from 'lucide-react';
 import { speakStoryWithWordSync, stopSpeaking } from '../lib/voice-service';
@@ -28,90 +36,90 @@ const GENESIS_ONE_PAGES: CreationPage[] = [
   {
     id: 'before',
     dayLabel: 'Before Day 1',
-    title: 'In the Beginning: Darkness & Deep Waters',
+    title: 'Darkness & Deep Waters',
     scriptureRef: 'Genesis 1:1–2',
-    imageSrc: '/images/genesis/before.svg',
+    imageSrc: beforeImg,
     ambient: 'ocean',
     narration:
-      'In the beginning, God created the heavens and the earth. The earth had no shape yet, darkness covered the deep waters, and the Spirit of God hovered gently over the water.',
-    wonderQuestion: 'Imagine everything completely quiet and dark before the very first sunrise—what do you think it felt like?',
+      "Shhh… look! Everything is dark and quiet. There are no trees yet. There are no stars yet. Just deep, gentle water—whoosh, whoosh. And God's Spirit is right there, floating softly over the water, getting ready to make a brand-new world!",
+    wonderQuestion: "Can you make a soft 'whoosh' sound like the water?",
   },
   {
     id: 'day1',
     dayLabel: 'Day 1',
     title: 'Let There Be Light: Day & Night',
     scriptureRef: 'Genesis 1:3–5',
-    imageSrc: '/images/genesis/day1.svg',
+    imageSrc: day1Img,
     ambient: 'harp',
     narration:
-      'Then God spoke and said, Let there be light, and bright light shone across the darkness. God saw that the light was good, and He separated the light from the darkness, calling the light Day and the darkness Night.',
-    wonderQuestion: 'Why did God call the light good right after He spoke it into being?',
+      "Then God spoke! He said, 'Let there be light!' Pop! Bright, warm golden light shined everywhere! God smiled and saw that the light was good. He called the bright time Day, and the cozy dark time Night.",
+    wonderQuestion: 'Point to the bright yellow Day—now point to the sleepy Night!',
   },
   {
     id: 'day2',
     dayLabel: 'Day 2',
-    title: 'The Great Blue Sky & Clouds Above',
+    title: 'The Sky & Clouds Above',
     scriptureRef: 'Genesis 1:6–8',
-    imageSrc: '/images/genesis/day2.svg',
+    imageSrc: day2Img,
     ambient: 'meadow',
     narration:
-      'On the second day, God made a wide dome of sky to divide the waters below from the clouds and waters above. God called the wide blue expanse Heaven, and evening and morning made the second day.',
-    wonderQuestion: 'When you look up at drifting white clouds in a blue sky, what shapes do you like to spot?',
+      'On Day Two, God looked at all the water and made a big, wide blue sky! Up went the fluffy white clouds—float, float, float. Down below stayed the cool blue water. Look how tall and open the sky is!',
+    wonderQuestion: 'Can you point to a fluffy white cloud?',
   },
   {
     id: 'day3',
     dayLabel: 'Day 3',
     title: 'Dry Land, Rolling Seas & Fruit Trees',
     scriptureRef: 'Genesis 1:9–13',
-    imageSrc: '/images/genesis/day3.svg',
+    imageSrc: day3Img,
     ambient: 'meadow',
     narration:
-      'On the third day, God gathered the waters into oceans and seas so dry land appeared. Then God commanded the earth to sprout green grass, seed-bearing plants, and fruit trees of every kind, and God saw that it was good.',
-    wonderQuestion: 'What is your favorite fruit, flower, or tree that God made on Day Three?',
+      'On Day Three, God gathered the water into big oceans so dry land could pop up! Then—sprout, sprout, sprout! Soft green grass, pretty flowers, and tall trees with yummy fruit grew everywhere. God saw it, and it was good!',
+    wonderQuestion: 'Tap the red apples on the tree! What is your favorite fruit?',
   },
   {
     id: 'day4',
     dayLabel: 'Day 4',
     title: 'The Sun, the Moon & Sparkling Stars',
     scriptureRef: 'Genesis 1:14–19',
-    imageSrc: '/images/genesis/day4.svg',
+    imageSrc: day4Img,
     ambient: 'night',
     narration:
-      'On the fourth day, God placed bright lights in the sky to mark days, seasons, and years—the golden sun to rule the day, the silver moon to rule the night, and countless stars across the heavens.',
-    wonderQuestion: 'Have you ever looked closely at the moon or constellations at night? Which shines brightest to you?',
+      'On Day Four, God decorated the sky! He put the warm, golden sun in the sky to shine all day. Then He hung the silver moon and lots of tiny, twinkling stars to glow at night. Twinkle, twinkle!',
+    wonderQuestion: "Let's count three twinkling stars together—one, two, three!",
   },
   {
     id: 'day5',
     dayLabel: 'Day 5',
     title: 'Fish in the Seas & Birds in the Sky',
     scriptureRef: 'Genesis 1:20–23',
-    imageSrc: '/images/genesis/day5.svg',
+    imageSrc: day5Img,
     ambient: 'ocean',
     narration:
-      'On the fifth day, God filled the oceans with swimming fish and great sea creatures, and filled the open sky with winged birds of every color. God blessed them and saw that it was good.',
-    wonderQuestion: 'If you could swim like a dolphin or soar like an eagle from Day Five, which would you pick?',
+      'On Day Five, God filled the water and the air with life! Splash, splash! Little bright fish and big whales swam through the sea. Flap, flap, tweet! Colorful birds flew high in the sky. God blessed them all and saw it was good!',
+    wonderQuestion: 'Can you flap your arms like a bird? Tweet, tweet!',
   },
   {
     id: 'day6',
     dayLabel: 'Day 6',
-    title: 'Land Animals & People Made in God’s Image',
+    title: 'Cute Animals & People',
     scriptureRef: 'Genesis 1:24–31',
-    imageSrc: '/images/genesis/day6.svg',
+    imageSrc: day6Img,
     ambient: 'meadow',
     narration:
-      'On the sixth day, God made wild animals, livestock, and creatures that move along the ground. Then God formed man and woman in His own image to care for the earth, looked at everything He had made, and saw that it was very good.',
-    wonderQuestion: 'What does it mean that God made every person in His own image and called His creation very good?',
+      'On Day Six, God made all the animals on the land! Fluffy lambs—baa! Gentle lions—roar! Puppies, bunnies, and cows too. Then, most special of all, God made people in His own image to love Him and care for the earth. God looked at everything He made—including you—and called it VERY good!',
+    wonderQuestion: "Point to the fluffy sheep and say 'baa'!",
   },
   {
     id: 'day7',
     dayLabel: 'Day 7',
-    title: 'God Rested & Blessed the Seventh Day',
+    title: 'Peaceful Sunset Rest',
     scriptureRef: 'Genesis 2:1–3',
-    imageSrc: '/images/genesis/day7.svg',
+    imageSrc: day7Img,
     ambient: 'harp',
     narration:
-      'By the seventh day, the heavens and the earth were finished in all their beauty. God rested from all His work, blessed the seventh day, and set it apart as a peaceful, holy day of rest.',
-    wonderQuestion: 'What is your favorite peaceful way to rest and thank God on a quiet day?',
+      "On Day Seven, the whole world was finished and full of beauty. The sun dipped low in a warm orange and pink sky. God rested from all His work, blessed the seventh day, and made it a quiet, peaceful day to rest and say, 'Thank You, God.'",
+    wonderQuestion: 'Take one big, cozy deep breath and rest just like God did on Day Seven.',
   },
 ];
 
