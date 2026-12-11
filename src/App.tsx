@@ -1,3 +1,10 @@
+import { useEffect as useCarEffect, useState as useCarState } from 'react';
+import { CarDeskCockpit } from './components/CarDeskCockpit';
+import {
+  ensureTinpetBooted as ensureCarTinpetBooted,
+  getTinpetRuntimeSnapshot as getCarTinpetSnapshot,
+  subscribeTinpetRuntime as subscribeCarTinpetRuntime,
+} from './lib/tinpet-runtime';
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen, RefreshCw } from 'lucide-react';
@@ -184,6 +191,18 @@ function KidModeGuard({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const [carDeskActive, setCarDeskActive] = useCarState(
+    () => getCarTinpetSnapshot().modality === 'CAR_DESK',
+  );
+  useCarEffect(() => {
+    void ensureCarTinpetBooted().then(() => {
+      setCarDeskActive(getCarTinpetSnapshot().modality === 'CAR_DESK');
+    });
+    return subscribeCarTinpetRuntime((snap) => {
+      setCarDeskActive(snap.modality === 'CAR_DESK');
+    });
+  }, []);
+
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
 
   useEffect(() => {
@@ -226,6 +245,8 @@ export default function App() {
           <GlobalCompanionAndTracking />
         </RoutedErrorBoundary>
       </I18nProvider>
+    
+      {carDeskActive && <CarDeskCockpit />}
     </ThemeProvider>
   );
 }
