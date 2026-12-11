@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
 import { BookOpen, Moon, Pause, Play, SkipBack, SkipForward, Sparkles, Volume2 } from 'lucide-react';
 import { speakStoryWithWordSync, stopSpeaking } from '../lib/voice-service';
 import {
@@ -14,201 +13,330 @@ export interface KidStorybook3DProps {
   onAskWednesday?: (prompt: string) => void;
 }
 
-interface StoryChapter {
+interface CreationPage {
   id: string;
+  dayLabel: string;
   title: string;
-  scripture: string;
-  skyTop: string;
-  skyBottom: string;
-  groundColor: string;
-  accentHex: number;
+  scriptureRef: string;
   ambient: AmbientScene;
-  pages: string[];
-  discussionPrompt: string;
+  narration: string;
+  wonderQuestion: string;
 }
 
-const STORY_CHAPTERS: StoryChapter[] = [
+const GENESIS_ONE_PAGES: CreationPage[] = [
   {
-    id: 'creation',
-    title: '1. In the Beginning: Creation, Adam, Eve & Seth',
-    scripture: 'Genesis 1–4',
-    skyTop: '#0ea5e9',
-    skyBottom: '#fef08a',
-    groundColor: '#22c55e',
-    accentHex: 0xfacc15,
-    ambient: 'meadow',
-    pages: [
-      'In the beginning, God spoke light into the darkness, painted the sky blue, and filled the oceans and green meadows with living creatures.',
-      'God formed Adam and Eve in His own image to walk with Him in the Garden of Eden, and later blessed their family with a son named Seth.',
-    ],
-    discussionPrompt: 'What is your favorite animal or star that God made in Creation?',
-  },
-  {
-    id: 'noah',
-    title: '2. Noah’s Ark & the Rainbow Promise',
-    scripture: 'Genesis 6–9',
-    skyTop: '#1e3a8a',
-    skyBottom: '#93c5fd',
-    groundColor: '#0284c7',
-    accentHex: 0x38bdf8,
+    id: 'before',
+    dayLabel: 'Before Day 1',
+    title: 'In the Beginning: Darkness & Deep Waters',
+    scriptureRef: 'Genesis 1:1–2',
     ambient: 'ocean',
-    pages: [
-      'Noah trusted God and built a great wooden ark. Two by two, animals of every kind marched safely inside before the rain began to fall.',
-      'When the waters went down, God placed a bright rainbow across the clouds as His faithful promise to care for the earth.',
-    ],
-    discussionPrompt: 'How do you think it sounded inside the ark while the rain fell outside?',
+    narration:
+      'In the beginning, God created the heavens and the earth. The earth had no shape yet, darkness covered the deep waters, and the Spirit of God hovered gently over the water.',
+    wonderQuestion: 'Imagine everything completely quiet and dark before the very first sunrise—what do you think it felt like?',
   },
   {
-    id: 'patriarchs',
-    title: '3. Abraham, Isaac, Jacob & the 12 Tribes of Israel',
-    scripture: 'Genesis 12–49',
-    skyTop: '#090d16',
-    skyBottom: '#312e81',
-    groundColor: '#d97706',
-    accentHex: 0xfde047,
-    ambient: 'night',
-    pages: [
-      'God led Abraham outside under the desert stars and promised that his family would become a great blessing to every nation on earth.',
-      'Through Isaac and Jacob, God raised up the twelve tribes of Israel—Reuben, Simeon, Levi, Judah, Dan, Naphtali, Gad, Asher, Issachar, Zebulun, Joseph, and Benjamin.',
-    ],
-    discussionPrompt: 'Look up at the night sky tonight—why did God use stars to show His promise to Abraham?',
-  },
-  {
-    id: 'moses',
-    title: '4. Moses, the Red Sea & Joshua’s Courage',
-    scripture: 'Exodus 14 • Joshua 1',
-    skyTop: '#0369a1',
-    skyBottom: '#bae6fd',
-    groundColor: '#eab308',
-    accentHex: 0x06b6d4,
-    ambient: 'ocean',
-    pages: [
-      'At the edge of the Red Sea, Moses lifted his staff by God’s command, and the waters parted into towering walls so Israel walked across on dry ground.',
-      'After Moses, God encouraged Joshua: Be strong and very courageous, for the Lord your God is with you wherever you go.',
-    ],
-    discussionPrompt: 'When is a time you needed courage just like Joshua?',
-  },
-  {
-    id: 'judges',
-    title: '5. Samson & the Judges of Israel',
-    scripture: 'Judges 13–16',
-    skyTop: '#7c2d12',
-    skyBottom: '#fdba74',
-    groundColor: '#65a30d',
-    accentHex: 0xf97316,
-    ambient: 'campfire',
-    pages: [
-      'During the days of the Judges, God gave Samson extraordinary strength to protect His people whenever he remembered that his strength came from the Lord.',
-      'Even after mistakes, when Samson prayed sincerely to God, the Lord heard his prayer and restored his strength.',
-    ],
-    discussionPrompt: 'Where did Samson’s real strength come from?',
-  },
-  {
-    id: 'ruth-esther',
-    title: '6. Ruth’s Loyalty & Queen Esther’s Bravery',
-    scripture: 'Ruth 1 • Esther 4',
-    skyTop: '#831843',
-    skyBottom: '#fbcfe8',
-    groundColor: '#15803d',
-    accentHex: 0xf472b6,
+    id: 'day1',
+    dayLabel: 'Day 1',
+    title: 'Let There Be Light: Day & Night',
+    scriptureRef: 'Genesis 1:3–5',
     ambient: 'harp',
-    pages: [
-      'Ruth stayed faithfully beside Naomi, saying, Wherever you go I will go, and your God will be my God—and God blessed Ruth in the harvest fields.',
-      'Years later, Queen Esther stepped bravely before the king to save her people, fulfilling her calling for such a time as this.',
-    ],
-    discussionPrompt: 'How did Ruth and Queen Esther show kindness and bravery to their families?',
+    narration:
+      'Then God spoke and said, Let there be light, and bright light shone across the darkness. God saw that the light was good, and He separated the light from the darkness, calling the light Day and the darkness Night.',
+    wonderQuestion: 'Why did God call the light good right after He spoke it into being?',
   },
   {
-    id: 'kings',
-    title: '7. Samuel, Eli, Young David & King Solomon',
-    scripture: '1 Samuel 3 & 17 • 1 Kings 3',
-    skyTop: '#1e1b4b',
-    skyBottom: '#a5b4fc',
-    groundColor: '#16a34a',
-    accentHex: 0xfacc15,
-    ambient: 'harp',
-    pages: [
-      'In the quiet night, young Samuel heard God calling his name and answered with Eli’s guidance, Speak, Lord, for Your servant is listening.',
-      'Young shepherd David trusted God against Goliath, and later his son King Solomon asked God not for riches, but for a wise and understanding heart.',
-    ],
-    discussionPrompt: 'If you could ask God for wisdom like Solomon, what would you ask for help with?',
-  },
-  {
-    id: 'prophets',
-    title: '8. Daniel, Jeremiah & Isaiah: Called by Name',
-    scripture: 'Daniel 6 • Isaiah 43:1',
-    skyTop: '#172554',
-    skyBottom: '#60a5fa',
-    groundColor: '#4d7c0f',
-    accentHex: 0xfbbf24,
-    ambient: 'night',
-    pages: [
-      'Daniel prayed faithfully three times every day, and when he was placed in the lions’ den, God sent His angel to shut the lions’ mouths.',
-      'Through Jeremiah and Isaiah, God spoke words of comfort to His people: Fear not, for I have redeemed you; I have called you by name, you are Mine.',
-    ],
-    discussionPrompt: 'What does it mean to you that God knows you and calls you by name?',
-  },
-  {
-    id: 'jesus',
-    title: '9. Jesus Welcomes the Little Children',
-    scripture: 'Mark 10:13–16',
-    skyTop: '#0284c7',
-    skyBottom: '#fef9c3',
-    groundColor: '#22c55e',
-    accentHex: 0xfef08a,
+    id: 'day2',
+    dayLabel: 'Day 2',
+    title: 'The Great Blue Sky & Clouds Above',
+    scriptureRef: 'Genesis 1:6–8',
     ambient: 'meadow',
-    pages: [
-      'Parents brought their little children to see Jesus, and Jesus smiled warmly and said, Let the little children come to Me, and do not hinder them.',
-      'Jesus took the children in His arms, placed His hands on them, and blessed them with His love.',
-    ],
-    discussionPrompt: 'What would you say to Jesus if you sat right beside Him today?',
+    narration:
+      'On the second day, God made a wide dome of sky to divide the waters below from the clouds and waters above. God called the wide blue expanse Heaven, and evening and morning made the second day.',
+    wonderQuestion: 'When you look up at drifting white clouds in a blue sky, what shapes do you like to spot?',
+  },
+  {
+    id: 'day3',
+    dayLabel: 'Day 3',
+    title: 'Dry Land, Rolling Seas & Fruit Trees',
+    scriptureRef: 'Genesis 1:9–13',
+    ambient: 'meadow',
+    narration:
+      'On the third day, God gathered the waters into oceans and seas so dry land appeared. Then God commanded the earth to sprout green grass, seed-bearing plants, and fruit trees of every kind, and God saw that it was good.',
+    wonderQuestion: 'What is your favorite fruit, flower, or tree that God made on Day Three?',
+  },
+  {
+    id: 'day4',
+    dayLabel: 'Day 4',
+    title: 'The Sun, the Moon & Sparkling Stars',
+    scriptureRef: 'Genesis 1:14–19',
+    ambient: 'night',
+    narration:
+      'On the fourth day, God placed bright lights in the sky to mark days, seasons, and years—the golden sun to rule the day, the silver moon to rule the night, and countless stars across the heavens.',
+    wonderQuestion: 'Have you ever looked closely at the moon or constellations at night? Which shines brightest to you?',
+  },
+  {
+    id: 'day5',
+    dayLabel: 'Day 5',
+    title: 'Fish in the Seas & Birds in the Sky',
+    scriptureRef: 'Genesis 1:20–23',
+    ambient: 'ocean',
+    narration:
+      'On the fifth day, God filled the oceans with swimming fish and great sea creatures, and filled the open sky with winged birds of every color. God blessed them and saw that it was good.',
+    wonderQuestion: 'If you could swim like a dolphin or soar like an eagle from Day Five, which would you pick?',
+  },
+  {
+    id: 'day6',
+    dayLabel: 'Day 6',
+    title: 'Land Animals & People Made in God’s Image',
+    scriptureRef: 'Genesis 1:24–31',
+    ambient: 'meadow',
+    narration:
+      'On the sixth day, God made wild animals, livestock, and creatures that move along the ground. Then God formed man and woman in His own image to care for the earth, looked at everything He had made, and saw that it was very good.',
+    wonderQuestion: 'What does it mean that God made every person in His own image and called His creation very good?',
+  },
+  {
+    id: 'day7',
+    dayLabel: 'Day 7',
+    title: 'God Rested & Blessed the Seventh Day',
+    scriptureRef: 'Genesis 2:1–3',
+    ambient: 'harp',
+    narration:
+      'By the seventh day, the heavens and the earth were finished in all their beauty. God rested from all His work, blessed the seventh day, and set it apart as a peaceful, holy day of rest.',
+    wonderQuestion: 'What is your favorite peaceful way to rest and thank God on a quiet day?',
   },
 ];
 
-// Offscreen HTML5 Canvas painterly texture generator (zero external texture network requests)
-function createPainterlyTexture(baseHex: string, strokeHex: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = strokeHex;
-    ctx.globalAlpha = 0.22;
-    for (let i = 0; i < 90; i++) {
-      ctx.lineWidth = 4 + (i % 6);
+// Custom 16-bit / illustrated canvas renderer per day of Genesis 1 (zero reused placeholders)
+function drawCreationIllustration(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pageId: string,
+  t: number
+) {
+  ctx.clearRect(0, 0, w, h);
+
+  if (pageId === 'before') {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#050811');
+    g.addColorStop(0.55, '#0f172a');
+    g.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Gentle silver Spirit-hover shimmer over dark waves
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+    ctx.lineWidth = 3;
+    for (let row = 0; row < 5; row++) {
+      const y = h * 0.58 + row * 22;
       ctx.beginPath();
-      const x = (i * 37) % 256;
-      const y = (i * 53) % 256;
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + 18, y - 8, x + 36, y + 4);
+      for (let x = 0; x <= w; x += 16) {
+        const wy = y + Math.sin(x * 0.03 + t * 2 + row) * 5;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
       ctx.stroke();
     }
+    // Soft dove-like light shimmer above water
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5 + Math.sin(t) * 18, h * 0.36, 70, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pageId === 'day1') {
+    // Split Day (left golden beam) & Night (right deep indigo)
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(w * 0.5, 0, w * 0.5, h);
+    const dayGrad = ctx.createLinearGradient(0, 0, w * 0.55, h);
+    dayGrad.addColorStop(0, '#fef08a');
+    dayGrad.addColorStop(0.6, '#facc15');
+    dayGrad.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = dayGrad;
+    ctx.fillRect(0, 0, w * 0.5, h);
+
+    // Radiant light rays bursting across center line
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(t * 0.15);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI / 6);
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.24)';
+      ctx.fillRect(0, -6, w * 0.45, 12);
+    }
+    ctx.restore();
+  } else if (pageId === 'day2') {
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    sky.addColorStop(0, '#0284c7');
+    sky.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h * 0.72);
+
+    // Sea below
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+    // Fluffy clouds drifting across sky
+    ctx.fillStyle = '#ffffff';
+    [0.2, 0.55, 0.85].forEach((cx, idx) => {
+      const x = ((cx * w + t * (14 + idx * 4)) % (w + 120)) - 60;
+      const y = h * (0.2 + idx * 0.12);
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.arc(x + 22, y - 6, 28, 0, Math.PI * 2);
+      ctx.arc(x + 46, y, 22, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (pageId === 'day3') {
+    // Sky, blue sea on right, lush green hill & fruit trees on left
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(w * 0.55, h * 0.62, w * 0.45, h * 0.38);
+
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, h * 0.55);
+    ctx.quadraticCurveTo(w * 0.42, h * 0.48, w * 0.68, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Two fruit trees with red apples
+    [w * 0.22, w * 0.42].forEach((tx, idx) => {
+      const ty = h * (0.52 + idx * 0.06);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(tx - 6, ty - 28, 12, 34);
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 42, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(tx - 9, ty - 44, 4, 0, Math.PI * 2);
+      ctx.arc(tx + 10, ty - 38, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (pageId === 'day4') {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#1e1b4b');
+    g.addColorStop(1, '#090d16');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Golden Sun on left
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(w * 0.26, h * 0.42, 36 + Math.sin(t * 2) * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crescent Silver Moon on right
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(w * 0.74, h * 0.36, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(w * 0.77, h * 0.33, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twinkling stars
+    ctx.fillStyle = '#fef08a';
+    for (let i = 0; i < 28; i++) {
+      const sx = ((i * 73) % 94 + 3) * 0.01 * w;
+      const sy = ((i * 41) % 86 + 6) * 0.01 * h;
+      const r = 1.5 + Math.abs(Math.sin(t * 2 + i)) * 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (pageId === 'day5') {
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(0, 0, w, h * 0.52);
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(0, h * 0.52, w, h * 0.48);
+
+    // Soaring birds in sky
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    [0.25, 0.5, 0.75].forEach((bx, i) => {
+      const x = ((bx * w + t * 28) % (w + 60)) - 30;
+      const y = h * (0.2 + (i % 2) * 0.12) + Math.sin(t * 4 + i) * 5;
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y + 4);
+      ctx.quadraticCurveTo(x - 5, y - 8, x, y);
+      ctx.quadraticCurveTo(x + 5, y - 8, x + 12, y + 4);
+      ctx.stroke();
+    });
+
+    // Swimming colorful fish in sea
+    [
+      { x: 0.3, y: 0.68, c: '#f97316' },
+      { x: 0.65, y: 0.78, c: '#facc15' },
+      { x: 0.48, y: 0.88, c: '#38bdf8' },
+    ].forEach((f, i) => {
+      const fx = ((f.x * w + t * (22 + i * 6)) % (w + 80)) - 40;
+      const fy = f.y * h;
+      ctx.fillStyle = f.c;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 16, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(fx - 14, fy);
+      ctx.lineTo(fx - 24, fy - 8);
+      ctx.lineTo(fx - 24, fy + 8);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (pageId === 'day6') {
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(0, 0, w, h * 0.62);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(0, h * 0.62, w, h * 0.38);
+
+    // Sunburst warmth
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.24, 54, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Friendly lion, lamb & two people standing together in Eden
+    ctx.font = '38px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🦁', w * 0.22, h * 0.68);
+    ctx.fillText('🧑🏽', w * 0.44, h * 0.66);
+    ctx.fillText('👩🏽', w * 0.56, h * 0.66);
+    ctx.fillText('🐑', w * 0.78, h * 0.68);
+  } else {
+    // Day 7: Peaceful golden Sabbath sunset over quiet garden
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#312e81');
+    g.addColorStop(0.55, '#f59e0b');
+    g.addColorStop(1, '#15803d');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.55, 42, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, h * 0.55, w, h * 0.45);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
-  return tex;
 }
 
 export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) {
-  const [chapterIdx, setChapterIdx] = useState(0);
   const [pageIdx, setPageIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeWordIdx, setActiveWordIdx] = useState<number>(-1);
   const [bedtimeAudioMode, setBedtimeAudioMode] = useState(false);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stopNarrationRef = useRef<(() => void) | null>(null);
 
-  const chapter = STORY_CHAPTERS[chapterIdx % STORY_CHAPTERS.length];
-  const currentText = chapter.pages[pageIdx % chapter.pages.length];
-  const words = useMemo(() => currentText.split(/\s+/).filter(Boolean), [currentText]);
+  const page = GENESIS_ONE_PAGES[pageIdx % GENESIS_ONE_PAGES.length];
+  const words = useMemo(() => page.narration.split(/\s+/).filter(Boolean), [page.narration]);
 
-  // Sleep timer countdown for Bedtime Wind-Down mode
   useEffect(() => {
     if (sleepMinutesLeft === null) return;
     if (sleepMinutesLeft <= 0) {
@@ -224,119 +352,34 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
     return () => window.clearTimeout(id);
   }, [sleepMinutesLeft]);
 
-  // Low-stimulation 3D Vooks diorama with painted procedural textures & multi-shot camera pan
   useEffect(() => {
     if (bedtimeAudioMode) return;
-    const host = stageRef.current;
-    if (!host) return;
-
-    const w = Math.max(300, host.clientWidth || 640);
-    const h = Math.max(240, host.clientHeight || 320);
-    const scene = new THREE.Scene();
-
-    // Painted sky backdrop
-    const skyTex = createPainterlyTexture(chapter.skyTop, chapter.skyBottom);
-    scene.background = skyTex;
-
-    const camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 60);
-    camera.position.set(0, 2.6, 7.2);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    host.innerHTML = '';
-    host.appendChild(renderer.domElement);
-
-    // Warm three-point lighting
-    scene.add(new THREE.AmbientLight(0xfffbeb, 0.85));
-    const keyLight = new THREE.DirectionalLight(0xfef3c7, 1.1);
-    keyLight.position.set(5, 9, 6);
-    scene.add(keyLight);
-
-    // Painterly rolling meadow/sea ground
-    const groundTex = createPainterlyTexture(chapter.groundColor, '#ffffff');
-    const ground = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32),
-      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.85 })
-    );
-    ground.position.y = -0.3;
-    scene.add(ground);
-
-    // Central Storybook Landmark + Gentle Floating Golden Motes
-    const centerGroup = new THREE.Group();
-    const landmarkMat = new THREE.MeshStandardMaterial({
-      color: chapter.accentHex,
-      emissive: chapter.accentHex,
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
-    });
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.08, 14, 36), landmarkMat);
-    haloRing.position.y = 1.9;
-    centerGroup.add(haloRing);
-
-    // Two gentle storybook figures
-    [-0.65, 0.65].forEach((fx, idx) => {
-      const fig = new THREE.Group();
-      const robe = new THREE.Mesh(
-        new THREE.ConeGeometry(0.42, 1.35, 18),
-        new THREE.MeshStandardMaterial({ color: idx === 0 ? 0xf8fafc : 0xfde68a, roughness: 0.6 })
-      );
-      robe.position.y = 0.7;
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28, 16, 16),
-        new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.5 })
-      );
-      head.position.y = 1.55;
-      fig.add(robe, head);
-      fig.position.x = fx;
-      centerGroup.add(fig);
-    });
-    scene.add(centerGroup);
-
-    // Low-stimulation drifting golden dust motes
-    const moteGeo = new THREE.BufferGeometry();
-    const motePts = new Float32Array(45 * 3);
-    for (let i = 0; i < 45; i++) {
-      motePts[i * 3] = (Math.random() - 0.5) * 8;
-      motePts[i * 3 + 1] = 0.5 + Math.random() * 3.5;
-      motePts[i * 3 + 2] = (Math.random() - 0.5) * 5;
-    }
-    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePts, 3));
-    const motes = new THREE.Points(
-      moteGeo,
-      new THREE.PointsMaterial({ color: 0xfef08a, size: 0.12, transparent: true, opacity: 0.8 })
-    );
-    scene.add(motes);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
     let rafId = 0;
-    const clock = new THREE.Clock();
-
-    const animate = () => {
-      rafId = requestAnimationFrame(animate);
-      const t = clock.elapsedTime;
-      // Calm, deliberate Ken Burns camera sweep (zero hyper-kinetic cuts)
-      const shotPan = pageIdx === 0 ? Math.sin(t * 0.25) * 1.1 : Math.cos(t * 0.22) * 1.4;
-      camera.position.x = shotPan;
-      camera.position.z = pageIdx === 0 ? 7.2 - Math.sin(t * 0.18) * 0.5 : 6.1;
-      camera.lookAt(0, 1.4, 0);
-
-      haloRing.rotation.z = t * 0.22;
-      centerGroup.position.y = Math.sin(t * 1.1) * 0.05;
-      motes.rotation.y = t * 0.06;
-
-      renderer.render(scene, camera);
+    const start = performance.now();
+    const render = (now: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(280, Math.floor(rect.width));
+      const h = Math.max(200, Math.floor(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      drawCreationIllustration(ctx, w, h, page.id, (now - start) / 1000);
+      ctx.restore();
+      rafId = requestAnimationFrame(render);
     };
-    animate();
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [page.id, bedtimeAudioMode]);
 
-    return () => {
-      cancelAnimationFrame(rafId);
-      skyTex.dispose();
-      groundTex.dispose();
-      renderer.dispose();
-    };
-  }, [chapter, pageIdx, bedtimeAudioMode]);
-
-  // Synchronized Vooks-style read-along playback
   useEffect(() => {
     if (!isPlaying) {
       stopNarrationRef.current?.();
@@ -344,14 +387,14 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
       return;
     }
 
-    startAmbientSoundscape(chapter.ambient);
-    stopNarrationRef.current = speakStoryWithWordSync(currentText, {
+    startAmbientSoundscape(page.ambient);
+    stopNarrationRef.current = speakStoryWithWordSync(page.narration, {
       rate: 0.9,
-      source: 'kid-storybook-vooks',
+      source: 'genesis-one-story',
       onWordIndex: idx => setActiveWordIdx(idx),
       onDone: () => {
-        if (pageIdx + 1 < chapter.pages.length) {
-          window.setTimeout(() => setPageIdx(p => p + 1), 650);
+        if (pageIdx + 1 < GENESIS_ONE_PAGES.length) {
+          window.setTimeout(() => setPageIdx(p => p + 1), 750);
         } else {
           setIsPlaying(false);
           setActiveWordIdx(-1);
@@ -363,7 +406,7 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
     return () => {
       stopNarrationRef.current?.();
     };
-  }, [isPlaying, chapter, pageIdx, currentText]);
+  }, [isPlaying, page, pageIdx]);
 
   useEffect(
     () => () => {
@@ -375,13 +418,15 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
 
   return (
     <div className="space-y-4">
-      {/* Chapter Selector & Bedtime Audio Mode Controls */}
+      {/* Header Card */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-current/15 bg-white/85 p-4 shadow-sm dark:bg-white/5">
-        <div className="flex items-center gap-2">
-          <BookOpen size={18} className="text-emerald-600" />
+        <div className="flex items-center gap-2.5">
+          <span className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-black text-white">
+            {page.dayLabel}
+          </span>
           <div>
-            <h3 className="font-display text-base font-extrabold">{chapter.title}</h3>
-            <p className="text-xs opacity-75">{chapter.scripture} • Bimodal Read-Along</p>
+            <h3 className="font-display text-base font-extrabold">{page.title}</h3>
+            <p className="text-xs opacity-75">{page.scriptureRef} • Genesis Chapter 1</p>
           </div>
         </div>
 
@@ -396,13 +441,13 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
               bedtimeAudioMode ? 'bg-indigo-700 text-white' : 'border border-current/20'
             }`}
           >
-            <Moon size={13} /> {bedtimeAudioMode ? 'Audio Wind-Down ON' : 'Bedtime Audio Mode'}
+            <Moon size={13}/> {bedtimeAudioMode ? 'Bedtime Audio ON' : 'Bedtime Audio Mode'}
           </button>
           {bedtimeAudioMode && (
             <button
               type="button"
               onClick={() => setSleepMinutesLeft(m => (m === 15 ? null : 15))}
-              className="rounded-full bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-200"
+              className="rounded-full bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"
             >
               {sleepMinutesLeft !== null ? `Sleep: ${sleepMinutesLeft}m` : '15m Sleep Timer'}
             </button>
@@ -410,22 +455,24 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
         </div>
       </div>
 
-      {/* 3D Video Storybook Stage OR Dimmed Bedtime Audio View */}
+      {/* Dedicated Day Illustration OR Clean Non-Overlapping Bedtime Card */}
       {bedtimeAudioMode ? (
-        <div className="flex h-56 flex-col items-center justify-center rounded-3xl bg-slate-950 p-6 text-center text-amber-100 shadow-inner">
-          <Moon size={36} className="text-amber-300" />
-          <p className="mt-3 font-display text-lg font-bold">Bedtime Audio Wind-Down</p>
-          <p className="mt-1 max-w-md text-xs opacity-75">
-            Screen dimmed for peaceful rest while Wednesday reads with gentle background soundscapes.
+        <div className="rounded-3xl bg-slate-950 p-6 text-center text-amber-100 shadow-inner">
+          <Moon className="mx-auto text-amber-300" size={34}/>
+          <p className="mt-2 font-display text-lg font-bold">Bedtime Audio Wind-Down</p>
+          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed opacity-80">
+            Screen dimmed for peaceful rest while Wednesday reads {page.dayLabel} with gentle ambient soundscapes.
           </p>
         </div>
       ) : (
-        <div ref={stageRef} className="h-64 w-full overflow-hidden rounded-3xl border border-current/15 shadow-md sm:h-72" />
+        <div className="overflow-hidden rounded-3xl border border-current/15 shadow-md">
+          <canvas ref={canvasRef} className="block h-56 w-full sm:h-64" />
+        </div>
       )}
 
-      {/* Vooks Bimodal Word-by-Word Highlighted Caption Bar */}
+      {/* Bimodal Word-by-Word Highlighted Narration */}
       <div className="rounded-3xl bg-slate-900 p-5 text-white shadow-lg">
-        <p className="text-center font-display text-lg leading-relaxed sm:text-xl">
+        <p className="text-center font-display text-base leading-relaxed sm:text-lg">
           {words.map((word, idx) => {
             const isHighlighted = idx === activeWordIdx;
             const isSpoken = idx < activeWordIdx;
@@ -437,7 +484,7 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
                     ? 'bg-amber-400 font-black text-slate-950 scale-105'
                     : isSpoken
                       ? 'text-amber-200'
-                      : 'text-white/90'
+                      : 'text-white/95'
                 }`}
               >
                 {word}
@@ -446,19 +493,17 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
           })}
         </p>
 
-        {/* Playback & Chapter Navigation */}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             onClick={() => {
               setIsPlaying(false);
               setActiveWordIdx(-1);
-              setPageIdx(0);
-              setChapterIdx(c => (c - 1 + STORY_CHAPTERS.length) % STORY_CHAPTERS.length);
+              setPageIdx(p => (p - 1 + GENESIS_ONE_PAGES.length) % GENESIS_ONE_PAGES.length);
             }}
-            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3.5 py-2 text-xs font-bold hover:bg-white/20"
+            className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold hover:bg-white/25"
           >
-            <SkipBack size={14} /> Prev Story
+            <SkipBack size={14}/> Prev Day
           </button>
 
           <button
@@ -469,8 +514,8 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
             }}
             className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-6 py-2.5 text-sm font-black text-slate-950 shadow-md"
           >
-            {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-            {isPlaying ? 'Pause Story' : 'Play Read-Along'}
+            {isPlaying ? <Pause size={16}/> : <Play size={16}/>}
+            {isPlaying ? 'Pause' : 'Read Aloud'}
           </button>
 
           <button
@@ -478,52 +523,50 @@ export default function KidStorybook3D({ isDark = false }: KidStorybook3DProps) 
             onClick={() => {
               setIsPlaying(false);
               setActiveWordIdx(-1);
-              setPageIdx(0);
-              setChapterIdx(c => (c + 1) % STORY_CHAPTERS.length);
+              setPageIdx(p => (p + 1) % GENESIS_ONE_PAGES.length);
             }}
-            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3.5 py-2 text-xs font-bold hover:bg-white/20"
+            className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold hover:bg-white/25"
           >
-            Next Story <SkipForward size={14} />
+            Next Day <SkipForward size={14}/>
           </button>
         </div>
       </div>
 
-      {/* Gentle Family Discussion Prompt (Zero Quizzes — Wu Wei Wonder) */}
+      {/* Day 1 – Day 7 Pill Selector */}
+      <div className="flex flex-wrap justify-center gap-1.5">
+        {GENESIS_ONE_PAGES.map((p, idx) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => {
+              setIsPlaying(false);
+              setActiveWordIdx(-1);
+              setPageIdx(idx);
+            }}
+            className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${
+              pageIdx === idx ? 'bg-emerald-700 text-white' : 'border border-current/25'
+            }`}
+          >
+            {p.dayLabel}
+          </button>
+        ))}
+      </div>
+
+      {/* Family Wonder Question */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs">
         <div className="flex items-center gap-2">
-          <Sparkles size={16} className="shrink-0 text-amber-600" />
-          <span className="font-bold">Family Wonder Question: {chapter.discussionPrompt}</span>
+          <Sparkles className="shrink-0 text-amber-600" size={16}/>
+          <span className="font-bold">{page.wonderQuestion}</span>
         </div>
         <button
           type="button"
           onClick={() =>
-            speakStoryWithWordSync(chapter.discussionPrompt, { rate: 0.92, source: 'kid-prompt' })
+            speakStoryWithWordSync(page.wonderQuestion, { rate: 0.92, source: 'kid-prompt' })
           }
-          className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 font-bold text-slate-950"
+          className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 font-extrabold text-slate-950"
         >
-          <Volume2 size={13} /> Read Question
+          <Volume2 size={13}/> Read Question
         </button>
-      </div>
-
-      {/* 9-Chapter Quick Shelf */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {STORY_CHAPTERS.map((ch, idx) => (
-          <button
-            key={ch.id}
-            type="button"
-            onClick={() => {
-              setIsPlaying(false);
-              setActiveWordIdx(-1);
-              setPageIdx(0);
-              setChapterIdx(idx);
-            }}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
-              chapterIdx === idx ? 'bg-[#366b58] text-white' : 'border border-current/20'
-            }`}
-          >
-            {ch.title.split(':')[0]}
-          </button>
-        ))}
       </div>
     </div>
   );

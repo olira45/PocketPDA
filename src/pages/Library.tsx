@@ -230,17 +230,53 @@ export default function Library() {
     return result;
   }, [books, query, author, genre, tag, filter, sort]);
 
+  async function buildGenericBookCover(title: string, extLabel: string): Promise<Blob> {
+    const c = document.createElement('canvas');
+    c.width = 240;
+    c.height = 320;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#36594d';
+      ctx.fillRect(0, 0, 240, 320);
+      ctx.strokeStyle = '#d2d9bb';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(14, 14, 212, 292);
+      ctx.fillStyle = '#f5f3ec';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(extLabel.toUpperCase(), 26, 44);
+      ctx.font = 'bold 18px serif';
+      const words = title.split(/\s+/);
+      let line = '';
+      let y = 96;
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > 184) {
+          ctx.fillText(line, 26, y);
+          line = w;
+          y += 24;
+          if (y > 265) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && y <= 275) ctx.fillText(line, 26, y);
+    }
+    return await new Promise<Blob>(resolve =>
+      c.toBlob(b => resolve(b || new Blob([''], { type: 'image/png' })), 'image/png')
+    );
+  }
+
   async function importFiles(files: FileList | File[] | null, fromFolder = false) {
     if (!files || files.length === 0) return;
-    const pdfFiles = Array.from(files).filter(
-      f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+    const validFiles = Array.from(files).filter(
+      f => f.size > 0 && !f.name.startsWith('.') && !f.name.startsWith('._')
     );
 
-    if (pdfFiles.length === 0) {
+    if (validFiles.length === 0) {
       setImportError(
         fromFolder
-          ? 'No PDF files were found inside that folder.'
-          : 'Please choose at least one PDF file.'
+          ? 'No files were found inside that folder.'
+          : 'Please choose at least one file.'
       );
       if (fileRef.current) fileRef.current.value = '';
       if (folderRef.current) folderRef.current.value = '';
@@ -249,7 +285,7 @@ export default function Library() {
 
     setImporting(true);
     setImportError('');
-    setImportProgress(`Found ${pdfFiles.length} PDF${pdfFiles.length === 1 ? '' : 's'}. Getting your pages in order…`);
+    setImportProgress(`Loading ${validFiles.length} book${validFiles.length === 1 ? '' : 's'} onto your shelf…`);
 
     let success = 0;
     let skipped = 0;
@@ -258,36 +294,68 @@ export default function Library() {
       books.map((b) => `${b.pdf?.size ?? 0}::${b.title.toLowerCase()}`)
     );
 
-    for (let i = 0; i < pdfFiles.length; i++) {
-      const file = pdfFiles[i];
-      setImportProgress(`Adding ${i + 1} of ${pdfFiles.length}: ${file.name}`);
-      try {
-        const parsed = await readPdf(file);
-        const key = `${file.size}::${parsed.title.toLowerCase()}`;
-        if (existingKeys.has(key)) {
-          skipped++;
-          continue;
-        }
-        existingKeys.add(key);
+    const CHUNK_SIZE = 6;
+    for (let offset = 0; offset < validFiles.length; offset += CHUNK_SIZE) {
+      const slice = validFiles.slice(offset, offset + CHUNK_SIZE);
+      setImportProgress(`Shelf sync: ${Math.min(validFiles.length, offset + slice.length)} of ${validFiles.length}…`);
+      await Promise.all(
+        slice.map(async file => {
+          try {
+            const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+            const extMatch = file.name.match(/\.([a-z0-9]{1,8})$/i);
+            const ext = extMatch ? extMatch[1].toUpperCase() : 'BOOK';
+            const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
 
-        const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || '';
-        const folderTag = relPath.includes('/') ? relPath.split('/')[0].trim() : '';
+            let parsedTitle = cleanTitle;
+            let parsedAuthor = '';
+            let parsedTotalPages = 1;
+            let parsedCover: Blob;
 
-        const book: Book = {
-          id: crypto.randomUUID(),
-          ...parsed,
-          genre: '',
-          tags: folderTag ? [folderTag] : [],
-          pdf: file.slice(0, file.size, 'application/pdf'),
-          currentPage: 1,
-          addedAt: Date.now(),
-          lastReadAt: null,
-        };
-        await saveBook(book);
-        success++;
-      } catch (e) {
-        errors.push(`${file.name}: ${storageMessage(e)}`);
-      }
+            if (isPdf) {
+              try {
+                const parsed = await readPdf(file);
+                parsedTitle = parsed.title || cleanTitle;
+                parsedAuthor = parsed.author || '';
+                parsedTotalPages = Math.max(1, parsed.totalPages || 1);
+                parsedCover = parsed.cover;
+              } catch {
+                parsedCover = await buildGenericBookCover(cleanTitle, 'PDF');
+              }
+            } else {
+              parsedCover = await buildGenericBookCover(cleanTitle, ext);
+            }
+
+            const key = `${file.size}::${parsedTitle.toLowerCase()}`;
+            if (existingKeys.has(key)) {
+              skipped++;
+              return;
+            }
+            existingKeys.add(key);
+
+            const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || '';
+            const folderTag = relPath.includes('/') ? relPath.split('/')[0].trim() : '';
+            const formatTag = !isPdf ? [ext] : [];
+
+            const book: Book = {
+              id: crypto.randomUUID(),
+              title: parsedTitle,
+              author: parsedAuthor,
+              genre: '',
+              tags: [...(folderTag ? [folderTag] : []), ...formatTag],
+              pdf: file.slice(0, file.size, file.type || (isPdf ? 'application/pdf' : 'application/octet-stream')),
+              cover: parsedCover,
+              totalPages: parsedTotalPages,
+              currentPage: 1,
+              addedAt: Date.now(),
+              lastReadAt: null,
+            };
+            await saveBook(book);
+            success++;
+          } catch (e) {
+            errors.push(`${file.name}: ${storageMessage(e)}`);
+          }
+        })
+      );
     }
 
     await refresh();
@@ -313,16 +381,16 @@ export default function Library() {
         const collected: File[] = [];
         const walkDir = async (handle: FileSystemDirectoryHandle) => {
           for await (const entry of (handle as unknown as { values: () => AsyncIterable<FileSystemHandle> }).values()) {
-            if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.pdf')) {
+            if (entry.kind === 'file' && !entry.name.startsWith('.') && !entry.name.startsWith('._')) {
               collected.push(await (entry as FileSystemFileHandle).getFile());
-            } else if (entry.kind === 'directory') {
+            } else if (entry.kind === 'directory' && !entry.name.startsWith('.')) {
               await walkDir(entry as FileSystemDirectoryHandle);
             }
           }
         };
         await walkDir(dir);
         if (collected.length > 0) {
-          await importFiles(collected);
+          await importFiles(collected, true);
           return;
         }
       } catch (e) {
@@ -370,10 +438,10 @@ export default function Library() {
           <p className="mt-4 max-w-lg text-[15px] leading-7 text-[#71817a]">{t('libraryHeroSub')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={fileRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" data-testid="input-import-pdfs" onChange={e => void importFiles(e.target.files, false)}/>
+          <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" data-testid="input-import-pdfs" onChange={e => void importFiles(e.target.files, false)}/>
           <input ref={folderRef} type="file" multiple {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} className="hidden" data-testid="input-import-folder" onChange={e => void importFiles(e.target.files, true)}/>
-          <button data-testid="button-import-pdfs" onClick={() => fileRef.current?.click()} disabled={importing} className="inline-flex items-center gap-2.5 rounded-full bg-[#45695a] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(54,89,77,.18)] transition hover:-translate-y-0.5 hover:bg-[#36594d] disabled:opacity-60"><Plus size={18}/>{importing ? 'Adding PDFs…' : t('addPdfs')}</button>
-          <button data-testid="button-import-folder" onClick={() => folderRef.current?.click()} disabled={importing} className="inline-flex items-center gap-2 rounded-full border border-[#d7d8cb] bg-[#fbfaf4] px-5 py-3.5 text-sm font-semibold text-[#36594d] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f0efe4] disabled:opacity-60"><FolderOpen size={17}/>{t('importFolder')}</button>
+          <button data-testid="button-import-pdfs" onClick={() => fileRef.current?.click()} disabled={importing} className="inline-flex items-center gap-2.5 rounded-full bg-[#45695a] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(54,89,77,.18)] transition hover:-translate-y-0.5 hover:bg-[#36594d] disabled:opacity-60"><Plus size={18}/>{importing ? 'Loading Shelf…' : t('addPdfs')}</button>
+          <button data-testid="button-import-folder" onClick={() => void handleSmartFolderLink()} disabled={importing} className="inline-flex items-center gap-2 rounded-full border border-[#d7d8cb] bg-[#fbfaf4] px-5 py-3.5 text-sm font-semibold text-[#36594d] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f0efe4] disabled:opacity-60"><FolderOpen size={17}/>{t('importFolder')}</button>
         </div>
       </div>
       <div className="mt-8 grid grid-cols-2 gap-3 sm:max-w-xl sm:grid-cols-3">
@@ -448,7 +516,7 @@ export default function Library() {
       )}
 
       {loading ? <div data-testid="status-library-loading" className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{[0,1,2,3,4].map(i=><div key={i} className="animate-pulse"><div className="aspect-[.72] rounded-[18px] bg-[#e8e6dc]"/><div className="mt-3 h-4 w-3/4 rounded bg-[#e8e6dc]"/><div className="mt-2 h-3 w-1/2 rounded bg-[#e8e6dc]"/></div>)}</div>
-      : books.length===0 ? <div data-testid="empty-library" className="relative overflow-hidden rounded-[28px] border border-[#e1e1d3] bg-[#eeefe1] px-6 py-12 text-center sm:py-16"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full border border-[#d2d9bb]"/><div className="absolute -left-12 bottom-[-78px] h-52 w-52 rounded-full border border-[#d2d9bb]"/><span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-[#dce3c5] text-[#597362]"><FolderOpen size={28}/></span><p className="relative mt-5 text-[11px] font-bold uppercase tracking-[.18em] text-[#758071]">A shelf, waiting</p><h3 className="relative mt-2 font-display text-3xl">Bring a book along.</h3><p className="relative mx-auto mt-2 max-w-sm text-sm leading-6 text-[#71817a]">Choose PDFs or import a whole folder from your device. They’ll stay in this browser, ready whenever you are.</p><div className="relative mt-6 flex flex-wrap items-center justify-center gap-3"><button data-testid="button-empty-import" onClick={()=>fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white"><Upload size={16}/>Choose PDFs</button><button data-testid="button-empty-import-folder" onClick={()=>folderRef.current?.click()} className="inline-flex items-center gap-2 rounded-full border border-[#c8ccb9] bg-[#fbfaf4] px-5 py-3 text-sm font-semibold text-[#36594d]"><FolderOpen size={16}/>Import Folder</button></div><p className="relative mx-auto mt-4 max-w-xs text-[11px] text-[#7b877e]">Tip: Press &amp; hold or Shift-click to select multiple PDFs at once.</p></div>
+      : books.length===0 ? <div data-testid="empty-library" className="relative overflow-hidden rounded-[28px] border border-[#e1e1d3] bg-[#eeefe1] px-6 py-12 text-center sm:py-16"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full border border-[#d2d9bb]"/><div className="absolute -left-12 bottom-[-78px] h-52 w-52 rounded-full border border-[#d2d9bb]"/><span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-[#dce3c5] text-[#597362]"><FolderOpen size={28}/></span><p className="relative mt-5 text-[11px] font-bold uppercase tracking-[.18em] text-[#758071]">A shelf, waiting</p><h3 className="relative mt-2 font-display text-3xl">Bring a book along.</h3><p className="relative mx-auto mt-2 max-w-sm text-sm leading-6 text-[#71817a]">Choose PDFs or import a whole folder from your device. They’ll stay in this browser, ready whenever you are.</p><div className="relative mt-6 flex flex-wrap items-center justify-center gap-3"><button data-testid="button-empty-import" onClick={()=>fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white"><Upload size={16}/>Choose PDFs</button><button data-testid="button-empty-import-folder" onClick={() => void handleSmartFolderLink()} className="inline-flex items-center gap-2 rounded-full border border-[#c8ccb9] bg-[#fbfaf4] px-5 py-3 text-sm font-semibold text-[#36594d]"><FolderOpen size={16}/>Import Folder</button></div><p className="relative mx-auto mt-4 max-w-xs text-[11px] text-[#7b877e]">Tip: Press &amp; hold or Shift-click to select multiple PDFs at once.</p></div>
       : visible.length===0 ? <div data-testid="empty-search-results" className="rounded-[26px] border border-dashed border-[#d9d9ca] bg-[#fbfaf4] px-6 py-12 text-center"><Search size={25} className="mx-auto text-[#8c998b]"/><h3 className="mt-3 font-display text-2xl">Nothing on this shelf.</h3><p className="mt-1 text-sm text-[#71817a]">Try another search or loosen your filters.</p><button data-testid="button-clear-filters" onClick={()=>{setQuery('');setAuthor('All authors');setGenre('All genres');setTag('All folders');setFilter('Everything');}} className="mt-4 text-sm font-semibold text-[#45695a] underline underline-offset-4">Clear search & filters</button></div>
       : <div data-testid="book-results" className={view==='grid'?'grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5':'space-y-3'}>
         {visible.map(book => {

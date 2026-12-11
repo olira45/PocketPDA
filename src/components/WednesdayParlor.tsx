@@ -900,11 +900,24 @@ export function WednesdayParlor({
                         {PIECE_UNICODE[piece.color][piece.type]}
                       </span>
                     )}
+                    {file === 0 && (
+                      <span className="pointer-events-none absolute left-1 top-0.5 text-[9px] font-bold opacity-55">
+                        {8 - rank}
+                      </span>
+                    )}
+                    {rank === 7 && (
+                      <span className="pointer-events-none absolute bottom-0.5 right-1 text-[9px] font-bold opacity-55">
+                        {'abcdefgh'[file]}
+                      </span>
+                    )}
+                    {isInCheckSq && (
+                      <span className="parlor-pulse-ring pointer-events-none absolute inset-1 rounded-full border-2 border-white" />
+                    )}
                     {legalDest && !piece && (
-                      <span className="h-3 w-3 rounded-full bg-[#263e37]/50" />
+                      <span className="parlor-pulse-ring h-3 w-3 rounded-full bg-[#263e37]/55" />
                     )}
                     {legalDest && piece && (
-                      <span className="pointer-events-none absolute inset-1 rounded-full border-2 border-[#263e37]/75" />
+                      <span className="parlor-pulse-ring pointer-events-none absolute inset-1 rounded-full border-2 border-[#263e37]/80" />
                     )}
                   </button>
                 );
@@ -1113,7 +1126,7 @@ export function WednesdayParlor({
                   key={idx}
                   type="button"
                   onClick={() => handleToggleTile(idx)}
-                  className="parlor-piece-enter parlor-ghost-transition relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-[#1f2f28] text-sm font-extrabold text-[#263e37] shadow-sm"
+                  className="parlor-tile-pop parlor-ghost-transition relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-[#1f2f28] text-sm font-extrabold text-[#263e37] shadow-sm"
                 >
                   {activeBank.letters[idx]}
                   <span className="absolute bottom-0.5 right-1 text-[8px] opacity-65">
@@ -1369,7 +1382,7 @@ export function WednesdayParlor({
           </div>
 
           {/* Poem Scroll Card */}
-          <div className="surface-locked-ink rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm text-[#1f2f28]">
+          <div className={`surface-locked-ink rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm text-[#1f2f28] ${poetryAmbience !== 'none' ? 'parlor-hearth-glow' : ''}`}>
             <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
             <div className="mb-3 text-xs font-medium text-[#7a5837]">
               {activePoem.author} ({activePoem.year})
