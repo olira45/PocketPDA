@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Award, CheckCircle2, RotateCcw, Shapes, Sparkles, Star, Trophy, Volume2 } from 'lucide-react';
 import type { EducationStage } from '../lib/pda-db';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
+import { playAppSound } from '../lib/sound-fx';
 
 type GameId = 'football3d' | 'crossover3d' | 'shapes';
 type TargetMode = 'mix' | 'numbers' | 'letters';
@@ -297,7 +298,7 @@ export default function KidGamesHub({
     const nextScore = scoreCount + 1;
     if (nextScore >= 3) {
       setScoreCount(0);
-      playSfx('fanfare');
+      playAppSound('cheer', { kidMode: true });
       setStatusMsg(`🏆 ${kindWord} You scored ${label} and earned a Trophy!`);
       speakKid(`${kindWord} Awesome job!`);
       setTrophies(prev => {
@@ -309,7 +310,7 @@ export default function KidGamesHub({
       });
     } else {
       setScoreCount(nextScore);
-      playSfx('score');
+      playAppSound('score', { kidMode: true });
       setStatusMsg(`⭐ Nice! ${label} (${nextScore}/3 to ${kindWord})`);
       speakKid(`${label}!`);
     }
@@ -446,7 +447,7 @@ export default function KidGamesHub({
 
         if (Math.hypot(player.position.x - defender.position.x, player.position.z - defender.position.z) < 1.5) {
           defender.position.z = -26;
-          playSfx('boing');
+          playAppSound('boing', { kidMode: true });
         }
 
         ballMesh.position.set(player.position.x + 0.75, 1.2 + Math.abs(Math.sin(clock * 8)) * 0.4, player.position.z - 0.5);
@@ -512,7 +513,7 @@ export default function KidGamesHub({
         }, 700);
       }
     } else {
-      playSfx('boing');
+      playAppSound('boing', { kidMode: true });
       setStatusMsg(`Defender stayed in front! Look for ${crossAnswer}!`);
       speakKid(`Look for ${crossAnswer}!`);
     }
@@ -533,7 +534,7 @@ export default function KidGamesHub({
       const updated = nextDotIdx + 1;
       setNextDotIdx(updated);
       if (updated >= currentShape.dots.length) {
-        playSfx('fanfare');
+        playAppSound('cheer', { kidMode: true });
         setShapeNotice(`BOOM! ${currentShape.revealName} Sticker Unlocked!`);
         speakKid(`Awesome! You unlocked the ${currentShape.revealName}`);
         setUnlockedStickers(prev => {

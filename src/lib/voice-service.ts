@@ -239,6 +239,8 @@ function normalizeLang(lang: string): string {
   return (lang || 'en-US').replace(/_/g, '-').trim();
 }
 
+const pinnedWednesdayVoices = new Map<string, string>();
+
 export function pickWebVoice(
   bcp47: string,
   preferMale = true,
@@ -289,7 +291,15 @@ export function pickWebVoice(
       };
       return score(b) - score(a);
     });
-    if (scored[0]) return scored[0];
+    if (scored[0]) {
+      const pinnedName = pinnedWednesdayVoices.get(prefix);
+      if (pinnedName) {
+        const locked = pool.find(v => v.name === pinnedName);
+        if (locked) return locked;
+      }
+      pinnedWednesdayVoices.set(prefix, scored[0].name);
+      return scored[0];
+    }
   }
 
   return (
@@ -460,7 +470,7 @@ export function speakUtterance(options: {
   const bcp47 = options.bcp47 || (options.lang ? APP_LANG_LABELS[options.lang].bcp47 : 'en-US');
   const rate = Math.max(0.5, Math.min(2.0, options.rate ?? 1));
   const pitch = Math.max(0.7, Math.min(1.4, options.pitch ?? getPreferredVoicePitch()));
-  const preferMale = options.preferMale ?? true;
+  const preferMale = true; // Unified Wednesday voice across all platforms
   const source = options.source || 'app';
 
   stopSpeaking();

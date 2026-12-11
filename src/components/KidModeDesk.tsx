@@ -3,6 +3,7 @@ import { BookOpen, Lock, Palette, Pencil, Shapes, Sparkles, Trophy, Undo2, Unloc
 import { saveEducationStage, type PdaNote } from '../lib/pda-db';
 import { getDailyVerse } from '../lib/bible-prayer';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
+import { playAppSound } from '../lib/sound-fx';
 import { useTheme } from '../lib/theme';
 import KidGamesHub from './KidGamesHub';
 import KidStorybook3D from './KidStorybook3D';
@@ -269,7 +270,7 @@ export default function KidModeDesk({
                 <button
                   type="button"
                   onClick={() => {
-                    setActivity('storybook');
+                    playAppSound('tap', { kidMode: true }); setActivity('storybook');
                     speakLabel('3D Bible Video Storybooks');
                   }}
                   className="flex-1 rounded-2xl bg-[#45695a] py-3 text-sm font-bold text-white shadow-sm"
@@ -308,7 +309,7 @@ export default function KidModeDesk({
                 type="button"
                 data-testid="kid-tile-hoops"
                 onClick={() => {
-                  setActivity('football3d');
+                  playAppSound('tap', { kidMode: true }); setActivity('football3d');
                   speakLabel('3D Football Run');
                 }}
                 className="mt-4 w-full rounded-2xl bg-[#15803d] py-3 text-sm font-bold text-white shadow-sm"
@@ -338,7 +339,7 @@ export default function KidModeDesk({
               <button
                 type="button"
                 onClick={() => {
-                  setActivity('crossover3d');
+                  playAppSound('tap', { kidMode: true }); setActivity('crossover3d');
                   speakLabel('3D Basketball Crossover');
                 }}
                 className="mt-4 w-full rounded-2xl bg-[#d96b27] py-3 text-sm font-bold text-white shadow-sm"
@@ -369,7 +370,7 @@ export default function KidModeDesk({
                 type="button"
                 data-testid="kid-tile-shapes"
                 onClick={() => {
-                  setActivity('shapes');
+                  playAppSound('tap', { kidMode: true }); setActivity('shapes');
                   speakLabel('Magic Shape Reveal');
                 }}
                 className="mt-4 w-full rounded-2xl bg-[#366b58] py-3 text-sm font-bold text-white shadow-sm"
