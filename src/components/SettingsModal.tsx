@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { CarrySyncCard } from './CarrySyncCard';
+import { SettingsTargetTester } from './SettingsTargetTester';
 import { ExportBridgeButton } from './ExportBridgeButton';
 import type { SharePayload } from './ShareSheetModal';
 import { buildNotesExportPayload, buildStudyPlanExportPayload } from '../lib/export-bridge';
@@ -889,6 +890,13 @@ export default function SettingsModal({
               </div>
             )}
           </div>
+
+          <SettingsTargetTester
+            panelBg={isDark ? 'border-white/10 bg-white/5' : 'border-black/10 bg-black/[0.02]'}
+            subText={subText}
+            inputCls={inputCls}
+            onStatusMessage={setStatusMsg}
+          />
 
           {isKioskMode() && (
             <div
