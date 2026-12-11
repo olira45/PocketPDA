@@ -62,7 +62,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   // Double-storage guard: never duplicate /packs/*.json in SW Cache Storage (unpacked sequentially to IndexedDB).
-  if (url.pathname.startsWith('/packs/')) return;
+  if (url.pathname.startsWith('/packs/') || url.pathname.startsWith('/books/')) return;
 
   // Network-first for HTML navigation, index.html, and version.json so updates arrive promptly
   if (

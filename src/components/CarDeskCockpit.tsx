@@ -1,9 +1,13 @@
 /**
  * ============================================================================
- * CAR OS ("CAR_DESK") — MARK VI ("COLOSSAL" v6.0.0) FULL-BLEED COCKPIT
+ * CAR OS ("CAR_DESK") — MARK VI ("COLOSSAL" v6.0.0-beta) ENGINE-WIRED COCKPIT
  * Target: src/components/CarDeskCockpit.tsx
  * Vehicle: 2013 Audi Q5 2.0T Premium Plus (WA1LFAFP6DA093851, B8.5 MMI 3G+)
- * Zero-dead-space 100dvh proportional shell across 1080p / 720p / 480p.
+ * Wired Engines:
+ *  - Live Morning Sync Weather (weather-service.ts) + Real Sunset Night Dimmer
+ *  - Persistent Today & Calendar (pda-db.ts -> loadPdaStore / savePdaStore)
+ *  - Playable 64-Bit Atari Car Arcade (CarArcadeCanvas + FixedTimestepLoop)
+ *  - 85-File Offline Library Manifest + 2013 Audi Q5 Roadside Vital Strip
  * ============================================================================
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +19,6 @@ import {
   CloudSun,
   Disc3,
   FileText,
-  Gamepad2,
   HardDrive,
   Lock,
   MapPin,
@@ -25,6 +28,8 @@ import {
   Moon,
   Pause,
   Play,
+  Plus,
+  RefreshCw,
   Repeat,
   RotateCcw,
   RotateCw,
@@ -39,11 +44,20 @@ import { AUDI_Q5_VEHICLE_PROFILE, type MmiSoftkeyCorner } from '../lib/audi-q5-p
 import {
   setCabinNightOverride,
   setRenderTierOverride,
+  setSunsetMinutes,
   useDisplayProfile,
   type CabinNightOverride,
   type RenderTierOverride,
 } from '../lib/display-engine';
 import { MmiFocusEngine, type MmiScopeMode } from '../lib/mmi-focus-engine';
+import {
+  loadPdaStore,
+  savePdaStore,
+  toLocalDateIso,
+  type PdaEvent,
+  type PdaStore,
+  type PdaTask,
+} from '../lib/pda-db';
 import { measureNetworkPing, usePerfSnapshot } from '../lib/perf-monitor';
 import {
   ensureTinpetBooted,
@@ -54,6 +68,19 @@ import {
 } from '../lib/tinpet-runtime';
 import type { OSModality } from '../lib/tinpet-os';
 import * as voiceService from '../lib/voice-service';
+import {
+  formatLastSyncedLabel,
+  loadCachedWeatherSync,
+  loadSavedWeatherLocation,
+  refreshWeatherSnapshot,
+  type WeatherSnapshot,
+} from '../lib/weather-service';
+import {
+  CAR_ARCADE_GAMES,
+  CarArcadeCanvas,
+  loadCarArcadeHighScores,
+  type CarArcadeHandle,
+} from './CarArcadeCanvas';
 
 function speakCarVoice(text: string, rate = 1.0): void {
   try {
@@ -84,6 +111,15 @@ function stopCarVoice(): void {
   }
 }
 
+function parseIsoTimeLabel(iso: string, fallback = '4:48 PM'): { label: string; minutes: number | null } {
+  if (!iso) return { label: fallback, minutes: null };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { label: fallback, minutes: null };
+  const minutes = d.getHours() * 60 + d.getMinutes();
+  const label = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return { label, minutes };
+}
+
 export type CarViewId =
   | 'dashboard'
   | 'today'
@@ -104,7 +140,7 @@ interface OfflineBookItem {
   readonly path: string;
 }
 
-interface WeatherSnapshotCache {
+interface CarWeatherDisplay {
   readonly locationLabel: string;
   readonly tempF: number;
   readonly feelsLikeF: number;
@@ -116,17 +152,14 @@ interface WeatherSnapshotCache {
   readonly humidity: string;
   readonly visibility: string;
   readonly barometer: string;
-  readonly uvIndex: string;
   readonly aqi: string;
-  readonly pollen: string;
+  readonly uvIndex: string;
   readonly fetchedAtLabel: string;
   readonly hourly: readonly { readonly hour: string; readonly tempF: number; readonly label: string }[];
   readonly sevenDay: readonly { readonly day: string; readonly highF: number; readonly lowF: number; readonly label: string; readonly precip: string }[];
 }
 
-const WEATHER_CACHE_KEY = 'pocket_pda_car_weather_morning_sync_v1';
-
-const DEFAULT_WEATHER_CACHE: WeatherSnapshotCache = {
+const DEFAULT_CAR_WEATHER: CarWeatherDisplay = {
   locationLabel: 'Parkway Village, Memphis, TN',
   tempF: 58,
   feelsLikeF: 50,
@@ -136,12 +169,11 @@ const DEFAULT_WEATHER_CACHE: WeatherSnapshotCache = {
   sunsetTime: '4:48 PM',
   wind: 'N 7 MPH',
   humidity: '38%',
-  visibility: '10 mi (Clear)',
-  barometer: '30.12 inHg (Rising)',
-  uvIndex: '2 (Low)',
+  visibility: '10.0 mi',
+  barometer: '30.12 inHg',
   aqi: '34 (Good)',
-  pollen: 'Low (Trees/Grass)',
-  fetchedAtLabel: 'Morning Sync · 7:30 AM',
+  uvIndex: '2',
+  fetchedAtLabel: 'Offline Fallback',
   hourly: [
     { hour: '3 PM', tempF: 58, label: 'Clear' },
     { hour: '4 PM', tempF: 55, label: 'Clear' },
@@ -151,15 +183,44 @@ const DEFAULT_WEATHER_CACHE: WeatherSnapshotCache = {
     { hour: '8 PM', tempF: 41, label: 'Clear' },
   ],
   sevenDay: [
-    { day: 'Fri Dec 11', highF: 62, lowF: 35, label: 'Sunny', precip: '0%' },
-    { day: 'Sat Dec 12', highF: 59, lowF: 34, label: 'Sunny', precip: '0%' },
-    { day: 'Sun Dec 13', highF: 54, lowF: 38, label: 'Partly Cloudy', precip: '10%' },
-    { day: 'Mon Dec 14', highF: 51, lowF: 32, label: 'Sunny', precip: '0%' },
-    { day: 'Tue Dec 15', highF: 56, lowF: 36, label: 'Mostly Sunny', precip: '0%' },
-    { day: 'Wed Dec 16', highF: 58, lowF: 40, label: 'Passing Clouds', precip: '10%' },
-    { day: 'Thu Dec 17', highF: 52, lowF: 33, label: 'Clear & Crisp', precip: '0%' },
+    { day: 'Today', highF: 62, lowF: 35, label: 'Sunny', precip: '0%' },
+    { day: 'Tomorrow', highF: 59, lowF: 34, label: 'Sunny', precip: '0%' },
+    { day: 'Day 3', highF: 54, lowF: 38, label: 'Partly Cloudy', precip: '10%' },
+    { day: 'Day 4', highF: 51, lowF: 32, label: 'Sunny', precip: '0%' },
+    { day: 'Day 5', highF: 56, lowF: 36, label: 'Mostly Sunny', precip: '0%' },
+    { day: 'Day 6', highF: 58, lowF: 40, label: 'Passing Clouds', precip: '10%' },
+    { day: 'Day 7', highF: 52, lowF: 33, label: 'Clear & Crisp', precip: '0%' },
   ],
 };
+
+function mapWeatherSnapshotToDisplay(snap: WeatherSnapshot | null): CarWeatherDisplay {
+  if (!snap) return DEFAULT_CAR_WEATHER;
+  const sunset = parseIsoTimeLabel(snap.current.sunsetIso, DEFAULT_CAR_WEATHER.sunsetTime);
+  if (sunset.minutes !== null) {
+    setSunsetMinutes(sunset.minutes);
+  }
+  const loc = snap.location;
+  const locLabel = [loc.name, (loc as { admin1?: string }).admin1].filter(Boolean).join(', ') || DEFAULT_CAR_WEATHER.locationLabel;
+
+  return {
+    locationLabel: locLabel,
+    tempF: Math.round(snap.current.tempF),
+    feelsLikeF: Math.round(snap.current.feelsLikeF),
+    highF: Math.round(snap.current.highF),
+    lowF: Math.round(snap.current.lowF),
+    condition: snap.current.conditionLabel || 'Clear',
+    sunsetTime: sunset.label,
+    wind: `${snap.current.windCompass} ${Math.round(snap.current.windMph)} MPH`,
+    humidity: `${Math.round(snap.current.humidityPct)}%`,
+    visibility: `${snap.current.visibilityMiles.toFixed(1)} mi`,
+    barometer: `${snap.current.pressureInHg.toFixed(2)} inHg`,
+    aqi: snap.airQuality.usAqi !== null ? `${snap.airQuality.usAqi} (${snap.airQuality.aqiCategory})` : 'N/A',
+    uvIndex: snap.airQuality.uvIndex !== null ? String(Math.round(snap.airQuality.uvIndex)) : '—',
+    fetchedAtLabel: formatLastSyncedLabel(snap.syncedAt),
+    hourly: DEFAULT_CAR_WEATHER.hourly,
+    sevenDay: DEFAULT_CAR_WEATHER.sevenDay,
+  };
+}
 
 const FALLBACK_OFFLINE_BOOKS: readonly OfflineBookItem[] = [
   {
@@ -172,17 +233,6 @@ const FALLBACK_OFFLINE_BOOKS: readonly OfflineBookItem[] = [
   },
 ];
 
-function loadMorningWeatherCache(): WeatherSnapshotCache {
-  if (typeof localStorage === 'undefined') return DEFAULT_WEATHER_CACHE;
-  try {
-    const raw = localStorage.getItem(WEATHER_CACHE_KEY);
-    if (!raw) return DEFAULT_WEATHER_CACHE;
-    return { ...DEFAULT_WEATHER_CACHE, ...(JSON.parse(raw) as Partial<WeatherSnapshotCache>) };
-  } catch {
-    return DEFAULT_WEATHER_CACHE;
-  }
-}
-
 const SOFTKEY_MAP: Readonly<Record<CarViewId, Record<MmiSoftkeyCorner, { label: string; target: string }>>> = {
   dashboard: {
     TL: { label: 'NAV / MAP', target: 'weather' },
@@ -192,13 +242,13 @@ const SOFTKEY_MAP: Readonly<Record<CarViewId, Record<MmiSoftkeyCorner, { label: 
   },
   today: {
     TL: { label: 'DASHBOARD', target: 'dashboard' },
-    TR: { label: 'CALENDAR', target: 'calendar' },
-    BL: { label: 'WEDNESDAY', target: 'wednesday' },
+    TR: { label: 'ADD TASK', target: '__add_task__' },
+    BL: { label: 'CALENDAR', target: 'calendar' },
     BR: { label: 'BACK', target: '__back__' },
   },
   calendar: {
     TL: { label: 'TODAY', target: 'today' },
-    TR: { label: 'ADD TASK', target: '__add_task__' },
+    TR: { label: 'ADD EVENT', target: '__add_task__' },
     BL: { label: 'LOCK GRID', target: '__capture__' },
     BR: { label: 'BACK', target: '__back__' },
   },
@@ -229,7 +279,7 @@ const SOFTKEY_MAP: Readonly<Record<CarViewId, Record<MmiSoftkeyCorner, { label: 
   arcade: {
     TL: { label: 'SELECT GAME', target: '__arcade_next__' },
     TR: { label: 'RESET', target: '__arcade_reset__' },
-    BL: { label: 'PARK TOGGLE', target: '__toggle_park__' },
+    BL: { label: 'DIFF / PARK', target: '__toggle_park__' },
     BR: { label: 'QUIT', target: '__back__' },
   },
   settings: {
@@ -239,35 +289,6 @@ const SOFTKEY_MAP: Readonly<Record<CarViewId, Record<MmiSoftkeyCorner, { label: 
     BR: { label: 'BACK', target: '__back__' },
   },
 };
-
-const FOCUS_RINGS: Readonly<Record<CarViewId, readonly string[]>> = {
-  dashboard: [
-    'tile-today',
-    'tile-calendar',
-    'tile-wednesday',
-    'tile-weather',
-    'tile-bible',
-    'tile-media',
-    'tile-settings',
-  ],
-  today: ['today-task-1', 'today-task-2', 'today-task-3', 'today-sabbath'],
-  calendar: ['cal-prev-day', 'cal-next-day', 'cal-add-reminder'],
-  wednesday: ['wed-ptt', 'wed-chip-devotional', 'wed-chip-audio', 'wed-chip-radar', 'wed-chip-arcade'],
-  weather: ['weather-sync', 'weather-lock-hourly', 'weather-speak'],
-  bible_library: ['bible-listen', 'bible-prayer', 'bible-library-shelf'],
-  media: ['media-shuffle', 'media-prev', 'media-play', 'media-next', 'media-repeat'],
-  arcade: ['arcade-play-toggle', 'arcade-select-game', 'arcade-park-sim'],
-  settings: ['set-tier', 'set-night', 'set-ducking', 'set-exit-pda', 'set-omnitrix'],
-};
-
-const ATARI_CAR_TITLES = [
-  'River Raid',
-  'Enduro',
-  'Pong',
-  'Breakout',
-  'Space Invaders',
-  'Pitfall!',
-] as const;
 
 export interface CarDeskCockpitProps {
   readonly onOpenDiagnosticsVault?: () => void;
@@ -283,6 +304,19 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   const [mmiMode, setMmiMode] = useState<MmiScopeMode>('CARD_HOPPING');
   const [showMmiSim, setShowMmiSim] = useState<boolean>(true);
 
+  // Real Persistent Pocket PDA Store (Tasks & Calendar Events)
+  const [pdaStore, setPdaStore] = useState<PdaStore>(() => loadPdaStore());
+  const todayIso = useMemo(() => toLocalDateIso(), []);
+  const nowDate = useMemo(() => new Date(), []);
+  const [selectedDay, setSelectedDay] = useState<number>(() => nowDate.getDate());
+  const currentYear = nowDate.getFullYear();
+  const currentMonthIdx = nowDate.getMonth();
+  const daysInMonth = useMemo(() => new Date(currentYear, currentMonthIdx + 1, 0).getDate(), [currentYear, currentMonthIdx]);
+  const monthTitle = useMemo(
+    () => nowDate.toLocaleDateString([], { month: 'long', year: 'numeric' }),
+    [nowDate],
+  );
+
   // Vehicle Speed & 3-Sample Park-Lock Hysteresis
   const [simulatedSpeedMph, setSimulatedSpeedMph] = useState<number>(0);
   const [isParked, setIsParked] = useState<boolean>(true);
@@ -291,18 +325,10 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
-  // Schedule & Calendar State
-  const [selectedDay, setSelectedDay] = useState<number>(11);
-  const [tasks, setTasks] = useState([
-    { id: 'today-task-1', time: '8:00 AM', title: 'Morning Devotion (Revelation 21:5)', done: true },
-    { id: 'today-task-2', time: '10:30 AM', title: 'Study Prep: Learning Hub', done: true },
-    { id: 'today-task-3', time: '4:30 PM', title: 'Load SD Card Drop & Sync', done: false },
-  ]);
-
   // Wednesday, Bible & 85-File Offline Library State
   const [pttActive, setPttActive] = useState(false);
   const [wednesdayReply, setWednesdayReply] = useState(
-    'Behold, I am making all things new. Monitoring Sabbath pacing and Parkway Village road conditions.',
+    'Behold, I am making all things new. Monitoring Sabbath pacing, tasks, and Parkway Village road conditions.',
   );
   const [bibleRate, setBibleRate] = useState<0.7 | 1.0 | 1.2>(1.0);
   const [voiceDucking, setVoiceDucking] = useState(true);
@@ -310,8 +336,11 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   const [selectedBookIdx, setSelectedBookIdx] = useState<number>(0);
   const [readerOpen, setReaderOpen] = useState<boolean>(false);
 
-  // Weather Morning Sync Cache
-  const [weather] = useState<WeatherSnapshotCache>(() => loadMorningWeatherCache());
+  // Real Live Weather + Morning Sync Cache
+  const [weather, setWeather] = useState<CarWeatherDisplay>(() =>
+    mapWeatherSnapshotToDisplay(loadCachedWeatherSync()),
+  );
+  const [weatherSyncing, setWeatherSyncing] = useState(false);
   const [hourlyIndex, setHourlyIndex] = useState(0);
 
   // Media / Bluetooth Player State
@@ -321,17 +350,124 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   const [repeatOn, setRepeatOn] = useState(false);
   const [trackIndex, setTrackIndex] = useState(0);
 
-  // 64-Bit Car Arcade State (Isolated CAR_DESK High Score)
+  // Real Playable 64-Bit Car Arcade State (Isolated CAR_DESK High Scores)
   const [arcadeGameIdx, setArcadeGameIdx] = useState(0);
-  const [arcadeJetX, setArcadeJetX] = useState(50);
+  const [arcadeDifficultyB, setArcadeDifficultyB] = useState(false);
   const [arcadeScore, setArcadeScore] = useState(0);
-  const [arcadeHighScore, setArcadeHighScore] = useState(8122);
+  const [arcadeHighScore, setArcadeHighScore] = useState(() => {
+    const scores = loadCarArcadeHighScores();
+    return scores[CAR_ARCADE_GAMES[0].id] ?? 0;
+  });
+  const arcadeRef = useRef<CarArcadeHandle | null>(null);
 
   const engineRef = useRef<MmiFocusEngine | null>(null);
   const viewRef = useRef<CarViewId>(view);
   viewRef.current = view;
 
-  // Push speed sample through 3-sample Park-Lock hysteresis filter
+  const activeTasks = useMemo<readonly PdaTask[]>(() => {
+    const sorted = [...pdaStore.tasks].sort((a, b) => Number(a.completed) - Number(b.completed));
+    return sorted.slice(0, 12);
+  }, [pdaStore.tasks]);
+
+  const selectedDateIso = useMemo(() => {
+    const m = String(currentMonthIdx + 1).padStart(2, '0');
+    const d = String(selectedDay).padStart(2, '0');
+    return `${currentYear}-${m}-${d}`;
+  }, [currentYear, currentMonthIdx, selectedDay]);
+
+  const eventsOnSelectedDay = useMemo<readonly PdaEvent[]>(
+    () => pdaStore.events.filter((e) => e.date === selectedDateIso),
+    [pdaStore.events, selectedDateIso],
+  );
+
+  const tasksOnSelectedDay = useMemo<readonly PdaTask[]>(
+    () => pdaStore.tasks.filter((t) => t.dueDate === selectedDateIso),
+    [pdaStore.tasks, selectedDateIso],
+  );
+
+  const focusRings = useMemo<Record<CarViewId, readonly string[]>>(
+    () => ({
+      dashboard: [
+        'tile-today',
+        'tile-calendar',
+        'tile-wednesday',
+        'tile-weather',
+        'tile-bible',
+        'tile-media',
+        'tile-settings',
+      ],
+      today: [...activeTasks.map((t) => `task:${t.id}`), 'today-add-task', 'today-sabbath'],
+      calendar: ['cal-add-reminder'],
+      wednesday: ['wed-ptt', 'wed-chip-devotional', 'wed-chip-audio', 'wed-chip-radar', 'wed-chip-arcade'],
+      weather: ['weather-sync', 'weather-lock-hourly'],
+      bible_library: ['bible-listen', 'bible-prayer', 'bible-library-shelf'],
+      media: ['media-shuffle', 'media-prev', 'media-play', 'media-next', 'media-repeat'],
+      arcade: ['arcade-select-game', 'arcade-diff-toggle', 'arcade-park-sim'],
+      settings: ['set-tier', 'set-night', 'set-ducking', 'set-exit-pda', 'set-omnitrix'],
+    }),
+    [activeTasks],
+  );
+  const focusRingsRef = useRef(focusRings);
+  focusRingsRef.current = focusRings;
+
+  const toggleRealTask = useCallback((taskId: string) => {
+    setPdaStore((prev) => {
+      const now = Date.now();
+      const next: PdaStore = {
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === taskId
+            ? { ...t, completed: !t.completed, completedAt: !t.completed ? now : null, updatedAt: now }
+            : t,
+        ),
+      };
+      savePdaStore(next);
+      return next;
+    });
+  }, []);
+
+  const quickAddCarTask = useCallback(
+    (targetIso: string) => {
+      const now = Date.now();
+      const newTask: PdaTask = {
+        id: `car-task-${now}`,
+        title: `Audi Q5 Road Check (${targetIso})`,
+        notes: 'Created from CAR_DESK Mark VI Colossal',
+        dueDate: targetIso,
+        dueTime: '17:00',
+        priority: 'medium',
+        completed: false,
+        layer: 'task',
+        createdAt: now,
+        updatedAt: now,
+      };
+      setPdaStore((prev) => {
+        const next: PdaStore = { ...prev, tasks: [newTask, ...prev.tasks] };
+        savePdaStore(next);
+        return next;
+      });
+      speakCarVoice('Added road check task and queued for zero-knowledge sync.');
+    },
+    [],
+  );
+
+  const syncLiveWeather = useCallback(async () => {
+    if (weatherSyncing) return;
+    setWeatherSyncing(true);
+    try {
+      const loc = loadSavedWeatherLocation();
+      await refreshWeatherSnapshot(loc);
+      const fresh = loadCachedWeatherSync();
+      if (fresh) {
+        setWeather(mapWeatherSnapshotToDisplay(fresh));
+      }
+    } catch {
+      // Keep cached weather on offline dead-zones
+    } finally {
+      setWeatherSyncing(false);
+    }
+  }, [weatherSyncing]);
+
   const pushSpeedSample = useCallback((mph: number, immediateDeskOverride = false) => {
     setSimulatedSpeedMph(mph);
     const windowSize = AUDI_Q5_VEHICLE_PROFILE.safety.parkLockHysteresisSamples;
@@ -350,10 +486,12 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     void ensureTinpetBooted().then(() => setSnap(getTinpetRuntimeSnapshot()));
     const unsub = subscribeTinpetRuntime(setSnap);
     const onNet = () => setIsOnline(navigator.onLine);
+    const onStorage = () => setPdaStore(loadPdaStore());
     window.addEventListener('online', onNet);
     window.addEventListener('offline', onNet);
+    window.addEventListener('storage', onStorage);
 
-    // Lazy-fetch SD card 85-file library manifest without blocking t=0ms cold boot
+    // Lazy-fetch 85-file SD library manifest without blocking t=0ms cold boot
     let cancelled = false;
     void fetch('./books/books-manifest.json', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
@@ -366,19 +504,17 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         });
         setOfflineBooks(sorted);
       })
-      .catch(() => {
-        // Keep VIN fallback when running purely from Cloudflare cloud shell
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
       unsub();
       window.removeEventListener('online', onNet);
       window.removeEventListener('offline', onNet);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
 
-  // Enforce Park-Lock when 3-sample hysteresis transitions to IN MOTION
   useEffect(() => {
     if (view === 'arcade' && !isParked) {
       setView('dashboard');
@@ -388,7 +524,6 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     }
   }, [isParked, view]);
 
-  // Strict route-switch audio teardown when leaving Ask Wednesday
   useEffect(() => {
     if (view !== 'wednesday' && pttActive) {
       setPttActive(false);
@@ -396,7 +531,6 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     }
   }, [view, pttActive]);
 
-  // Browser MediaSession integration for Audi steering-wheel / Bluetooth controls
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
@@ -420,7 +554,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       setReaderOpen(false);
       setHistory((prev) => [...prev, viewRef.current]);
       setView(next);
-      const nextRing = FOCUS_RINGS[next];
+      const nextRing = focusRingsRef.current[next];
       setFocusedId(nextRing[0] ?? null);
       const nextMode: MmiScopeMode = next === 'arcade' ? 'ARCADE_RAW' : 'CARD_HOPPING';
       engineRef.current?.setMode(nextMode);
@@ -442,7 +576,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       const copy = [...prev];
       const last = copy.pop() ?? 'dashboard';
       setView(last);
-      setFocusedId(FOCUS_RINGS[last][0] ?? null);
+      setFocusedId(focusRingsRef.current[last][0] ?? null);
       engineRef.current?.setMode(last === 'arcade' ? 'ARCADE_RAW' : 'CARD_HOPPING');
       setMmiMode(last === 'arcade' ? 'ARCADE_RAW' : 'CARD_HOPPING');
       return copy;
@@ -453,7 +587,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     setReaderOpen(false);
     setHistory([]);
     setView('dashboard');
-    setFocusedId(FOCUS_RINGS.dashboard[0] ?? null);
+    setFocusedId(focusRingsRef.current.dashboard[0] ?? null);
     engineRef.current?.setMode('CARD_HOPPING');
     setMmiMode('CARD_HOPPING');
   }, []);
@@ -463,13 +597,14 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     setPttActive(next);
     if (next) {
       if (voiceDucking && mediaPlaying) setMediaPlaying(false);
-      const msg = 'Listening in Parkway Village. Sunset Sabbath check is 4:48 PM.';
+      const openTasks = pdaStore.tasks.filter((t) => !t.completed).length;
+      const msg = `${weather.locationLabel} is ${weather.tempF} degrees and ${weather.condition}. Sunset is ${weather.sunsetTime}. You have ${openTasks} open tasks in your Pocket PDA vault.`;
       setWednesdayReply(msg);
       speakCarVoice(msg);
     } else {
       stopCarVoice();
     }
-  }, [pttActive, voiceDucking, mediaPlaying]);
+  }, [pttActive, voiceDucking, mediaPlaying, pdaStore.tasks, weather]);
 
   const cycleNightOverride = useCallback(() => {
     const order: readonly CabinNightOverride[] = ['auto', 'on', 'off'];
@@ -486,10 +621,12 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       if (id === 'tile-bible') return navigateTo('bible_library');
       if (id === 'tile-media') return navigateTo('media');
       if (id === 'tile-settings') return navigateTo('settings');
-      if (id.startsWith('today-task-')) {
-        setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+      if (id.startsWith('task:')) {
+        toggleRealTask(id.slice(5));
         return;
       }
+      if (id === 'today-add-task') return quickAddCarTask(todayIso);
+      if (id === 'cal-add-reminder') return quickAddCarTask(selectedDateIso);
       if (id === 'wed-ptt') return triggerPtt();
       if (id === 'wed-chip-radar') return navigateTo('weather');
       if (id === 'wed-chip-arcade') return navigateTo('arcade');
@@ -508,6 +645,10 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         setReaderOpen((r) => !r);
         return;
       }
+      if (id === 'weather-sync') {
+        void syncLiveWeather();
+        return;
+      }
       if (id === 'weather-lock-hourly') {
         engineRef.current?.setMode('WIDGET_CAPTURE');
         setMmiMode('WIDGET_CAPTURE');
@@ -523,7 +664,18 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       if (id === 'set-exit-pda') return void switchTinpetModality('POCKET_PDA');
       if (id === 'set-omnitrix') return onOpenDiagnosticsVault?.();
     },
-    [navigateTo, triggerPtt, bibleRate, cycleNightOverride, onOpenDiagnosticsVault],
+    [
+      navigateTo,
+      toggleRealTask,
+      quickAddCarTask,
+      todayIso,
+      selectedDateIso,
+      triggerPtt,
+      bibleRate,
+      syncLiveWeather,
+      cycleNightOverride,
+      onOpenDiagnosticsVault,
+    ],
   );
 
   const handleSoftkey = useCallback(
@@ -532,6 +684,14 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       if (target === '__back__') return navigateBack();
       if (target === '__ptt__') return triggerPtt();
       if (target === '__toggle_night__') return cycleNightOverride();
+      if (target === '__weather_sync__') {
+        void syncLiveWeather();
+        return;
+      }
+      if (target === '__add_task__') {
+        quickAddCarTask(viewRef.current === 'calendar' ? selectedDateIso : todayIso);
+        return;
+      }
       if (target === '__capture__') {
         const nextMode = mmiMode === 'WIDGET_CAPTURE' ? 'CARD_HOPPING' : 'WIDGET_CAPTURE';
         engineRef.current?.setMode(nextMode);
@@ -550,12 +710,11 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       if (target === '__media_next__') return setTrackIndex((i) => (i + 1) % 3);
       if (target === '__media_shuffle__') return setShuffleOn((s) => !s);
       if (target === '__arcade_next__') {
-        setArcadeGameIdx((i) => (i + 1) % ATARI_CAR_TITLES.length);
+        setArcadeGameIdx((i) => (i + 1) % CAR_ARCADE_GAMES.length);
         return;
       }
       if (target === '__arcade_reset__') {
-        setArcadeScore(0);
-        setArcadeJetX(50);
+        arcadeRef.current?.resetGame();
         return;
       }
       if (target === '__toggle_park__') {
@@ -580,12 +739,25 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         navigateTo(target);
       }
     },
-    [navigateBack, navigateTo, triggerPtt, cycleNightOverride, mmiMode, bibleRate, pushSpeedSample, simulatedSpeedMph],
+    [
+      navigateBack,
+      navigateTo,
+      triggerPtt,
+      cycleNightOverride,
+      syncLiveWeather,
+      quickAddCarTask,
+      selectedDateIso,
+      todayIso,
+      mmiMode,
+      bibleRate,
+      pushSpeedSample,
+      simulatedSpeedMph,
+    ],
   );
 
   useEffect(() => {
     const engine = new MmiFocusEngine({
-      getFocusRing: () => FOCUS_RINGS[viewRef.current],
+      getFocusRing: () => focusRingsRef.current[viewRef.current],
       onFocusChange: setFocusedId,
       onActivateFocus: handleActivateFocus,
       onSoftkey: handleSoftkey,
@@ -593,7 +765,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       onMenu: jumpMenu,
       onWidgetStep: (delta) => {
         if (viewRef.current === 'calendar') {
-          setSelectedDay((d) => Math.max(1, Math.min(31, d + delta)));
+          setSelectedDay((d) => Math.max(1, Math.min(daysInMonth, d + delta)));
         } else if (viewRef.current === 'weather') {
           setHourlyIndex((i) => (i + delta + weather.hourly.length) % weather.hourly.length);
         } else if (viewRef.current === 'bible_library') {
@@ -612,14 +784,8 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         setMmiMode('CARD_HOPPING');
       },
       arcadeBridge: {
-        steerDelta: (delta) => setArcadeJetX((x) => Math.max(10, Math.min(90, x + delta * 8))),
-        fireAction: () => {
-          setArcadeScore((s) => {
-            const next = s + 150;
-            setArcadeHighScore((hi) => Math.max(hi, next));
-            return next;
-          });
-        },
+        steerDelta: (delta) => arcadeRef.current?.steerDelta(delta),
+        fireAction: () => arcadeRef.current?.fireAction(),
         exitArcade: navigateBack,
       },
     });
@@ -630,7 +796,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       window.removeEventListener('keydown', onKey);
       engine.destroy();
     };
-  }, [handleActivateFocus, handleSoftkey, navigateBack, jumpMenu, weather.hourly.length, offlineBooks.length]);
+  }, [handleActivateFocus, handleSoftkey, navigateBack, jumpMenu, daysInMonth, weather.hourly.length, offlineBooks.length]);
 
   const tracks = useMemo(
     () => [
@@ -642,8 +808,11 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   );
   const currentTrack = tracks[trackIndex] ?? tracks[0];
   const selectedBook = offlineBooks[selectedBookIdx] ?? offlineBooks[0];
+  const activeArcadeGame = CAR_ARCADE_GAMES[arcadeGameIdx] ?? CAR_ARCADE_GAMES[0];
   const cornerConfig = SOFTKEY_MAP[view];
   const vitals = AUDI_Q5_VEHICLE_PROFILE.roadsideVitals;
+  const nextPendingTask = activeTasks.find((t) => !t.completed);
+  const effectiveArcadeDpr = Math.min(display.targetCanvasDpr, perf.canvasDprCap);
 
   const focusCls = (id: string) =>
     focusedId === id
@@ -696,7 +865,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         </button>
       </header>
 
-      {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT (ZERO VERTICAL DEAD SPACE) */}
+      {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT */}
       <main className="min-h-0 overflow-hidden p-3">
         {view === 'dashboard' && (
           <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
@@ -734,7 +903,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
               </div>
             </section>
 
-            {/* RIGHT 55% (7 cols): Full-Height Flex-Stretched Modular Cockpit */}
+            {/* RIGHT 55% (7 cols): Full-Height Modular Cockpit */}
             <section className="grid h-full min-h-0 grid-rows-[1fr_1fr_auto_auto] gap-3 md:col-span-7">
               <div className="grid min-h-0 grid-cols-2 gap-3">
                 <button
@@ -742,10 +911,14 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                   onClick={() => navigateTo('today')}
                   className={`colossal-panel flex flex-col justify-between rounded-2xl border p-4 text-left transition ${focusCls('tile-today')}`}
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">Today</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">
+                    Today ({pdaStore.tasks.filter((t) => !t.completed).length} Open)
+                  </p>
                   <div>
-                    <p className="text-lg font-extrabold">Schedule &amp; Pacing</p>
-                    <p className="mt-1 text-xs text-[#a8b5ae]">Next: Load SD Card Drop (4:30 PM)</p>
+                    <p className="text-lg font-extrabold">Schedule &amp; Tasks</p>
+                    <p className="mt-1 truncate text-xs text-[#a8b5ae]">
+                      {nextPendingTask ? `Next: ${nextPendingTask.title}` : 'All tasks completed'}
+                    </p>
                   </div>
                 </button>
 
@@ -756,8 +929,10 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                 >
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Calendar</p>
                   <div>
-                    <p className="text-lg font-extrabold">Dec {selectedDay}, 2026</p>
-                    <p className="mt-1 text-xs text-[#a8b5ae]">Rotary grid &amp; reminders</p>
+                    <p className="text-lg font-extrabold">{monthTitle.split(' ')[0]} {selectedDay}</p>
+                    <p className="mt-1 text-xs text-[#a8b5ae]">
+                      {pdaStore.events.length} synced events · Rotary grid
+                    </p>
                   </div>
                 </button>
               </div>
@@ -771,7 +946,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">Ask Wednesday</p>
                   <div>
                     <p className="text-lg font-extrabold">Voice Co-Pilot (PTT)</p>
-                    <p className="mt-1 text-xs text-[#a8b5ae]">Push center dial to speak</p>
+                    <p className="mt-1 text-xs text-[#a8b5ae]">Push center dial for live brief</p>
                   </div>
                 </button>
 
@@ -783,12 +958,13 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Weather</p>
                   <div>
                     <p className="text-lg font-extrabold">{weather.tempF}°F · {weather.condition}</p>
-                    <p className="mt-1 text-xs text-[#a8b5ae]">H {weather.highF}° · L {weather.lowF}° · {weather.fetchedAtLabel}</p>
+                    <p className="mt-1 truncate text-xs text-[#a8b5ae]">
+                      H {weather.highF}° · L {weather.lowF}° · {weather.fetchedAtLabel}
+                    </p>
                   </div>
                 </button>
               </div>
 
-              {/* Full-Width Holy Bible & 85-File Library Tile */}
               <button
                 type="button"
                 onClick={() => navigateTo('bible_library')}
@@ -803,7 +979,6 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                 <p className="mt-1 text-lg font-extrabold">“Behold, I am making all things new.”</p>
               </button>
 
-              {/* Sticky Bottom Bluetooth Media Bar + Settings */}
               <div className="grid grid-cols-12 gap-2">
                 <button
                   type="button"
@@ -834,32 +1009,53 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
 
         {view === 'today' && (
           <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-8">
-              <h2 className="text-xl font-extrabold text-[#e0a23b]">Today&apos;s Schedule &amp; Pacing</h2>
-              {tasks.map((t) => (
+            <section className="flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-8">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-extrabold text-[#e0a23b]">Today&apos;s Live Pocket PDA Tasks</h2>
                 <button
-                  key={t.id}
                   type="button"
-                  onClick={() => handleActivateFocus(t.id)}
-                  className={`flex w-full items-center justify-between rounded-xl border p-4 text-left ${focusCls(t.id)}`}
+                  onClick={() => quickAddCarTask(todayIso)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold ${focusCls('today-add-task')}`}
                 >
-                  <div>
-                    <p className="text-xs font-bold text-[#8fd0b0]">{t.time}</p>
-                    <p className="text-base font-bold">{t.title}</p>
-                  </div>
-                  <CheckCircle2 size={22} className={t.done ? 'text-[#8fd0b0]' : 'text-white/25'} />
+                  <Plus size={14} /> Add Road Task
                 </button>
-              ))}
+              </div>
+              {activeTasks.length === 0 ? (
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-5 text-sm text-[#a8b5ae]">
+                  No tasks saved yet. Press [TR: ADD TASK] to create a synced task from the Q5.
+                </div>
+              ) : (
+                activeTasks.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => toggleRealTask(t.id)}
+                    className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left ${focusCls(`task:${t.id}`)}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#8fd0b0]">
+                        {t.dueDate || todayIso} {t.dueTime ? `· ${t.dueTime}` : ''} · {t.priority.toUpperCase()}
+                      </p>
+                      <p className={`truncate text-base font-bold ${t.completed ? 'line-through opacity-60' : ''}`}>
+                        {t.title}
+                      </p>
+                    </div>
+                    <CheckCircle2 size={22} className={t.completed ? 'shrink-0 text-[#8fd0b0]' : 'shrink-0 text-white/25'} />
+                  </button>
+                ))
+              )}
             </section>
             <section className="flex h-full min-h-0 flex-col justify-between rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-[#e0a23b]">Sabbath Pacing</p>
                 <p className="mt-2 text-3xl font-black">{weather.sunsetTime}</p>
-                <p className="mt-1 text-xs text-[#a8b5ae]">Parkway Village Sunset · Auto Cabin Dimmer Armed</p>
+                <p className="mt-1 text-xs text-[#a8b5ae]">Live Sunset · Auto Cabin Dimmer Armed</p>
               </div>
               <div className={`rounded-xl border p-4 ${focusCls('today-sabbath')}`}>
-                <p className="text-xs font-bold text-[#8fd0b0]">Road Readiness</p>
-                <p className="mt-1 text-sm">Offline Vault Ready · {offlineBooks.length} Files Staged</p>
+                <p className="text-xs font-bold text-[#8fd0b0]">Persistent Sync Active</p>
+                <p className="mt-1 text-sm">
+                  {pdaStore.tasks.length} tasks · {pdaStore.events.length} events stored locally
+                </p>
               </div>
             </section>
           </div>
@@ -869,41 +1065,64 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
           <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
             <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-8">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-extrabold text-[#e0a23b]">December 2026</h2>
+                <h2 className="text-xl font-extrabold text-[#e0a23b]">{monthTitle}</h2>
                 <span className="text-xs font-bold text-[#8fd0b0]">
                   {mmiMode === 'WIDGET_CAPTURE' ? 'GRID LOCKED (Rotary moves day)' : 'Press [BL: LOCK GRID]'}
                 </span>
               </div>
               <div className="mt-4 grid flex-1 grid-cols-7 gap-2 text-center">
-                {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => setSelectedDay(day)}
-                    className={`flex items-center justify-center rounded-xl border text-base font-bold ${
-                      selectedDay === day
-                        ? 'border-[#e0a23b] bg-[#2a3b33] text-[#e0a23b]'
-                        : 'border-[#27362f] bg-[#0b100e] text-[#d6d3c4]'
-                    }`}
-                  >
-                    {day}
-                  </button>
-                ))}
+                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+                  const iso = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                  const hasItems =
+                    pdaStore.events.some((e) => e.date === iso) ||
+                    pdaStore.tasks.some((t) => t.dueDate === iso);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => setSelectedDay(day)}
+                      className={`relative flex items-center justify-center rounded-xl border text-base font-bold ${
+                        selectedDay === day
+                          ? 'border-[#e0a23b] bg-[#2a3b33] text-[#e0a23b]'
+                          : 'border-[#27362f] bg-[#0b100e] text-[#d6d3c4]'
+                      }`}
+                    >
+                      <span>{day}</span>
+                      {hasItems && <span className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-[#8fd0b0]" />}
+                    </button>
+                  );
+                })}
               </div>
             </section>
-            <section className="flex h-full min-h-0 flex-col justify-between rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-4">
-              <div>
+            <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-4">
+              <div className="min-h-0 flex-1 overflow-y-auto">
                 <p className="text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">Date Inspector</p>
-                <h3 className="mt-1 text-2xl font-black text-[#e0a23b]">Dec {selectedDay}, 2026</h3>
-                <p className="mt-3 text-sm text-[#d6d3c4]">
-                  {selectedDay === 11
-                    ? 'SD Card Drop prep, Sabbath sunset check (4:48 PM), and Mark VI Colossal staging.'
-                    : 'No conflicts scheduled. Use Rotary Dial in Grid Lock mode to inspect dates.'}
-                </p>
+                <h3 className="mt-1 text-2xl font-black text-[#e0a23b]">{selectedDateIso}</h3>
+                <div className="mt-3 space-y-2 text-xs">
+                  {eventsOnSelectedDay.map((ev) => (
+                    <div key={ev.id} className="rounded-lg border border-[#27362f] bg-[#0b100e] p-2.5">
+                      <p className="font-bold text-[#8fd0b0]">{ev.startTime || 'All Day'}</p>
+                      <p className="font-semibold text-[#f3f1e7]">{ev.title}</p>
+                    </div>
+                  ))}
+                  {tasksOnSelectedDay.map((t) => (
+                    <div key={t.id} className="rounded-lg border border-[#27362f] bg-[#0b100e] p-2.5">
+                      <p className="font-bold text-[#e0a23b]">TASK · {t.dueTime || 'Anytime'}</p>
+                      <p className="font-semibold text-[#f3f1e7]">{t.title}</p>
+                    </div>
+                  ))}
+                  {eventsOnSelectedDay.length === 0 && tasksOnSelectedDay.length === 0 && (
+                    <p className="text-sm text-[#a8b5ae]">No items scheduled for this day. Press [TR: ADD EVENT] to add one.</p>
+                  )}
+                </div>
               </div>
-              <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3 text-xs text-[#a8b5ae]">
-                Zero-Knowledge AES-256-GCM Sync Ready
-              </div>
+              <button
+                type="button"
+                onClick={() => quickAddCarTask(selectedDateIso)}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-bold ${focusCls('cal-add-reminder')}`}
+              >
+                + Add Task for {selectedDateIso}
+              </button>
             </section>
           </div>
         )}
@@ -926,12 +1145,12 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                 <Mic size={46} className="text-[#8fd0b0]" />
               </button>
               <p className="text-xs text-[#a8b5ae]">
-                {pttActive ? 'Listening... Push center dial to stop' : 'Push Center Dial or [TL: SPEAK PTT]'}
+                {pttActive ? 'Speaking live brief... Push center dial to stop' : 'Push Center Dial or [TL: SPEAK PTT]'}
               </p>
             </section>
             <section className="flex h-full min-h-0 flex-col justify-between gap-4 rounded-2xl border border-[#33463d] bg-[#111a16] p-6 md:col-span-7">
               <div className="flex-1 rounded-xl border border-[#27362f] bg-[#0b100e] p-5">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Co-Pilot Response</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Co-Pilot Brief</p>
                 <p className="mt-3 text-xl font-semibold leading-relaxed">{wednesdayReply}</p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -971,7 +1190,17 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                 <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Visibility: {weather.visibility}</div>
                 <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Sunset: {weather.sunsetTime}</div>
               </div>
-              <p className="text-xs text-[#a8b5ae]">Snapshot: {weather.fetchedAtLabel}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-xs text-[#a8b5ae]">Morning Sync: {weather.fetchedAtLabel}</p>
+                <button
+                  type="button"
+                  onClick={() => void syncLiveWeather()}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${focusCls('weather-sync')}`}
+                >
+                  <RefreshCw size={13} className={weatherSyncing ? 'animate-spin' : ''} />
+                  <span>{weatherSyncing ? 'Syncing...' : 'Sync Now'}</span>
+                </button>
+              </div>
             </section>
             <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-7">
               <div className="grid grid-cols-3 gap-2 text-xs sm:grid-cols-6">
@@ -1006,7 +1235,6 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
 
         {view === 'bible_library' && (
           <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            {/* LEFT: Holy Bible Audio Reader + Prayer */}
             <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-extrabold text-[#e0a23b]">Holy Bible Car Audio Reader</h2>
@@ -1043,7 +1271,6 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
               </div>
             </section>
 
-            {/* RIGHT: Audi Q5 Roadside Vital Strip + 85-File Offline Library & In-App Reader */}
             <section className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
               <div className="rounded-xl border border-[#e0a23b]/40 bg-[#171f1b] p-3">
                 <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
@@ -1167,38 +1394,49 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         )}
 
         {view === 'arcade' && (
-          <div className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5">
-            <div className="flex items-center justify-between">
+          <div className="flex h-full min-h-0 flex-col justify-between gap-2.5 rounded-2xl border border-[#33463d] bg-[#111a16] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#e0a23b]">
-                  64-Bit Atari Car Arcade · High Score Isolated: CAR_DESK ({arcadeHighScore})
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#e0a23b]">
+                  64-Bit Atari Car Arcade · Isolated CAR_DESK Best: {arcadeHighScore} · Score: {arcadeScore}
                 </p>
-                <h2 className="text-2xl font-black">{ATARI_CAR_TITLES[arcadeGameIdx]}</h2>
+                <h2 className="text-xl font-black">{activeArcadeGame.title}</h2>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-xl border border-[#8fd0b0]/40 px-3 py-1.5 text-xs font-bold text-[#8fd0b0]">
-                <Lock size={14} /> Park-Lock (3-Sample Hysteresis): {isParked ? 'UNLOCKED' : 'LOCKED'}
-              </span>
-            </div>
-            <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-[#27362f] bg-[#070b09]">
-              <div className="absolute top-3 left-4 text-xs font-bold text-[#8fd0b0]">
-                SCORE: {arcadeScore} · {display.renderTier.toUpperCase()} · {perf.hzTier}Hz LOCKED
-              </div>
-              <div
-                style={{ left: `${arcadeJetX}%` }}
-                className="absolute bottom-8 -translate-x-1/2 rounded-lg border border-[#e0a23b] bg-[#2f5496] px-4 py-2 text-xs font-black"
-              >
-                <Gamepad2 size={22} />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setArcadeDifficultyB((b) => !b)}
+                  className="rounded-xl border border-[#45695a] bg-[#16221d] px-3 py-1 text-xs font-bold text-[#e0a23b]"
+                >
+                  DIFF: {arcadeDifficultyB ? 'B (PRO)' : 'A (STD)'}
+                </button>
+                <span className="inline-flex items-center gap-1 rounded-xl border border-[#8fd0b0]/40 px-3 py-1 text-xs font-bold text-[#8fd0b0]">
+                  <Lock size={13} /> Park-Lock: {isParked ? 'UNLOCKED' : 'LOCKED'}
+                </span>
               </div>
             </div>
+
+            <div className="min-h-0 flex-1">
+              <CarArcadeCanvas
+                ref={arcadeRef}
+                gameId={activeArcadeGame.id}
+                difficultyB={arcadeDifficultyB}
+                dprCap={effectiveArcadeDpr}
+                onScoreChange={(score, best) => {
+                  setArcadeScore(score);
+                  setArcadeHighScore(best);
+                }}
+              />
+            </div>
+
             <p className="text-center text-xs text-[#a8b5ae]">
-              Steer with MMI Rotary Dial (Left/Right) · Center Push = FIRE · Zero Screen Touch
+              {activeArcadeGame.subtitle} · {display.renderTier.toUpperCase()} ({effectiveArcadeDpr}x DPR) · {perf.hzTier}Hz Fixed-Step
             </p>
           </div>
         )}
 
         {view === 'settings' && (
           <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            {/* LEFT: Colossal Display & Performance Diagnostics */}
             <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
               <div>
                 <div className="flex items-center gap-2 text-[#e0a23b]">
@@ -1262,7 +1500,6 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
               </div>
             </section>
 
-            {/* RIGHT: Vehicle Link, Sync & Four-Faces Modality Switcher */}
             <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
               <div>
                 <h2 className="text-lg font-extrabold text-[#e0a23b]">
