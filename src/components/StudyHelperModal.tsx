@@ -496,7 +496,7 @@ export default function StudyHelperModal({
               modalTab === 'games' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Gamepad2 size={12} /> Games (4)
+            <Gamepad2 size={12} /> Games (5)
           </button>
         </div>
 

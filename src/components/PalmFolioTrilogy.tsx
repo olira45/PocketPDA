@@ -68,6 +68,30 @@ const EXTENDED_BOOK_SEALS: Record<number, { id: string; title: string; clue: str
 const tr = (lang: FolioLang, en: string, es: string, fr: string) =>
   lang === 'es' ? es : lang === 'fr' ? fr : en;
 
+
+function playBrassTumblerEarcon(unlocked = false) {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    const freqs = unlocked ? [440, 554.37, 659.25] : [260, 195];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = unlocked ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * 0.045);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.045);
+      gain.gain.linearRampToValueAtTime(unlocked ? 0.08 : 0.055, now + idx * 0.045 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.045 + (unlocked ? 0.24 : 0.09));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.045);
+      osc.stop(now + idx * 0.045 + (unlocked ? 0.28 : 0.11));
+    });
+  } catch {}
+}
+
 interface PalmFolioTrilogyProps {
   closetOpen: boolean;
   onSetClosetOpen: (open: boolean) => void;
@@ -83,6 +107,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   const folioLang: FolioLang = lang;
   const [extendedSolved, setExtendedSolved] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('palm-folio-ext-v1') || '[]'); } catch { return []; } });
   const [extInputs, setExtInputs] = useState<Record<string, string>>({});
+  const [activeExtSealId, setActiveExtSealId] = useState<string | null>(null);
   const [progress, setProgress] = useState<TrilogyProgress>(loadPalmFolioProgress);
   const [hintStep, setHintStep] = useState<0 | 1 | 2 | 3>(0);
   const [drawerTab, setDrawerTab] = useState<'hints' | 'compendium'>('hints');
@@ -376,7 +401,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
     >
       <div className="mx-auto max-w-2xl space-y-3 pb-6">
         {/* Book Switcher — min-h anchored for EN/ES/FR stability */}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
           {FOLIO_BOOKS.map(book => {
             const firstId = (book.id - 1) * 3 + 1;
             const unlocked = firstId <= progress.unlockedUpTo;
@@ -403,14 +428,100 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                   <span style={{ color: book.accentHex }}>
                     {UI_COPY.bookLabel[folioLang]} {book.roman}
                   </span>
-                  {unlocked ? <span>{bookSolved}/3</span> : <Lock size={11} />}
+                  {unlocked ? <span>{bookSolved + (EXTENDED_BOOK_SEALS[book.id] || []).filter(s => extendedSolved.includes(s.id)).length}/7</span> : <Lock size={11} />}
                 </div>
                 <div className="mt-0.5 line-clamp-1 w-full text-xs font-extrabold">{book.title[folioLang]}</div>
                 <div className="line-clamp-1 w-full text-[10px] opacity-70">{book.rank[folioLang]}</div>
               </button>
             );
           })}
+          {(EXTENDED_BOOK_SEALS[activeBook.id] || []).map((seal, idx) => {
+            const solved = extendedSolved.includes(seal.id);
+            const isCurrent = activeExtSealId === seal.id;
+            return (
+              <button
+                key={seal.id}
+                type="button"
+                onClick={() => {
+                  setActiveExtSealId(seal.id);
+                  playBrassTumblerEarcon(false);
+                }}
+                className={`flex min-h-[42px] items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  isCurrent
+                    ? 'border-[#b88635] bg-[#b88635] text-white shadow'
+                    : solved
+                    ? 'border-[#45695a]/50 bg-[#45695a]/15 text-[#2b2118]'
+                    : 'border-[#8c6d46]/35 bg-white/80 text-[#2b2118] hover:bg-amber-50'
+                }`}
+              >
+                <span className="truncate">#{idx + 4} · Seal</span>
+                <span className="shrink-0">
+                  {solved ? <CheckCircle2 size={13} /> : <Compass size={12} />}
+                </span>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Native Parchment Stage for Trials IV–VII when selected */}
+        {activeExtSealId && (() => {
+          const seal = (EXTENDED_BOOK_SEALS[activeBook.id] || []).find(s => s.id === activeExtSealId);
+          if (!seal) return null;
+          const solved = extendedSolved.includes(seal.id);
+          return (
+            <div className="rounded-2xl border-2 border-[#8c6d46]/45 bg-[#faf3e3] p-4 text-[#2b2118] shadow-sm surface-locked-ink">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[#8c6d46]">
+                    Book {activeBook.roman} · Folio Seal
+                  </div>
+                  <h3 className="font-display text-base font-black text-[#263e37]">{seal.title}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveExtSealId(null)}
+                  className="rounded-full border border-[#8c6d46]/35 bg-white/80 px-2.5 py-1 text-[11px] font-bold text-[#5b4120]"
+                >
+                  Core Tools
+                </button>
+              </div>
+              <p className="mt-2 rounded-xl border border-[#8c6d46]/20 bg-white/75 p-3 text-xs leading-relaxed">
+                {seal.clue}
+              </p>
+              {solved ? (
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">
+                  <CheckCircle2 size={14} /> Unsealed — {seal.answer}
+                </div>
+              ) : (
+                <div className="mt-3 flex gap-2">
+                  <input
+                    type="text"
+                    value={extInputs[seal.id] || ''}
+                    onChange={e => setExtInputs(prev => ({ ...prev, [seal.id]: e.target.value }))}
+                    placeholder="Enter decoded watchword..."
+                    className="min-w-0 flex-1 rounded-xl border border-[#8c6d46]/40 bg-white px-3 py-2 text-xs font-bold uppercase tracking-wider text-[#263e37]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if ((extInputs[seal.id] || '').trim().toUpperCase() === seal.answer) {
+                        const next = [...extendedSolved, seal.id];
+                        setExtendedSolved(next);
+                        playBrassTumblerEarcon(true);
+                        try { localStorage.setItem('palm-folio-ext-v1', JSON.stringify(next)); } catch {}
+                      } else {
+                        playBrassTumblerEarcon(false);
+                      }
+                    }}
+                    className="rounded-xl bg-[#8c6d46] px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-[#755836]"
+                  >
+                    Unseal
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Trial Switcher — min-h anchored */}
         <div className="grid grid-cols-3 gap-1.5">
@@ -424,7 +535,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                 key={tItem.id}
                 type="button"
                 disabled={!unlocked}
-                onClick={() => selectTrial(tItem.id)}
+                onClick={() => { setActiveExtSealId(null); playBrassTumblerEarcon(false); selectTrial(tItem.id); }}
                 className={`flex min-h-[42px] items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
                   isCurrent
                     ? 'border-[#b88635] bg-[#b88635] text-white shadow'
@@ -874,57 +985,6 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
           </button>
         </div>
       </SlideOutCloset>
-    
-        {/* Extended Folio Trials IV–VII (7 Total Challenges per Book) */}
-        <div className="mt-5 space-y-2.5 rounded-2xl border border-[#8c6d46]/35 bg-[#f7f1e1] p-4 text-[#1f2f28] surface-locked-ink">
-          <div className="flex items-center justify-between">
-            <h4 className="font-display text-sm font-extrabold text-[#263e37]">
-              Extended Folio Seals (Trials IV–VII)
-            </h4>
-            <span className="rounded-full bg-[#8c6d46]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
-              {(EXTENDED_BOOK_SEALS[Number((activeBook as unknown as { id?: number; number?: number }).id ?? (activeBook as unknown as { number?: number }).number ?? 1)] || []).filter(s => extendedSolved.includes(s.id)).length}/4 Bonus
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {(EXTENDED_BOOK_SEALS[Number((activeBook as unknown as { id?: number; number?: number }).id ?? (activeBook as unknown as { number?: number }).number ?? 1)] || []).map(seal => {
-              const solved = extendedSolved.includes(seal.id);
-              return (
-                <div key={seal.id} className="rounded-xl border border-[#8c6d46]/25 bg-white/85 p-3 text-xs">
-                  <div className="font-bold text-[#263e37]">{seal.title}</div>
-                  <p className="mt-1 text-[11px] opacity-85">{seal.clue}</p>
-                  {solved ? (
-                    <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      ✓ Unsealed ({seal.answer})
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex gap-1.5">
-                      <input
-                        type="text"
-                        value={extInputs[seal.id] || ''}
-                        onChange={e => setExtInputs(prev => ({ ...prev, [seal.id]: e.target.value }))}
-                        placeholder="Answer..."
-                        className="min-w-0 flex-1 rounded-lg border border-[#8c6d46]/35 bg-[#fbf8f0] px-2 py-1 text-xs uppercase"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if ((extInputs[seal.id] || '').trim().toUpperCase() === seal.answer) {
-                            const next = [...extendedSolved, seal.id];
-                            setExtendedSolved(next);
-                            try { localStorage.setItem('palm-folio-ext-v1', JSON.stringify(next)); } catch {}
-                          }
-                        }}
-                        className="rounded-lg bg-[#8c6d46] px-2.5 py-1 text-[11px] font-bold text-white"
-                      >
-                        Unseal
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
 
       </SpatialRoomShell>
   );
