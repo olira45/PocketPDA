@@ -35,6 +35,7 @@ import { buildOfflineFlashcardCandidates, extractKeyTermsNlp, materializeSelecte
 import type { SharePayload } from './ShareSheetModal';
 import SourceNotebookPanel from './SourceNotebookPanel';
 import KidGamesHub from './KidGamesHub';
+import LearningHubArtsStudio from './LearningHubArtsStudio';
 
 interface LearningHubModalProps {
   initialSubject?: SubjectId;
@@ -75,7 +76,7 @@ export default function LearningHubModal({
   const [educationStage, setEducationStage] = useState<EducationStage>(
     () => propEducationStage ?? loadEducationStage()
   );
-  const [centerView, setCenterView] = useState<'guide' | 'notebook' | 'games'>(initialView);
+  const [centerView, setCenterView] = useState<'guide' | 'notebook' | 'games' | 'practice'>(initialView);
   const [bookMap, setBookMap] = useState<Record<string, SubjectId>>(loadSubjectBookMap);
   const [drillNote, setDrillNote] = useState('');
   const [primer, setPrimer] = useState<OfflineSubjectPrimer | null>(null);
@@ -278,6 +279,16 @@ export default function LearningHubModal({
           >
             {t('sourceNotebookLabel')}
           </button>
+          {(activeId === 'music' || activeId === 'art') && (
+            <button
+              type="button"
+              data-testid="button-hub-arts-studio"
+              onClick={() => setCenterView('practice')}
+              className={`rounded-full px-2.5 py-1 font-semibold ${centerView === 'practice' ? 'bg-[#9a5b25] text-white' : 'opacity-75'}`}
+            >
+              {activeId === 'music' ? 'Vocal & Piano' : 'Art Studio'}
+            </button>
+          )}
           <button
             type="button"
             data-testid="button-hub-games"
@@ -289,7 +300,16 @@ export default function LearningHubModal({
         </div>
       </div>
 
-      {centerView === 'games' ? (
+      {centerView === 'practice' && (activeId === 'music' || activeId === 'art') ? (
+        <div className="flex-1 overflow-y-auto pr-0.5">
+          <LearningHubArtsStudio
+            mode={activeId}
+            educationStage={educationStage}
+            isDark={isDark}
+            onSaveToNotes={onSaveToNotes}
+          />
+        </div>
+      ) : centerView === 'games' ? (
         <div className="flex-1 overflow-y-auto pr-0.5">
           <KidGamesHub educationStage={educationStage} isDark={isDark} />
         </div>

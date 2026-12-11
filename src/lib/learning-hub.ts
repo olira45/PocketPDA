@@ -1,6 +1,6 @@
 import type { EducationStage } from './pda-db';
 
-export type SubjectId = 'math' | 'english' | 'history' | 'science' | 'philosophy' | 'religion';
+export type SubjectId = 'math' | 'english' | 'history' | 'science' | 'philosophy' | 'religion' | 'music' | 'art';
 
 export interface SubjectResource {
   title: string;
@@ -53,6 +53,8 @@ const SUBJECT_META: Record<SubjectId, { color: string; tagSlug: string }> = {
   science: { color: '#45695a', tagSlug: 'science' },
   philosophy: { color: '#576075', tagSlug: 'philosophy' },
   religion: { color: '#a66854', tagSlug: 'religion' },
+  music: { color: '#9a5b25', tagSlug: 'music' },
+  art: { color: '#8b4566', tagSlug: 'art' },
 };
 
 export const SUBJECT_ORDER: ReadonlyArray<SubjectId> = [
@@ -62,9 +64,11 @@ export const SUBJECT_ORDER: ReadonlyArray<SubjectId> = [
   'science',
   'philosophy',
   'religion',
+  'music',
+  'art',
 ];
 
-export const STAGE_SUBJECT_BLUEPRINTS: Record<EducationStage, Record<SubjectId, SubjectStageProfile>> = {
+export const STAGE_SUBJECT_BLUEPRINTS: Record<EducationStage, Partial<Record<SubjectId, SubjectStageProfile>>> = {
   elementary: {
     math: {
       title: 'Math Adventures',
@@ -953,7 +957,178 @@ export const STAGE_SUBJECT_BLUEPRINTS: Record<EducationStage, Record<SubjectId, 
 
 export function getSubjectForStage(subjectId: SubjectId, stage: EducationStage): ResolvedSubjectCenter {
   const meta = SUBJECT_META[subjectId];
-  const profile = STAGE_SUBJECT_BLUEPRINTS[stage]?.[subjectId] ?? STAGE_SUBJECT_BLUEPRINTS.undergraduate[subjectId];
+  const MUSIC_OER: SubjectResource[] = [
+    {
+      title: 'Open Music Theory (v2)',
+      provider: 'Open Music Theory',
+      url: 'https://viva.pressbooks.pub/openmusictheory/',
+      summary: 'Open-access textbook covering fundamentals, SATB voice leading, harmony, and form.',
+    },
+    {
+      title: 'musictheory.net Lessons & Exercises',
+      provider: 'musictheory.net',
+      url: 'https://www.musictheory.net/lessons',
+      summary: 'Visual step-by-step lessons on clefs, intervals, scales, triads, and ear training.',
+    },
+    {
+      title: 'IMSLP / Petrucci Public-Domain Music Library',
+      provider: 'IMSLP',
+      url: 'https://imslp.org/',
+      summary: 'Public-domain vocal scores, choral SATB editions, and keyboard repertoire.',
+    },
+  ];
+  const ART_OER: SubjectResource[] = [
+    {
+      title: 'Smarthistory — Open Art History Guide',
+      provider: 'Smarthistory',
+      url: 'https://smarthistory.org/',
+      summary: 'Peer-reviewed visual guides across Renaissance, Baroque, Gothic, sacred manuscripts, and global craft.',
+    },
+    {
+      title: 'The Met — Heilbrunn Timeline of Art History',
+      provider: 'Metropolitan Museum of Art',
+      url: 'https://www.metmuseum.org/toah',
+      summary: 'Chronological essays and high-resolution masterworks across painting, sculpture, architecture, and print.',
+    },
+    {
+      title: 'National Gallery of Art — Open Access Collection',
+      provider: 'National Gallery of Art',
+      url: 'https://www.nga.gov/open-access-images.html',
+      summary: 'Open-access study images and educator guides across painting, decorative arts, and printmaking.',
+    },
+  ];
+  const MUSIC_CARDS: OfflineQuickCard[] = [
+    { term: 'Tessitura', summary: 'The most comfortable, resonant pitch zone of a singer’s range.', example: 'Tenor tessitura sits around F3–F4 even though full range spans C3–C5.' },
+    { term: 'Solfege (Do–Re–Mi)', summary: 'Syllables assigned to scale degrees to build pitch-to-ear memory.', example: 'C–D–E–F–G–A–B–C sings as Do–Re–Mi–Fa–Sol–La–Ti–Do.' },
+    { term: 'Triad (I–IV–V–I)', summary: 'Three-note chord stacked in thirds (root, third, fifth).', example: 'C Major triad = C–E–G; F Major = F–A–C; G Major = G–B–D.' },
+    { term: 'Passaggio', summary: 'The transition bridge between chest resonance and upper head voice.', example: 'Rounding vowels gently near E4–F4 keeps the voice smooth without throat strain.' },
+  ];
+  const ART_CARDS: OfflineQuickCard[] = [
+    { term: 'Chiaroscuro', summary: 'Dramatic contrast between bright directional light and deep shadow.', example: 'Rembrandt lights a face from one side while background fades dark.' },
+    { term: 'Linear Perspective', summary: 'Parallel lines converging at a horizon vanishing point to create 3D depth.', example: 'Renaissance floor tiles pointing toward the central figure.' },
+    { term: 'Complementary Colors', summary: 'Opposite hues on the color wheel that make shadows vibrate without black.', example: 'Impressionists pair warm orange sunlight with cool violet-blue shadows.' },
+    { term: 'Rule of Thirds', summary: 'Dividing a frame into a 3x3 grid and placing key subjects along intersections.', example: 'Setting a landscape horizon on the lower third line creates natural visual balance.' },
+  ];
+  const ARTS_BLUEPRINTS: Partial<Record<SubjectId, Record<EducationStage, SubjectStageProfile>>> = {
+    music: {
+      elementary: {
+        title: 'Music & Rhythm Play',
+        shortTitle: 'Music & Voice',
+        tagline: 'Steady Beat, High vs. Low Pitch & Do-Re-Mi Piano Keys',
+        topics: ['Steady Beat & Rhythm Clapping', 'High vs. Low Pitch Matching', 'Solfege (Do–Re–Mi)', 'White Keys on the Piano', 'Singing Posture & Gentle Breath'],
+        starterGuide: 'Explore high and low sounds on the offline piano and match your singing voice to middle C–G.',
+        prompts: ['Clap a 4-beat rhythm and match middle C on the piano', 'How do high notes feel different from low notes?', 'Sing Do-Re-Mi-Fa-Sol slowly on one steady breath'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: false,
+      },
+      middle_school: {
+        title: 'Vocal Ranges & Scales',
+        shortTitle: 'Music & Voice',
+        tagline: 'Soprano, Alto, Tenor, Baritone Ranges & Major Scales',
+        topics: ['Soprano, Alto, Tenor & Baritone Ranges', 'Treble & Bass Clef Reading', 'C & G Major Scales', 'Breath Support Basics', 'Interval Ear Training'],
+        starterGuide: 'Discover which SATB voice range fits you best and practice 5-note warmups with the offline keyboard.',
+        prompts: ['Compare Soprano, Alto, Tenor, and Baritone ranges', 'Play the C Major scale on the Practice Studio piano', 'How do treble and bass clef meet at Middle C?'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: false,
+      },
+      high_school: {
+        title: 'Vocal Technique & Harmony',
+        shortTitle: 'Music & Voice',
+        tagline: 'Passaggio Resonance, Triads & I–IV–V–I Progressions',
+        topics: ['Vocal Passaggio & Resonance', 'Triads & I–IV–V–I Progressions', 'Key Signatures & Intervals', 'Choral Sight-Singing', 'Diaphragmatic Breath Pacing'],
+        starterGuide: 'Strengthen breath control across vocal registers and hear how I–IV–V–I chords anchor melodies.',
+        prompts: ['Explain how to smooth out the vocal passaggio without strain', 'Build a I–IV–V–I chord progression in C major', 'Sight-sing a pentatonic phrase using solfege'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: true,
+      },
+      undergraduate: {
+        title: 'Music Theory & Vocal Conservatory',
+        shortTitle: 'Music & Voice',
+        tagline: 'SATB Voice Leading, Diatonic Harmony & Vocal Acoustics',
+        topics: ['Four-Part SATB Voice Leading', 'Diatonic & Secondary Harmony', 'Vocal Health & Acoustics', 'Form & Cadential Analysis', 'Aural Dictation & Modulation'],
+        starterGuide: 'Analyze SATB vocal ranges, harmonic function, and resonance mechanics using the Conservatory Lab.',
+        prompts: ['Analyze four-part SATB spacing and tessitura limits', 'Explain harmonic resolution in a I–IV–V–I cadence', 'How do tránh parallel fifths preserve independent choral lines?'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: true,
+      },
+      post_graduate: {
+        title: 'Advanced Vocal Pedagogy & Theory',
+        shortTitle: 'Music & Voice',
+        tagline: 'Formant Tuning, Counterpoint & Choral Leadership',
+        topics: ['Advanced Vocal Pedagogy', 'Modal & Tonal Counterpoint', 'Choral Conducting & Score Prep', 'Acoustic Formant Analysis', 'Historical Performance Practice'],
+        starterGuide: 'Synthesize vocal pedagogy, acoustic formants, and contrapuntal voice independence.',
+        prompts: ['Compare vowel modification strategies across tenor and soprano passaggi', 'Analyze formant tuning above the staff', 'Design a 15-minute SATB choral rehearsal warmup'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: true,
+      },
+    },
+    art: {
+      elementary: {
+        title: 'Color, Shapes & Art Stories',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Warm vs. Cool Colors, Shapes & Storytelling Pictures',
+        topics: ['Primary & Secondary Colors', 'Warm vs. Cool Color Moods', 'Shapes in Nature & Buildings', 'Storytelling Pictures', 'Hands-On Folk Craft'],
+        starterGuide: 'Look closely at color palettes, shapes, and stories inside paintings, buildings, and folk crafts.',
+        prompts: ['Pick an artwork in Art Studio and describe the story in its colors', 'Spot three geometric shapes inside a building', 'Compare warm red/gold colors with cool blue/green colors'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: false,
+      },
+      middle_school: {
+        title: 'Composition, Light & Mediums',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Depth, Chiaroscuro Shadow, Brushwork & Global Craft',
+        topics: ['Foreground, Middleground & Background', 'Light, Shadow & Texture', 'Impressionist Brushwork', 'Sculpture & Relief Form', 'World Folk & Textile Art'],
+        starterGuide: 'Compare how painters, architects, and photographers guide the viewer’s eye with light and space.',
+        prompts: ['How do Impressionist painters paint shadows without using black?', 'Find the focal point in a painting and trace how your eye gets there', 'Compare a carved sculpture with a flat print'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: false,
+      },
+      high_school: {
+        title: 'Art History & Visual Analysis',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Renaissance Perspective, Baroque Drama, Gothic Stone & Print',
+        topics: ['Renaissance Linear Perspective', 'Baroque Chiaroscuro', 'Classical & Gothic Architecture', 'Photography & Printmaking', 'Sacred Illuminated Manuscripts'],
+        starterGuide: 'Examine composition, lighting, and structural engineering across seven major artistic traditions.',
+        prompts: ['Compare Renaissance linear perspective with Baroque chiaroscuro', 'How do Gothic pointed arches open walls for stained glass?', 'Analyze tonal contrast in monochrome photography'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: true,
+      },
+      undergraduate: {
+        title: 'Art Appreciation & Visual Literacy',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Formal Critique, Sacred Manuscripts, Architecture & Craft',
+        topics: ['Formal Visual Analysis', 'Sacred Iconography & Manuscripts', 'Architectural Engineering & Space', 'Modernism, Photography & Print', 'Patronage & Social Context'],
+        starterGuide: 'Conduct formal visual analyses across painting, architecture, illuminated manuscripts, photography, and folk craft.',
+        prompts: ['Analyze how illuminated manuscripts unite calligraphy and visual composition', 'Contrast Classical column orders with Gothic verticality', 'Write a formal visual critique of composition, palette, and light'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: true,
+      },
+      post_graduate: {
+        title: 'Aesthetics & Material Culture',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Aesthetic Philosophy, Conservation & Comparative Visual Culture',
+        topics: ['Aesthetic Philosophy & Reception', 'Pigment & Material Conservation', 'Comparative Global Visual Culture', 'Vernacular & Folk Design Theory', 'Curatorial Historiography'],
+        starterGuide: 'Evaluate aesthetic theory, medium constraints, and cultural preservation across global traditions.',
+        prompts: ['Evaluate how material constraints shape sacred architecture vs. printmaking', 'Compare fine-art canon historiography with vernacular quilt and ceramic traditions', 'Assess conservation ethics for illuminated manuscripts'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: true,
+      },
+    },
+  };
+  const profile =
+    ARTS_BLUEPRINTS[subjectId]?.[stage] ??
+    (STAGE_SUBJECT_BLUEPRINTS[stage] as Partial<Record<SubjectId, SubjectStageProfile>>)?.[subjectId] ??
+    (STAGE_SUBJECT_BLUEPRINTS.undergraduate as Partial<Record<SubjectId, SubjectStageProfile>>)[subjectId]!;
   return {
     id: subjectId,
     color: meta.color,

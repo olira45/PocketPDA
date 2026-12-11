@@ -936,14 +936,14 @@ test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogi
 });
 
 
-test('Mark III Learning Hub 5-stage x 6-subject blueprints tailor topics & OER links cleanly per grade', () => {
+test('Mark III+ Learning Hub 5-stage x 8-subject blueprints (including Music & Art) tailor topics & OER links cleanly per grade', () => {
   assert.equal(EDUCATION_STAGES.length, 5);
-  assert.equal(SUBJECT_ORDER.length, 6);
+  assert.equal(SUBJECT_ORDER.length, 8);
 
   const stageSignatures = new Set<string>();
   for (const stage of EDUCATION_STAGES) {
     const centers = getSubjectsForStage(stage.id);
-    assert.equal(centers.length, 6);
+    assert.equal(centers.length, 8);
     stageSignatures.add(centers.map(c => c.topics.join('|')).join('||'));
     for (const c of centers) {
       assert.ok(c.topics.length >= 5, `${stage.id}/${c.id} must have >=5 topics`);

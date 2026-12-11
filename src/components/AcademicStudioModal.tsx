@@ -8,6 +8,7 @@ import {
   Download,
   FileArchive,
   GraduationCap,
+  HelpCircle,
   Layers,
   Mic,
   Plus,
@@ -19,6 +20,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import AcademicStudioHelpDrawer from './AcademicStudioHelpDrawer';
 import { ExportBridgeButton } from './ExportBridgeButton';
 import type { SharePayload } from './ShareSheetModal';
 import { buildStudyPlanExportPayload } from '../lib/export-bridge';
@@ -156,6 +158,7 @@ export default function AcademicStudioModal({
   const [instructor, setInstructor] = useState('Prof. Rivera');
   const [slideTopic, setSlideTopic] = useState('Week 1 Lecture Overview');
   const [packBusy, setPackBusy] = useState(false);
+  const [showHelpDrawer, setShowHelpDrawer] = useState(false);
   const packInputRef = useRef<HTMLInputElement>(null);
 
   function notify(msg: string) {
@@ -438,6 +441,14 @@ export default function AcademicStudioModal({
       subtitle={`${getEducationStageMeta(educationStage).shortLabel} · ${t('acadSubtitle')}`}
       rightActions={
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="button-academic-help"
+            onClick={() => setShowHelpDrawer(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-current/25 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5"
+          >
+            <HelpCircle size={12} /> Help &amp; Guides
+          </button>
           {onShare && (
             <ExportBridgeButton
               compact
@@ -1152,6 +1163,17 @@ export default function AcademicStudioModal({
           )}
         </div>
         </>
+        )}
+        {showHelpDrawer && (
+          <AcademicStudioHelpDrawer
+            isDark={isDark}
+            onClose={() => setShowHelpDrawer(false)}
+            onJumpToTab={(cat) => {
+              if (cat === 'flashcards') setTab('flashcards');
+              else if (cat === 'planning') setTab('syllabus');
+              else if (cat === 'citations') setTab('citations');
+            }}
+          />
         )}
     </SpatialRoomShell>
   );
