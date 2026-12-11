@@ -7,6 +7,7 @@
 
 import { PocketMedalState } from './medal-state';
 import { PocketTinpetKernel } from './tinpet-kernel';
+import { mountPocketRooms } from './tinpet-rooms';
 import type {
   BusAuditRecord,
   ModalityPolicy,
@@ -121,6 +122,7 @@ export async function ensureTinpetBooted(): Promise<PocketTinpetKernel> {
     bootPromise = kernel
       .boot(loadSavedOSModality())
       .then(() => {
+        mountPocketRooms(kernel);
         emitSnapshot();
         return kernel;
       })

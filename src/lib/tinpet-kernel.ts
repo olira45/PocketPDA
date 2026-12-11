@@ -127,7 +127,18 @@ export class PocketTinpetKernel implements TinpetKernel {
       await this.unmountAdapter(adapter.id);
     }
 
-    await adapter.start(config);
+    const unsubscribe = adapter.onTraitEvent((event) => {
+      for (const listener of this.hardwareListeners) {
+        listener(event);
+      }
+    });
+
+    try {
+      await adapter.start(config);
+    } catch (err) {
+      unsubscribe();
+      throw err;
+    }
 
     const caps = adapter.toBusCapabilities();
     const registeredAddresses: BusAddress[] = [];
@@ -135,12 +146,6 @@ export class PocketTinpetKernel implements TinpetKernel {
       this.bus.registerCapability(cap);
       registeredAddresses.push(cap.address);
     }
-
-    const unsubscribe = adapter.onTraitEvent((event) => {
-      for (const listener of this.hardwareListeners) {
-        listener(event);
-      }
-    });
 
     this.mountedAdapters.set(adapter.id, {
       adapter: adapter as unknown as TransportAdapter<TransportAdapterConfig>,

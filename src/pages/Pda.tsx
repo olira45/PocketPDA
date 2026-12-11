@@ -81,6 +81,7 @@ import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModa
 import StillnessStudioModal, { type StillnessDoor } from '../components/StillnessStudioModal';
 import StudyHelperModal from '../components/StudyHelperModal';
 import { SpatialRoomShell } from '../components/SpatialRoomShell';
+import { CarDeskA2UIBanner } from '../components/CarDeskA2UIBanner';
 import SystemCheckModal from '../components/SystemCheckModal';
 import UniversalSuiteModal from '../components/UniversalSuiteModal';
 import UsageInsightsModal from '../components/UsageInsightsModal';
@@ -2471,7 +2472,9 @@ export default function Pda() {
               </div>
             )}
             {showHouseWelcome && (
-              <HouseWelcomeBanner
+              <>
+                <CarDeskA2UIBanner />
+          <HouseWelcomeBanner
                 isDark={isDark}
                 onDismiss={() => {
                   setHouseWelcomeDismissed(true);
@@ -2485,6 +2488,7 @@ export default function Pda() {
                   setShowStudyHelper(true);
                 }}
               />
+              </>
             )}
             {/* Compact Weather Bubble */}
             <CompactWeatherBubble isDark={isDark} onOpenWeather={() => setShowWeather(true)} />
