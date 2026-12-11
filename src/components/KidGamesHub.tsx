@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Trophy } from 'lucide-react';
 import { playAppSound } from '../lib/sound-fx';
 import type { EducationStage } from '../lib/pda-db';
+import KidPacMaze from './KidPacMaze';
 
 export interface KidGamesHubProps {
   isDark?: boolean;
@@ -21,6 +22,7 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
 
   // 32-Bit Smooth Shaded Arcade Engine (Pure Fun — Zero Quizzes)
   useEffect(() => {
+    if (game === 'pacman') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -404,6 +406,10 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
         </div>
       </div>
 
+      {game === 'pacman' ? (
+        <KidPacMaze isDark={isDark} />
+      ) : (
+        <>
       {/* 32-Bit Arcade Screen */}
       <div className="overflow-hidden rounded-3xl border-4 border-slate-900 bg-slate-950 shadow-xl">
         <canvas ref={canvasRef} className="block aspect-[3/2] w-full" />
@@ -462,6 +468,8 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
           {game === 'pitfall' ? 'JUMP' : game === 'galaga' ? 'FIRE' : 'BOOST'}
         </button>
       </div>
+        </>
+      )}
     </div>
   );
 }
