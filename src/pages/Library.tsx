@@ -415,7 +415,10 @@ export default function Library() {
   const indexedCount = books.filter(b => indexedIds.has(b.id)).length;
   return <main className="min-h-[100dvh] w-full overflow-x-clip pb-28">
     <div className="app-grain" aria-hidden="true"/>
-    <header className={`relative z-20 border-b backdrop-blur-sm ${isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'}`}>
+    <header
+      style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
+      className={`sticky top-0 z-30 border-b backdrop-blur-sm ${isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'}`}
+    >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 sm:px-9 sm:py-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link href="/" data-testid="link-back-to-pda" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] no-underline transition hover:-translate-y-0.5 sm:h-10 sm:px-3.5">
@@ -447,8 +450,8 @@ export default function Library() {
           <p className="mt-4 max-w-lg text-[15px] leading-7 text-[#71817a]">{t('libraryHeroSub')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" data-testid="input-import-pdfs" onChange={e => void importFiles(e.target.files, false)}/>
-          <input ref={folderRef} type="file" multiple {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} className="hidden" data-testid="input-import-folder" onChange={e => void importFiles(e.target.files, true)}/>
+          <input ref={fileRef} type="file" accept="*/*" multiple className="sr-only" data-testid="input-import-pdfs" onChange={e => void importFiles(e.target.files, false)}/>
+          <input ref={folderRef} type="file" multiple {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} className="sr-only" data-testid="input-import-folder" onChange={e => void importFiles(e.target.files, true)}/>
           <button data-testid="button-import-pdfs" onClick={() => fileRef.current?.click()} disabled={importing} className="inline-flex items-center gap-2.5 rounded-full bg-[#45695a] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(54,89,77,.18)] transition hover:-translate-y-0.5 hover:bg-[#36594d] disabled:opacity-60"><Plus size={18}/>{importing ? 'Loading Shelf…' : t('addPdfs')}</button>
           <button data-testid="button-import-folder" onClick={() => void handleSmartFolderLink()} disabled={importing} className="inline-flex items-center gap-2 rounded-full border border-[#d7d8cb] bg-[#fbfaf4] px-5 py-3.5 text-sm font-semibold text-[#36594d] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f0efe4] disabled:opacity-60"><FolderOpen size={17}/>{t('importFolder')}</button>
         </div>

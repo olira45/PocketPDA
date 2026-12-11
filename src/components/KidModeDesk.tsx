@@ -133,7 +133,10 @@ export default function KidModeDesk({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const undoStackRef = useRef<ImageData[]>([]);
+  const undoStackRef = useRef<HTMLCanvasElement[]>([]);
+  const lastTouchMsRef = useRef(0);
+  const drawCfgRef = useRef({ brushKind, brushSize, color, bgKind });
+  drawCfgRef.current = { brushKind, brushSize, color, bgKind };
   const isDrawingRef = useRef(false);
   const lastPtRef = useRef<{ x: number; y: number } | null>(null);
   const dragStickerRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
@@ -254,20 +257,25 @@ export default function KidModeDesk({
     const w = Math.max(300, Math.floor(rect.width));
     const h = Math.max(300, Math.floor(rect.height));
 
-    const prevImg = canvas.width > 0 && canvas.height > 0 ? canvas.toDataURL() : null;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+    const prevSnap = canvas.width > 0 && canvas.height > 0 && undoStackRef.current.length > 0
+      ? (() => {
+          const c = document.createElement('canvas');
+          c.width = canvas.width;
+          c.height = canvas.height;
+          c.getContext('2d')?.drawImage(canvas, 0, 0);
+          return c;
+        })()
+      : null;
+
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     paintBackground(ctx, w, h, bgKind);
 
-    if (prevImg && undoStackRef.current.length > 0) {
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, w, h);
-      };
-      img.src = prevImg;
+    if (prevSnap) {
+      ctx.drawImage(prevSnap, 0, 0, w, h);
     }
   }, [activity, bgKind]);
 
@@ -275,12 +283,16 @@ export default function KidModeDesk({
 
   const pushUndoSnapshot = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!canvas || canvas.width === 0 || canvas.height === 0) return;
     try {
-      const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      undoStackRef.current = [...undoStackRef.current.slice(-14), snap];
+      const snap = document.createElement('canvas');
+      snap.width = canvas.width;
+      snap.height = canvas.height;
+      const sctx = snap.getContext('2d');
+      if (sctx) {
+        sctx.drawImage(canvas, 0, 0);
+        undoStackRef.current = [...undoStackRef.current.slice(-11), snap];
+      }
     } catch {}
   };
 
@@ -290,7 +302,11 @@ export default function KidModeDesk({
     const ctx = canvas.getContext('2d');
     const prev = undoStackRef.current.pop();
     if (ctx && prev) {
-      ctx.putImageData(prev, 0, 0);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(prev, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
       playAppSound('tap', { kidMode: true });
     } else if (stickers.length > 0) {
       setStickers(s => s.slice(0, -1));
@@ -304,8 +320,10 @@ export default function KidModeDesk({
     if (!canvas || !stage) return;
     pushUndoSnapshot();
     const rect = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const ctx = canvas.getContext('2d');
     if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       paintBackground(ctx, rect.width, rect.height, bgKind);
     }
     setStickers([]);
@@ -313,75 +331,140 @@ export default function KidModeDesk({
     playAppSound('boing', { kidMode: true });
   };
 
-  const getLocalPt = (clientX: number, clientY: number) => {
-    const stage = stageRef.current;
-    if (!stage) return { x: 0, y: 0 };
-    const r = stage.getBoundingClientRect();
-    return { x: clientX - r.left, y: clientY - r.top };
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    setSelectedStickerId(null);
+  // Native non-passive touch + mouse drawing engine for Android WebView reliability
+  useEffect(() => {
+    if (activity !== 'chalkboard') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
 
-    pushUndoSnapshot();
-    isDrawingRef.current = true;
-    const pt = getLocalPt(e.clientX, e.clientY);
-    lastPtRef.current = pt;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
+    const getPt = (clientX: number, clientY: number) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: clientX - r.left, y: clientY - r.top };
+    };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || !lastPtRef.current) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const strokeDotOrSegment = (from: { x: number; y: number }, to: { x: number; y: number }, isSingleDot: boolean) => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const { brushKind: bk, brushSize: bs, color: col, bgKind: bg } = drawCfgRef.current;
+      const strokeCol = bk === 'eraser' ? (bg === 'chalkboard' ? '#13241e' : '#ffffff') : col;
+      const lineW = bk === 'eraser' ? bs * 2.2 : bs;
 
-    const pt = getLocalPt(e.clientX, e.clientY);
-    const prev = lastPtRef.current;
-    const mid = { x: (prev.x + pt.x) * 0.5, y: (prev.y + pt.y) * 0.5 };
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = lineW;
+      ctx.strokeStyle = strokeCol;
+      ctx.fillStyle = strokeCol;
 
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = brushKind === 'eraser' ? brushSize * 2.2 : brushSize;
-    ctx.strokeStyle =
-      brushKind === 'eraser' ? (bgKind === 'chalkboard' ? '#13241e' : '#ffffff') : color;
-
-    if (brushKind === 'glow') {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = brushSize * 1.8;
-    } else {
-      ctx.shadowBlur = 0;
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(prev.x, prev.y);
-    ctx.quadraticCurveTo(prev.x, prev.y, mid.x, mid.y);
-    ctx.stroke();
-
-    if (brushKind === 'glitter') {
-      for (let i = 0; i < 4; i++) {
-        const ox = (Math.random() - 0.5) * brushSize * 2.6;
-        const oy = (Math.random() - 0.5) * brushSize * 2.6;
-        ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#ffffff';
-        ctx.beginPath();
-        ctx.arc(pt.x + ox, pt.y + oy, 1.5 + Math.random() * 2, 0, Math.PI * 2);
-        ctx.fill();
+      if (bk === 'glow') {
+        ctx.shadowColor = col;
+        ctx.shadowBlur = bs * 1.8;
+      } else {
+        ctx.shadowBlur = 0;
       }
-    }
-    ctx.restore();
-    lastPtRef.current = pt;
-  };
 
-  const handlePointerUp = () => {
-    isDrawingRef.current = false;
-    lastPtRef.current = null;
-  };
+      if (isSingleDot) {
+        ctx.beginPath();
+        ctx.arc(to.x, to.y, Math.max(2, lineW * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+        ctx.stroke();
+      }
+
+      if (bk === 'glitter') {
+        for (let i = 0; i < 4; i++) {
+          const ox = (Math.random() - 0.5) * bs * 2.6;
+          const oy = (Math.random() - 0.5) * bs * 2.6;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(to.x + ox, to.y + oy, 1.5 + Math.random() * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+
+    const startDraw = (clientX: number, clientY: number) => {
+      setSelectedStickerId(null);
+      pushUndoSnapshot();
+      isDrawingRef.current = true;
+      const pt = getPt(clientX, clientY);
+      lastPtRef.current = pt;
+      strokeDotOrSegment(pt, pt, true);
+    };
+
+    const moveDraw = (clientX: number, clientY: number) => {
+      if (!isDrawingRef.current || !lastPtRef.current) return;
+      const pt = getPt(clientX, clientY);
+      strokeDotOrSegment(lastPtRef.current, pt, false);
+      lastPtRef.current = pt;
+    };
+
+    const endDraw = () => {
+      isDrawingRef.current = false;
+      lastPtRef.current = null;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      lastTouchMsRef.current = performance.now();
+      const t = e.touches[0] || e.changedTouches[0];
+      if (!t) return;
+      startDraw(t.clientX, t.clientY);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      lastTouchMsRef.current = performance.now();
+      const t = e.touches[0] || e.changedTouches[0];
+      if (!t) return;
+      moveDraw(t.clientX, t.clientY);
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      lastTouchMsRef.current = performance.now();
+      endDraw();
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (performance.now() - lastTouchMsRef.current < 500) return;
+      startDraw(e.clientX, e.clientY);
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (performance.now() - lastTouchMsRef.current < 500) return;
+      moveDraw(e.clientX, e.clientY);
+    };
+
+    const onMouseUp = () => {
+      if (performance.now() - lastTouchMsRef.current < 500) return;
+      endDraw();
+    };
+
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    canvas.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    return () => {
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
+      canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
+      canvas.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [activity]);
 
   const addSticker = (glyph: string, customDataUrl?: string) => {
     const id = `stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -567,13 +650,10 @@ export default function KidModeDesk({
           </div>
         </header>
 
-        <div ref={stageRef} className="relative flex-1 overflow-hidden">
+        <div ref={stageRef} style={{ touchAction: 'none' }} className="relative flex-1 overflow-hidden">
           <canvas
             ref={canvasRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
+            style={{ touchAction: 'none', WebkitUserSelect: 'none' }}
             className="block h-full w-full touch-none cursor-crosshair"
           />
 
@@ -593,7 +673,7 @@ export default function KidModeDesk({
                     offsetX: e.clientX - r.left - stk.x * r.width,
                     offsetY: e.clientY - r.top - stk.y * r.height,
                   };
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                 }}
                 onPointerMove={e => {
                   if (!dragStickerRef.current || dragStickerRef.current.id !== stk.id) return;

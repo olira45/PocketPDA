@@ -365,7 +365,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
       backLabel={t('gamesParlor')}
       breadcrumbs={['Home', 'W.E.D.N.E.S.D.A.Y.', 'Games', UI_COPY.gameTitle[folioLang]]}
       title={UI_COPY.gameTitle[folioLang]}
-      subtitle={`${solvedCount} / 9 ${UI_COPY.solvedBadge[folioLang]} · ${UI_COPY.bookLabel[folioLang]} ${activeBook.roman}: ${activeBook.title[folioLang]}`}
+      subtitle={`${solvedCount + extendedSolved.length} / 21 ${UI_COPY.solvedBadge[folioLang]} · ${UI_COPY.bookLabel[folioLang]} ${activeBook.roman}: ${activeBook.title[folioLang]}`}
       onBack={() => {
         clearScheduledAudio();
         onBack();
@@ -401,7 +401,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
     >
       <div className="mx-auto max-w-2xl space-y-3 pb-6">
         {/* Book Switcher — min-h anchored for EN/ES/FR stability */}
-        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+        <div className="grid grid-cols-3 gap-1.5">
           {FOLIO_BOOKS.map(book => {
             const firstId = (book.id - 1) * 3 + 1;
             const unlocked = firstId <= progress.unlockedUpTo;
@@ -432,32 +432,6 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                 </div>
                 <div className="mt-0.5 line-clamp-1 w-full text-xs font-extrabold">{book.title[folioLang]}</div>
                 <div className="line-clamp-1 w-full text-[10px] opacity-70">{book.rank[folioLang]}</div>
-              </button>
-            );
-          })}
-          {(EXTENDED_BOOK_SEALS[activeBook.id] || []).map((seal, idx) => {
-            const solved = extendedSolved.includes(seal.id);
-            const isCurrent = activeExtSealId === seal.id;
-            return (
-              <button
-                key={seal.id}
-                type="button"
-                onClick={() => {
-                  setActiveExtSealId(seal.id);
-                  playBrassTumblerEarcon(false);
-                }}
-                className={`flex min-h-[42px] items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
-                  isCurrent
-                    ? 'border-[#b88635] bg-[#b88635] text-white shadow'
-                    : solved
-                    ? 'border-[#45695a]/50 bg-[#45695a]/15 text-[#2b2118]'
-                    : 'border-[#8c6d46]/35 bg-white/80 text-[#2b2118] hover:bg-amber-50'
-                }`}
-              >
-                <span className="truncate">#{idx + 4} · Seal</span>
-                <span className="shrink-0">
-                  {solved ? <CheckCircle2 size={13} /> : <Compass size={12} />}
-                </span>
               </button>
             );
           })}
@@ -523,8 +497,8 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
           );
         })()}
 
-        {/* Trial Switcher — min-h anchored */}
-        <div className="grid grid-cols-3 gap-1.5">
+        {/* Unified 7-Trial Switcher (#1–#3 Core + #4–#7 Extended Seals) */}
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-7">
           {FOLIO_TRIALS.filter(tItem => tItem.book === activeBook.id).map(tItem => {
             const unlocked = tItem.id <= progress.unlockedUpTo;
             const solved = Boolean(progress.solvedTrials[tItem.id]);
@@ -555,6 +529,33 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
               </button>
             );
           })}
+          {(EXTENDED_BOOK_SEALS[activeBook.id] || []).map((seal, idx) => {
+            const solved = extendedSolved.includes(seal.id);
+            const isCurrent = activeExtSealId === seal.id;
+            return (
+              <button
+                key={seal.id}
+                type="button"
+                onClick={() => {
+                  setActiveExtSealId(seal.id);
+                  playBrassTumblerEarcon(false);
+                }}
+                className={`flex min-h-[42px] items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  isCurrent
+                    ? 'border-[#b88635] bg-[#b88635] text-white shadow'
+                    : solved
+                    ? 'border-[#45695a]/50 bg-[#45695a]/15 text-[#2b2118]'
+                    : 'border-[#8c6d46]/35 bg-white/80 text-[#2b2118] hover:bg-amber-50'
+                }`}
+              >
+                <span className="truncate">#{idx + 4} · Seal</span>
+                <span className="shrink-0">
+                  {solved ? <CheckCircle2 size={13} /> : <Compass size={12} />}
+                </span>
+              </button>
+            );
+          })}
+
         </div>
 
         {/* Trial Header & Bilingual Inscription Slot Anchor */}

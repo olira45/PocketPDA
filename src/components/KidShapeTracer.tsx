@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { playAppSound } from '../lib/sound-fx';
 import { speakUtterance } from '../lib/voice-service';
 
@@ -7,11 +7,6 @@ export interface KidShapeTracerProps {
   onBack: () => void;
 }
 
-/**
- * Coordinates live in aspect-locked square space [-1, 1] x [-1, 1]
- * and project through min(usableWidth, usableHeight) so shapes never
- * stretch on tall portrait phone screens.
- */
 interface Pt {
   x: number;
   y: number;
@@ -154,8 +149,8 @@ interface StartRipple {
   alpha: number;
 }
 
-const AUTO_COMPLETE_COVERAGE = 0.85;
-const HIT_TOLERANCE_SQUARE = 0.22;
+const AUTO_COMPLETE_COVERAGE = 0.84;
+const HIT_TOLERANCE_SQUARE = 0.25;
 
 export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
   const [shapeIdx, setShapeIdx] = useState(0);
@@ -166,7 +161,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
-  // High-frequency mutable state kept out of React render cycle for locked 60fps
   const drawingRef = useRef(false);
   const strokesRef = useRef<Pt[][]>([]);
   const litFlagsRef = useRef<boolean[]>([]);
@@ -175,6 +169,7 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
   const startLockedRef = useRef(false);
   const gradedRef = useRef(false);
   const autoGradeTimerRef = useRef<number | null>(null);
+  const lastTouchMsRef = useRef(0);
 
   const confettiRef = useRef<ConfettiPiece[]>([]);
   const sparklesRef = useRef<SparkleMote[]>([]);
@@ -182,7 +177,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
 
   const shape = SHAPES[shapeIdx % SHAPES.length];
 
-  // Uniformly resample guide polyline into ~140 checkpoints in [-1, 1] square space
   const denseGuide = useMemo(() => {
     const out: Pt[] = [];
     const targetStep = 0.045;
@@ -208,8 +202,8 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
     const r = stage.getBoundingClientRect();
     const w = Math.max(280, Math.floor(r.width));
     const h = Math.max(280, Math.floor(r.height));
-    const topPad = 52; // clears helper pill
-    const bottomPad = 82; // clears single-row bottom bar with generous margin
+    const topPad = 52;
+    const bottomPad = 82;
     const usableH = Math.max(200, h - topPad - bottomPad);
     const side = Math.min(w * 0.84, usableH * 0.9);
     const cx = w / 2;
@@ -224,26 +218,22 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
     }
   };
 
-  const resetShapeState = useCallback(
-    (guideLen: number) => {
-      clearAutoTimer();
-      drawingRef.current = false;
-      strokesRef.current = [];
-      litFlagsRef.current = new Array(guideLen).fill(false);
-      litCountRef.current = 0;
-      coverageRatioRef.current = 0;
-      startLockedRef.current = false;
-      gradedRef.current = false;
-      confettiRef.current = [];
-      sparklesRef.current = [];
-      ripplesRef.current = [];
-      setCoveragePct(0);
-      setGradeResult(null);
-    },
-    []
-  );
+  const resetShapeState = useCallback((guideLen: number) => {
+    clearAutoTimer();
+    drawingRef.current = false;
+    strokesRef.current = [];
+    litFlagsRef.current = new Array(guideLen).fill(false);
+    litCountRef.current = 0;
+    coverageRatioRef.current = 0;
+    startLockedRef.current = false;
+    gradedRef.current = false;
+    confettiRef.current = [];
+    sparklesRef.current = [];
+    ripplesRef.current = [];
+    setCoveragePct(0);
+    setGradeResult(null);
+  }, []);
 
-  // Reset mutable refs whenever shape changes
   useEffect(() => {
     resetShapeState(denseGuide.length);
   }, [denseGuide.length, resetShapeState, shapeIdx]);
@@ -273,7 +263,7 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
   const runGrade = useCallback(() => {
     if (gradedRef.current) return;
     const allPts = strokesRef.current.flat();
-    if (allPts.length < 10) return;
+    if (allPts.length < 6) return;
 
     gradedRef.current = true;
     clearAutoTimer();
@@ -290,10 +280,10 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
     const avgDist = distSum / allPts.length;
     const cov = coverageRatioRef.current;
 
-    const precisionScore = Math.max(55, Math.min(100, Math.round(104 - avgDist * 185)));
+    const precisionScore = Math.max(55, Math.min(100, Math.round(104 - avgDist * 180)));
     const finalScore = Math.max(
       60,
-      Math.min(100, Math.round(precisionScore * 0.72 + Math.min(1, cov / 0.9) * 100 * 0.28))
+      Math.min(100, Math.round(precisionScore * 0.72 + Math.min(1, cov / 0.88) * 100 * 0.28))
     );
 
     const stars = finalScore >= 88 ? 3 : finalScore >= 75 ? 2 : 1;
@@ -315,60 +305,60 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
     });
   }, [denseGuide, shape.name, spawnConfetti]);
 
-  // Incrementally mark newly covered checkpoints for O(M) per pointer sample instead of O(N*M)
-  const recordPointCoverage = (pt: Pt, screenX: number, screenY: number) => {
-    const flags = litFlagsRef.current;
-    let newlyLit = 0;
-    for (let i = 0; i < denseGuide.length; i++) {
-      if (!flags[i]) {
-        const g = denseGuide[i];
-        if (Math.hypot(pt.x - g.x, pt.y - g.y) <= HIT_TOLERANCE_SQUARE) {
-          flags[i] = true;
-          newlyLit++;
+  const recordPointCoverage = useCallback(
+    (pt: Pt, screenX: number, screenY: number) => {
+      const flags = litFlagsRef.current;
+      let newlyLit = 0;
+      for (let i = 0; i < denseGuide.length; i++) {
+        if (!flags[i]) {
+          const g = denseGuide[i];
+          if (Math.hypot(pt.x - g.x, pt.y - g.y) <= HIT_TOLERANCE_SQUARE) {
+            flags[i] = true;
+            newlyLit++;
+          }
         }
       }
-    }
-    if (newlyLit > 0) {
-      litCountRef.current += newlyLit;
-      const ratio = litCountRef.current / Math.max(1, denseGuide.length);
-      coverageRatioRef.current = ratio;
-      const nextPct = Math.min(100, Math.round(ratio * 100));
-      setCoveragePct(prev => (prev === nextPct ? prev : nextPct));
-    }
-
-    // Interactive Start-Orb Ripple Lock-In
-    if (!startLockedRef.current && denseGuide.length > 0) {
-      const s0 = denseGuide[0];
-      if (Math.hypot(pt.x - s0.x, pt.y - s0.y) <= 0.24) {
-        startLockedRef.current = true;
-        const { cx, cy, halfSide } = getStageBox();
-        ripplesRef.current.push({
-          x: cx + s0.x * halfSide,
-          y: cy + s0.y * halfSide,
-          r: 12,
-          alpha: 1,
-        });
-        playAppSound('tap', { kidMode: true });
+      if (newlyLit > 0) {
+        litCountRef.current += newlyLit;
+        const ratio = litCountRef.current / Math.max(1, denseGuide.length);
+        coverageRatioRef.current = ratio;
+        const nextPct = Math.min(100, Math.round(ratio * 100));
+        setCoveragePct(prev => (prev === nextPct ? prev : nextPct));
       }
-    }
 
-    // Spawn 2 chalk-dust / sparkle motes off the fingertip
-    for (let i = 0; i < 2; i++) {
-      const maxLife = 20 + Math.floor(Math.random() * 14);
-      sparklesRef.current.push({
-        x: screenX + (Math.random() - 0.5) * 8,
-        y: screenY + (Math.random() - 0.5) * 8,
-        vx: (Math.random() - 0.5) * 1.6,
-        vy: -0.4 - Math.random() * 1.3,
-        r: 1.8 + Math.random() * 2.4,
-        color: i === 0 ? '#ffffff' : shape.color,
-        life: maxLife,
-        maxLife,
-      });
-    }
-  };
+      if (!startLockedRef.current && denseGuide.length > 0) {
+        const s0 = denseGuide[0];
+        if (Math.hypot(pt.x - s0.x, pt.y - s0.y) <= 0.28) {
+          startLockedRef.current = true;
+          const { cx, cy, halfSide } = getStageBox();
+          ripplesRef.current.push({
+            x: cx + s0.x * halfSide,
+            y: cy + s0.y * halfSide,
+            r: 12,
+            alpha: 1,
+          });
+          playAppSound('tap', { kidMode: true });
+        }
+      }
 
-  // Single Persistent 60fps Canvas Loop (mounts ONCE per shape, never restarts on pointermove)
+      for (let i = 0; i < 2; i++) {
+        const maxLife = 20 + Math.floor(Math.random() * 14);
+        sparklesRef.current.push({
+          x: screenX + (Math.random() - 0.5) * 8,
+          y: screenY + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.5) * 1.6,
+          vy: -0.4 - Math.random() * 1.3,
+          r: 1.8 + Math.random() * 2.4,
+          color: i === 0 ? '#ffffff' : shape.color,
+          life: maxLife,
+          maxLife,
+        });
+      }
+    },
+    [denseGuide, getStageBox, shape.color]
+  );
+
+  // Persistent 60fps canvas render loop with integer DPR guard
   useEffect(() => {
     let rafId = 0;
     const start = performance.now();
@@ -379,28 +369,27 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
       if (canvas) {
         const { w, h, cx, cy, halfSide } = getStageBox();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-          canvas.width = w * dpr;
-          canvas.height = h * dpr;
+        const targetW = Math.round(w * dpr);
+        const targetH = Math.round(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
         }
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          ctx.save();
-          ctx.scale(dpr, dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
           const toScreen = (pt: Pt) => ({
             x: cx + pt.x * halfSide,
             y: cy + pt.y * halfSide,
           });
 
-          // Deep chalkboard backdrop
           const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(w, h) * 0.75);
           bg.addColorStop(0, '#142921');
           bg.addColorStop(1, '#0b1713');
           ctx.fillStyle = bg;
           ctx.fillRect(0, 0, w, h);
 
-          // Dotted shape guide
           ctx.save();
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
           ctx.lineWidth = 7;
@@ -416,10 +405,9 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
           ctx.stroke();
           ctx.restore();
 
-          // Live emerald glow along covered checkpoints
           const flags = litFlagsRef.current;
           ctx.save();
-          ctx.fillStyle = 'rgba(52, 211, 153, 0.4)';
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
           for (let i = 0; i < denseGuide.length; i += 2) {
             if (!flags[i]) continue;
             const sp = toScreen(denseGuide[i]);
@@ -429,7 +417,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
           }
           ctx.restore();
 
-          // Pulsing Golden Start Orb + Direction Arrow
           if (!gradedRef.current && denseGuide.length > 4) {
             const s0 = toScreen(denseGuide[0]);
             const s1 = toScreen(denseGuide[4]);
@@ -468,7 +455,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
             ctx.restore();
           }
 
-          // Start-orb lock-in ripple rings
           if (ripplesRef.current.length > 0) {
             ripplesRef.current = ripplesRef.current.filter(rp => rp.alpha > 0.02);
             ripplesRef.current.forEach(rp => {
@@ -484,7 +470,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
             });
           }
 
-          // Kid's multi-stroke chalk lines
           ctx.save();
           ctx.strokeStyle = shape.color;
           ctx.lineWidth = 11;
@@ -512,7 +497,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
           });
           ctx.restore();
 
-          // Fingertip Chalk-Dust / Sparkle Trail
           if (sparklesRef.current.length > 0) {
             sparklesRef.current = sparklesRef.current.filter(m => m.life > 0);
             sparklesRef.current.forEach(m => {
@@ -529,7 +513,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
             });
           }
 
-          // Celebration Confetti
           if (confettiRef.current.length > 0) {
             confettiRef.current = confettiRef.current.filter(c => c.life > 0);
             confettiRef.current.forEach(c => {
@@ -539,7 +522,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
               c.vx *= 0.985;
               c.rot += c.vRot;
               c.life -= 1;
-
               ctx.save();
               ctx.translate(c.x, c.y);
               ctx.rotate(c.rot);
@@ -549,8 +531,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
               ctx.restore();
             });
           }
-
-          ctx.restore();
         }
       }
       rafId = requestAnimationFrame(render);
@@ -560,64 +540,145 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
     return () => cancelAnimationFrame(rafId);
   }, [denseGuide, getStageBox, shape]);
 
-  const getPointerCoords = (clientX: number, clientY: number) => {
-    const stage = stageRef.current;
-    if (!stage) return { pt: { x: 0, y: 0 }, sx: 0, sy: 0 };
-    const r = stage.getBoundingClientRect();
-    const { cx, cy, halfSide } = getStageBox();
-    const sx = clientX - r.left;
-    const sy = clientY - r.top;
-    return {
-      pt: {
-        x: (sx - cx) / Math.max(1, halfSide),
-        y: (sy - cy) / Math.max(1, halfSide),
-      },
-      sx,
-      sy,
-    };
-  };
+  const getPointerCoords = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      const stage = stageRef.current;
+      const rect = (canvas || stage)?.getBoundingClientRect();
+      if (!rect) return { pt: { x: 0, y: 0 }, sx: 0, sy: 0 };
+      const { cx, cy, halfSide } = getStageBox();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      return {
+        pt: {
+          x: (sx - cx) / Math.max(1, halfSide),
+          y: (sy - cy) / Math.max(1, halfSide),
+        },
+        sx,
+        sy,
+      };
+    },
+    [getStageBox]
+  );
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (gradedRef.current) return;
-    clearAutoTimer();
-    drawingRef.current = true;
-    const { pt, sx, sy } = getPointerCoords(e.clientX, e.clientY);
-    strokesRef.current.push([pt]);
-    recordPointCoverage(pt, sx, sy);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current || gradedRef.current) return;
-    const { pt, sx, sy } = getPointerCoords(e.clientX, e.clientY);
-    const strokes = strokesRef.current;
-    if (strokes.length === 0) {
-      strokes.push([pt]);
+  const beginStrokeAt = useCallback(
+    (clientX: number, clientY: number) => {
+      if (gradedRef.current) return;
+      clearAutoTimer();
+      drawingRef.current = true;
+      const { pt, sx, sy } = getPointerCoords(clientX, clientY);
+      strokesRef.current.push([pt]);
       recordPointCoverage(pt, sx, sy);
-      return;
-    }
-    const current = strokes[strokes.length - 1];
-    const prevPt = current[current.length - 1];
-    if (prevPt && Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y) < 0.012) {
-      return;
-    }
-    current.push(pt);
-    recordPointCoverage(pt, sx, sy);
-  };
+    },
+    [getPointerCoords, recordPointCoverage]
+  );
 
-  const handlePointerUp = () => {
+  const extendStrokeAt = useCallback(
+    (clientX: number, clientY: number) => {
+      if (!drawingRef.current || gradedRef.current) return;
+      const { pt, sx, sy } = getPointerCoords(clientX, clientY);
+      const strokes = strokesRef.current;
+      if (strokes.length === 0) {
+        strokes.push([pt]);
+        recordPointCoverage(pt, sx, sy);
+        return;
+      }
+      const current = strokes[strokes.length - 1];
+      const prevPt = current[current.length - 1];
+      if (prevPt) {
+        const dist = Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
+        if (dist < 0.008) return;
+        // Interpolate fast swipes so checkpoints are never skipped
+        const steps = Math.min(12, Math.max(1, Math.ceil(dist / 0.04)));
+        for (let s = 1; s <= steps; s++) {
+          const f = s / steps;
+          const ip = { x: prevPt.x + (pt.x - prevPt.x) * f, y: prevPt.y + (pt.y - prevPt.y) * f };
+          current.push(ip);
+          if (s === steps || s % 2 === 0) recordPointCoverage(ip, sx, sy);
+        }
+      } else {
+        current.push(pt);
+        recordPointCoverage(pt, sx, sy);
+      }
+    },
+    [getPointerCoords, recordPointCoverage]
+  );
+
+  const finishStroke = useCallback(() => {
+    if (!drawingRef.current) return;
     drawingRef.current = false;
     if (!gradedRef.current && coverageRatioRef.current >= AUTO_COMPLETE_COVERAGE) {
       clearAutoTimer();
       autoGradeTimerRef.current = window.setTimeout(() => {
         runGrade();
-      }, 550);
+      }, 450);
     }
-  };
+  }, [runGrade]);
+
+  // Native non-passive touch + mouse listeners for 100% Android WebView reliability
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      lastTouchMsRef.current = performance.now();
+      const t = e.touches[0] || e.changedTouches[0];
+      if (!t) return;
+      beginStrokeAt(t.clientX, t.clientY);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      lastTouchMsRef.current = performance.now();
+      const t = e.touches[0] || e.changedTouches[0];
+      if (!t) return;
+      extendStrokeAt(t.clientX, t.clientY);
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      lastTouchMsRef.current = performance.now();
+      finishStroke();
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (performance.now() - lastTouchMsRef.current < 500) return;
+      beginStrokeAt(e.clientX, e.clientY);
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (performance.now() - lastTouchMsRef.current < 500) return;
+      extendStrokeAt(e.clientX, e.clientY);
+    };
+
+    const onMouseUp = () => {
+      if (performance.now() - lastTouchMsRef.current < 500) return;
+      finishStroke();
+    };
+
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    canvas.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    return () => {
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
+      canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
+      canvas.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [beginStrokeAt, extendStrokeAt, finishStroke]);
 
   return (
     <div
-      style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
+      style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)', touchAction: 'none' }}
       className="fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-950 select-none"
     >
       <style>{`
@@ -633,7 +694,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
         }
       `}</style>
 
-      {/* Top Bar */}
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/15 bg-slate-900 px-3 text-white">
         <div className="flex items-center gap-2">
           <button
@@ -646,9 +706,7 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
           >
             <ArrowLeft size={14} /> Kid Home
           </button>
-          <span className="font-display text-sm font-extrabold text-amber-200">
-            {shape.name}
-          </span>
+          <span className="font-display text-sm font-extrabold text-amber-200">{shape.name}</span>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -672,23 +730,17 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
         </div>
       </header>
 
-      {/* 96% Full-Screen Aspect-Locked Drawing Stage */}
-      <div ref={stageRef} className="relative flex-1 overflow-hidden">
+      <div ref={stageRef} style={{ touchAction: 'none' }} className="relative flex-1 overflow-hidden">
         <canvas
           ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          style={{ touchAction: 'none', WebkitUserSelect: 'none' }}
           className="block h-full w-full touch-none cursor-crosshair"
         />
 
-        {/* Helper Pill */}
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/85 px-4 py-1 text-[11px] font-bold text-amber-200 shadow-md">
           Touch the yellow dot — lift your finger anytime!
         </div>
 
-        {/* Spring-Animated Celebration Modal with Staggered Stars */}
         {gradeResult && (
           <div
             style={{ animation: 'tracerCardSpring 380ms cubic-bezier(0.22, 1.25, 0.36, 1) forwards' }}
@@ -717,9 +769,7 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
                 );
               })}
             </div>
-            <div className="mt-2 font-display text-4xl font-black text-amber-300">
-              {gradeResult.score}%
-            </div>
+            <div className="mt-2 font-display text-4xl font-black text-amber-300">{gradeResult.score}%</div>
             <p className="mt-1 text-sm font-extrabold">{gradeResult.label}</p>
             <div className="mt-4 flex items-center justify-center gap-2">
               <button
@@ -746,7 +796,6 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
           </div>
         )}
 
-        {/* Compact Single-Row Scrollable Shape Bar (Never Wraps Onto 2 Rows) */}
         <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center gap-2 rounded-2xl bg-slate-900/90 px-2.5 py-2 text-white shadow-xl backdrop-blur-sm">
           <div className="flex flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
             {SHAPES.map((s, idx) => (
@@ -758,24 +807,14 @@ export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
                   if (idx === shapeIdx) resetShapeState(denseGuide.length);
                   else setShapeIdx(idx);
                 }}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold transition ${
-                  shapeIdx === idx ? 'bg-pink-600 text-white shadow-sm' : 'bg-white/10 text-white/85'
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                  idx === shapeIdx ? 'bg-pink-600 text-white shadow' : 'bg-white/10 text-white/85'
                 }`}
               >
                 {s.name}
               </button>
             ))}
           </div>
-
-          {!gradeResult && coveragePct >= 45 && coveragePct < 85 && (
-            <button
-              type="button"
-              onClick={runGrade}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500 px-3 py-1 text-xs font-black text-slate-950"
-            >
-              <CheckCircle2 size={13} /> Done
-            </button>
-          )}
         </div>
       </div>
     </div>

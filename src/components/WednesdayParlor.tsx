@@ -762,7 +762,7 @@ export function WednesdayParlor({
             <div className="flex items-start justify-between gap-2">
               <PalmFolioEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#b88635]/20 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {trilogySolvedCount}/9 {t('sealsLabel')}
+                {trilogySolvedCount}/21 {t('sealsLabel')}
               </span>
             </div>
             <div className="mt-2">
@@ -786,17 +786,17 @@ export function WednesdayParlor({
                 <Sparkles size={22} />
               </span>
               <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#263e37]">
-                50 · 75 · 100 Dots
+                25 · 40 · 55 Dots
               </span>
             </div>
             <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">Celestial Connect-the-Dots</div>
+              <div className="text-sm font-bold text-[#263e37]">Abstract Connect-the-Dots</div>
               <p className="mt-0.5 text-xs text-[#45504a]">
-                Full-screen astronomical &amp; geometric star maps built for quiet adult focus—choose 50, 75, or 100 dots inside the canvas.
+                Geometric low-poly art puzzles with clustered interior points—choose 25, 40, or 55 dots and reveal the finished shape.
               </p>
             </div>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
-              Open Star Map <ChevronRight size={13} />
+              Open Studio <ChevronRight size={13} />
             </div>
           </button>
         </div>
