@@ -1,0 +1,77 @@
+/* ============================================================================
+ * MARK VI ("COLOSSAL" v6.0.0) UNIVERSAL PROPORTIONAL DISPLAY SYSTEM
+ * Viewport-locked 100dvh grid + Safari-safe container-type: size + cqmin scale
+ * ============================================================================ */
+
+:root {
+  --colossal-pad: clamp(8px, 1.4cqmin, 18px);
+  --colossal-gap: clamp(8px, 1.3cqmin, 16px);
+  --colossal-font-sm: clamp(11px, 1.7cqmin, 14px);
+  --colossal-font-base: clamp(13px, 2.2cqmin, 18px);
+  --colossal-font-lg: clamp(16px, 3.0cqmin, 26px);
+  --colossal-font-xl: clamp(22px, 4.2cqmin, 38px);
+  --colossal-tv-overscan: 0px;
+}
+
+/* Resolution Tier Density Overrides (1080p / 720p / 480p) */
+html[data-render-tier="1080p"] {
+  --colossal-pad: clamp(10px, 1.4cqmin, 18px);
+  --colossal-gap: clamp(10px, 1.3cqmin, 16px);
+}
+
+html[data-render-tier="720p"] {
+  --colossal-pad: clamp(8px, 1.3cqmin, 14px);
+  --colossal-gap: clamp(8px, 1.2cqmin, 12px);
+  --colossal-font-base: clamp(14px, 2.4cqmin, 18px);
+}
+
+html[data-render-tier="480p"] {
+  --colossal-pad: clamp(6px, 1.1cqmin, 10px);
+  --colossal-gap: clamp(6px, 1.0cqmin, 10px);
+  --colossal-font-sm: clamp(12px, 2.2cqmin, 15px);
+  --colossal-font-base: clamp(15px, 2.9cqmin, 20px);
+  --colossal-font-lg: clamp(18px, 3.8cqmin, 26px);
+}
+
+/* 10-Foot TV Overscan Safe Margin */
+html[data-form-factor="TV_10FT"] {
+  --colossal-tv-overscan: 4vmin;
+}
+
+/* Viewport-Locked Full-Bleed Cockpit Root (Zero Vertical Dead Space) */
+.colossal-root {
+  height: 100dvh;
+  width: 100dvw;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding:
+    max(env(safe-area-inset-top), var(--colossal-tv-overscan))
+    max(env(safe-area-inset-right), var(--colossal-tv-overscan))
+    max(env(safe-area-inset-bottom), var(--colossal-tv-overscan))
+    max(env(safe-area-inset-left), var(--colossal-tv-overscan));
+}
+
+/* Safari/iPadOS-Safe Container Query Panel (Rigid Parent Sizing Required) */
+.colossal-panel {
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+/* Automatic FPS Hysteresis Low-FX Guardrail (Drops Heavy Blurs/Glows) */
+html[data-fx-quality="low"] .colossal-fx {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+/* Sunset-Aware Audi Q5 Cabin Night Dimmer (Prevents Windshield Glare) */
+html[data-cabin-night="true"] .colossal-cabin-surface {
+  filter: brightness(0.72) contrast(1.06) sepia(0.08);
+}
+
+/* Hide Secondary Telemetry on 480p Compact Car Dash Screens */
+html[data-render-tier="480p"] .colossal-secondary-detail {
+  display: none !important;
+}

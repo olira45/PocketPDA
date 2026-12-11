@@ -4,8 +4,19 @@ import App from './App';
 import { confirmNativeBootOk, isAndroidLocalHost } from './lib/platform-bridge';
 import { migrateLocalStorageSchemaIfNeeded } from './lib/storage-migrations';
 import './index.css';
+import './styles/colossal-display.css';
+import { initDisplayEngine, updateDisplayModality } from './lib/display-engine';
+import { initPerfMonitor } from './lib/perf-monitor';
+import { getTinpetRuntimeSnapshot, subscribeTinpetRuntime } from './lib/tinpet-runtime';
+
 
 migrateLocalStorageSchemaIfNeeded();
+
+// Boot Mark VI Colossal Display & Performance Engines across all 4 OS faces
+initDisplayEngine(getTinpetRuntimeSnapshot().modality);
+subscribeTinpetRuntime((snap) => updateDisplayModality(snap.modality));
+initPerfMonitor();
+
 
 async function configureRuntimeServiceWorker() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
