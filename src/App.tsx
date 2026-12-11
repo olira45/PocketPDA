@@ -1,5 +1,6 @@
 import { useEffect as useCarEffect, useState as useCarState } from 'react';
 import { CarDeskCockpit } from './components/CarDeskCockpit';
+import { ColossalWebDock } from './components/ColossalWebDock';
 import {
   ensureTinpetBooted as ensureCarTinpetBooted,
   getTinpetRuntimeSnapshot as getCarTinpetSnapshot,
@@ -194,12 +195,17 @@ export default function App() {
   const [carDeskActive, setCarDeskActive] = useCarState(
     () => getCarTinpetSnapshot().modality === 'CAR_DESK',
   );
+  const [webDockActive, setWebDockActive] = useCarState(
+    () => getCarTinpetSnapshot().modality === 'POCKET_STATION_DOCK',
+  );
   useCarEffect(() => {
     void ensureCarTinpetBooted().then(() => {
       setCarDeskActive(getCarTinpetSnapshot().modality === 'CAR_DESK');
+      setWebDockActive(getCarTinpetSnapshot().modality === 'POCKET_STATION_DOCK');
     });
     return subscribeCarTinpetRuntime((snap) => {
       setCarDeskActive(snap.modality === 'CAR_DESK');
+      setWebDockActive(snap.modality === 'POCKET_STATION_DOCK');
     });
   }, []);
 
@@ -247,6 +253,7 @@ export default function App() {
       </I18nProvider>
     
       {carDeskActive && <CarDeskCockpit />}
+      {webDockActive && <ColossalWebDock />}
     </ThemeProvider>
   );
 }

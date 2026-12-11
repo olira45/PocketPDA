@@ -41,6 +41,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AUDI_Q5_VEHICLE_PROFILE, type MmiSoftkeyCorner } from '../lib/audi-q5-profile';
+import { DIRECT_TO_GOD_PRAYERS, getCanonTotalVerses, loadBibleProgress } from '../lib/bible-prayer';
 import {
   setCabinNightOverride,
   setRenderTierOverride,
@@ -69,6 +70,7 @@ import {
 import type { OSModality } from '../lib/tinpet-os';
 import * as voiceService from '../lib/voice-service';
 import {
+  describeWmoCode,
   formatLastSyncedLabel,
   loadCachedWeatherSync,
   loadSavedWeatherLocation,
@@ -217,8 +219,32 @@ function mapWeatherSnapshotToDisplay(snap: WeatherSnapshot | null): CarWeatherDi
     aqi: snap.airQuality.usAqi !== null ? `${snap.airQuality.usAqi} (${snap.airQuality.aqiCategory})` : 'N/A',
     uvIndex: snap.airQuality.uvIndex !== null ? String(Math.round(snap.airQuality.uvIndex)) : '—',
     fetchedAtLabel: formatLastSyncedLabel(snap.syncedAt),
-    hourly: DEFAULT_CAR_WEATHER.hourly,
-    sevenDay: DEFAULT_CAR_WEATHER.sevenDay,
+    hourly:
+      snap.hourly.length > 0
+        ? (() => {
+            const nowMs = Date.now();
+            const upcoming = snap.hourly.filter((h) => {
+              const t = Date.parse(h.timeIso);
+              return Number.isNaN(t) || t >= nowMs - 3600_000;
+            });
+            const slice = (upcoming.length >= 6 ? upcoming : snap.hourly).slice(0, 6);
+            return slice.map((h) => ({
+              hour: h.hourLabel,
+              tempF: Math.round(h.tempF),
+              label: describeWmoCode(h.wmoCode).label,
+            }));
+          })()
+        : DEFAULT_CAR_WEATHER.hourly,
+    sevenDay:
+      snap.daily.length > 0
+        ? snap.daily.slice(0, 7).map((d) => ({
+            day: d.dayLabel,
+            highF: Math.round(d.highF),
+            lowF: Math.round(d.lowF),
+            label: d.conditionLabel,
+            precip: `${Math.round(d.precipProbMaxPct)}%`,
+          }))
+        : DEFAULT_CAR_WEATHER.sevenDay,
   };
 }
 
@@ -331,6 +357,10 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     'Behold, I am making all things new. Monitoring Sabbath pacing, tasks, and Parkway Village road conditions.',
   );
   const [bibleRate, setBibleRate] = useState<0.7 | 1.0 | 1.2>(1.0);
+  const [activePrayerIdx, setActivePrayerIdx] = useState<number>(0);
+  const bibleProgress = useMemo(() => loadBibleProgress(), []);
+  const canonTotalVerses = useMemo(() => getCanonTotalVerses(bibleProgress), [bibleProgress]);
+  const activePrayer = DIRECT_TO_GOD_PRAYERS[activePrayerIdx % DIRECT_TO_GOD_PRAYERS.length] ?? DIRECT_TO_GOD_PRAYERS[0];
   const [voiceDucking, setVoiceDucking] = useState(true);
   const [offlineBooks, setOfflineBooks] = useState<readonly OfflineBookItem[]>(FALLBACK_OFFLINE_BOOKS);
   const [selectedBookIdx, setSelectedBookIdx] = useState<number>(0);
@@ -631,10 +661,13 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       if (id === 'wed-chip-radar') return navigateTo('weather');
       if (id === 'wed-chip-arcade') return navigateTo('arcade');
       if (id === 'wed-chip-devotional' || id === 'bible-prayer') {
-        speakCarVoice(
-          'Lord God and Savior Jesus Christ, thank You for Revelation 21 verse 5. Guide my drive in peace. Amen.',
-          bibleRate,
-        );
+        const nextIdx = (activePrayerIdx + 1) % DIRECT_TO_GOD_PRAYERS.length;
+        setActivePrayerIdx(nextIdx);
+        const p = DIRECT_TO_GOD_PRAYERS[nextIdx] ?? DIRECT_TO_GOD_PRAYERS[0];
+        if (p) {
+          setWednesdayReply(`${p.title} (${p.scriptureAnchor}): ${p.prayerText}`);
+          speakCarVoice(`${p.title}. ${p.prayerText}`, bibleRate);
+        }
         return;
       }
       if (id === 'wed-chip-audio' || id === 'bible-listen') {
@@ -672,6 +705,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       selectedDateIso,
       triggerPtt,
       bibleRate,
+      activePrayerIdx,
       syncLiveWeather,
       cycleNightOverride,
       onOpenDiagnosticsVault,
@@ -1245,12 +1279,11 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                 <span className="mt-2 block text-sm font-semibold text-[#8fd0b0]">— Revelation 21:5</span>
               </blockquote>
               <div className="rounded-xl border border-[#e0a23b]/40 bg-[#171f1b] p-3.5 text-sm">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
-                  Prayer of the Day (Direct to God)
-                </p>
-                <p className="mt-1">
-                  Lord God and Savior Jesus Christ, thank You for Revelation 21:5. Write this truth upon my heart today. Amen.
-                </p>
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
+                  <span>{activePrayer?.title ?? 'Prayer of the Day'} ({activePrayer?.scriptureAnchor ?? 'Rev 21:5'})</span>
+                  <span className="text-[#8fd0b0]">Canon {bibleProgress.currentVerse.toLocaleString()} / {canonTotalVerses.toLocaleString()}</span>
+                </div>
+                <p className="mt-1">{activePrayer?.prayerText}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
