@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, Sparkles, Trophy, Volume2, Zap } from 'lucide-react';
-import { speakUtterance, stopSpeaking } from '../lib/voice-service';
+import { RotateCcw, Trophy } from 'lucide-react';
 import { playAppSound } from '../lib/sound-fx';
 import type { EducationStage } from '../lib/pda-db';
 
@@ -9,703 +8,460 @@ export interface KidGamesHubProps {
   educationStage?: EducationStage;
 }
 
-type SnesGameMode = 'football' | 'basketball' | 'quest';
-
-interface PlayCallTarget {
-  prompt: string;
-  lanes: [string, string, string];
-  correctLane: 0 | 1 | 2;
-  tip: string;
-}
-
-const PLAY_CALLS: PlayCallTarget[] = [
-  { prompt: 'Hit the RHYME for "STAR"!', lanes: ['TREE', 'CAR', 'BOAT'], correctLane: 1, tip: 'STAR and CAR both end with -AR!' },
-  { prompt: 'Sprint through 4 + 3!', lanes: ['7', '5', '9'], correctLane: 0, tip: 'Count up 3 from 4: 5, 6, 7!' },
-  { prompt: 'Find the VOWEL team in "RAIN"!', lanes: ['RN', 'AI', 'ST'], correctLane: 1, tip: 'A and I team up inside R-AI-N!' },
-  { prompt: 'Break through 3 × 4!', lanes: ['10', '14', '12'], correctLane: 2, tip: 'Three groups of 4 makes 12!' },
-  { prompt: 'Pick the OPPOSITE of "BRAVE"!', lanes: ['BOLD', 'TIMID', 'FAST'], correctLane: 1, tip: 'Timid is the opposite of brave!' },
-  { prompt: 'Power through 15 - 6!', lanes: ['9', '8', '11'], correctLane: 0, tip: '6 + 9 = 15, so 15 minus 6 is 9!' },
-];
-
-interface ConstellationStage {
-  title: string;
-  clue: string;
-  stars: { x: number; y: number; label: string }[];
-  reward: string;
-}
-
-const QUEST_STAGES: ConstellationStage[] = [
-  {
-    title: 'Crown of David',
-    clue: 'Connect the stars in order from 1 to 5 to light the Royal Crown!',
-    stars: [
-      { x: 20, y: 72, label: '1' },
-      { x: 16, y: 34, label: '2' },
-      { x: 50, y: 20, label: '3' },
-      { x: 84, y: 34, label: '4' },
-      { x: 80, y: 72, label: '5' },
-    ],
-    reward: 'Royal Crown Badge',
-  },
-  {
-    title: 'Shepherd’s Harp',
-    clue: 'Trace the 6 musical stars from A to F to play a heavenly chord!',
-    stars: [
-      { x: 28, y: 78, label: 'A' },
-      { x: 28, y: 25, label: 'B' },
-      { x: 52, y: 32, label: 'C' },
-      { x: 74, y: 24, label: 'D' },
-      { x: 70, y: 78, label: 'E' },
-      { x: 48, y: 78, label: 'F' },
-    ],
-    reward: 'Golden Harp Emblem',
-  },
-  {
-    title: 'Voyager Rocket',
-    clue: 'Count by 2s (2, 4, 6, 8, 10, 12) to launch the Star Cruiser!',
-    stars: [
-      { x: 50, y: 14, label: '2' },
-      { x: 68, y: 40, label: '4' },
-      { x: 68, y: 72, label: '6' },
-      { x: 50, y: 84, label: '8' },
-      { x: 32, y: 72, label: '10' },
-      { x: 32, y: 40, label: '12' },
-    ],
-    reward: 'Star Explorer Wings',
-  },
-];
-
-const ARCADE_SAVE_KEY = 'pocket-pda-snes-arcade-v1';
-
-// Helper to draw crisp 16-bit SNES pixel sprites
-function drawPixelSprite(
-  ctx: CanvasRenderingContext2D,
-  grid: string[],
-  palette: Record<string, string>,
-  cx: number,
-  cy: number,
-  pxSize: number
-) {
-  const h = grid.length;
-  const w = grid[0]?.length || 0;
-  const startX = Math.round(cx - (w * pxSize) / 2);
-  const startY = Math.round(cy - (h * pxSize) / 2);
-  for (let r = 0; r < h; r++) {
-    const row = grid[r];
-    for (let c = 0; c < w; c++) {
-      const ch = row[c];
-      const color = palette[ch];
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(startX + c * pxSize, startY + r * pxSize, pxSize, pxSize);
-    }
-  }
-}
-
-const RB_SPRITE = [
-  '..HHHH..',
-  '.HYYYYH.',
-  '.HSSSS..',
-  '..BBBB..',
-  '.BBBBBB.',
-  '.B.BB.OO',
-  '..NNNN..',
-  '.NN..NN.',
-  'WW....WW',
-];
-
-const DEFENDER_SPRITE = [
-  '..RRRR..',
-  '.RWWWWR.',
-  '..SSSS..',
-  '.RRRRRR.',
-  'RRRRRRRR',
-  '.R.RR.R.',
-  '..KKKK..',
-  '.KK..KK.',
-];
-
-const HOOPER_SPRITE = [
-  '..HHHH..',
-  '.HSSSS..',
-  '..GGGG..',
-  '.GGGGGG.',
-  '.G.GG.O.',
-  '..BBBB..',
-  '.BB..BB.',
-  'WW....WW',
-];
+type Arcade32Game = 'galaga' | 'pitfall' | 'pacman';
 
 export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
-  const [mode, setMode] = useState<SnesGameMode>('football');
-  const [totalPoints, setTotalPoints] = useState<number>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(ARCADE_SAVE_KEY) || '{}');
-      return Number(raw.totalPoints) || 0;
-    } catch {
-      return 0;
-    }
-  });
-  const [bucketsMade, setBucketsMade] = useState<number>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(ARCADE_SAVE_KEY) || '{}');
-      return Number(raw.bucketsMade) || 0;
-    } catch {
-      return 0;
-    }
-  });
-  const [flowLevel, setFlowLevel] = useState(1);
+  const [game, setGame] = useState<Arcade32Game>('galaga');
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [resetTick, setResetTick] = useState(0);
 
-  // 16-Bit Touchdown Blitz state
-  const [playIdx, setPlayIdx] = useState(0);
-  const [runnerLane, setRunnerLane] = useState<0 | 1 | 2>(1);
-  const [combo, setCombo] = useState(1);
-  const [footballBanner, setFootballBanner] = useState('SNES TOUCHDOWN BLITZ — Pick the open lane!');
-  const fbCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const runnerLaneRef = useRef<0 | 1 | 2>(1);
-  const tdFlashRef = useRef(0);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const inputRef = useRef({ left: false, right: false, up: false, down: false, fire: false });
 
-  // 16-Bit Hoops Showdown state
-  const [shotArcProgress, setShotArcProgress] = useState<number | null>(null);
-  const [shotOutcome, setShotOutcome] = useState<'none' | 'swish' | 'rim'>('none');
-  const [hoopsBanner, setHoopsBanner] = useState('Tap SHOOT when the power bar enters the gold rim zone!');
-  const [powerMeter, setPowerMeter] = useState(50);
-  const powerDirRef = useRef(1);
-  const hoopsCanvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  // 16-Bit Star Quest state
-  const [questIdx, setQuestIdx] = useState(0);
-  const [connectedCount, setConnectedCount] = useState(0);
-  const [unlockedBadges, setUnlockedBadges] = useState<string[]>([]);
-
+  // 32-Bit Smooth Shaded Arcade Engine (Pure Fun — Zero Quizzes)
   useEffect(() => {
-    try {
-      localStorage.setItem(ARCADE_SAVE_KEY, JSON.stringify({ totalPoints, bucketsMade }));
-    } catch {}
-  }, [totalPoints, bucketsMade]);
-
-  useEffect(() => () => stopSpeaking(), []);
-
-  const currentPlay = PLAY_CALLS[playIdx % PLAY_CALLS.length];
-  const currentQuest = QUEST_STAGES[questIdx % QUEST_STAGES.length];
-
-  // 16-Bit SNES Football Canvas Loop
-  useEffect(() => {
-    if (mode !== 'football') return;
-    const canvas = fbCanvasRef.current;
+    const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let rafId = 0;
-    const start = performance.now();
-
-    const loop = (now: number) => {
-      const t = (now - start) / 1000;
-      const w = 320;
-      const h = 180;
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      ctx.imageSmoothingEnabled = false;
-
-      // SNES Crowd & Stadium Bleachers at top
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(0, 0, w, 34);
-      for (let x = 6; x < w; x += 12) {
-        ctx.fillStyle = (x + Math.floor(t * 4)) % 24 === 0 ? '#facc15' : '#38bdf8';
-        ctx.fillRect(x, 12 + ((x * 7) % 12), 6, 6);
-      }
-
-      // 16-Bit Alternating Turf Stripes
-      const scrollY = Math.floor((t * (58 + flowLevel * 8)) % 36);
-      for (let y = 34 - 36; y < h + 36; y += 36) {
-        ctx.fillStyle = '#15803d';
-        ctx.fillRect(0, y + scrollY, w, 18);
-        ctx.fillStyle = '#166534';
-        ctx.fillRect(0, y + scrollY + 18, w, 18);
-        // White yard line
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(18, y + scrollY, w - 36, 2);
-      }
-
-      // Sidewalls
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(14, 34, 4, h - 34);
-      ctx.fillRect(w - 18, 34, 4, h - 34);
-
-      // Lane X Coordinates
-      const laneXs = [72, 160, 248];
-
-      // Draw Target Gate & Defenders on the two blocked lanes
-      const gateY = 62;
-      laneXs.forEach((lx, idx) => {
-        const isOpen = idx === currentPlay.correctLane;
-        if (isOpen) {
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
-          ctx.fillRect(lx - 26, gateY - 12, 52, 24);
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(lx - 26, gateY - 12, 52, 24);
-        } else {
-          const bob = Math.sin(t * 8 + idx) * 3;
-          drawPixelSprite(
-            ctx,
-            DEFENDER_SPRITE,
-            { R: '#dc2626', W: '#ffffff', S: '#fde68a', K: '#111827' },
-            lx + bob,
-            gateY,
-            3
-          );
-        }
-      });
-
-      // Draw Pixel-Art Running Back
-      const rbX = laneXs[runnerLaneRef.current];
-      const rbBob = Math.abs(Math.sin(t * 14)) * 3;
-      drawPixelSprite(
-        ctx,
-        RB_SPRITE,
-        { H: '#2563eb', Y: '#facc15', S: '#fde68a', B: '#1d4ed8', O: '#92400e', N: '#ffffff', W: '#111827' },
-        rbX,
-        142 - rbBob,
-        3
-      );
-
-      if (tdFlashRef.current > 0) {
-        tdFlashRef.current -= 1;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.fillRect(48, 72, 224, 32);
-        ctx.fillStyle = '#facc15';
-        ctx.font = 'bold 14px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('TOUCHDOWN! +6 PTS!', w / 2, 93);
-      }
-
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [mode, currentPlay, flowLevel]);
-
-  // 16-Bit SNES Basketball Power Meter + Court Loop
-  useEffect(() => {
-    if (mode !== 'basketball') return;
-    const speed = 1.7 + Math.min(1.6, flowLevel * 0.22);
-    const id = window.setInterval(() => {
-      setPowerMeter(prev => {
-        let next = prev + powerDirRef.current * speed;
-        if (next >= 95) {
-          next = 95;
-          powerDirRef.current = -1;
-        } else if (next <= 5) {
-          next = 5;
-          powerDirRef.current = 1;
-        }
-        return next;
-      });
-    }, 20);
-    return () => window.clearInterval(id);
-  }, [mode, flowLevel]);
-
-  useEffect(() => {
-    if (mode !== 'basketball') return;
-    const canvas = hoopsCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const W = 360;
+    const H = 240;
+    canvas.width = W;
+    canvas.height = H;
 
     let rafId = 0;
-    const start = performance.now();
+    let localScore = 0;
+    let localLives = 3;
+    setScore(0);
+    setLives(3);
 
-    const loop = (now: number) => {
-      const t = (now - start) / 1000;
-      const w = 320;
-      const h = 180;
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+    // --- GALAGA STATE ---
+    let shipX = W / 2;
+    let bullets: { x: number; y: number }[] = [];
+    let aliens: { x: number; y: number; vx: number; hp: number; hue: number }[] = [];
+    let particles: { x: number; y: number; vx: number; vy: number; life: number; color: string }[] = [];
+    let fireCooldown = 0;
+    const spawnWave = () => {
+      aliens = [];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) {
+          aliens.push({ x: 55 + c * 48, y: 36 + r * 30, vx: 1.15, hp: 1, hue: 190 + r * 55 });
+        }
       }
-      ctx.imageSmoothingEnabled = false;
-
-      // Arena Backdrop
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, w, 118);
-
-      // Hardwood Court Floor
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(0, 118, w, 62);
-      ctx.fillStyle = '#b45309';
-      for (let y = 124; y < h; y += 10) {
-        ctx.fillRect(0, y, w, 2);
-      }
-      // Three-point & key court lines
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(185, 122, 115, 48);
-
-      // Backboard, Pole, Orange Rim & White Net on Right
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(284, 52, 6, 86);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(272, 34, 8, 42);
-      ctx.strokeStyle = '#ef4444';
-      ctx.strokeRect(273, 46, 6, 14);
-      // Orange Rim
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(248, 62, 24, 4);
-      // White Net
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(250, 66);
-      ctx.lineTo(254, 82);
-      ctx.lineTo(266, 82);
-      ctx.lineTo(270, 66);
-      ctx.stroke();
-
-      // Pixel-Art Basketball Player on Left
-      const jumpOffset = shotArcProgress !== null ? Math.sin(shotArcProgress * Math.PI) * 18 : 0;
-      drawPixelSprite(
-        ctx,
-        HOOPER_SPRITE,
-        { H: '#111827', S: '#fde68a', G: '#16a34a', O: '#f97316', B: '#1e293b', W: '#ffffff' },
-        68,
-        122 - jumpOffset,
-        3
-      );
-
-      // Basketball (either dribbling in hand or flying along 16-bit arc to rim)
-      let ballX = 82;
-      let ballY = 126 + Math.abs(Math.sin(t * 7)) * 12;
-      if (shotArcProgress !== null) {
-        const p = shotArcProgress;
-        const targetX = shotOutcome === 'swish' ? 260 : 244;
-        const targetY = shotOutcome === 'swish' ? 66 + Math.max(0, (p - 0.75) * 60) : 56;
-        ballX = 82 + (targetX - 82) * p;
-        ballY = 112 * (1 - p) + targetY * p - Math.sin(p * Math.PI) * 66;
-      }
-      ctx.fillStyle = '#f97316';
-      ctx.beginPath();
-      ctx.arc(ballX, ballY, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#7c2d12';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      rafId = requestAnimationFrame(loop);
     };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [mode, shotArcProgress, shotOutcome]);
+    spawnWave();
 
-  const executeFootballPlay = (chosenLane: 0 | 1 | 2) => {
-    setRunnerLane(chosenLane);
-    runnerLaneRef.current = chosenLane;
+    // --- PITFALL STATE ---
+    let runnerY = 178;
+    let runnerVy = 0;
+    let grounded = true;
+    let obstacles: { x: number; type: 'log' | 'croc' | 'gold' }[] = [
+      { x: 340, type: 'log' },
+      { x: 520, type: 'gold' },
+      { x: 680, type: 'croc' },
+    ];
+    let pitTimer = 0;
 
-    if (chosenLane === currentPlay.correctLane) {
-      const nextCombo = Math.min(5, combo + 1);
-      const gained = 25 * nextCombo;
-      setCombo(nextCombo);
-      setTotalPoints(p => p + gained);
-      setFlowLevel(l => Math.min(6, l + 1));
-      tdFlashRef.current = 45;
-      setFootballBanner(`TOUCHDOWN! +${gained} pts (${nextCombo}x Combo!)`);
-      playAppSound('cheer', { kidMode: true, combo: nextCombo });
-      setPlayIdx(i => i + 1);
-    } else {
-      setCombo(1);
-      setFlowLevel(l => Math.max(1, l - 1));
-      setFootballBanner(`Tackled! Hint: ${currentPlay.tip}`);
-      playAppSound('boing', { kidMode: true });
+    // --- PAC-MAZE STATE ---
+    let pacX = 180;
+    let pacY = 120;
+    let pacDir = { x: 1.8, y: 0 };
+    const dots: { x: number; y: number; eaten: boolean }[] = [];
+    for (let x = 36; x <= W - 36; x += 36) {
+      for (let y = 36; y <= H - 36; y += 36) {
+        dots.push({ x, y, eaten: false });
+      }
     }
-  };
+    const ghosts = [
+      { x: 48, y: 48, vx: 1.3, vy: 0.9, color: '#ef4444' },
+      { x: 312, y: 48, vx: -1.1, vy: 1.2, color: '#ec4899' },
+      { x: 312, y: 192, vx: -1.2, vy: -1.0, color: '#38bdf8' },
+    ];
 
-  const shootBasketball = (kind: 'jumper' | 'dunk' | 'three') => {
-    if (shotArcProgress !== null) return;
-    const inSweetSpot = Math.abs(50 - powerMeter) <= (kind === 'dunk' ? 20 : kind === 'jumper' ? 16 : 12);
-    setShotOutcome(inSweetSpot ? 'swish' : 'rim');
-    setShotArcProgress(0);
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = (now - start) / 1000;
+      const inp = inputRef.current;
 
-    let step = 0;
-    const timer = window.setInterval(() => {
-      step += 0.06;
-      if (step >= 1) {
-        window.clearInterval(timer);
-        setShotArcProgress(null);
-        if (inSweetSpot) {
-          const pts = kind === 'three' ? 30 : kind === 'dunk' ? 25 : 20;
-          setBucketsMade(b => b + 1);
-          setTotalPoints(p => p + pts);
-          setFlowLevel(l => Math.min(6, l + 1));
-          setHoopsBanner(`SWISH! Nothing but net! +${pts} pts!`);
+      if (game === 'galaga') {
+        // 32-Bit Deep Space Parallax Gradient
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#040714');
+        bg.addColorStop(1, '#111827');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Smooth Parallax Stars
+        for (let i = 0; i < 40; i++) {
+          const sx = (i * 73) % W;
+          const sy = ((i * 41 + t * (28 + (i % 3) * 20)) % H);
+          ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#fef08a';
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+
+        if (inp.left) shipX = Math.max(22, shipX - 3.6);
+        if (inp.right) shipX = Math.min(W - 22, shipX + 3.6);
+        if (fireCooldown > 0) fireCooldown--;
+        if (inp.fire && fireCooldown <= 0) {
+          bullets.push({ x: shipX, y: H - 38 });
+          fireCooldown = 10;
+          playAppSound('tap', { kidMode: true });
+        }
+
+        // Update bullets
+        bullets = bullets.filter(b => b.y > -10);
+        bullets.forEach(b => {
+          b.y -= 6.5;
+          ctx.fillStyle = '#38bdf8';
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 8;
+          ctx.fillRect(b.x - 2, b.y, 4, 12);
+          ctx.shadowBlur = 0;
+        });
+
+        // Update aliens
+        let hitEdge = false;
+        aliens.forEach(a => {
+          a.x += a.vx;
+          if (a.x < 24 || a.x > W - 24) hitEdge = true;
+        });
+        if (hitEdge) {
+          aliens.forEach(a => {
+            a.vx *= -1;
+            a.y += 10;
+          });
+        }
+
+        // Bullet collisions
+        for (let bi = bullets.length - 1; bi >= 0; bi--) {
+          const b = bullets[bi];
+          for (let ai = aliens.length - 1; ai >= 0; ai--) {
+            const a = aliens[ai];
+            if (Math.hypot(b.x - a.x, b.y - a.y) < 16) {
+              bullets.splice(bi, 1);
+              aliens.splice(ai, 1);
+              localScore += 50;
+              setScore(localScore);
+              playAppSound('score', { kidMode: true });
+              for (let p = 0; p < 10; p++) {
+                particles.push({
+                  x: a.x,
+                  y: a.y,
+                  vx: (Math.random() - 0.5) * 4,
+                  vy: (Math.random() - 0.5) * 4,
+                  life: 24,
+                  color: `hsl(${a.hue}, 90%, 62%)`,
+                });
+              }
+              break;
+            }
+          }
+        }
+        if (aliens.length === 0) {
           playAppSound('cheer', { kidMode: true });
-        } else {
-          setHoopsBanner('Off the front rim! Release inside the gold center zone.');
-          playAppSound('boing', { kidMode: true });
+          spawnWave();
         }
+
+        // Draw 32-bit shaded aliens
+        aliens.forEach(a => {
+          const g = ctx.createRadialGradient(a.x - 4, a.y - 4, 2, a.x, a.y, 14);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.4, `hsl(${a.hue}, 90%, 60%)`);
+          g.addColorStop(1, `hsl(${a.hue}, 80%, 30%)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(a.x, a.y, 13, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Draw 32-bit Starfighter
+        const sg = ctx.createLinearGradient(shipX - 16, H - 36, shipX + 16, H - 14);
+        sg.addColorStop(0, '#f8fafc');
+        sg.addColorStop(0.5, '#38bdf8');
+        sg.addColorStop(1, '#1d4ed8');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.moveTo(shipX, H - 40);
+        ctx.lineTo(shipX + 18, H - 16);
+        ctx.lineTo(shipX, H - 22);
+        ctx.lineTo(shipX - 18, H - 16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Particles
+        particles = particles.filter(p => p.life > 0);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 1;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, 3, 3);
+        });
+      } else if (game === 'pitfall') {
+        // 32-Bit Jungle Pitfall Runner
+        const sky = ctx.createLinearGradient(0, 0, 0, 175);
+        sky.addColorStop(0, '#065f46');
+        sky.addColorStop(1, '#34d399');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, 175);
+
+        // Parallax Jungle Trees
+        for (let i = 0; i < 6; i++) {
+          const tx = ((i * 90 - t * 65) % (W + 90) + W + 90) % (W + 90) - 45;
+          ctx.fillStyle = '#064e3b';
+          ctx.fillRect(tx, 50, 22, 130);
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath();
+          ctx.arc(tx + 11, 52, 34, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Ground
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(0, 180, W, 60);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(0, 176, W, 8);
+
+        if ((inp.up || inp.fire) && grounded) {
+          runnerVy = -8.6;
+          grounded = false;
+          playAppSound('tap', { kidMode: true });
+        }
+        runnerVy += 0.44;
+        runnerY += runnerVy;
+        if (runnerY >= 176) {
+          runnerY = 176;
+          runnerVy = 0;
+          grounded = true;
+        }
+
+        pitTimer++;
+        if (pitTimer % 95 === 0) {
+          const kinds: ('log' | 'croc' | 'gold')[] = ['log', 'gold', 'croc'];
+          obstacles.push({ x: W + 30, type: kinds[Math.floor(Math.random() * kinds.length)] });
+        }
+
+        obstacles = obstacles.filter(o => o.x > -40);
+        obstacles.forEach(o => {
+          o.x -= 3.2;
+          if (o.type === 'gold') {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(o.x, 148, 9, 0, Math.PI * 2);
+            ctx.fill();
+            if (Math.hypot(o.x - 68, 148 - (runnerY - 16)) < 22) {
+              o.x = -100;
+              localScore += 100;
+              setScore(localScore);
+              playAppSound('cheer', { kidMode: true });
+            }
+          } else if (o.type === 'log') {
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath();
+            ctx.arc(o.x, 168, 12, 0, Math.PI * 2);
+            ctx.fill();
+            if (Math.hypot(o.x - 68, 168 - (runnerY - 10)) < 18) {
+              o.x = -100;
+              localLives = Math.max(0, localLives - 1);
+              setLives(localLives);
+              playAppSound('boing', { kidMode: true });
+            }
+          } else {
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(o.x - 18, 166, 36, 12);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(o.x - 14, 162, 5, 5);
+            if (Math.abs(o.x - 68) < 20 && runnerY > 162) {
+              o.x = -100;
+              localLives = Math.max(0, localLives - 1);
+              setLives(localLives);
+              playAppSound('boing', { kidMode: true });
+            }
+          }
+        });
+
+        // 32-Bit Explorer Runner
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(58, runnerY - 24, 18, 22);
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(67, runnerY - 30, 9, 0, Math.PI * 2);
+        ctx.fill();
       } else {
-        setShotArcProgress(step);
+        // 32-Bit Neon Pac-Maze
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(12, 12, W - 24, H - 24);
+
+        if (inp.left) pacDir = { x: -2.2, y: 0 };
+        if (inp.right) pacDir = { x: 2.2, y: 0 };
+        if (inp.up) pacDir = { x: 0, y: -2.2 };
+        if (inp.down) pacDir = { x: 0, y: 2.2 };
+
+        pacX = Math.max(24, Math.min(W - 24, pacX + pacDir.x));
+        pacY = Math.max(24, Math.min(H - 24, pacY + pacDir.y));
+
+        dots.forEach(d => {
+          if (!d.eaten && Math.hypot(pacX - d.x, pacY - d.y) < 14) {
+            d.eaten = true;
+            localScore += 20;
+            setScore(localScore);
+            playAppSound('tap', { kidMode: true });
+          }
+          if (!d.eaten) {
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        ghosts.forEach(g => {
+          g.x += g.vx;
+          g.y += g.vy;
+          if (g.x < 24 || g.x > W - 24) g.vx *= -1;
+          if (g.y < 24 || g.y > H - 24) g.vy *= -1;
+          ctx.fillStyle = g.color;
+          ctx.beginPath();
+          ctx.arc(g.x, g.y, 11, Math.PI, 0);
+          ctx.lineTo(g.x + 11, g.y + 11);
+          ctx.lineTo(g.x - 11, g.y + 11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(g.x - 4, g.y - 2, 3, 0, Math.PI * 2);
+          ctx.arc(g.x + 4, g.y - 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Chomp Pac
+        const mouth = Math.abs(Math.sin(t * 10)) * 0.45;
+        const angle = Math.atan2(pacDir.y, pacDir.x);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(pacX, pacY);
+        ctx.arc(pacX, pacY, 13, angle + mouth, angle + Math.PI * 2 - mouth);
+        ctx.closePath();
+        ctx.fill();
       }
-    }, 24);
-  };
 
-  const handleStarTap = (idx: number) => {
-    if (idx !== connectedCount) {
-      playAppSound('boing', { kidMode: true });
-      return;
-    }
-    const nextCount = connectedCount + 1;
-    setConnectedCount(nextCount);
-    playAppSound('score', { kidMode: true, combo: nextCount });
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [game, resetTick]);
 
-    if (nextCount >= currentQuest.stars.length) {
-      setTotalPoints(p => p + 60);
-      setUnlockedBadges(prev =>
-        prev.includes(currentQuest.reward) ? prev : [...prev, currentQuest.reward]
-      );
-      playAppSound('cheer', { kidMode: true });
-      speakUtterance({
-        text: `Awesome! You lit up the ${currentQuest.title} and earned the ${currentQuest.reward}!`,
-        rate: 0.94,
-        source: 'kid-quest',
-      });
-    }
+  const setBtn = (k: keyof typeof inputRef.current, val: boolean) => {
+    inputRef.current[k] = val;
   };
 
   return (
-    <div className="space-y-4">
-      {/* High-Contrast 16-Bit Arcade Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-current/15 bg-white/85 p-4 shadow-sm dark:bg-white/5">
+    <div className="space-y-3">
+      {/* 32-Bit Arcade Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-current/15 bg-white/85 p-3.5 shadow-sm dark:bg-white/5">
         <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              playAppSound('tap', { kidMode: true });
-              setMode('football');
-            }}
-            className={`rounded-full px-4 py-2 text-xs font-extrabold ${
-              mode === 'football' ? 'bg-blue-700 text-white shadow-sm' : 'border border-current/25'
-            }`}
-          >
-            🏈 16-Bit Touchdown Blitz
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playAppSound('tap', { kidMode: true });
-              setMode('basketball');
-            }}
-            className={`rounded-full px-4 py-2 text-xs font-extrabold ${
-              mode === 'basketball' ? 'bg-orange-600 text-white shadow-sm' : 'border border-current/25'
-            }`}
-          >
-            🏀 16-Bit Hoops Showdown
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playAppSound('tap', { kidMode: true });
-              setMode('quest');
-            }}
-            className={`rounded-full px-4 py-2 text-xs font-extrabold ${
-              mode === 'quest' ? 'bg-purple-700 text-white shadow-sm' : 'border border-current/25'
-            }`}
-          >
-            ✨ 16-Bit Star Quest
-          </button>
+          {(
+            [
+              { id: 'galaga', label: '🚀 32-Bit Galaga' },
+              { id: 'pitfall', label: '🌴 32-Bit Pitfall' },
+              { id: 'pacman', label: '🟡 32-Bit Pac-Maze' },
+            ] as const
+          ).map(item => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                playAppSound('tap', { kidMode: true });
+                setGame(item.id);
+              }}
+              className={`rounded-full px-3.5 py-2 text-xs font-extrabold ${
+                game === item.id ? 'bg-indigo-700 text-white shadow-sm' : 'border border-current/25'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
-        {/* High-contrast solid dark badges so text is always crisp and readable */}
         <div className="flex items-center gap-2 text-xs font-extrabold">
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 text-white shadow-sm">
-            <Trophy size={14}/> {totalPoints} pts
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 text-white">
+            <Trophy size={13} /> {score}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-white shadow-sm">
-            <Zap size={14}/> Lv.{flowLevel}
-          </span>
+          <span className="rounded-full bg-rose-600 px-3 py-1.5 text-white">❤️ {lives}</span>
+          <button
+            type="button"
+            onClick={() => setResetTick(t => t + 1)}
+            className="rounded-full border border-current/25 p-1.5"
+            aria-label="Restart game"
+          >
+            <RotateCcw size={14} />
+          </button>
         </div>
       </div>
 
-      {/* 1. 16-BIT TOUCHDOWN BLITZ */}
-      {mode === 'football' && (
-        <div className="space-y-3 rounded-3xl border border-current/15 bg-white/90 p-4 shadow-md dark:bg-white/5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider opacity-70">Play Call</p>
-              <h3 className="font-display text-lg font-extrabold">{currentPlay.prompt}</h3>
-            </div>
-            <span className="rounded-full bg-amber-500 px-3 py-1 text-xs font-black text-slate-950">
-              {combo}x COMBO
-            </span>
-          </div>
+      {/* 32-Bit Arcade Screen */}
+      <div className="overflow-hidden rounded-3xl border-4 border-slate-900 bg-slate-950 shadow-xl">
+        <canvas ref={canvasRef} className="block aspect-[3/2] w-full" />
+      </div>
 
-          <div className="overflow-hidden rounded-2xl border-4 border-slate-900 bg-slate-950 shadow-inner">
-            <canvas ref={fbCanvasRef} className="block aspect-[16/9] w-full [image-rendering:pixelated]" />
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5">
-            {currentPlay.lanes.map((label, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => executeFootballPlay(idx as 0 | 1 | 2)}
-                className={`rounded-2xl border-2 py-3.5 text-center font-display text-base font-black transition active:scale-95 ${
-                  runnerLane === idx
-                    ? 'border-amber-400 bg-blue-700 text-white shadow-md'
-                    : 'border-current/25 bg-white/75 dark:bg-white/10'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="rounded-2xl bg-slate-900 px-3.5 py-2.5 text-center text-xs font-bold text-amber-200">
-            {footballBanner}
-          </div>
+      {/* Responsive Touch Gamepad */}
+      <div className="flex items-center justify-between gap-3 rounded-3xl border border-current/15 bg-slate-900 p-4 text-white select-none">
+        <div className="grid grid-cols-3 gap-1.5">
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => setBtn('up', true)}
+            onPointerUp={() => setBtn('up', false)}
+            onPointerLeave={() => setBtn('up', false)}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-lg font-black active:bg-amber-400 active:text-slate-950"
+          >
+            ▲
+          </button>
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => setBtn('left', true)}
+            onPointerUp={() => setBtn('left', false)}
+            onPointerLeave={() => setBtn('left', false)}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-lg font-black active:bg-amber-400 active:text-slate-950"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            onPointerDown={() => setBtn('down', true)}
+            onPointerUp={() => setBtn('down', false)}
+            onPointerLeave={() => setBtn('down', false)}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-lg font-black active:bg-amber-400 active:text-slate-950"
+          >
+            ▼
+          </button>
+          <button
+            type="button"
+            onPointerDown={() => setBtn('right', true)}
+            onPointerUp={() => setBtn('right', false)}
+            onPointerLeave={() => setBtn('right', false)}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-lg font-black active:bg-amber-400 active:text-slate-950"
+          >
+            ▶
+          </button>
         </div>
-      )}
 
-      {/* 2. 16-BIT HOOPS SHOWDOWN (Real Pixel-Art Court, Shooter, Arc & Hoop) */}
-      {mode === 'basketball' && (
-        <div className="space-y-3 rounded-3xl border border-current/15 bg-white/90 p-4 shadow-md dark:bg-white/5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-extrabold">16-Bit Hoops Showdown</h3>
-            <span className="rounded-full bg-orange-600 px-3 py-1 text-xs font-extrabold text-white">
-              Buckets: {bucketsMade}
-            </span>
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border-4 border-slate-900 bg-slate-950 shadow-inner">
-            <canvas ref={hoopsCanvasRef} className="block aspect-[16/9] w-full [image-rendering:pixelated]" />
-          </div>
-
-          {/* Shot Timing Bar */}
-          <div className="rounded-2xl bg-slate-900 p-3.5 text-white">
-            <div className="relative h-7 w-full overflow-hidden rounded-full bg-slate-800">
-              <div className="absolute bottom-0 top-0 left-[38%] right-[38%] bg-amber-400" />
-              <div
-                style={{ left: `${powerMeter}%` }}
-                className="absolute bottom-0 top-0 w-2.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_10px_#fff]"
-              />
-            </div>
-            <p className="mt-2 text-center text-xs font-bold text-amber-200">{hoopsBanner}</p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5">
-            <button
-              type="button"
-              onClick={() => shootBasketball('jumper')}
-              className="rounded-2xl bg-blue-700 py-3.5 text-xs font-black text-white shadow-sm active:scale-95"
-            >
-              🏀 Mid-Range (+20)
-            </button>
-            <button
-              type="button"
-              onClick={() => shootBasketball('dunk')}
-              className="rounded-2xl bg-orange-600 py-3.5 text-xs font-black text-white shadow-sm active:scale-95"
-            >
-              🔥 High-Fly Dunk (+25)
-            </button>
-            <button
-              type="button"
-              onClick={() => shootBasketball('three')}
-              className="rounded-2xl bg-emerald-700 py-3.5 text-xs font-black text-white shadow-sm active:scale-95"
-            >
-              🎯 3-Pointer (+30)
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 3. 16-BIT STAR QUEST */}
-      {mode === 'quest' && (
-        <div className="space-y-4 rounded-3xl border border-current/15 bg-white/90 p-5 shadow-md dark:bg-white/5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-lg font-extrabold">{currentQuest.title}</h3>
-              <p className="text-xs opacity-80">{currentQuest.clue}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                speakUtterance({ text: currentQuest.clue, rate: 0.93, source: 'kid-quest' })
-              }
-              className="inline-flex items-center gap-1 rounded-full bg-purple-700 px-3 py-1.5 text-xs font-bold text-white"
-            >
-              <Volume2 size={14}/> Hear Clue
-            </button>
-          </div>
-
-          <div className="relative h-72 w-full overflow-hidden rounded-3xl border-4 border-slate-900 bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-900 shadow-inner">
-            <svg className="absolute inset-0 h-full w-full">
-              {currentQuest.stars.slice(0, Math.max(0, connectedCount - 1)).map((st, idx) => {
-                const next = currentQuest.stars[idx + 1];
-                if (!next) return null;
-                return (
-                  <line
-                    key={idx}
-                    x1={`${st.x}%`}
-                    y1={`${st.y}%`}
-                    x2={`${next.x}%`}
-                    y2={`${next.y}%`}
-                    stroke="#facc15"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                );
-              })}
-            </svg>
-
-            {currentQuest.stars.map((st, idx) => {
-              const lit = idx < connectedCount;
-              const isNext = idx === connectedCount;
-              return (
-                <button
-                  key={st.label}
-                  type="button"
-                  onClick={() => handleStarTap(idx)}
-                  style={{ left: `${st.x}%`, top: `${st.y}%` }}
-                  className={`absolute flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-sm font-black transition ${
-                    lit
-                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_18px_#facc15]'
-                      : isNext
-                        ? 'animate-pulse border-2 border-amber-300 bg-indigo-700 text-white'
-                        : 'border border-white/30 bg-slate-800/90 text-white'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {unlockedBadges.map(b => (
-                <span
-                  key={b}
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1 text-xs font-extrabold text-white"
-                >
-                  <Award size={13}/> {b}
-                </span>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setConnectedCount(0);
-                setQuestIdx(q => q + 1);
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-purple-700 px-4 py-2 text-xs font-bold text-white"
-            >
-              <Sparkles size={14}/> Next Constellation
-            </button>
-          </div>
-        </div>
-      )}
+        <button
+          type="button"
+          onPointerDown={() => setBtn('fire', true)}
+          onPointerUp={() => setBtn('fire', false)}
+          onPointerLeave={() => setBtn('fire', false)}
+          className="flex h-20 w-24 items-center justify-center rounded-full bg-rose-600 font-display text-sm font-black text-white shadow-lg active:scale-95"
+        >
+          {game === 'pitfall' ? 'JUMP' : game === 'galaga' ? 'FIRE' : 'BOOST'}
+        </button>
+      </div>
     </div>
   );
 }

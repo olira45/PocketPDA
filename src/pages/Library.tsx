@@ -397,7 +397,9 @@ export default function Library() {
         if ((e as Error)?.name === 'AbortError') return;
       }
     }
-    folderRef.current?.click();
+    // Android WebView blocks webkitdirectory; fall back to multi-file picker so user can Select All in Books
+    setToast('Open your Books folder and tap Select All to import every file.');
+    fileRef.current?.click();
   }
 
   async function updateBook(book: Book) { try { await saveBook(book); await refresh(); setToast('Details saved on this device.'); } catch (e) { throw new Error(storageMessage(e)); } }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PalmFolioTrilogy } from './PalmFolioTrilogy';
+import AdultConstellationStudio from './AdultConstellationStudio';
 import { loadPalmFolioProgress } from './palmFolioData';
 import {
   BookmarkPlus,
@@ -64,7 +65,7 @@ import {
   WordRackEmblem,
 } from './WednesdayGameEmblems';
 
-export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm';
+export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm' | 'constellation';
 
 interface WednesdayParlorProps {
   activeGame?: ParlorGameId;
@@ -774,6 +775,30 @@ export function WednesdayParlor({
               {t('openFolio')} <ChevronRight size={13} />
             </div>
           </button>
+          {/* Card 5: Celestial Connect (50 / 75 / 100 Dots Full-Screen) */}
+          <button
+            type="button"
+            onClick={() => switchParlorView('constellation')}
+            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#45695a]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8] sm:col-span-2"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#263e37] text-amber-300">
+                <Sparkles size={22} />
+              </span>
+              <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#263e37]">
+                50 · 75 · 100 Dots
+              </span>
+            </div>
+            <div className="mt-2">
+              <div className="text-sm font-bold text-[#263e37]">Celestial Connect-the-Dots</div>
+              <p className="mt-0.5 text-xs text-[#45504a]">
+                Full-screen astronomical &amp; geometric star maps built for quiet adult focus—choose 50, 75, or 100 dots inside the canvas.
+              </p>
+            </div>
+            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
+              Open Star Map <ChevronRight size={13} />
+            </div>
+          </button>
         </div>
       </div>
     );
@@ -890,7 +915,7 @@ export function WednesdayParlor({
                   >
                     {piece && (
                       <span
-                        key={`${sq}-${piece.color}-${piece.type}`}
+                        key={`${sq}-${piece.color}-${piece.type}-${g.lastMove?.to === sq ? g.moveHistorySan.length : 0}`}
                         className={`parlor-piece-enter text-2xl leading-none sm:text-[30px] ${
                           piece.color === 'w'
                             ? 'text-[#ffffff] [text-shadow:0_1px_2px_rgba(24,38,33,0.9)]'
@@ -1504,6 +1529,10 @@ export function WednesdayParlor({
         </SlideOutCloset>
       </SpatialRoomShell>
     );
+  }
+
+  if (activeGame === 'constellation') {
+    return <AdultConstellationStudio onBack={() => switchParlorView('launcher')} />;
   }
 
   // ======================== VIEW 4: THE PALM FOLIO ========================

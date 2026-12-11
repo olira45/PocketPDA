@@ -20,6 +20,7 @@ import { speakUtterance, stopSpeaking } from '../lib/voice-service';
 import { playAppSound } from '../lib/sound-fx';
 import KidGamesHub from './KidGamesHub';
 import KidStorybook3D from './KidStorybook3D';
+import KidShapeTracer from './KidShapeTracer';
 
 export interface KidModeDeskProps {
   isDark?: boolean;
@@ -30,7 +31,7 @@ export interface KidModeDeskProps {
   onAskWednesday?: (prompt: string) => void;
 }
 
-type KidActivity = 'home' | 'chalkboard' | 'storybook' | 'games';
+type KidActivity = 'home' | 'chalkboard' | 'shapes' | 'storybook' | 'games';
 type BrushKind = 'marker' | 'glow' | 'glitter' | 'eraser';
 type StickerCategory = 'royalty' | 'space' | 'sports' | 'animals' | 'bible';
 type CanvasBgKind = 'white' | 'chalkboard' | 'starry' | 'royal' | 'meadow' | 'coloring-ark' | 'coloring-crown';
@@ -510,6 +511,10 @@ export default function KidModeDesk({
 
   const selectedSticker = stickers.find(s => s.id === selectedStickerId) || null;
 
+  if (activity === 'shapes') {
+    return <KidShapeTracer onBack={() => setActivity('home')} />;
+  }
+
   // 1. 96%+ FULL-SCREEN CHALKBOARD & STICKER STUDIO (Strictly inside Chalkboard itself, with safe-area top padding)
   if (activity === 'chalkboard') {
     return (
@@ -890,7 +895,7 @@ export default function KidModeDesk({
     );
   }
 
-  // 2. KID MODE FRONT HUB + SUB-VIEWS (Storybook & 16-Bit Arcade)
+  // 2. KID MODE FRONT HUB + SUB-VIEWS (Storybook & 32-Bit Arcade)
   return (
     <div
       style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
@@ -957,7 +962,7 @@ export default function KidModeDesk({
               <p className="mt-1 font-serif text-base font-semibold leading-relaxed">“{verse.text}”</p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Card 1: Genesis 1 Creation Story */}
               <button
                 type="button"
@@ -994,9 +999,9 @@ export default function KidModeDesk({
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-600 text-white">
                     <Gamepad2 size={24} />
                   </span>
-                  <h2 className="mt-3 font-display text-xl font-extrabold">16-Bit Arcade</h2>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">32-Bit Arcade</h2>
                   <p className="mt-1 text-xs leading-relaxed opacity-80">
-                    Super Nintendo-style Football Touchdown Blitz, Hoops Showdown, and Star Quest.
+                    32-Bit Star Galaga, Jungle Pitfall Runner, and Neon Pac-Maze!
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-600 px-4 py-2 text-xs font-extrabold text-white self-start">
@@ -1024,6 +1029,28 @@ export default function KidModeDesk({
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-pink-600 px-4 py-2 text-xs font-extrabold text-white self-start">
                   Open Chalkboard
+                </span>
+              </button>
+              {/* Card 4: Full-Screen Shape Tracing Studio */}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap', { kidMode: true });
+                  setActivity('shapes');
+                }}
+                className="flex flex-col justify-between rounded-3xl border-2 border-sky-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+              >
+                <div>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white">
+                    <Sparkles size={24} />
+                  </span>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Shape Tracer</h2>
+                  <p className="mt-1 text-xs leading-relaxed opacity-80">
+                    Full-screen dotted shapes you can trace at your own pace—lift your finger anytime and earn steady-hand stars!
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-sky-600 px-4 py-2 text-xs font-extrabold text-white self-start">
+                  Trace Shapes
                 </span>
               </button>
             </div>

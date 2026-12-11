@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <rect width="800" height="270" fill="#fef9c3"/>
+  <rect y="270" width="800" height="180" fill="#22c55e"/>
+  <circle cx="400" cy="105" r="58" fill="#fde047"/>
+  <g transform="translate(150,245)">
+    <circle cx="0" cy="0" r="44" fill="#d97706"/><circle cx="0" cy="0" r="32" fill="#fbbf24"/>
+    <circle cx="-10" cy="-6" r="4" fill="#111827"/><circle cx="10" cy="-6" r="4" fill="#111827"/><path d="M-8 10 Q0 18 8 10" fill="none" stroke="#78350f" stroke-width="3"/>
+  </g>
+  <g transform="translate(650,255)">
+    <circle cx="-18" cy="0" r="24" fill="#ffffff"/><circle cx="18" cy="0" r="24" fill="#ffffff"/><circle cx="0" cy="-16" r="24" fill="#ffffff"/><circle cx="0" cy="10" r="24" fill="#ffffff"/>
+    <circle cx="0" cy="2" r="18" fill="#fef3c7"/><circle cx="-6" cy="-2" r="3" fill="#111827"/><circle cx="6" cy="-2" r="3" fill="#111827"/>
+  </g>
+  <g transform="translate(355,255)">
+    <rect x="-18" y="18" width="36" height="58" rx="14" fill="#2563eb"/><circle cx="0" cy="-4" r="22" fill="#d99b66"/><circle cx="-7" cy="-8" r="3" fill="#111827"/><circle cx="7" cy="-8" r="3" fill="#111827"/>
+  </g>
+  <g transform="translate(445,255)">
+    <rect x="-18" y="18" width="36" height="58" rx="14" fill="#ec4899"/><circle cx="0" cy="-4" r="22" fill="#d99b66"/><circle cx="-7" cy="-8" r="3" fill="#111827"/><circle cx="7" cy="-8" r="3" fill="#111827"/>
+  </g>
+</svg>

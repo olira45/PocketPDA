@@ -43,6 +43,28 @@ import {
 } from './palmFolioData';
 import { useI18n } from '../lib/i18n';
 
+const EXTENDED_BOOK_SEALS: Record<number, { id: string; title: string; clue: string; answer: string }[]> = {
+  1: [
+    { id: 'b1-4', title: 'Trial IV · Mirror Script', clue: 'Read backwards to reveal the watchword: THGIL', answer: 'LIGHT' },
+    { id: 'b1-5', title: 'Trial V · Caesar +1', clue: 'Shift each letter back by 1: USVUI', answer: 'TRUTH' },
+    { id: 'b1-6', title: 'Trial VI · Acrostic Margin', clue: 'First letters of: "Watchful Eyes Always Tally Hours"', answer: 'WEATH' },
+    { id: 'b1-7', title: 'Trial VII · Numbered Alphabet', clue: 'A=1..Z=26: 19 - 5 - 5', answer: 'SEE' },
+  ],
+  2: [
+    { id: 'b2-4', title: 'Trial IV · Atbash Mirror', clue: 'A↔Z, B↔Y: Decode SVZIG', answer: 'HEART' },
+    { id: 'b2-5', title: 'Trial V · Caesar +2', clue: 'Shift each letter back by 2: YKUFQO', answer: 'WISDOM' },
+    { id: 'b2-6', title: 'Trial VI · Vowel Drop', clue: 'Restore the vowels in the virtue: P_T__NC_', answer: 'PATIENCE' },
+    { id: 'b2-7', title: 'Trial VII · Roman Sum', clue: 'What English word is spelled by initials of North, East, West, South?', answer: 'NEWS' },
+  ],
+  3: [
+    { id: 'b3-4', title: 'Trial IV · Reverse Cipher', clue: 'Read backwards: ECAEP', answer: 'PEACE' },
+    { id: 'b3-5', title: 'Trial V · Caesar +3', clue: 'Shift each letter back by 3: JUDFH', answer: 'GRACE' },
+    { id: 'b3-6', title: 'Trial VI · Triad Lock', clue: 'A=1..Z=26: 12 - 15 - 22 - 5', answer: 'LOVE' },
+    { id: 'b3-7', title: 'Trial VII · Master Capstone', clue: 'Complete the Folio motto: "Stillness precedes _____" (7 letters, starts with C)', answer: 'CLARITY' },
+  ],
+};
+
+
 const tr = (lang: FolioLang, en: string, es: string, fr: string) =>
   lang === 'es' ? es : lang === 'fr' ? fr : en;
 
@@ -59,6 +81,8 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const folioLang: FolioLang = lang;
+  const [extendedSolved, setExtendedSolved] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('palm-folio-ext-v1') || '[]'); } catch { return []; } });
+  const [extInputs, setExtInputs] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState<TrilogyProgress>(loadPalmFolioProgress);
   const [hintStep, setHintStep] = useState<0 | 1 | 2 | 3>(0);
   const [drawerTab, setDrawerTab] = useState<'hints' | 'compendium'>('hints');
@@ -850,6 +874,58 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
           </button>
         </div>
       </SlideOutCloset>
-    </SpatialRoomShell>
+    
+        {/* Extended Folio Trials IV–VII (7 Total Challenges per Book) */}
+        <div className="mt-5 space-y-2.5 rounded-2xl border border-[#8c6d46]/35 bg-[#f7f1e1] p-4 text-[#1f2f28] surface-locked-ink">
+          <div className="flex items-center justify-between">
+            <h4 className="font-display text-sm font-extrabold text-[#263e37]">
+              Extended Folio Seals (Trials IV–VII)
+            </h4>
+            <span className="rounded-full bg-[#8c6d46]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
+              {(EXTENDED_BOOK_SEALS[Number((activeBook as unknown as { id?: number; number?: number }).id ?? (activeBook as unknown as { number?: number }).number ?? 1)] || []).filter(s => extendedSolved.includes(s.id)).length}/4 Bonus
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {(EXTENDED_BOOK_SEALS[Number((activeBook as unknown as { id?: number; number?: number }).id ?? (activeBook as unknown as { number?: number }).number ?? 1)] || []).map(seal => {
+              const solved = extendedSolved.includes(seal.id);
+              return (
+                <div key={seal.id} className="rounded-xl border border-[#8c6d46]/25 bg-white/85 p-3 text-xs">
+                  <div className="font-bold text-[#263e37]">{seal.title}</div>
+                  <p className="mt-1 text-[11px] opacity-85">{seal.clue}</p>
+                  {solved ? (
+                    <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                      ✓ Unsealed ({seal.answer})
+                    </div>
+                  ) : (
+                    <div className="mt-2 flex gap-1.5">
+                      <input
+                        type="text"
+                        value={extInputs[seal.id] || ''}
+                        onChange={e => setExtInputs(prev => ({ ...prev, [seal.id]: e.target.value }))}
+                        placeholder="Answer..."
+                        className="min-w-0 flex-1 rounded-lg border border-[#8c6d46]/35 bg-[#fbf8f0] px-2 py-1 text-xs uppercase"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if ((extInputs[seal.id] || '').trim().toUpperCase() === seal.answer) {
+                            const next = [...extendedSolved, seal.id];
+                            setExtendedSolved(next);
+                            try { localStorage.setItem('palm-folio-ext-v1', JSON.stringify(next)); } catch {}
+                          }
+                        }}
+                        className="rounded-lg bg-[#8c6d46] px-2.5 py-1 text-[11px] font-bold text-white"
+                      >
+                        Unseal
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+      </SpatialRoomShell>
   );
 };
