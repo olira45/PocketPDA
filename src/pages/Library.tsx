@@ -1,3 +1,4 @@
+import { extractDocumentPagesFromBlob } from '../lib/document-adapter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, ArrowLeft } from 'lucide-react';
@@ -322,6 +323,12 @@ export default function Library() {
                 parsedCover = await buildGenericBookCover(cleanTitle, 'PDF');
               }
             } else {
+              try {
+                const pages = await extractDocumentPagesFromBlob(file, file.name);
+                parsedTotalPages = Math.max(1, pages.length);
+              } catch {
+                parsedTotalPages = 1;
+              }
               parsedCover = await buildGenericBookCover(cleanTitle, ext);
             }
 

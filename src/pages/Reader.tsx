@@ -927,7 +927,17 @@ export default function Reader() {
       void saveBook(openedBook).catch(e => { if (active) setSaveError(storageMessage(e)); });
       try {
         const pdf = await (pdfRef.current ?? (pdfRef.current = openPdf(openedBook)));
-        if (active) setPdfDocState(pdf);
+        if (active) {
+          setPdfDocState(pdf);
+          if ((pdf as unknown as { isVirtualTextDoc?: boolean }).isVirtualTextDoc) {
+            setViewMode('text');
+            if (pdf.numPages > 0 && openedBook.totalPages !== pdf.numPages) {
+              const synced = { ...openedBook, totalPages: pdf.numPages };
+              setBook(synced);
+              void saveBook(synced).catch(() => {});
+            }
+          }
+        }
       } catch {}
     }).catch(e => { if (active) { setError(storageMessage(e)); setBusy(false); } });
     return () => { active = false; };

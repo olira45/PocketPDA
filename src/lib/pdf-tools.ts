@@ -1,6 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Book } from './library-db';
+import { isPdfBytes, openVirtualDocument } from './document-adapter';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -39,7 +40,11 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
 }
 
 export async function openPdf(book: Book) {
-  return pdfjs.getDocument({ data: await book.pdf.arrayBuffer() }).promise;
+  const bytes = new Uint8Array(await book.pdf.arrayBuffer());
+  if (!isPdfBytes(bytes)) {
+    return (await openVirtualDocument(book)) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
+  }
+  return pdfjs.getDocument({ data: bytes.slice(0) }).promise;
 }
 
 export async function extractPdfTextFromFile(file: File, maxPages = 20): Promise<string> {
