@@ -8,6 +8,11 @@ import {
   Download,
   MessageSquare,
   Monitor,
+  Power,
+  RotateCcw,
+  Volume2,
+  Wifi,
+  WifiOff,
   Moon,
   RefreshCw,
   Settings,
@@ -25,7 +30,7 @@ import { buildNotesExportPayload, buildStudyPlanExportPayload } from '../lib/exp
 import { loadDemoSafeMode, saveDemoSafeMode } from '../lib/demo-safe';
 import { loadExamGoals, loadFlashcards } from '../lib/academic-db';
 import { importCalendarFromText } from '../lib/importers';
-import { callAndroidAsync, loadPdaStore, savePdaStore, toLocalDateIso, type PdaEvent } from '../lib/pda-db';
+import { callAndroidAsync, isKioskMode, loadPdaStore, savePdaStore, toLocalDateIso, type PdaEvent } from '../lib/pda-db';
 import { LiveSyncCard } from './LiveSyncCard';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
@@ -120,6 +125,27 @@ export default function SettingsModal({
   const [otaOrigin, setOtaOrigin] = useState<string>(loadOtaOrigin);
   const [otaStatus, setOtaStatus] = useState<NativeOtaStatus | null>(() => getNativeOtaStatus());
   const [otaSyncing, setOtaSyncing] = useState(false);
+  const [kioskBrightness, setKioskBrightness] = useState(85);
+  const [kioskWifiOn, setKioskWifiOn] = useState(true);
+  const [kioskPowerConfirm, setKioskPowerConfirm] = useState<'shutdown' | 'reboot' | null>(null);
+
+  async function sendKioskSystemControl(action: string, value?: number) {
+    try {
+      const res = await fetch('/api/system/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, value }),
+      });
+      const data = (await res.json()) as { ok?: boolean; stderr?: string };
+      if (data.ok) {
+        setStatusMsg(`Pocket OS command sent: ${action}`);
+      } else {
+        setStatusMsg(`Kiosk hardware note (${action}): ${data.stderr || 'Requires Pocket OS host service'}`);
+      }
+    } catch {
+      setStatusMsg('Kiosk hardware bridge is only active when booted inside Pocket OS.');
+    }
+  }
   const [demoSafe, setDemoSafe] = useState<boolean>(loadDemoSafeMode);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -863,6 +889,112 @@ export default function SettingsModal({
               </div>
             )}
           </div>
+
+          {isKioskMode() && (
+            <div
+              data-testid="card-kiosk-hardware-controls"
+              className={`space-y-3 rounded-2xl border p-4 text-xs ${
+                isDark ? 'border-emerald-400/25 bg-emerald-950/30' : 'border-[#45695a]/25 bg-[#f2f4ec]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold">
+                  <Monitor size={15} className="text-[#45695a]" />
+                  <span>Pocket OS Hardware &amp; Power Controls</span>
+                </div>
+                <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
+                  SD Kiosk Mode
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <span>15.6&quot; Monitor Brightness</span>
+                  <span>{kioskBrightness}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={100}
+                  value={kioskBrightness}
+                  onChange={e => {
+                    const val = Number(e.target.value);
+                    setKioskBrightness(val);
+                    void sendKioskSystemControl('brightness', val);
+                  }}
+                  className="w-full accent-[#45695a]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !kioskWifiOn;
+                    setKioskWifiOn(next);
+                    void sendKioskSystemControl(next ? 'wifi-on' : 'wifi-off');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 font-semibold hover:bg-black/5"
+                >
+                  {kioskWifiOn ? <Wifi size={13} /> : <WifiOff size={13} />}
+                  {kioskWifiOn ? 'Wi-Fi Enabled (Tap for Airplane)' : 'Airplane Mode (Tap for Wi-Fi)'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void sendKioskSystemControl('audio-cycle')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 font-semibold hover:bg-black/5"
+                >
+                  <Volume2 size={13} /> Cycle HDMI / Speaker Audio
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-current/10 pt-2.5">
+                {kioskPowerConfirm ? (
+                  <>
+                    <span className="font-bold text-[#b24b3a]">
+                      Confirm {kioskPowerConfirm === 'shutdown' ? 'Safe Power Off' : 'System Reboot'}?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const act = kioskPowerConfirm;
+                        setKioskPowerConfirm(null);
+                        void sendKioskSystemControl(act);
+                      }}
+                      className="rounded-xl bg-[#b24b3a] px-3 py-1.5 font-bold text-white"
+                    >
+                      Yes, {kioskPowerConfirm === 'shutdown' ? 'Shut Down' : 'Reboot'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKioskPowerConfirm(null)}
+                      className="rounded-xl border border-current/20 px-3 py-1.5 font-semibold"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setKioskPowerConfirm('reboot')}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 px-3 py-1.5 font-semibold hover:bg-black/5"
+                    >
+                      <RotateCcw size={13} /> Safe Reboot
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKioskPowerConfirm('shutdown')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#b24b3a] px-3 py-1.5 font-semibold text-white"
+                    >
+                      <Power size={13} /> Safe Power Off
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
     </SpatialRoomShell>
   );
