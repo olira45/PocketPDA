@@ -52,6 +52,13 @@ export const DEFAULT_MODALITY_POLICIES: Readonly<Record<OSModality, ModalityPoli
     requireConfirmationFor: ['ACTUATE_PHYSICAL', 'EXTERNAL_EGRESS'],
     maxA2UICardDensity: 'rich',
   },
+  SHIELD_TV_10FT: {
+    modality: 'SHIELD_TV_10FT',
+    allowCloudFallback: true,
+    maxDisclosedTools: 6,
+    requireConfirmationFor: ['ACTUATE_PHYSICAL', 'EXTERNAL_EGRESS'],
+    maxA2UICardDensity: 'glanceable',
+  },
 };
 
 export interface TinpetBusOptions {

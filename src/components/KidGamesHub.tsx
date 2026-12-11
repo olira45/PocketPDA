@@ -5,20 +5,24 @@
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Flame,
-  RotateCcw,
-  Trophy,
-} from 'lucide-react';
+import { RotateCcw, Trophy } from 'lucide-react';
 import type { EducationStage } from '../lib/pda-db';
+import { CARTRIDGE_MANIFESTS, type ControlProfile } from '../lib/app-registry';
+import { loadWingScore, saveWingScore, type ArcadeWing } from '../lib/arcade-scores';
+import {
+  createEngineSurface64,
+  ParticlePool64,
+  sampleControlProfile,
+  sharedAudioBus64,
+  type EightWayDir,
+  type StickSample,
+} from '../lib/engine-64bit';
+import { DecagonAtariDeck } from './DecagonAtariDeck';
 
 export interface KidGamesHubProps {
   isDark?: boolean;
   educationStage?: EducationStage;
+  wing?: ArcadeWing;
 }
 
 export type ArcadeGameId =
@@ -95,8 +99,12 @@ export interface ArcadeInput {
   down: boolean;
   fire: boolean;
   fireJustPressed: boolean;
-  tapX: number | null;
-  tapY: number | null;
+  dx: number;
+  dy: number;
+  magnitude: number;
+  eightWay: EightWayDir;
+  isometricQuad: StickSample['isometricQuad'];
+  difficultyA: boolean;
 }
 
 export interface ArcadeHudCallbacks {
@@ -106,49 +114,39 @@ export interface ArcadeHudCallbacks {
   setGameOver: (over: boolean) => void;
 }
 
-let arcadeCtx: AudioContext | null = null;
-function getAudio(): AudioContext | null {
-  try {
-    const Ctx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return null;
-    if (!arcadeCtx) arcadeCtx = new Ctx();
-    if (arcadeCtx.state === 'suspended') arcadeCtx.resume().catch(() => {});
-    return arcadeCtx;
-  } catch {
-    return null;
-  }
-}
+let activeParticlePool: ParticlePool64 | null = null;
 
 export function playArcadeSfx(
   kind: 'blip' | 'laser' | 'boom' | 'power' | 'jump' | 'hurt' | 'win'
 ): void {
-  const ctx = getAudio();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const cfg: Record<typeof kind, [OscillatorType, number, number, number]> = {
-    blip: ['triangle', 440, 660, 0.06],
-    laser: ['square', 820, 260, 0.09],
-    boom: ['sawtooth', 160, 48, 0.22],
-    power: ['sine', 330, 990, 0.2],
-    jump: ['triangle', 260, 580, 0.11],
-    hurt: ['sawtooth', 290, 85, 0.3],
-    win: ['triangle', 523, 1046, 0.28],
+  sharedAudioBus64.unlock();
+  if (kind === 'boom') {
+    sharedAudioBus64.playNoiseBurst(0.22, 650);
+    sharedAudioBus64.playTone(130, 0.18, 'sawtooth', 'TIA_POKEY');
+    activeParticlePool?.burst(W * 0.5, H * 0.45, 18, 28, 120);
+    return;
+  }
+  if (kind === 'hurt') {
+    sharedAudioBus64.playNoiseBurst(0.28, 420);
+    sharedAudioBus64.playTone(190, 0.24, 'sawtooth', 'TIA_POKEY');
+    activeParticlePool?.burst(W * 0.5, H * 0.65, 22, 0, 130);
+    return;
+  }
+  if (kind === 'win') {
+    sharedAudioBus64.playTone(523, 0.14, 'triangle', 'TIA_POKEY');
+    sharedAudioBus64.playTone(784, 0.24, 'triangle', 'TIA_POKEY');
+    activeParticlePool?.burst(W * 0.5, H * 0.4, 28, 48, 145);
+    return;
+  }
+  const cfg: Record<'blip' | 'laser' | 'power' | 'jump', [OscillatorType, number, number]> = {
+    blip: ['triangle', 520, 0.06],
+    laser: ['square', 780, 0.08],
+    power: ['sine', 660, 0.18],
+    jump: ['triangle', 390, 0.1],
   };
-  const [type, f0, f1, dur] = cfg[kind];
-  osc.type = type;
-  osc.frequency.setValueAtTime(f0, now);
-  osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(0.07, now + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + dur + 0.02);
+  const [type, freq, dur] = cfg[kind];
+  sharedAudioBus64.playTone(freq, dur, type, 'TIA_POKEY');
+  if (kind === 'power') activeParticlePool?.burst(W * 0.5, H * 0.5, 14, 195, 95);
 }
 
 function drawBackdrop(
@@ -196,7 +194,7 @@ function createPongEngine(): GameEngine {
       tick++;
       if (inp.up) py = Math.max(10, py - 4.5);
       if (inp.down) py = Math.min(H - 66, py + 4.5);
-      if (inp.tapY !== null) py = Math.max(10, Math.min(H - 66, inp.tapY - 28));
+      if (Math.abs(inp.dy) > 0.01) py = Math.max(10, Math.min(H - 66, ((inp.dy + 1) * 0.5) * (H - 76) + 10));
       ay += Math.sign(by - (ay + 28)) * 2.8;
       ay = Math.max(10, Math.min(H - 66, ay));
       bx += vx; by += vy;
@@ -258,7 +256,7 @@ function createBreakoutEngine(): GameEngine {
     update(inp, hud) {
       if (inp.left) px = Math.max(8, px - 5.2);
       if (inp.right) px = Math.min(W - 78, px + 5.2);
-      if (inp.tapX !== null) px = Math.max(8, Math.min(W - 78, inp.tapX - 35));
+      if (Math.abs(inp.dx) > 0.01) px = Math.max(8, Math.min(W - 78, ((inp.dx + 1) * 0.5) * (W - 86) + 8));
       bx += vx; by += vy;
       if (bx < 7 || bx > W - 7) { vx *= -1; playArcadeSfx('blip'); }
       if (by < 7) { vy = Math.abs(vy); playArcadeSfx('blip'); }
@@ -520,9 +518,13 @@ function createMissileCommandEngine(): GameEngine {
       if (inp.right) cx = Math.min(W - 15, cx + 4.5);
       if (inp.up) cy = Math.max(20, cy - 4.5);
       if (inp.down) cy = Math.min(H - 40, cy + 4.5);
-      if (inp.tapX !== null && inp.tapY !== null) { cx = inp.tapX; cy = inp.tapY; }
+      if (inp.magnitude > 0.01) {
+        const gain = 5.4 * Math.pow(inp.magnitude, 1.35);
+        cx = Math.max(12, Math.min(W - 12, cx + inp.dx * gain));
+        cy = Math.max(12, Math.min(H - 36, cy + inp.dy * gain));
+      }
       if (cd > 0) cd--;
-      if ((inp.fireJustPressed || (inp.tapX !== null && cd <= 0)) && cd <= 0) {
+      if ((inp.fireJustPressed || inp.fire) && cd <= 0) {
         blasts.push({ x: cx, y: cy, r: 4, maxR: 34, grow: true });
         cd = 16; playArcadeSfx('laser');
       }
@@ -824,33 +826,71 @@ function createYarsRevengeEngine(): GameEngine {
 }
 
 function createPitfallEngine(): GameEngine {
-  let py = 200, pvy = 0, grounded = true, score = 0, lives = 3;
+  let px = 96, py = 204, pvy = 0, grounded = true, facing = 1, worldX = 0, tick = 0, screenIdx = 1;
+  let score = 0, lives = 3, vineGrab = false;
   let items: { x: number; kind: 'log' | 'croc' | 'gold' }[] = [
-    { x: 320, kind: 'log' }, { x: 470, kind: 'gold' }, { x: 630, kind: 'croc' },
+    { x: 240, kind: 'log' }, { x: 320, kind: 'gold' }, { x: 170, kind: 'croc' },
   ];
   return {
     init(hud) {
-      py = 200; pvy = 0; grounded = true; score = 0; lives = 3;
-      items = [{ x: 320, kind: 'log' }, { x: 470, kind: 'gold' }, { x: 630, kind: 'croc' }];
+      px = 96; py = 204; pvy = 0; grounded = true; facing = 1; worldX = 0; tick = 0; screenIdx = 1;
+      score = 0; lives = 3; vineGrab = false;
+      items = [{ x: 240, kind: 'log' }, { x: 320, kind: 'gold' }, { x: 170, kind: 'croc' }];
       hud.setScore(0); hud.setLives(3); hud.setWave(1); hud.setGameOver(false);
     },
     update(inp, hud) {
-      if ((inp.up || inp.fireJustPressed) && grounded) {
-        pvy = -8.6; grounded = false; playArcadeSfx('jump');
+      tick++;
+      const moveX = Math.abs(inp.dx) > 0.05 ? inp.dx : (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (Math.abs(moveX) > 0.05 && !vineGrab) {
+        facing = moveX >= 0 ? 1 : -1;
+        px += moveX * 3.4;
+        worldX += moveX * 3.4;
       }
-      pvy += 0.45; py += pvy;
-      if (py >= 200) { py = 200; pvy = 0; grounded = true; }
-      for (const it of items) {
-        it.x -= 2.8;
-        if (it.x < -30) {
-          it.x = W + 90 + Math.random() * 140;
-          it.kind = Math.random() < 0.35 ? 'gold' : Math.random() < 0.5 ? 'log' : 'croc';
+      if (px > W - 18) {
+        px = 20;
+        screenIdx = (screenIdx % 255) + 1;
+        hud.setWave(screenIdx);
+        items = [
+          { x: 140 + Math.random() * 60, kind: Math.random() < 0.5 ? 'croc' : 'log' },
+          { x: 250 + Math.random() * 80, kind: Math.random() < 0.45 ? 'gold' : 'log' },
+        ];
+      } else if (px < 14) {
+        px = W - 22;
+        screenIdx = screenIdx > 1 ? screenIdx - 1 : 255;
+        hud.setWave(screenIdx);
+      }
+      const vineTipX = W * 0.52 + Math.sin(tick * 0.055) * 62;
+      const vineTipY = 128 + Math.cos(tick * 0.055) * 20;
+      if (vineGrab) {
+        px = vineTipX;
+        py = vineTipY + 18;
+        if (inp.fireJustPressed || inp.down) {
+          vineGrab = false; pvy = -4.2; playArcadeSfx('jump');
         }
-        if (Math.abs(it.x - 84) < 16 && Math.abs(py - 200) < 18) {
+      } else {
+        if ((inp.up || inp.fireJustPressed) && grounded) {
+          pvy = -8.8; grounded = false; playArcadeSfx('jump');
+        }
+        pvy += 0.44; py += pvy;
+        if (!grounded && Math.hypot(px - vineTipX, py - 18 - vineTipY) < 22 && pvy > -2) {
+          vineGrab = true; pvy = 0; playArcadeSfx('blip');
+        }
+        if (py >= 204) { py = 204; pvy = 0; grounded = true; }
+      }
+      const crocOpen = Math.floor(tick / 55) % 2 === 0;
+      for (const it of items) {
+        if (it.kind === 'log') {
+          it.x -= inp.difficultyA ? 2.4 : 1.7;
+          if (it.x < -20) it.x = W + 24;
+        }
+        if (Math.abs(it.x - px) < 16 && Math.abs(py - 204) < 18) {
           if (it.kind === 'gold') {
-            score += 200; it.x = W + 160; playArcadeSfx('power'); hud.setScore(score);
+            score += 200; it.x = -999; playArcadeSfx('power'); hud.setScore(score);
+          } else if (it.kind === 'croc' && !crocOpen) {
+            score += 5; hud.setScore(score); // Safe to stand on closed croc jaws!
           } else {
-            lives--; it.x = W + 160; playArcadeSfx('hurt'); hud.setLives(lives);
+            lives--; px = 42; py = 204; pvy = 0; grounded = true; vineGrab = false;
+            playArcadeSfx('hurt'); hud.setLives(lives);
             if (lives <= 0) hud.setGameOver(true);
           }
         }
@@ -858,9 +898,22 @@ function createPitfallEngine(): GameEngine {
     },
     draw(ctx) {
       drawBackdrop(ctx, '#064e3b', '#022c22');
+      // Parallax jungle trunks
+      ctx.fillStyle = '#3f2314';
+      for (let i = 0; i < 4; i++) {
+        const tx = (((i * 105 - worldX * 0.25) % (W + 40)) + W + 40) % (W + 40) - 20;
+        ctx.fillRect(tx, 18, 16, 198);
+      }
       ctx.fillStyle = '#15803d'; ctx.fillRect(0, 214, W, 86);
       ctx.fillStyle = '#78350f'; ctx.fillRect(0, 232, W, 68);
+      // Swinging vine
+      const vineTipX = W * 0.52 + Math.sin(tick * 0.055) * 62;
+      const vineTipY = 128 + Math.cos(tick * 0.055) * 20;
+      ctx.strokeStyle = '#84cc16'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(W * 0.52, 16); ctx.lineTo(vineTipX, vineTipY); ctx.stroke();
+      const crocOpen = Math.floor(tick / 55) % 2 === 0;
       for (const it of items) {
+        if (it.x < -40) continue;
         if (it.kind === 'gold') {
           ctx.fillStyle = '#facc15'; ctx.fillRect(it.x - 10, 194, 20, 14);
         } else if (it.kind === 'log') {
@@ -868,53 +921,67 @@ function createPitfallEngine(): GameEngine {
           ctx.beginPath(); ctx.arc(it.x, 204, 11, 0, Math.PI * 2); ctx.fill();
         } else {
           ctx.fillStyle = '#22c55e'; ctx.fillRect(it.x - 16, 206, 32, 10);
+          if (crocOpen) {
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(it.x - 8, 199, 16, 7);
+          }
         }
       }
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(74, py - 24, 18, 24);
-      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(83, py - 30, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 9, py - 24, 18, 24);
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(px + facing * 2, py - 30, 8, 0, Math.PI * 2); ctx.fill();
     },
   };
 }
 
 function createRiverRaidEngine(): GameEngine {
-  let px = 190, fuel = 100, score = 0, lives = 3, cd = 0;
+  let px = 190, fuel = 100, score = 0, lives = 3, cd = 0, wave = 1, dist = 0;
   let shots: { x: number; y: number }[] = [];
-  let objs: { x: number; y: number; kind: 'jet' | 'fuel' }[] = [];
+  let objs: { x: number; y: number; kind: 'jet' | 'fuel' | 'bridge' }[] = [];
   let spawn = 0;
   return {
     init(hud) {
-      px = 190; fuel = 100; score = 0; lives = 3; shots = []; objs = [];
+      px = 190; fuel = 100; score = 0; lives = 3; wave = 1; dist = 0; shots = []; objs = [];
       hud.setScore(0); hud.setLives(3); hud.setWave(1); hud.setGameOver(false);
     },
     update(inp, hud) {
-      if (inp.left) px = Math.max(58, px - 3.6);
-      if (inp.right) px = Math.min(W - 58, px + 3.6);
-      fuel -= 0.08;
+      const steer = Math.abs(inp.dx) > 0.05 ? inp.dx : (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      px = Math.max(58, Math.min(W - 58, px + steer * 4.0));
+      const throttle = inp.up ? 4.2 : inp.down ? 1.25 : 2.4;
+      dist += throttle;
+      fuel -= 0.055 + throttle * 0.012;
       if (fuel <= 0) { lives--; fuel = 100; playArcadeSfx('hurt'); hud.setLives(lives); if (lives <= 0) hud.setGameOver(true); }
       if (cd > 0) cd--;
       if ((inp.fire || inp.fireJustPressed) && cd <= 0) {
-        shots.push({ x: px, y: 244 }); cd = 11; playArcadeSfx('laser');
+        shots.push({ x: px, y: 244 }); cd = 10; playArcadeSfx('laser');
       }
-      if (++spawn > 32) {
+      if (++spawn > 28) {
         spawn = 0;
-        objs.push({ x: 70 + Math.random() * (W - 140), y: -15, kind: Math.random() < 0.28 ? 'fuel' : 'jet' });
+        if (dist > wave * 620 && !objs.some(o => o.kind === 'bridge')) {
+          objs.push({ x: W / 2, y: -18, kind: 'bridge' });
+        } else {
+          objs.push({ x: 70 + Math.random() * (W - 140), y: -15, kind: Math.random() < 0.3 ? 'fuel' : 'jet' });
+        }
       }
       for (let i = shots.length - 1; i >= 0; i--) {
-        shots[i].y -= 6.5;
+        shots[i].y -= 7;
         if (shots[i].y < 0) shots.splice(i, 1);
       }
       for (let i = objs.length - 1; i >= 0; i--) {
-        const o = objs[i]; o.y += inp.up ? 3.8 : 2.3;
-        const hit = shots.findIndex(s => Math.hypot(s.x - o.x, s.y - o.y) < 16);
+        const o = objs[i]; o.y += throttle;
+        const hitRadius = o.kind === 'bridge' ? 38 : 16;
+        const hit = shots.findIndex(s => Math.abs(s.x - o.x) < hitRadius && Math.abs(s.y - o.y) < 16);
         if (hit !== -1) {
-          shots.splice(hit, 1); objs.splice(i, 1); score += 60;
-          playArcadeSfx('boom'); hud.setScore(score); continue;
+          shots.splice(hit, 1); objs.splice(i, 1);
+          score += o.kind === 'bridge' ? 500 : o.kind === 'fuel' ? 80 : 60;
+          if (o.kind === 'bridge') { wave++; hud.setWave(wave); playArcadeSfx('win'); }
+          else playArcadeSfx('boom');
+          hud.setScore(score); continue;
         }
-        if (Math.hypot(o.x - px, o.y - 255) < 18) {
-          objs.splice(i, 1);
-          if (o.kind === 'fuel') { fuel = Math.min(100, fuel + 45); playArcadeSfx('power'); }
-          else { lives--; playArcadeSfx('hurt'); hud.setLives(lives); if (lives <= 0) hud.setGameOver(true); }
-          continue;
+        if (o.kind === 'fuel' && Math.hypot(o.x - px, o.y - 255) < 22) {
+          fuel = Math.min(100, fuel + 1.8);
+          if (Math.random() < 0.15) playArcadeSfx('blip');
+        } else if (o.kind !== 'fuel' && Math.abs(o.x - px) < (o.kind === 'bridge' ? 140 : 18) && Math.abs(o.y - 255) < 16) {
+          objs.splice(i, 1); lives--; playArcadeSfx('hurt'); hud.setLives(lives);
+          if (lives <= 0) hud.setGameOver(true); continue;
         }
         if (o.y > H + 20) objs.splice(i, 1);
       }
@@ -923,8 +990,15 @@ function createRiverRaidEngine(): GameEngine {
       drawBackdrop(ctx, '#0284c7', '#0369a1');
       ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, 48, H); ctx.fillRect(W - 48, 0, 48, H);
       for (const o of objs) {
-        ctx.fillStyle = o.kind === 'fuel' ? '#ef4444' : '#facc15';
-        ctx.fillRect(o.x - 10, o.y - 10, 20, 20);
+        if (o.kind === 'bridge') {
+          ctx.fillStyle = '#b45309'; ctx.fillRect(48, o.y - 10, W - 96, 20);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(W / 2 - 22, o.y - 6, 44, 12);
+        } else if (o.kind === 'fuel') {
+          ctx.fillStyle = '#ef4444'; ctx.fillRect(o.x - 10, o.y - 14, 20, 28);
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(o.x - 6, o.y - 4, 12, 8);
+        } else {
+          ctx.fillStyle = '#facc15'; ctx.fillRect(o.x - 10, o.y - 10, 20, 20);
+        }
       }
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath(); ctx.moveTo(px, 240); ctx.lineTo(px - 14, 268); ctx.lineTo(px + 14, 268); ctx.closePath(); ctx.fill();
@@ -946,9 +1020,12 @@ function createKaboomEngine(): GameEngine {
       hud.setScore(0); hud.setLives(3); hud.setWave(1); hud.setGameOver(false);
     },
     update(inp, hud) {
-      if (inp.left) bx = Math.max(10, bx - 5.5);
-      if (inp.right) bx = Math.min(W - 66, bx + 5.5);
-      if (inp.tapX !== null) bx = Math.max(10, Math.min(W - 66, inp.tapX - 28));
+      if (Math.abs(inp.dx) > 0.01) {
+        bx = Math.max(10, Math.min(W - 66, ((inp.dx + 1) * 0.5) * (W - 76) + 10));
+      } else {
+        if (inp.left) bx = Math.max(10, bx - 6.8);
+        if (inp.right) bx = Math.min(W - 66, bx + 6.8);
+      }
       mx += mvx; if (mx < 30 || mx > W - 30) mvx *= -1;
       if (++spawn > 26) { spawn = 0; bombs.push({ x: mx, y: 44 }); }
       for (let i = bombs.length - 1; i >= 0; i--) {
@@ -1023,6 +1100,12 @@ function createChopperCommandEngine(): GameEngine {
       for (const j of jets) { ctx.fillStyle = '#ef4444'; ctx.fillRect(j.x - 10, j.y - 6, 20, 12); }
       ctx.fillStyle = '#fef08a';
       for (const s of shots) ctx.fillRect(s.x, s.y - 1.5, 10, 3);
+      // Authentic Atari bottom radar scanner
+      ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.fillRect(95, H - 30, 190, 22);
+      ctx.strokeStyle = '#f59e0b'; ctx.strokeRect(95, H - 30, 190, 22);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(95 + (px / W) * 184, H - 22, 5, 4);
+      ctx.fillStyle = '#ef4444';
+      for (const j of jets) ctx.fillRect(95 + Math.max(0, Math.min(184, (j.x / W) * 184)), H - 26, 4, 4);
     },
   };
 }
@@ -1055,18 +1138,36 @@ function createEnduroEngine(): GameEngine {
       }
     },
     draw(ctx) {
-      drawBackdrop(ctx, tick % 600 < 350 ? '#0284c7' : '#0f172a', '#1e293b');
-      ctx.fillStyle = '#15803d'; ctx.fillRect(0, 120, W, H - 120);
-      ctx.fillStyle = '#334155';
+      const phase = tick % 960;
+      const isNight = phase >= 480 && phase < 760;
+      const isFog = phase >= 760;
+      const skyTop = phase < 320 ? '#0284c7' : phase < 480 ? '#ea580c' : isNight ? '#020617' : '#64748b';
+      drawBackdrop(ctx, skyTop, isNight ? '#0f172a' : '#1e293b', isNight, tick);
+      ctx.fillStyle = isNight ? '#052e16' : isFog ? '#475569' : '#15803d';
+      ctx.fillRect(0, 120, W, H - 120);
+      ctx.fillStyle = isNight ? '#1e293b' : '#334155';
       ctx.beginPath(); ctx.moveTo(W / 2 - 28, 120); ctx.lineTo(W / 2 + 28, 120);
       ctx.lineTo(W - 35, H); ctx.lineTo(35, H); ctx.closePath(); ctx.fill();
       for (const c of cars) {
         const y = 120 + c.z * (H - 120);
         const cx = W / 2 + c.lane * 55 * c.z;
         const w = 10 + c.z * 26, h = 6 + c.z * 16;
-        ctx.fillStyle = c.color; ctx.fillRect(cx - w / 2, y - h, w, h);
+        if (isNight) {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(cx - w * 0.35, y - h * 0.5, 4, 4);
+          ctx.fillRect(cx + w * 0.2, y - h * 0.5, 4, 4);
+        } else {
+          ctx.fillStyle = c.color; ctx.fillRect(cx - w / 2, y - h, w, h);
+        }
+      }
+      if (isNight) {
+        ctx.fillStyle = 'rgba(254,240,138,0.16)';
+        ctx.beginPath(); ctx.moveTo(px - 14, H - 34); ctx.lineTo(px - 52, 130); ctx.lineTo(px + 52, 130); ctx.lineTo(px + 14, H - 34); ctx.closePath(); ctx.fill();
       }
       ctx.fillStyle = '#facc15'; ctx.fillRect(px - 18, H - 34, 36, 20);
+      if (isFog) {
+        ctx.fillStyle = 'rgba(148,163,184,0.34)'; ctx.fillRect(0, 118, W, 92);
+      }
     },
   };
 }
@@ -1521,8 +1622,12 @@ function createQbertEngine(): GameEngine {
     },
     update(inp, hud) {
       if (cd > 0) cd--;
-      if (cd <= 0 && (inp.left || inp.right || inp.up || inp.down)) {
-        if (inp.down && row < 4) { row++; if (inp.right) col++; }
+      if (cd <= 0 && (inp.isometricQuad !== 'NONE' || inp.left || inp.right || inp.up || inp.down)) {
+        if (inp.isometricQuad === 'SE' && row < 4) { row++; col = Math.min(row, col + 1); }
+        else if (inp.isometricQuad === 'SW' && row < 4) { row++; }
+        else if (inp.isometricQuad === 'NE' && row > 0) { row--; col = Math.min(col, row); }
+        else if (inp.isometricQuad === 'NW' && row > 0) { row--; col = Math.max(0, Math.min(row, col - 1)); }
+        else if (inp.down && row < 4) { row++; if (inp.right) col++; }
         else if (inp.up && row > 0) { row--; col = Math.min(col, row); }
         else if (inp.left && col > 0) col--;
         else if (inp.right && col < row) col++;
@@ -1635,15 +1740,27 @@ const ENGINES: Record<ArcadeGameId, () => GameEngine> = {
   pole_position: createPolePositionEngine,
 };
 
-export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
+export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHubProps) {
   const [gameId, setGameId] = useState<ArcadeGameId>('pong');
   const [score, setScore] = useState(0);
+  const [bestScore, setBestScore] = useState(() => loadWingScore(wing, 'pong').bestScore);
+  const [difficultyA, setDifficultyA] = useState(() => loadWingScore(wing, 'pong').difficultyA);
+  const [crtEnabled, setCrtEnabled] = useState(true);
   const [lives, setLives] = useState(3);
   const [wave, setWave] = useState(1);
   const [gameOver, setGameOver] = useState(false);
   const [resetTick, setResetTick] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const crtRef = useRef(crtEnabled);
+  const diffRef = useRef(difficultyA);
+  crtRef.current = crtEnabled;
+  diffRef.current = difficultyA;
+
+  const activeMeta = ARCADE_25_CATALOG.find(g => g.id === gameId) ?? ARCADE_25_CATALOG[0];
+  const activeProfile: ControlProfile =
+    CARTRIDGE_MANIFESTS.find(c => c.id === gameId)?.controlProfile ?? 'ANALOG_8WAY_THRUST';
+
   const inputRef = useRef<ArcadeInput>({
     left: false,
     right: false,
@@ -1651,18 +1768,58 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
     down: false,
     fire: false,
     fireJustPressed: false,
-    tapX: null,
-    tapY: null,
+    dx: 0,
+    dy: 0,
+    magnitude: 0,
+    eightWay: 'NONE',
+    isometricQuad: 'NONE',
+    difficultyA,
   });
 
-  const activeMeta = ARCADE_25_CATALOG.find(g => g.id === gameId) ?? ARCADE_25_CATALOG[0];
+  useEffect(() => {
+    const rec = loadWingScore(wing, gameId);
+    setBestScore(rec.bestScore);
+    setDifficultyA(rec.difficultyA);
+  }, [wing, gameId]);
+
+  useEffect(() => {
+    if (score > 0) {
+      const saved = saveWingScore(wing, gameId, score, difficultyA);
+      setBestScore(saved.bestScore);
+    }
+  }, [score, wing, gameId, difficultyA]);
+
+  const applyStickSample = useCallback((sample: StickSample, actionPressed: boolean) => {
+    const inp = inputRef.current;
+    if (actionPressed && !inp.fire) inp.fireJustPressed = true;
+    inp.fire = actionPressed;
+    inp.dx = sample.dx;
+    inp.dy = sample.dy;
+    inp.magnitude = sample.magnitude;
+    inp.eightWay = sample.eightWay;
+    inp.isometricQuad = sample.isometricQuad;
+    inp.left = sample.eightWay === 'W' || sample.eightWay === 'NW' || sample.eightWay === 'SW';
+    inp.right = sample.eightWay === 'E' || sample.eightWay === 'NE' || sample.eightWay === 'SE';
+    inp.up = sample.eightWay === 'N' || sample.eightWay === 'NW' || sample.eightWay === 'NE';
+    inp.down = sample.eightWay === 'S' || sample.eightWay === 'SW' || sample.eightWay === 'SE';
+    inp.difficultyA = diffRef.current;
+  }, []);
 
   const setBtn = useCallback((key: 'left' | 'right' | 'up' | 'down' | 'fire', down: boolean) => {
-    if (key === 'fire' && down && !inputRef.current.fire) {
-      inputRef.current.fireJustPressed = true;
-    }
-    inputRef.current[key] = down;
-  }, []);
+    sharedAudioBus64.unlock();
+    const inp = inputRef.current;
+    if (key === 'fire' && down && !inp.fire) inp.fireJustPressed = true;
+    inp[key] = down;
+    const kx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    const ky = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    const s = sampleControlProfile(kx, ky, activeProfile, inp.eightWay);
+    inp.dx = s.dx;
+    inp.dy = s.dy;
+    inp.magnitude = s.magnitude;
+    inp.eightWay = s.eightWay;
+    inp.isometricQuad = s.isometricQuad;
+    inp.difficultyA = diffRef.current;
+  }, [activeProfile]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1679,43 +1836,111 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
       if (e.key === 'ArrowDown' || e.key === 's') setBtn('down', false);
       if (e.key === ' ' || e.key === 'Enter') setBtn('fire', false);
     };
+    // Audi Q5 MMI Physical Rotary Dial support (scroll CW/CCW -> steer without touchscreen)
+    let rotaryTimer: ReturnType<typeof setTimeout> | null = null;
+    const onWheel = (e: WheelEvent) => {
+      if (document.documentElement.getAttribute('data-tinpet-modality') !== 'CAR_DESK') return;
+      const dir = Math.sign(e.deltaY || e.deltaX);
+      if (!dir) return;
+      applyStickSample(sampleControlProfile(dir * 0.85, 0, activeProfile), inputRef.current.fire);
+      if (rotaryTimer) clearTimeout(rotaryTimer);
+      rotaryTimer = setTimeout(() => {
+        applyStickSample(sampleControlProfile(0, 0, activeProfile), inputRef.current.fire);
+      }, 110);
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('wheel', onWheel, { passive: true });
     return () => {
+      if (rotaryTimer) clearTimeout(rotaryTimer);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('wheel', onWheel);
     };
-  }, [setBtn]);
+  }, [setBtn, applyStickSample, activeProfile]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const surface = createEngineSurface64(canvas, W, H, 'ARCADE');
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const bloomCtx = surface.bloomCanvas.getContext('2d');
+    if (!ctx) {
+      surface.dispose();
+      return;
+    }
 
+    activeParticlePool = surface.particles;
     const hud: ArcadeHudCallbacks = { setScore, setLives, setWave, setGameOver };
     const engine = ENGINES[gameId]();
     engine.init(hud);
 
-    let rafId = 0;
-    const loop = () => {
-      engine.update(inputRef.current, hud);
-      inputRef.current.fireJustPressed = false;
-      inputRef.current.tapX = null;
-      inputRef.current.tapY = null;
-      engine.draw(ctx);
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [gameId, resetTick]);
+    const scaleX = canvas.width / W;
+    const scaleY = canvas.height / H;
+    const bloomScaleX = surface.bloomCanvas.width / W;
+    const bloomScaleY = surface.bloomCanvas.height / H;
+    let accum = 0;
+    const STEP = 1 / 60;
 
-  const handleCanvasPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    inputRef.current.tapX = ((e.clientX - rect.left) / rect.width) * W;
-    inputRef.current.tapY = ((e.clientY - rect.top) / rect.height) * H;
-  };
+    surface.startLoop((dt) => {
+      // Poll HTML5 Gamepad / NVIDIA Shield TV controller every frame
+      if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+        const gp = navigator.getGamepads()?.[0];
+        if (gp) {
+          const ax = gp.axes[0] ?? 0;
+          const ay = gp.axes[1] ?? 0;
+          const fireBtn = Boolean(gp.buttons[0]?.pressed || gp.buttons[1]?.pressed);
+          if (Math.hypot(ax, ay) > 0.16 || fireBtn) {
+            applyStickSample(sampleControlProfile(ax, ay, activeProfile, inputRef.current.eightWay), fireBtn);
+          }
+        }
+      }
+
+      inputRef.current.difficultyA = diffRef.current;
+      accum += dt;
+      while (accum >= STEP) {
+        engine.update(inputRef.current, hud);
+        inputRef.current.fireJustPressed = false;
+        surface.particles.step(STEP);
+        accum -= STEP;
+      }
+
+      ctx.save();
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      engine.draw(ctx);
+
+      if (bloomCtx) {
+        bloomCtx.clearRect(0, 0, surface.bloomCanvas.width, surface.bloomCanvas.height);
+        surface.particles.render(ctx, bloomCtx, bloomScaleX, bloomScaleY);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(surface.bloomCanvas, 0, 0, W, H);
+        ctx.restore();
+      } else {
+        surface.particles.render(ctx);
+      }
+
+      if (crtRef.current) {
+        ctx.drawImage(surface.crtOverlay, 0, 0, W, H);
+      }
+      ctx.restore();
+      return true;
+    });
+
+    return () => {
+      if (activeParticlePool === surface.particles) activeParticlePool = null;
+      surface.dispose();
+    };
+  }, [gameId, resetTick, activeProfile, applyStickSample]);
+
+  const cycleNextGame = useCallback(() => {
+    const idx = ARCADE_25_CATALOG.findIndex(g => g.id === gameId);
+    const next = ARCADE_25_CATALOG[(idx + 1) % ARCADE_25_CATALOG.length];
+    setGameId(next.id);
+    setResetTick(t => t + 1);
+  }, [gameId]);
 
   return (
     <div className="space-y-3">
@@ -1742,11 +1967,15 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
         ))}
       </div>
 
-      <div className="flex items-center justify-between rounded-2xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-amber-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-amber-200">
         <div className="flex items-center gap-3">
+          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+            64-BIT · {wing}
+          </span>
           <span className="inline-flex items-center gap-1 text-amber-400">
             <Trophy size={14} /> {score}
           </span>
+          <span className="text-[11px] text-emerald-300">Best {bestScore}</span>
           <span className="text-sky-300">Wave {wave}</span>
           <span className="hidden text-slate-300 sm:inline">{activeMeta.hint}</span>
         </div>
@@ -1762,22 +1991,17 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
         </div>
       </div>
 
+      {/* Zero-Canvas-Touch Display Glass */}
       <div className="relative overflow-hidden rounded-3xl border-4 border-slate-900 bg-slate-950 shadow-xl">
         <canvas
           ref={canvasRef}
-          width={W}
-          height={H}
-          onPointerDown={handleCanvasPointer}
-          onPointerMove={e => {
-            if (e.buttons > 0) handleCanvasPointer(e);
-          }}
-          className="mx-auto block w-full max-w-[480px] touch-none"
+          className="mx-auto block aspect-[380/300] w-full max-w-[480px] pointer-events-none select-none"
         />
         {gameOver && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/85 p-4 text-center">
             <div className="font-display text-xl font-black text-amber-400">GAME OVER</div>
             <div className="mt-1 text-xs font-bold text-slate-200">
-              {activeMeta.title} · Score: {score}
+              {activeMeta.title} · Score: {score} · Best: {bestScore}
             </div>
             <button
               type="button"
@@ -1790,62 +2014,17 @@ export default function KidGamesHub({ isDark = false }: KidGamesHubProps) {
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-900 p-3.5 text-white select-none">
-        <div className="grid grid-cols-3 gap-1.5">
-          <div />
-          <button
-            type="button"
-            onPointerDown={() => setBtn('up', true)}
-            onPointerUp={() => setBtn('up', false)}
-            onPointerLeave={() => setBtn('up', false)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 active:bg-amber-400 active:text-slate-950"
-            aria-label="Up"
-          >
-            <ArrowUp size={20} />
-          </button>
-          <div />
-          <button
-            type="button"
-            onPointerDown={() => setBtn('left', true)}
-            onPointerUp={() => setBtn('left', false)}
-            onPointerLeave={() => setBtn('left', false)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 active:bg-amber-400 active:text-slate-950"
-            aria-label="Left"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => setBtn('down', true)}
-            onPointerUp={() => setBtn('down', false)}
-            onPointerLeave={() => setBtn('down', false)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 active:bg-amber-400 active:text-slate-950"
-            aria-label="Down"
-          >
-            <ArrowDown size={20} />
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => setBtn('right', true)}
-            onPointerUp={() => setBtn('right', false)}
-            onPointerLeave={() => setBtn('right', false)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 active:bg-amber-400 active:text-slate-950"
-            aria-label="Right"
-          >
-            <ArrowRight size={20} />
-          </button>
-        </div>
-        <button
-          type="button"
-          onPointerDown={() => setBtn('fire', true)}
-          onPointerUp={() => setBtn('fire', false)}
-          onPointerLeave={() => setBtn('fire', false)}
-          className="flex h-20 w-24 flex-col items-center justify-center rounded-full bg-rose-600 font-display text-xs font-black text-white shadow-lg active:scale-95"
-        >
-          <Flame size={20} />
-          ACTION
-        </button>
-      </div>
+      {/* 10-Sided Decagon Atari Analog Stick + Console Switches */}
+      <DecagonAtariDeck
+        profile={activeProfile}
+        difficultyA={difficultyA}
+        crtEnabled={crtEnabled}
+        onInputChange={applyStickSample}
+        onSelectGame={cycleNextGame}
+        onResetGame={() => setResetTick(t => t + 1)}
+        onToggleDifficulty={() => setDifficultyA(d => !d)}
+        onToggleCrt={() => setCrtEnabled(c => !c)}
+      />
     </div>
   );
 }

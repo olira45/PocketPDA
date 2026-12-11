@@ -69,7 +69,7 @@ export const LIVE_WORKERS_VERSION_URL = `${DEFAULT_OTA_ORIGIN}/version.json`;
 let updateState: AppUpdateState = {
   updateReady: false,
   remoteVersion: APP_VERSION,
-  codename: 'Mark IV',
+  codename: 'Mark V',
   bannerText: '',
   waitingSw: null,
   otaPendingReload: false,
@@ -176,7 +176,7 @@ export function isNewerBuildAvailable(
   return false;
 }
 
-export function formatUpdateBannerText(version = APP_VERSION, codename = 'Mark IV'): string {
+export function formatUpdateBannerText(version = APP_VERSION, codename = 'Mark V'): string {
   return `Pocket PDA — ${codename} (v${version}) update ready · Tap to Refresh (Notes & API key stay safe)`;
 }
 
@@ -208,7 +208,7 @@ export async function syncAndroidOtaUpdate(customOrigin?: string): Promise<OtaSy
     if (res.ok && res.updated) {
       window.dispatchEvent(new CustomEvent('pocket-flush-drafts'));
       const ver = res.remoteVersion || APP_VERSION;
-      const codename = res.codename || 'Mark IV';
+      const codename = res.codename || 'Mark V';
       updateState = {
         updateReady: true,
         remoteVersion: ver,
@@ -306,7 +306,7 @@ export async function checkForAppUpdate(): Promise<AppUpdateState> {
   const newerRemote = isNewerBuildAvailable(remote, getInstalledAppVersion(), seenBuiltAt);
   if (newerRemote || (!hasAndroidBridge && waitingSw)) {
     const ver = remote?.version || APP_VERSION;
-    const codename = remote?.codename || 'Mark IV';
+    const codename = remote?.codename || 'Mark V';
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('pocket-flush-drafts'));
     }

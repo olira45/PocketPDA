@@ -28,9 +28,9 @@ const CHAPTERS: ManualChapter[] = [
       fr: '1. Qu’est-ce que Pocket PDA & Promesse de Confidentialité',
     },
     summary: {
-      en: `Pocket PDA Mark IV (v${APP_VERSION}) is a private, offline-first study, life, and faith organizer for your Pixel phone, Pixelbook, and desktop browsers.`,
-      es: `Pocket PDA Mark IV (v${APP_VERSION}) es tu organizador privado y sin conexión para estudio, vida diaria y fe en Pixel, Pixelbook y navegador.`,
-      fr: `Pocket PDA Mark IV (v${APP_VERSION}) est votre compagnon privé et hors-ligne d’étude, d’organisation et de foi sur Pixel, Pixelbook et ordinateur.`,
+      en: `Pocket PDA Mark V (v${APP_VERSION}) is a private, offline-first study, life, and faith organizer for your Pixel phone, Pixelbook, and desktop browsers.`,
+      es: `Pocket PDA Mark V (v${APP_VERSION}) es tu organizador privado y sin conexión para estudio, vida diaria y fe en Pixel, Pixelbook y navegador.`,
+      fr: `Pocket PDA Mark V (v${APP_VERSION}) est votre compagnon privé et hors-ligne d’étude, d’organisation et de foi sur Pixel, Pixelbook et ordinateur.`,
     },
     bullets: {
       en: [
@@ -366,7 +366,7 @@ export default function FieldManualModal({ onClose }: FieldManualModalProps) {
       zIndexClass="z-[65]"
       breadcrumbs={[t('home'), lang === 'es' ? 'Manual de Campo' : lang === 'fr' ? 'Manuel de Terrain' : "Owner's Field Manual"]}
       title={lang === 'es' ? 'Manual de Campo del Propietario' : lang === 'fr' ? 'Manuel de Terrain du Propriétaire' : "Owner's Field Manual"}
-      subtitle={`Pocket PDA — Mark IV (v${APP_VERSION}) · EN / ES / FR`}
+      subtitle={`Pocket PDA — Mark V (v${APP_VERSION}) · EN / ES / FR`}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >

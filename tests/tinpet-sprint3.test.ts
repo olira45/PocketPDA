@@ -163,7 +163,7 @@ test('Tinpet OS Sprint 4: tinpet-runtime singleton boot, modality persistence & 
     switchTinpetModality,
   } = await import('../src/lib/tinpet-runtime');
 
-  assert.equal(ALL_OS_MODALITIES.length, 4);
+  assert.equal(ALL_OS_MODALITIES.length, 5);
   const kernel = await ensureTinpetBooted();
   assert.equal(kernel.isBooted(), true);
 

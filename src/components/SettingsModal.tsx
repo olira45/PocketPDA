@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { CarrySyncCard } from './CarrySyncCard';
 import { SettingsTargetTester } from './SettingsTargetTester';
+import { DiagnosticsOmnitrixRoom } from './DiagnosticsOmnitrixRoom';
+import { getTinpetAuditLog, subscribeTinpetRuntime, switchTinpetModality } from '../lib/tinpet-runtime';
 import { ExportBridgeButton } from './ExportBridgeButton';
 import type { SharePayload } from './ShareSheetModal';
 import { buildNotesExportPayload, buildStudyPlanExportPayload } from '../lib/export-bridge';
@@ -129,6 +131,9 @@ export default function SettingsModal({
   const [kioskBrightness, setKioskBrightness] = useState(85);
   const [kioskWifiOn, setKioskWifiOn] = useState(true);
   const [kioskPowerConfirm, setKioskPowerConfirm] = useState<'shutdown' | 'reboot' | null>(null);
+  const [showDiagnosticsVault, setShowDiagnosticsVault] = useState(false);
+  const [auditEntries, setAuditEntries] = useState(() => getTinpetAuditLog());
+  useEffect(() => subscribeTinpetRuntime(() => setAuditEntries(getTinpetAuditLog())), []);
 
   async function sendKioskSystemControl(action: string, value?: number) {
     try {
@@ -405,6 +410,35 @@ export default function SettingsModal({
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
+      {showDiagnosticsVault ? (
+        <div className="p-3 sm:p-4">
+          <DiagnosticsOmnitrixRoom
+            auditEntries={auditEntries}
+            onModalityChanged={(next) => {
+              void switchTinpetModality(next);
+              setStatusMsg(`Omnitrix OS active: ${next}`);
+            }}
+            onClose={() => setShowDiagnosticsVault(false)}
+            onOpenSystemCheck={
+              onOpenSystemCheck
+                ? () => {
+                    setShowDiagnosticsVault(false);
+                    onClose();
+                    onOpenSystemCheck();
+                  }
+                : undefined
+            }
+          >
+            <SettingsTargetTester
+              panelBg="border-slate-800 bg-slate-900/80 text-slate-100"
+              subText="text-slate-400"
+              inputCls="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
+              onStatusMessage={setStatusMsg}
+            />
+          </DiagnosticsOmnitrixRoom>
+        </div>
+      ) : (
+        <>
 
         {statusMsg && (
           <div className="mb-3 flex items-start justify-between gap-2 rounded-xl border border-[#45695a]/30 bg-[#45695a]/15 px-3 py-2 text-xs font-semibold text-[#285040] dark:border-[#8fd0b0]/35 dark:bg-[#45695a]/30 dark:text-[#ccf0dc]">
@@ -584,20 +618,7 @@ export default function SettingsModal({
                 <span className="flex items-center gap-1.5"><BarChart3 size={14} className="text-[#45695a]" /> Usage Insights</span>
                 <span className={subText}>View</span>
               </button>
-              {onOpenSystemCheck && (
-                <button
-                  type="button"
-                  data-testid="button-settings-system-check"
-                  onClick={() => {
-                    onClose();
-                    onOpenSystemCheck();
-                  }}
-                  className="flex w-full items-center justify-between rounded-xl border border-[#45695a]/35 bg-[#45695a]/10 px-3 py-2 font-semibold text-[#36594d] hover:bg-[#45695a]/15 dark:text-[#b7d6c6]"
-                >
-                  <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#45695a]" /> System Check &amp; Diagnostic</span>
-                  <span className="text-[#45695a]">Run</span>
-                </button>
-              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -891,12 +912,7 @@ export default function SettingsModal({
             )}
           </div>
 
-          <SettingsTargetTester
-            panelBg={isDark ? 'border-white/10 bg-white/5' : 'border-black/10 bg-black/[0.02]'}
-            subText={subText}
-            inputCls={inputCls}
-            onStatusMessage={setStatusMsg}
-          />
+
 
           {isKioskMode() && (
             <div
@@ -1003,7 +1019,32 @@ export default function SettingsModal({
               </div>
             </div>
           )}
+
+          {/* Discreet Bottom-of-Settings Door to Private Diagnostics & Omnitrix 4-OS Room */}
+          <div className="border-t border-current/10 pt-3">
+            <button
+              type="button"
+              data-testid="button-settings-diagnostics-vault"
+              onClick={() => {
+                setAuditEntries(getTinpetAuditLog());
+                setShowDiagnosticsVault(true);
+              }}
+              className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-xs font-semibold transition ${
+                isDark
+                  ? 'border-emerald-500/25 bg-slate-900/70 text-emerald-200 hover:bg-slate-900'
+                  : 'border-slate-300 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <ShieldCheck size={15} className="text-emerald-500" />
+                System Diagnostics &amp; OS Core
+              </span>
+              <span className="text-[11px] opacity-70">Private Vault →</span>
+            </button>
+          </div>
         </div>
+        </>
+      )}
     </SpatialRoomShell>
   );
 }

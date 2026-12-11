@@ -14,7 +14,8 @@ export type OSModality =
   | 'POCKET_PDA'
   | 'CAR_DESK'
   | 'HEADLESS_VOICE'
-  | 'POCKET_STATION_DOCK';
+  | 'POCKET_STATION_DOCK'
+  | 'SHIELD_TV_10FT';
 
 export type BusNamespace = 'room' | 'device' | 'system';
 export type BusAddress = `${BusNamespace}.${string}.${string}`;

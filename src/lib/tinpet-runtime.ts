@@ -8,6 +8,8 @@
 import { PocketMedalState } from './medal-state';
 import { PocketTinpetKernel } from './tinpet-kernel';
 import { mountPocketRooms } from './tinpet-rooms';
+import { applyModalityCssTokens } from './omnitrix-modality';
+import { sharedAudioBus64 } from './engine-64bit';
 import type {
   BusAuditRecord,
   ModalityPolicy,
@@ -47,6 +49,12 @@ export const ALL_OS_MODALITIES: readonly {
     shortLabel: 'Station Dock',
     description: 'Docked 15.6" workstation, rich cards, 8 tools, local cartridge mode.',
   },
+  {
+    id: 'SHIELD_TV_10FT',
+    label: 'Shield TV 10-Ft',
+    shortLabel: 'Shield TV',
+    description: '10-foot Leanback interface, roving D-Pad focus rings, 6 glanceable cards.',
+  },
 ];
 
 export interface TinpetRuntimeSnapshot {
@@ -64,6 +72,7 @@ const VALID_MODALITIES = new Set<OSModality>([
   'CAR_DESK',
   'HEADLESS_VOICE',
   'POCKET_STATION_DOCK',
+  'SHIELD_TV_10FT',
 ]);
 
 export function loadSavedOSModality(): OSModality {
@@ -91,6 +100,7 @@ let singletonState: PocketMedalState | null = null;
 let bootPromise: Promise<PocketTinpetKernel> | null = null;
 let recentAuditCount = 0;
 let lastAudit: BusAuditRecord | null = null;
+const recentAuditLog: BusAuditRecord[] = [];
 const listeners = new Set<(snap: TinpetRuntimeSnapshot) => void>();
 
 function emitSnapshot(): void {
@@ -108,6 +118,8 @@ export function getTinpetKernel(): PocketTinpetKernel {
       onAuditRecord: (rec) => {
         recentAuditCount += 1;
         lastAudit = rec;
+        recentAuditLog.push(rec);
+        if (recentAuditLog.length > 200) recentAuditLog.shift();
         emitSnapshot();
       },
     });
@@ -123,6 +135,8 @@ export async function ensureTinpetBooted(): Promise<PocketTinpetKernel> {
       .boot(loadSavedOSModality())
       .then(() => {
         mountPocketRooms(kernel);
+        applyModalityCssTokens(kernel.getModality());
+        sharedAudioBus64.setModality(kernel.getModality());
         emitSnapshot();
         return kernel;
       })
@@ -137,6 +151,8 @@ export async function switchTinpetModality(modality: OSModality): Promise<Tinpet
   const kernel = await ensureTinpetBooted();
   await kernel.setModality(modality);
   saveOSModality(modality);
+  applyModalityCssTokens(modality);
+  sharedAudioBus64.setModality(modality);
   emitSnapshot();
   return getTinpetRuntimeSnapshot();
 }
@@ -161,4 +177,8 @@ export function subscribeTinpetRuntime(
   return () => {
     listeners.delete(listener);
   };
+}
+
+export function getTinpetAuditLog(): readonly BusAuditRecord[] {
+  return recentAuditLog.slice();
 }

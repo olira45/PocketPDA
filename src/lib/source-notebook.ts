@@ -357,7 +357,7 @@ export function buildDocumentFromPassages(
 
   return {
     title: topicTitle || 'Source Notebook Study Brief',
-    subtitle: 'Grounded Source Notebook Export — Pocket PDA Mark IV',
+    subtitle: 'Grounded Source Notebook Export — Pocket PDA Mark V',
     summary: answerSummary,
     sections,
     excerpts: passages.slice(0, 5).map(p => ({ text: p.excerpt, citation: p.citation })),
@@ -403,7 +403,7 @@ export async function runSourceNotebookQuery(options: {
         .map((p, i) => `(${i + 1}) ${p.citation}\n${p.excerpt}`)
         .join('\n\n');
       const prompt = [
-        'You are the grounded Source Notebook inside Pocket PDA — Mark IV.',
+        'You are the grounded Source Notebook inside Pocket PDA — Mark V.',
         'Answer the user strictly using ONLY the provided numbered passages.',
         'Every claim MUST include its exact inline bracket citation such as [Book Title, p. 12] or [Note: Title].',
         'If the provided passages do not answer part of the question, state clearly: "Not covered in your selected sources."',

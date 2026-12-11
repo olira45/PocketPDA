@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PalmFolioTrilogy } from './PalmFolioTrilogy';
 import AdultConstellationStudio from './AdultConstellationStudio';
+import KidGamesHub from './KidGamesHub';
+import { sharedAudioBus64 } from '../lib/engine-64bit';
 import { loadPalmFolioProgress } from './palmFolioData';
 import {
   BookmarkPlus,
@@ -65,7 +67,7 @@ import {
   WordRackEmblem,
 } from './WednesdayGameEmblems';
 
-export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm' | 'constellation';
+export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm' | 'constellation' | 'arcade';
 
 interface WednesdayParlorProps {
   activeGame?: ParlorGameId;
@@ -797,6 +799,34 @@ export function WednesdayParlor({
             </div>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
               Open Studio <ChevronRight size={13} />
+            </div>
+          </button>
+          {/* Card 6: 64-Bit Atari Classics (Adult Parlor Wing) */}
+          <button
+            type="button"
+            onClick={() => {
+              sharedAudioBus64.unlock();
+              sharedAudioBus64.playTone(392, 0.08, 'triangle', 'PARLOR_ACOUSTIC');
+              switchParlorView('arcade');
+            }}
+            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/40 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8] sm:col-span-2"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3b2114] text-amber-300 shadow-inner">
+                <Sparkles size={22} />
+              </span>
+              <span className="rounded-full bg-[#b88635]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
+                64-Bit · 25 Atari Classics
+              </span>
+            </div>
+            <div className="mt-2">
+              <div className="text-sm font-bold text-[#263e37]">64-Bit Atari Parlor Cabinet</div>
+              <p className="mt-0.5 text-xs text-[#45504a]">
+                All 25 upgraded 64-bit Atari classics with the 10-sided decagon stick, CRT scanlines, and Adult Parlor high-score isolation.
+              </p>
+            </div>
+            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7a5837]">
+              Launch 64-Bit Cabinet <ChevronRight size={13} />
             </div>
           </button>
         </div>
@@ -1533,6 +1563,27 @@ export function WednesdayParlor({
 
   if (activeGame === 'constellation') {
     return <AdultConstellationStudio onBack={() => switchParlorView('launcher')} />;
+  }
+
+  if (activeGame === 'arcade') {
+    return (
+      <div className="space-y-3 rounded-3xl border border-[#8c6d46]/35 bg-[#1b1410] p-3.5 text-amber-100 shadow-xl">
+        <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
+          <div>
+            <div className="text-sm font-bold text-amber-300">Wednesday&apos;s 64-Bit Atari Cabinet</div>
+            <div className="text-[11px] text-amber-200/70">Adult Parlor Wing · Isolated Scores · Zero-Touch Glass</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => switchParlorView('launcher')}
+            className="rounded-xl border border-amber-400/40 bg-amber-950/50 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
+          >
+            Back to Parlor
+          </button>
+        </div>
+        <KidGamesHub isDark wing="PARLOR" />
+      </div>
+    );
   }
 
   // ======================== VIEW 4: THE PALM FOLIO ========================

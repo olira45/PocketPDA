@@ -82,11 +82,11 @@ export async function generateForgePptxBytes(doc: ForgeDocumentInput): Promise<U
       id: 'forge-s1',
       title,
       bullets: [
-        doc.subtitle || 'Pocket PDA — Mark IV Source Notebook Brief',
+        doc.subtitle || 'Pocket PDA — Mark V Source Notebook Brief',
         doc.author ? `Prepared by ${doc.author}` : `Sources cited: ${doc.sources.length}`,
         ...wrapLine(doc.summary, 78).slice(0, 3),
       ].filter(Boolean),
-      notes: doc.sources.length ? `Sources: ${doc.sources.slice(0, 4).join(' ; ')}` : 'Pocket PDA — Mark IV',
+      notes: doc.sources.length ? `Sources: ${doc.sources.slice(0, 4).join(' ; ')}` : 'Pocket PDA — Mark V',
     },
   ];
 
@@ -336,7 +336,7 @@ export function generateForgePdfBytes(doc: ForgeDocumentInput): Uint8Array {
     // Page footer rule + centered page number + doc title
     const footerTitle = escapePdfLiteral((doc.title || 'Pocket PDA Study Brief').slice(0, 48));
     ops.push('0.8 w 54 48 m 558 48 l S');
-    ops.push(`BT /F1 8.5 Tf 54 34 Td (Pocket PDA -- Mark IV | ${footerTitle}) Tj ET`);
+    ops.push(`BT /F1 8.5 Tf 54 34 Td (Pocket PDA -- Mark V | ${footerTitle}) Tj ET`);
     ops.push(`BT /F1 8.5 Tf 488 34 Td (Page ${pIdx + 1} of ${totalPages}) Tj ET`);
 
     const streamStr = ops.join('\n');

@@ -1,3 +1,11 @@
+import { CARTRIDGE_MANIFESTS, ROOM_MANIFESTS } from '../src/lib/app-registry';
+import { DEFAULT_MODALITY_POLICIES } from '../src/lib/tinpet-bus';
+import {
+  computeDecagonSectorWeights,
+  rescaleDeadzone,
+  sampleControlProfile,
+} from '../src/lib/engine-64bit';
+import { loadWingScore, saveWingScore } from '../src/lib/arcade-scores';
 import { computeFrameWidgetSummary, mergeFrameState } from '../src/lib/modular-frame';
 import { ALL_LIVE_SYNC_SLOTS } from '../src/lib/live-sync';
 import { buildDemoSafeOverlayStore, loadDemoSafeMode, saveDemoSafeMode } from '../src/lib/demo-safe';
@@ -363,10 +371,10 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark IV');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark V');
   assert.equal(APP_VERSION, APP_VERSION);
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, new RegExp(`Pocket PDA — Mark IV \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
+  assert.match(report, new RegExp(`Pocket PDA — Mark V \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -1833,7 +1841,7 @@ test('Mark IV.2 Offline ML Kit Photo OCR Fallback & Real .PDF/.DOCX/.PPTX Export
   };
   const pdfText = new TextDecoder().decode(generateForgePdfBytes(docInput));
   assert.ok(pdfText.startsWith('%PDF-1.4'));
-  assert.ok(pdfText.includes('Pocket PDA -- Mark IV'));
+  assert.ok(pdfText.includes('Pocket PDA -- Mark V'));
   assert.ok(!pdfText.includes('Mark 1'));
   const docxBytes = await generateForgeDocxBytes(docInput);
   const pptxBytes = await generateForgePptxBytes(docInput);
@@ -1928,9 +1936,9 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
 });
 
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.4.0 Seal', () => {
-  assert.equal(APP_VERSION, '4.4.0');
+  assert.equal(APP_VERSION, '5.1.0');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '4.4.0');
+  assert.equal(pkg.version, '5.1.0');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
@@ -1954,3 +1962,40 @@ import './tinpet-sprint2.test';
 import './tinpet-sprint3.test';
 
 import './tinpet-sprint5.test';
+
+test('Mark 5.1.0: SHIELD_TV_10FT policy and Node-safe registry parity', () => {
+  assert.equal(DEFAULT_MODALITY_POLICIES.SHIELD_TV_10FT.modality, 'SHIELD_TV_10FT');
+  assert.ok(ROOM_MANIFESTS.length >= 4);
+  assert.equal(CARTRIDGE_MANIFESTS.filter((c) => c.wing === 'BOTH').length, 25);
+});
+
+test('Mark 5.1.0: 15% deadzone rescaling & decagon cosine symmetry', () => {
+  assert.equal(rescaleDeadzone(0.1, 0.05).magnitude, 0);
+  const fullUp = computeDecagonSectorWeights(0, -1);
+  assert.equal(fullUp.filter((w) => w > 0).length, 2);
+});
+
+test('Mark 5.1.0: 4-way dominant snapping, Q*bert isometric & dual-wing score isolation', () => {
+  const pacSample = sampleControlProfile(0.8, 0.35, 'CARDINAL_4WAY_DOMINANT');
+  assert.equal(pacSample.eightWay, 'E');
+  const qbertSample = sampleControlProfile(0.7, -0.7, 'ISOMETRIC_DIAGONAL');
+  assert.equal(qbertSample.isometricQuad, 'NE');
+  saveWingScore('KID', 'enduro', 420, false);
+  saveWingScore('PARLOR', 'enduro', 9800, true);
+  assert.equal(loadWingScore('KID', 'enduro').bestScore, 420);
+  assert.equal(loadWingScore('PARLOR', 'enduro').bestScore, 9800);
+});
+
+test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark V core modules', () => {
+  assert.equal(APP_VERSION, '5.1.0');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark V');
+  const seal = _readFileSync('docs/MARK_V_5_1_SEAL.md', 'utf8');
+  for (const k of ['Mark V', '5.1.0', 'engine-64bit.ts', 'DecagonAtariDeck.tsx', 'DiagnosticsOmnitrixRoom.tsx', 'SHIELD_TV_10FT', 'app-registry.ts']) {
+    assert.ok(seal.includes(k), `MARK_V_5_1_SEAL.md missing ${k}`);
+  }
+  const gamesSrc = _readFileSync('src/components/KidGamesHub.tsx', 'utf8');
+  assert.ok(!gamesSrc.includes('tapX') && !gamesSrc.includes('tapY'), 'KidGamesHub must enforce zero canvas touch');
+  assert.ok(gamesSrc.includes('DecagonAtariDeck'), 'KidGamesHub must mount DecagonAtariDeck');
+  const settingsSrc = _readFileSync('src/components/SettingsModal.tsx', 'utf8');
+  assert.ok(settingsSrc.includes('button-settings-diagnostics-vault'), 'Diagnostics vault must be tucked at bottom of Settings');
+});

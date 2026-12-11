@@ -38,7 +38,7 @@ function walkRelative(rootAbs, prefix) {
 
 const versionInfo = existsSync(versionPath)
   ? JSON.parse(readFileSync(versionPath, 'utf8'))
-  : { version: '3.0.0', codename: 'Mark IV', builtAt: new Date().toISOString() };
+  : { version: '3.0.0', codename: 'Mark V', builtAt: new Date().toISOString() };
 
 const coreNames = ['index.html', 'version.json', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const files = [];
@@ -62,8 +62,8 @@ const totalPackBytes = packs.reduce((sum, f) => sum + f.bytes, 0);
 const manifest = {
   schemaVersion: 1,
   version: versionInfo.version,
-  codename: versionInfo.codename || 'Mark IV',
-  releaseLabel: versionInfo.releaseLabel || `Pocket PDA — Mark IV (v${versionInfo.version})`,
+  codename: versionInfo.codename || 'Mark V',
+  releaseLabel: versionInfo.releaseLabel || `Pocket PDA — Mark V (v${versionInfo.version})`,
   builtAt: versionInfo.builtAt || new Date().toISOString(),
   bundleHash,
   totalShellBytes,
