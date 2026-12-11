@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Lock, Pencil, Shapes, Sparkles, Trophy, Unlock, Volume2, X } from 'lucide-react';
+import { BookOpen, Lock, Palette, Pencil, Shapes, Sparkles, Trophy, Undo2, Unlock, Volume2, X } from 'lucide-react';
 import { saveEducationStage, type PdaNote } from '../lib/pda-db';
 import { getDailyVerse } from '../lib/bible-prayer';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
 import { useTheme } from '../lib/theme';
 import KidGamesHub from './KidGamesHub';
+import KidStorybook3D from './KidStorybook3D';
 import InkPad, { type InkStroke } from './InkPad';
 import BibleModal from './BibleModal';
 import type { Book } from '../lib/library-db';
@@ -13,6 +14,16 @@ interface MathGateChallenge {
   prompt: string;
   answer: number;
 }
+
+const CHALK_COLORS = [
+  { name: 'Rose Pink', hex: '#f472b6' },
+  { name: 'Sky Blue', hex: '#38bdf8' },
+  { name: 'Sunshine Gold', hex: '#facc15' },
+  { name: 'Mint Green', hex: '#34d399' },
+  { name: 'Lavender', hex: '#c084fc' },
+  { name: 'Coral', hex: '#fb7185' },
+  { name: 'Chalk White', hex: '#ffffff' },
+];
 
 function makeFourthFifthGradeChallenge(): MathGateChallenge {
   const pool: MathGateChallenge[] = [
@@ -40,7 +51,7 @@ export default function KidModeDesk({
   onAskWednesday: (prompt: string) => void;
 }) {
   const { isDark } = useTheme();
-  const [activity, setActivity] = useState<'home' | 'football3d' | 'crossover3d' | 'shapes' | 'story' | 'chalkboard'>('home');
+  const [activity, setActivity] = useState<'home' | 'football3d' | 'crossover3d' | 'shapes' | 'storybook' | 'chalkboard'>('home');
   const [showExitGate, setShowExitGate] = useState(false);
   const [challenge, setChallenge] = useState<MathGateChallenge>(() => makeFourthFifthGradeChallenge());
   const [guessInput, setGuessInput] = useState('');
@@ -48,6 +59,7 @@ export default function KidModeDesk({
   const [gateError, setGateError] = useState('');
   const [showBibleReader, setShowBibleReader] = useState(false);
   const [chalkStrokes, setChalkStrokes] = useState<InkStroke[]>([]);
+  const [selectedChalk, setSelectedChalk] = useState<string>(CHALK_COLORS[0].hex);
   const holdTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -114,6 +126,14 @@ export default function KidModeDesk({
     } catch {}
   };
 
+  const handleChalkChange = (next: InkStroke[]) => {
+    // Tint newly added strokes with the active chalk/crayon color
+    const colored = next.map((st, idx) =>
+      idx >= chalkStrokes.length ? { ...st, color: selectedChalk } : st
+    );
+    setChalkStrokes(colored);
+  };
+
   return (
     <div
       data-testid="kid-mode-desk"
@@ -122,6 +142,7 @@ export default function KidModeDesk({
       }`}
     >
       <div className="mx-auto max-w-4xl space-y-4">
+        {/* Top Kid Mode Header */}
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-[#45695a]/25 bg-[#45695a]/10 px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
@@ -129,7 +150,7 @@ export default function KidModeDesk({
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#45695a] dark:text-[#86c7ad]">
-                K–5 Kid Mode · Locked Play &amp; Study Desk
+                K–5 Kid Mode · Play, Create &amp; Bible Storybooks
               </p>
               <h1 className="font-display text-xl font-bold sm:text-2xl">Pocket PDA Kids</h1>
             </div>
@@ -142,7 +163,7 @@ export default function KidModeDesk({
                 onClick={() => setActivity('home')}
                 className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-bold text-white"
               >
-                Back to Games
+                All Kid Activities
               </button>
             )}
             <button
@@ -161,6 +182,7 @@ export default function KidModeDesk({
           </div>
         </header>
 
+        {/* Unstuck 4th/5th-Grade Math + 2s Hold Exit Gate */}
         {showExitGate && (
           <div
             data-testid="kid-mode-exit-gate"
@@ -228,6 +250,48 @@ export default function KidModeDesk({
 
         {activity === 'home' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Tile 1: Living 3D Bible Video Storybooks */}
+            <div className="rounded-3xl border border-[#45695a]/35 bg-[#fffdf7] p-5 dark:bg-[#192822] sm:col-span-2">
+              <div className="flex items-start justify-between">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#45695a]/15 text-[#45695a]">
+                  <BookOpen size={24} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakLabel('3D Bible Video Storybooks. Watch and tap animated 3D stories from Genesis, Noah, the 12 Tribes, Ruth, Esther, David, Daniel, Isaiah, and Jesus!')
+                  }
+                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
+                >
+                  <Volume2 size={15} />
+                </button>
+              </div>
+              <h2 className="font-display mt-3 text-2xl font-bold">3D Bible Video Storybooks</h2>
+              <p className="mt-1 text-xs opacity-80">
+                No quizzes—just living 3D scenes &amp; narration! Genesis, Adam &amp; Eve, Seth, Noah, Abraham, the 12 Tribes, Moses, Joshua, Samson, Ruth, Queen Esther, Samuel, David, Daniel, Isaiah, and Jesus (&ldquo;{verse.ref}&rdquo;).
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivity('storybook');
+                    speakLabel('3D Bible Video Storybooks');
+                  }}
+                  className="flex-1 rounded-2xl bg-[#45695a] py-3 text-sm font-bold text-white shadow-sm"
+                >
+                  Watch 3D Storybook
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBibleReader(true)}
+                  className="rounded-2xl border border-current/20 px-4 py-3 text-xs font-bold"
+                >
+                  Full Bible
+                </button>
+              </div>
+            </div>
+
+            {/* Tile 2: 3D Football Run */}
             <div className="rounded-3xl border border-[#15803d]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
                 <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#15803d]/15 text-[#15803d]">
@@ -235,7 +299,7 @@ export default function KidModeDesk({
                 </div>
                 <button
                   type="button"
-                  onClick={() => speakLabel('3D Football Touchdown Run. Swipe left and right to score touchdowns!')}
+                  onClick={() => speakLabel('3D Football Run. Swipe left and right to score touchdowns!')}
                   className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
                 >
                   <Volume2 size={15} />
@@ -243,7 +307,7 @@ export default function KidModeDesk({
               </div>
               <h2 className="font-display mt-3 text-2xl font-bold">3D Football Run</h2>
               <p className="mt-1 text-xs opacity-80">
-                3D behind-the-player stadium! Swipe left or right to run through the right letter or number for a Touchdown.
+                3D stadium runner! Swipe left or right to burst through the target letter or number for a Touchdown.
               </p>
               <button
                 type="button"
@@ -258,6 +322,7 @@ export default function KidModeDesk({
               </button>
             </div>
 
+            {/* Tile 3: 3D Crossover & Dunk */}
             <div className="rounded-3xl border border-[#d96b27]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
                 <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#d96b27]/15 text-[#d96b27]">
@@ -287,6 +352,7 @@ export default function KidModeDesk({
               </button>
             </div>
 
+            {/* Tile 4: Magic Shape Reveal */}
             <div className="rounded-3xl border border-[#366b58]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
                 <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#366b58]/15 text-[#366b58]">
@@ -317,48 +383,37 @@ export default function KidModeDesk({
               </button>
             </div>
 
-            <div className="rounded-3xl border border-[#45695a]/30 bg-[#fffdf7] p-5 dark:bg-[#192822]">
+            {/* Tile 5: Color Art Chalkboard */}
+            <div className="rounded-3xl border border-[#f472b6]/40 bg-[#fffdf7] p-5 dark:bg-[#192822]">
               <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#45695a]/15 text-[#45695a]">
-                  <Pencil size={24} />
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f472b6]/15 text-[#db2777] dark:text-[#f472b6]">
+                  <Palette size={24} />
                 </div>
                 <button
                   type="button"
-                  onClick={() => speakLabel(`Big Chalkboard and Story Time. Today's verse is ${verse.ref}: ${verse.text}`)}
+                  onClick={() => speakLabel('Color Art Studio and Chalkboard. Draw with pink, gold, sky blue, mint, and lavender chalks!')}
                   className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
                 >
                   <Volume2 size={15} />
                 </button>
               </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Big Chalkboard &amp; Verse</h2>
+              <h2 className="font-display mt-3 text-2xl font-bold">Color Art Chalkboard</h2>
               <p className="mt-1 text-xs opacity-80">
-                Full-screen drawing board that keeps every stroke ({chalkStrokes.length} strokes saved) + {verse.ref} ({books.length} books &amp; {notes.length} notes locked).
+                Full-screen art studio with Rose Pink, Gold, Sky Blue, Mint &amp; Lavender chalks ({chalkStrokes.length} strokes saved · {books.length} books &amp; {notes.length} notes safely locked).
               </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActivity('chalkboard')}
-                  className="flex-1 rounded-2xl bg-[#45695a] py-3 text-xs font-bold text-white"
-                >
-                  Open Full Chalkboard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowBibleReader(true)}
-                  className="rounded-2xl border border-current/20 px-3.5 py-3 text-xs font-bold"
-                >
-                  <BookOpen size={14} className="inline mr-1" /> Verse
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAskWednesday(`Explain ${verse.ref} simply for a kindergarten kid.`)}
-                  className="rounded-2xl border border-current/20 px-3.5 py-3 text-xs font-bold"
-                >
-                  Ask Wednesday
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActivity('chalkboard')}
+                className="mt-4 w-full rounded-2xl bg-[#db2777] py-3 text-sm font-bold text-white shadow-sm"
+              >
+                <Pencil size={14} className="mr-1.5 inline" /> Open Art Studio
+              </button>
             </div>
           </div>
+        )}
+
+        {activity === 'storybook' && (
+          <KidStorybook3D isDark={isDark} onAskWednesday={onAskWednesday} />
         )}
 
         {activity === 'football3d' && (
@@ -375,16 +430,38 @@ export default function KidModeDesk({
 
         {activity === 'chalkboard' && (
           <div className="min-h-[calc(100dvh-5.5rem)] rounded-3xl border border-current/15 bg-[#fffdf7] p-3 dark:bg-[#192822] sm:p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Full-Screen Chalkboard</h2>
-              <span className="text-xs opacity-70">Strokes stay until you tap Clear</span>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CHALK_COLORS.map(c => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => setSelectedChalk(c.hex)}
+                    aria-label={c.name}
+                    title={c.name}
+                    className={`h-8 w-8 rounded-full border-2 transition ${
+                      selectedChalk === c.hex ? 'scale-110 border-[#223830] ring-2 ring-[#d96b27] dark:border-white' : 'border-black/20'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setChalkStrokes(prev => prev.slice(0, -1))}
+                disabled={chalkStrokes.length === 0}
+                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+              >
+                <Undo2 size={13} /> Undo
+              </button>
             </div>
+
             <InkPad
               strokes={chalkStrokes}
-              onChange={setChalkStrokes}
+              onChange={handleChalkChange}
               onRecognizedText={txt => {
                 if (txt.trim()) {
-                  onSaveToNotes('Kid Chalkboard Drawing', txt.trim(), ['kid-mode', 'k-5']);
+                  onSaveToNotes('Kid Art Studio Drawing', txt.trim(), ['kid-mode', 'k-5']);
                 }
               }}
               isDark={isDark}
