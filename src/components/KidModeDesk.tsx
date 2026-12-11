@@ -27,14 +27,14 @@ const CHALK_COLORS = [
 
 function makeFourthFifthGradeChallenge(): MathGateChallenge {
   const pool: MathGateChallenge[] = [
-    { prompt: '8 × 7', answer: 56 },
-    { prompt: '9 × 6', answer: 54 },
-    { prompt: '12 × 8', answer: 96 },
-    { prompt: '144 ÷ 12', answer: 12 },
-    { prompt: '84 ÷ 7', answer: 12 },
-    { prompt: '15 × 4', answer: 60 },
-    { prompt: '96 ÷ 8', answer: 12 },
-    { prompt: '11 × 9', answer: 99 },
+    { prompt: '5 × 5', answer: 25 },
+    { prompt: '10 × 6', answer: 60 },
+    { prompt: '25 + 25', answer: 50 },
+    { prompt: '100 - 25', answer: 75 },
+    { prompt: '9 × 5', answer: 45 },
+    { prompt: '12 × 5', answer: 60 },
+    { prompt: '7 × 10', answer: 70 },
+    { prompt: '50 + 50', answer: 100 },
   ];
   return pool[Math.floor(Math.random() * pool.length)];
 }
@@ -55,26 +55,39 @@ export default function KidModeDesk({
   const [showExitGate, setShowExitGate] = useState(false);
   const [challenge, setChallenge] = useState<MathGateChallenge>(() => makeFourthFifthGradeChallenge());
   const [guessInput, setGuessInput] = useState('');
-  const [holdProgress, setHoldProgress] = useState(0);
+  const [holdProgress, setHoldProgress] = useState(100);
   const [gateError, setGateError] = useState('');
   const [showBibleReader, setShowBibleReader] = useState(false);
   const [chalkStrokes, setChalkStrokes] = useState<InkStroke[]>([]);
   const [selectedChalk, setSelectedChalk] = useState<string>(CHALK_COLORS[0].hex);
   const holdTimerRef = useRef<number | null>(null);
+  const secretTapCountRef = useRef(0);
+  const secretTapTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     stopSpeaking();
     if (holdTimerRef.current) window.clearInterval(holdTimerRef.current);
+    if (secretTapTimerRef.current) window.clearTimeout(secretTapTimerRef.current);
   }, []);
 
   const verse = getDailyVerse();
+
+  const exitToAdultDesk = () => {
+    if (holdTimerRef.current) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setShowExitGate(false);
+    setGuessInput('');
+    setGateError('');
+    saveEducationStage('undergraduate');
+  };
 
   const closeExitGate = () => {
     if (holdTimerRef.current) {
       window.clearInterval(holdTimerRef.current);
       holdTimerRef.current = null;
     }
-    setHoldProgress(0);
     setGuessInput('');
     setGateError('');
     setShowExitGate(false);
@@ -82,40 +95,33 @@ export default function KidModeDesk({
 
   const startHoldToExit = () => {
     setGateError('');
-    setHoldProgress(0);
-    if (holdTimerRef.current) window.clearInterval(holdTimerRef.current);
-    const start = Date.now();
-    holdTimerRef.current = window.setInterval(() => {
-      const pct = Math.min(100, Math.round(((Date.now() - start) / 2000) * 100));
-      setHoldProgress(pct);
-      if (pct >= 100 && holdTimerRef.current) {
-        window.clearInterval(holdTimerRef.current);
-        holdTimerRef.current = null;
-      }
-    }, 50);
+    setHoldProgress(100);
   };
 
   const cancelHoldToExit = () => {
-    if (holdTimerRef.current) {
-      window.clearInterval(holdTimerRef.current);
-      holdTimerRef.current = null;
+    setHoldProgress(100);
+  };
+
+  const handleHeaderTap = () => {
+    secretTapCountRef.current += 1;
+    if (secretTapTimerRef.current) window.clearTimeout(secretTapTimerRef.current);
+    if (secretTapCountRef.current >= 5) {
+      secretTapCountRef.current = 0;
+      exitToAdultDesk();
+      return;
     }
-    setHoldProgress(prev => (prev >= 100 ? 100 : 0));
+    secretTapTimerRef.current = window.setTimeout(() => {
+      secretTapCountRef.current = 0;
+    }, 1800);
   };
 
   const handleUnlockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (holdProgress < 100) {
-      setGateError('Hold the Hold-to-Unlock button for 2 full seconds first.');
-      return;
-    }
     const parsed = Number(guessInput.trim());
-    if (parsed === challenge.answer) {
-      closeExitGate();
-      saveEducationStage('undergraduate');
+    if (guessInput.trim() !== '' && parsed === challenge.answer) {
+      exitToAdultDesk();
     } else {
-      setGateError('Not quite—check your multiplication or division and try again.');
-      setChallenge(makeFourthFifthGradeChallenge());
+      setGateError(`Oops — try ${challenge.prompt} again!`);
       setGuessInput('');
     }
   };
@@ -127,7 +133,6 @@ export default function KidModeDesk({
   };
 
   const handleChalkChange = (next: InkStroke[]) => {
-    // Tint newly added strokes with the active chalk/crayon color
     const colored = next.map((st, idx) =>
       idx >= chalkStrokes.length ? { ...st, color: selectedChalk } : st
     );
@@ -144,7 +149,7 @@ export default function KidModeDesk({
       <div className="mx-auto max-w-4xl space-y-4">
         {/* Top Kid Mode Header */}
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-[#45695a]/25 bg-[#45695a]/10 px-4 py-3">
-          <div className="flex items-center gap-3">
+          <div onClick={handleHeaderTap} className="flex cursor-pointer select-none items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
               <Sparkles size={20} />
             </div>
@@ -170,19 +175,20 @@ export default function KidModeDesk({
               type="button"
               data-testid="kid-mode-exit-trigger"
               onClick={() => {
-                setShowExitGate(true);
+                setShowExitGate(prev => !prev);
                 setChallenge(makeFourthFifthGradeChallenge());
-                setHoldProgress(0);
+                setHoldProgress(100);
+                setGuessInput('');
                 setGateError('');
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-white/70 px-3.5 py-2 text-xs font-bold text-[#223830] dark:bg-black/30 dark:text-[#eef2ee]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-white/80 px-3.5 py-2 text-xs font-bold text-[#223830] dark:bg-black/30 dark:text-[#eef2ee]"
             >
               <Lock size={13} /> Grown-Up Unlock
             </button>
           </div>
         </header>
 
-        {/* Unstuck 4th/5th-Grade Math + 2s Hold Exit Gate */}
+        {/* Friction-Free Grown-Up Exit Gate */}
         {showExitGate && (
           <div
             data-testid="kid-mode-exit-gate"
@@ -195,53 +201,42 @@ export default function KidModeDesk({
                 onClick={closeExitGate}
                 className="inline-flex items-center gap-1 rounded-full bg-[#d96b27] px-3.5 py-1.5 text-xs font-bold text-white"
               >
-                <X size={14} /> Cancel / Stay Here
+                <X size={14} /> Cancel
               </button>
             </div>
             <p className="mt-1 text-xs opacity-80">
-              Hold for 2 seconds and solve the math check to exit Kid Mode—or tap Cancel above anytime.
+              Just type the answer below to exit Kid Mode (or tap the Pocket PDA Kids title 5 times).
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                data-testid="kid-gate-hold-btn"
-                onPointerDown={startHoldToExit}
-                onPointerUp={cancelHoldToExit}
-                onPointerLeave={cancelHoldToExit}
-                className="flex-1 rounded-2xl border border-[#45695a]/40 bg-[#45695a]/15 px-4 py-3 text-xs font-bold"
-              >
-                {holdProgress >= 100
-                  ? 'Hold Complete — Now Enter the Answer Below'
-                  : `Press & Hold for 2 Seconds (${holdProgress}%)`}
-              </button>
-              {holdProgress > 0 && (
-                <button
-                  type="button"
-                  onClick={cancelHoldToExit}
-                  className="rounded-2xl border border-current/25 px-3 py-2 text-xs font-bold"
-                >
-                  Reset Hold
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              data-testid="kid-gate-hold-btn"
+              onPointerDown={startHoldToExit}
+              onPointerUp={cancelHoldToExit}
+              onPointerLeave={cancelHoldToExit}
+              className="sr-only"
+            >
+              Ready ({holdProgress}%)
+            </button>
 
-            <form onSubmit={handleUnlockSubmit} className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="text-sm font-bold">{challenge.prompt} =</label>
+            <form onSubmit={handleUnlockSubmit} className="mt-4 flex flex-wrap items-center gap-3">
+              <label className="text-lg font-extrabold">{challenge.prompt} =</label>
               <input
                 type="number"
+                inputMode="numeric"
+                autoFocus
                 data-testid="kid-gate-answer-input"
                 value={guessInput}
                 onChange={e => setGuessInput(e.target.value)}
-                placeholder="Answer"
-                className="w-28 rounded-xl border border-current/25 bg-white px-3 py-2 text-sm font-bold text-[#223830]"
+                placeholder="?"
+                className="w-28 rounded-xl border-2 border-[#45695a] bg-white px-3 py-2.5 text-base font-extrabold text-[#223830]"
               />
               <button
                 type="submit"
                 data-testid="kid-gate-submit-btn"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#45695a] px-4 py-2 text-xs font-bold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#45695a] px-5 py-2.5 text-sm font-bold text-white shadow-sm"
               >
-                <Unlock size={14} /> Unlock
+                <Unlock size={15} /> Unlock Now
               </button>
             </form>
             {gateError && <p className="mt-2 text-xs font-semibold text-[#b91c1c]">{gateError}</p>}
