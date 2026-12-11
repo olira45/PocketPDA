@@ -1927,17 +1927,17 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
   assert.ok(css.includes('html.kiosk-mode'));
 });
 
-test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.1.2 Seal', () => {
-  assert.equal(APP_VERSION, '4.1.2');
+test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.1.3 Seal', () => {
+  assert.equal(APP_VERSION, '4.1.3');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '4.1.2');
+  assert.equal(pkg.version, '4.1.3');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
   assert.ok(manualSrc.includes('Manuel de Terrain'));
   const judoSrc = _readFileSync('src/components/CyberJudoShield.tsx', 'utf8');
   const readme = _readFileSync('README.md', 'utf8');
-  for (const k of ['Mark IV', '4.1.2', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
+  for (const k of ['Mark IV', '4.1.3', 'PocketWidgetProvider.java', 'ark-core.mjs', '/api/feedback', 'palm-folio', 'modular-frame', 'bible-full.json']) {
     assert.ok(readme.includes(k), k);
   }
   for (const secret of ['/wp-admin', '/vault-keys', '/master-keys', 'Wednesday Rabbit']) {

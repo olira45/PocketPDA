@@ -1,66 +1,168 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Award, CheckCircle2, RotateCcw, Shapes, Sparkles, Trophy, Volume2, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, Flame, RotateCcw, Shapes, Sparkles, Star, Trophy, Volume2 } from 'lucide-react';
 import type { EducationStage } from '../lib/pda-db';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
 
 type GameId = 'hoops' | 'shapes';
 type GradeBand = 'k1' | 'g2_5' | 'g6_8' | 'g9_12';
+type HoopsMode = 'mix' | 'math' | 'letters';
+type PlayKind = 'crossover' | 'jumpshot';
 
 interface HoopQuestion {
   prompt: string;
   spokenHint: string;
-  choices: [string, string, string];
+  choices: [string, string];
   answer: string;
   badge: string;
+  topic: 'math' | 'letters';
+}
+
+interface BallSkin {
+  id: string;
+  name: string;
+  unlockAt: number;
+  primary: string;
+  stripe: string;
+  glow: string;
 }
 
 interface ShapeSpec {
   id: string;
   name: string;
   sidesLabel: string;
-  gradeBand: GradeBand;
+  revealName: string;
+  revealEmoji: string;
   fact: string;
   closed: boolean;
-  /** Normalized 0..100 coordinates */
   dots: Array<{ x: number; y: number; label: string }>;
 }
 
-const BEST_STREAK_KEY = 'pocket-pda-hoops-best-streak-v1';
+const BEST_STREAK_KEY = 'pocket-pda-hoops-best-streak-v2';
+const TOTAL_GOALS_KEY = 'pocket-pda-hoops-total-goals-v2';
+const STICKERS_KEY = 'pocket-pda-shape-stickers-v2';
+
+const BALL_SKINS: BallSkin[] = [
+  { id: 'classic', name: 'Classic', unlockAt: 0, primary: '#f97316', stripe: '#7c2d12', glow: 'rgba(249,115,22,0.45)' },
+  { id: 'thunder', name: 'Blue Thunder', unlockAt: 3, primary: '#0ea5e9', stripe: '#0c4a6e', glow: 'rgba(14,165,233,0.55)' },
+  { id: 'gold', name: 'Gold Champ', unlockAt: 6, primary: '#eab308', stripe: '#713f12', glow: 'rgba(234,179,8,0.65)' },
+  { id: 'galaxy', name: 'Galaxy Star', unlockAt: 10, primary: '#a855f7', stripe: '#3b0764', glow: 'rgba(168,85,247,0.65)' },
+];
+
+// Offline Web Audio Arcade Synthesizer
+let audioCtx: AudioContext | null = null;
+function getAudioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') {
+    void audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playSfx(kind: 'swish' | 'miss' | 'crossover' | 'dot' | 'fanfare'): void {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  try {
+    if (kind === 'dot') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (kind === 'crossover') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.16);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (kind === 'swish') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+        gain.gain.setValueAtTime(0.16, now + idx * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.18);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + idx * 0.06);
+        osc.stop(now + idx * 0.06 + 0.19);
+      });
+    } else if (kind === 'miss') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.25);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    } else if (kind === 'fanfare') {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.18, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.28);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.3);
+      });
+    }
+  } catch {}
+}
 
 const HOOPS_BANK: Record<GradeBand, HoopQuestion[]> = {
   k1: [
-    { prompt: 'C _ T', spokenHint: 'C blank T. What letter makes the short a sound in cat?', choices: ['A', 'E', 'O'], answer: 'A', badge: 'K–1 Phonics' },
-    { prompt: 'D _ G', spokenHint: 'D blank G. What letter is in dog?', choices: ['U', 'O', 'I'], answer: 'O', badge: 'K–1 Phonics' },
-    { prompt: 'S _ N', spokenHint: 'S blank N. What letter is in sun?', choices: ['U', 'A', 'E'], answer: 'U', badge: 'K–1 Phonics' },
-    { prompt: 'H A _', spokenHint: 'H A blank. Finish the word hat.', choices: ['T', 'P', 'M'], answer: 'T', badge: 'K–1 Spelling' },
-    { prompt: 'B E _', spokenHint: 'B E blank. Finish the word bed.', choices: ['D', 'G', 'N'], answer: 'D', badge: 'K–1 Spelling' },
-    { prompt: 'P I _', spokenHint: 'P I blank. Finish the word pig.', choices: ['G', 'T', 'B'], answer: 'G', badge: 'K–1 Spelling' },
-    { prompt: 'Sight Word: T H E', spokenHint: 'Tap the word THE.', choices: ['THE', 'TEN', 'TOP'], answer: 'THE', badge: 'K–1 Sight Word' },
-    { prompt: 'Sight Word: A N D', spokenHint: 'Tap the word AND.', choices: ['ANT', 'AND', 'ALL'], answer: 'AND', badge: 'K–1 Sight Word' },
-    { prompt: 'Sight Word: G O', spokenHint: 'Tap the word GO.', choices: ['SO', 'GO', 'NO'], answer: 'GO', badge: 'K–1 Sight Word' },
-    { prompt: 'M _ P', spokenHint: 'M blank P. What letter is in map?', choices: ['A', 'I', 'U'], answer: 'A', badge: 'K–1 Phonics' },
-    { prompt: 'F _ X', spokenHint: 'F blank X. What letter is in fox?', choices: ['O', 'A', 'E'], answer: 'O', badge: 'K–1 Phonics' },
-    { prompt: 'J E _', spokenHint: 'J E blank. Finish the word jet.', choices: ['T', 'M', 'P'], answer: 'T', badge: 'K–1 Spelling' },
+    { prompt: '1 + 1 = ?', spokenHint: 'What is 1 plus 1?', choices: ['2', '3'], answer: '2', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '2 + 2 = ?', spokenHint: 'What is 2 plus 2?', choices: ['4', '5'], answer: '4', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '3 + 1 = ?', spokenHint: 'What is 3 plus 1?', choices: ['4', '2'], answer: '4', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '2 + 1 = ?', spokenHint: 'What is 2 plus 1?', choices: ['3', '5'], answer: '3', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '3 + 2 = ?', spokenHint: 'What is 3 plus 2?', choices: ['5', '4'], answer: '5', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '4 + 1 = ?', spokenHint: 'What is 4 plus 1?', choices: ['5', '3'], answer: '5', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '3 + 3 = ?', spokenHint: 'What is 3 plus 3?', choices: ['6', '4'], answer: '6', badge: 'K–1 Math', topic: 'math' },
+    { prompt: '5 - 1 = ?', spokenHint: 'What is 5 minus 1?', choices: ['4', '2'], answer: '4', badge: 'K–1 Math', topic: 'math' },
+    { prompt: 'C _ T', spokenHint: 'What letter finishes CAT?', choices: ['A', 'O'], answer: 'A', badge: 'K–1 Letters', topic: 'letters' },
+    { prompt: 'D _ G', spokenHint: 'What letter finishes DOG?', choices: ['O', 'I'], answer: 'O', badge: 'K–1 Letters', topic: 'letters' },
+    { prompt: 'S _ N', spokenHint: 'What letter finishes SUN?', choices: ['U', 'E'], answer: 'U', badge: 'K–1 Letters', topic: 'letters' },
+    { prompt: 'B A L _', spokenHint: 'What letter finishes BALL?', choices: ['L', 'P'], answer: 'L', badge: 'K–1 Letters', topic: 'letters' },
+    { prompt: 'Find the letter B', spokenHint: 'Tap the letter B for Basketball!', choices: ['B', 'M'], answer: 'B', badge: 'K–1 Letters', topic: 'letters' },
+    { prompt: 'Find the word GO', spokenHint: 'Tap the word GO!', choices: ['GO', 'NO'], answer: 'GO', badge: 'K–1 Sight Word', topic: 'letters' },
   ],
   g2_5: [
-    { prompt: 'S H _ P', spokenHint: 'S H blank P. What vowel completes ship?', choices: ['I', 'A', 'O'], answer: 'I', badge: 'Digraphs (2–5)' },
-    { prompt: 'T R A _ N', spokenHint: 'T R A blank N. Finish the blend word train.', choices: ['I', 'E', 'U'], answer: 'I', badge: 'Blends (2–5)' },
-    { prompt: 'C A K _ (Silent E)', spokenHint: 'Long a sound in cake uses silent E at the end.', choices: ['E', 'A', 'I'], answer: 'E', badge: 'Silent E (2–5)' },
-    { prompt: 'B I R T H _ A Y', spokenHint: 'Compound word birthday: B I R T H D A Y.', choices: ['D', 'T', 'B'], answer: 'D', badge: 'Compound (2–5)' },
-    { prompt: 'C H _ E S E', spokenHint: 'C H blank E S E. What vowel is in cheese?', choices: ['E', 'A', 'U'], answer: 'E', badge: 'Vowel Team (2–5)' },
-    { prompt: 'S T _ R', spokenHint: 'S T blank R. Finish the word star.', choices: ['A', 'O', 'E'], answer: 'A', badge: 'R-Controlled (2–5)' },
+    { prompt: '7 + 5 = ?', spokenHint: 'What is 7 plus 5?', choices: ['12', '11'], answer: '12', badge: 'Math (2–5)', topic: 'math' },
+    { prompt: '4 × 3 = ?', spokenHint: 'What is 4 times 3?', choices: ['12', '9'], answer: '12', badge: 'Math (2–5)', topic: 'math' },
+    { prompt: '15 - 6 = ?', spokenHint: 'What is 15 minus 6?', choices: ['9', '8'], answer: '9', badge: 'Math (2–5)', topic: 'math' },
+    { prompt: 'S H _ P', spokenHint: 'Complete the word SHIP.', choices: ['I', 'A'], answer: 'I', badge: 'Digraphs (2–5)', topic: 'letters' },
+    { prompt: 'T R A _ N', spokenHint: 'Complete the word TRAIN.', choices: ['I', 'E'], answer: 'I', badge: 'Blends (2–5)', topic: 'letters' },
+    { prompt: 'C A K _', spokenHint: 'Silent E at the end of CAKE.', choices: ['E', 'A'], answer: 'E', badge: 'Silent E (2–5)', topic: 'letters' },
   ],
   g6_8: [
-    { prompt: 'Prefix "UN-" + HAPPY', spokenHint: 'Adding un before happy means not happy.', choices: ['UNHAPPY', 'DISHAPPY', 'MISHAPPY'], answer: 'UNHAPPY', badge: 'Prefixes (6–8)' },
-    { prompt: 'R E C _ I V E', spokenHint: 'I before E except after C: R E C E I V E.', choices: ['E', 'I', 'A'], answer: 'E', badge: 'Spelling Rule (6–8)' },
-    { prompt: 'Root "CHRON" means...', spokenHint: 'Chronology and chronic relate to time.', choices: ['TIME', 'STONE', 'LIGHT'], answer: 'TIME', badge: 'Greek Roots (6–8)' },
-    { prompt: 'E M B A R R _ S S', spokenHint: 'Embarrass has double r and double s.', choices: ['A', 'E', 'O'], answer: 'A', badge: 'Spelling (6–8)' },
+    { prompt: '12 × 9 = ?', spokenHint: 'What is 12 times 9?', choices: ['108', '96'], answer: '108', badge: 'Math (6–8)', topic: 'math' },
+    { prompt: '144 ÷ 12 = ?', spokenHint: 'What is 144 divided by 12?', choices: ['12', '14'], answer: '12', badge: 'Math (6–8)', topic: 'math' },
+    { prompt: 'R E C _ I V E', spokenHint: 'I before E except after C: RECEIVE.', choices: ['E', 'I'], answer: 'E', badge: 'Spelling (6–8)', topic: 'letters' },
+    { prompt: 'Root "CHRON" =', spokenHint: 'Chronology relates to what?', choices: ['TIME', 'LIGHT'], answer: 'TIME', badge: 'Roots (6–8)', topic: 'letters' },
   ],
   g9_12: [
-    { prompt: 'A C Q U _ R E', spokenHint: 'Spell acquire: A C Q U I R E.', choices: ['I', 'E', 'A'], answer: 'I', badge: 'Rhetoric & Lexicon (9–12)' },
-    { prompt: 'C O N S C _ E N C E', spokenHint: 'Spell conscience: C O N S C I E N C E.', choices: ['I', 'A', 'U'], answer: 'I', badge: 'Precision Spelling (9–12)' },
-    { prompt: 'Prefix "BENE-" means...', spokenHint: 'Benevolent and benefactor mean good or well.', choices: ['GOOD / WELL', 'AGAINST', 'UNDER'], answer: 'GOOD / WELL', badge: 'Latin Stems (9–12)' },
-    { prompt: 'E P H _ M E R A L', spokenHint: 'Spell ephemeral: lasting a very short time.', choices: ['E', 'A', 'I'], answer: 'E', badge: 'Vocabulary (9–12)' },
+    { prompt: '2x + 4 = 12 → x = ?', spokenHint: 'Solve 2x plus 4 equals 12.', choices: ['4', '6'], answer: '4', badge: 'Algebra (9–12)', topic: 'math' },
+    { prompt: '√169 = ?', spokenHint: 'Square root of 169.', choices: ['13', '14'], answer: '13', badge: 'Math (9–12)', topic: 'math' },
+    { prompt: 'A C Q U _ R E', spokenHint: 'Spell ACQUIRE.', choices: ['I', 'E'], answer: 'I', badge: 'Lexicon (9–12)', topic: 'letters' },
+    { prompt: 'Prefix "BENE-" =', spokenHint: 'Benevolent means what?', choices: ['GOOD', 'AGAINST'], answer: 'GOOD', badge: 'Latin (9–12)', topic: 'letters' },
   ],
 };
 
@@ -69,8 +171,9 @@ const SHAPES_BANK: ShapeSpec[] = [
     id: 'triangle',
     name: 'Triangle',
     sidesLabel: '3 sides',
-    gradeBand: 'k1',
-    fact: 'A triangle has 3 straight sides and 3 corners.',
+    revealName: 'Blast-Off Rocket!',
+    revealEmoji: '🚀',
+    fact: 'A triangle has 3 sides—just like the nose of a rocket ship!',
     closed: true,
     dots: [
       { x: 50, y: 18, label: '1' },
@@ -82,8 +185,9 @@ const SHAPES_BANK: ShapeSpec[] = [
     id: 'square',
     name: 'Square',
     sidesLabel: '4 equal sides',
-    gradeBand: 'k1',
-    fact: 'A square has 4 straight sides of the same length.',
+    revealName: 'Gold Treasure Chest!',
+    revealEmoji: '🎁',
+    fact: 'A square has 4 equal sides—and you unlocked a treasure chest!',
     closed: true,
     dots: [
       { x: 24, y: 24, label: '1' },
@@ -93,39 +197,12 @@ const SHAPES_BANK: ShapeSpec[] = [
     ],
   },
   {
-    id: 'rectangle',
-    name: 'Rectangle',
-    sidesLabel: '4 sides (2 long, 2 short)',
-    gradeBand: 'k1',
-    fact: 'A rectangle has 4 straight sides with opposite sides equal.',
-    closed: true,
-    dots: [
-      { x: 16, y: 30, label: '1' },
-      { x: 84, y: 30, label: '2' },
-      { x: 84, y: 72, label: '3' },
-      { x: 16, y: 72, label: '4' },
-    ],
-  },
-  {
-    id: 'diamond',
-    name: 'Diamond (Rhombus)',
-    sidesLabel: '4 sides',
-    gradeBand: 'k1',
-    fact: 'A diamond or rhombus has 4 equal slanted sides.',
-    closed: true,
-    dots: [
-      { x: 50, y: 16, label: '1' },
-      { x: 82, y: 50, label: '2' },
-      { x: 50, y: 84, label: '3' },
-      { x: 18, y: 50, label: '4' },
-    ],
-  },
-  {
     id: 'circle',
     name: 'Circle',
-    sidesLabel: '1 curved path (0 corners)',
-    gradeBand: 'k1',
-    fact: 'A circle goes smoothly all the way around with no corners.',
+    sidesLabel: 'Round with 0 corners',
+    revealName: 'Super Basketball!',
+    revealEmoji: '🏀',
+    fact: 'A circle is smooth all the way around—just like a basketball!',
     closed: true,
     dots: [
       { x: 50, y: 16, label: '1' },
@@ -139,11 +216,42 @@ const SHAPES_BANK: ShapeSpec[] = [
     ],
   },
   {
+    id: 'rectangle',
+    name: 'Rectangle',
+    sidesLabel: '2 long + 2 short sides',
+    revealName: 'Express Train!',
+    revealEmoji: '🚂',
+    fact: 'A rectangle has 2 long sides and 2 short sides—like a train car!',
+    closed: true,
+    dots: [
+      { x: 16, y: 30, label: '1' },
+      { x: 84, y: 30, label: '2' },
+      { x: 84, y: 72, label: '3' },
+      { x: 16, y: 72, label: '4' },
+    ],
+  },
+  {
+    id: 'diamond',
+    name: 'Diamond',
+    sidesLabel: '4 slanted sides',
+    revealName: 'Sky Kite!',
+    revealEmoji: '🪁',
+    fact: 'A diamond has 4 equal slanted sides—ready to fly like a kite!',
+    closed: true,
+    dots: [
+      { x: 50, y: 16, label: '1' },
+      { x: 82, y: 50, label: '2' },
+      { x: 50, y: 84, label: '3' },
+      { x: 18, y: 50, label: '4' },
+    ],
+  },
+  {
     id: 'pentagon',
     name: 'Pentagon',
     sidesLabel: '5 sides',
-    gradeBand: 'k1',
-    fact: 'A pentagon is a 5-sided polygon—like home plate in baseball.',
+    revealName: 'Home Plate!',
+    revealEmoji: '⚾',
+    fact: 'A pentagon has 5 sides—just like home plate in baseball!',
     closed: true,
     dots: [
       { x: 50, y: 16, label: '1' },
@@ -157,8 +265,9 @@ const SHAPES_BANK: ShapeSpec[] = [
     id: 'hexagon',
     name: 'Hexagon',
     sidesLabel: '6 sides',
-    gradeBand: 'k1',
-    fact: 'A hexagon has 6 sides—just like a honeycomb cell!',
+    revealName: 'Busy Bee Honeycomb!',
+    revealEmoji: '🐝',
+    fact: 'A hexagon has 6 sides—just like a bee honeycomb!',
     closed: true,
     dots: [
       { x: 50, y: 16, label: '1' },
@@ -173,8 +282,9 @@ const SHAPES_BANK: ShapeSpec[] = [
     id: 'octagon',
     name: 'Octagon',
     sidesLabel: '8 sides',
-    gradeBand: 'k1',
-    fact: 'An octagon has 8 sides—like a stop sign!',
+    revealName: 'Super Stop Sign!',
+    revealEmoji: '🛑',
+    fact: 'An octagon has 8 sides—just like a red stop sign!',
     closed: true,
     dots: [
       { x: 36, y: 16, label: '1' },
@@ -189,10 +299,11 @@ const SHAPES_BANK: ShapeSpec[] = [
   },
   {
     id: 'star',
-    name: 'Star Polygon',
-    sidesLabel: '10-point polygon',
-    gradeBand: 'k1',
-    fact: 'Connecting alternating points creates a 5-pointed star polygon.',
+    name: 'Star',
+    sidesLabel: '10-point star',
+    revealName: 'Superstar Fireworks!',
+    revealEmoji: '🌟',
+    fact: 'You built a shining 5-pointed star!',
     closed: true,
     dots: [
       { x: 50, y: 14, label: '1' },
@@ -207,21 +318,6 @@ const SHAPES_BANK: ShapeSpec[] = [
       { x: 39, y: 38, label: '10' },
     ],
   },
-  {
-    id: 'polygon-open',
-    name: 'Zigzag Polygon Path',
-    sidesLabel: '5-vertex polyline',
-    gradeBand: 'g2_5',
-    fact: 'An open polygon path connects vertices step-by-step without closing back to start.',
-    closed: false,
-    dots: [
-      { x: 16, y: 74, label: '1' },
-      { x: 32, y: 28, label: '2' },
-      { x: 50, y: 68, label: '3' },
-      { x: 68, y: 24, label: '4' },
-      { x: 86, y: 64, label: '5' },
-    ],
-  },
 ];
 
 function stageToGradeBand(stage?: EducationStage): GradeBand {
@@ -232,7 +328,7 @@ function stageToGradeBand(stage?: EducationStage): GradeBand {
 
 function speakKid(text: string): void {
   try {
-    speakUtterance({ text, rate: 0.92, source: 'kid-games' });
+    speakUtterance({ text, rate: 0.96, source: 'kid-games' });
   } catch {}
 }
 
@@ -249,10 +345,11 @@ export default function KidGamesHub({
 }) {
   const [game, setGame] = useState<GameId>(defaultGame);
   const [gradeBand, setGradeBand] = useState<GradeBand>(() => stageToGradeBand(educationStage));
+  const [hoopsMode, setHoopsMode] = useState<HoopsMode>('mix');
 
-  // Reading & Spelling Hoops streak state (stops immediately on first missed shot)
-  const bank = HOOPS_BANK[gradeBand];
+  // Hoops 2.0 State
   const [qIndex, setQIndex] = useState(0);
+  const [playKind, setPlayKind] = useState<PlayKind>('crossover');
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState<number>(() => {
     try {
@@ -261,71 +358,366 @@ export default function KidGamesHub({
       return 0;
     }
   });
-  const [shotAnim, setShotAnim] = useState<'idle' | 'swish' | 'miss'>('idle');
+  const [totalGoals, setTotalGoals] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem(TOTAL_GOALS_KEY) || '0') || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [selectedSkinId, setSelectedSkinId] = useState<string>('classic');
+  const [animPhase, setAnimPhase] = useState<'ready' | 'crossover_win' | 'swish' | 'blocked'>('ready');
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
-  const [lastFeedback, setLastFeedback] = useState('Tap the matching letter or word to shoot!');
+  const [lastFeedback, setLastFeedback] = useState('Defender incoming! Pick the right lane to juke him!');
 
-  // Connect-the-Dots Shape Builder state
-  const availableShapes = useMemo(() => {
-    if (gradeBand === 'k1') return SHAPES_BANK;
-    return SHAPES_BANK;
-  }, [gradeBand]);
+  // Live 60fps Canvas refs
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const animStateRef = useRef({
+    phase: 'ready' as 'ready' | 'crossover_win' | 'swish' | 'blocked',
+    phaseTime: 0,
+    playKind: 'crossover' as PlayKind,
+    streak: 0,
+    skin: BALL_SKINS[0],
+    confetti: [] as Array<{ x: number; y: number; vx: number; vy: number; color: string; life: number }>,
+  });
+
+  // Shapes 2.0 State
   const [shapeIdx, setShapeIdx] = useState(0);
   const [nextDotIdx, setNextDotIdx] = useState(0);
   const [freeDrawPoints, setFreeDrawPoints] = useState<Array<{ x: number; y: number }>>([]);
-  const [shapeNotice, setShapeNotice] = useState('Tap Dot 1, then connect in order!');
+  const [shapeNotice, setShapeNotice] = useState('Tap Dot 1 to start your magic picture!');
+  const [unlockedStickers, setUnlockedStickers] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(STICKERS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drawingRef = useRef(false);
 
+  const filteredBank = useMemo(() => {
+    const all = HOOPS_BANK[gradeBand];
+    if (hoopsMode === 'mix') return all;
+    const sub = all.filter(q => q.topic === hoopsMode);
+    return sub.length ? sub : all;
+  }, [gradeBand, hoopsMode]);
+
+  const currentQuestion = filteredBank[qIndex % filteredBank.length];
+  const currentShape = SHAPES_BANK[shapeIdx % SHAPES_BANK.length];
+  const isShapeComplete = nextDotIdx >= currentShape.dots.length;
+  const activeSkin = BALL_SKINS.find(s => s.id === selectedSkinId) ?? BALL_SKINS[0];
+
   useEffect(() => {
-    if (educationStage) {
-      setGradeBand(stageToGradeBand(educationStage));
-    }
+    if (educationStage) setGradeBand(stageToGradeBand(educationStage));
   }, [educationStage]);
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const currentQuestion = bank[qIndex % bank.length];
-  const currentShape = availableShapes[shapeIdx % availableShapes.length];
-  const isShapeComplete = nextDotIdx >= currentShape.dots.length;
+  // Sync ref for 60fps canvas loop
+  useEffect(() => {
+    animStateRef.current.phase = animPhase;
+    animStateRef.current.playKind = playKind;
+    animStateRef.current.streak = streak;
+    animStateRef.current.skin = activeSkin;
+  }, [animPhase, playKind, streak, activeSkin]);
+
+  // 60fps Basketball Court Animation Loop
+  useEffect(() => {
+    if (game !== 'hoops') return;
+    let rafId = 0;
+    let t = 0;
+
+    const render = () => {
+      t += 0.016;
+      const canvas = canvasRef.current;
+      if (!canvas) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      const W = canvas.width;
+      const H = canvas.height;
+      const st = animStateRef.current;
+      st.phaseTime += 0.016;
+
+      // Court background
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, isDark ? '#14241e' : '#f5e6c8');
+      grad.addColorStop(0.62, isDark ? '#1a2e26' : '#e8cfa0');
+      grad.addColorStop(0.62, isDark ? '#273c33' : '#d6a56c');
+      grad.addColorStop(1, isDark ? '#1d2f28' : '#c68f52');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Court hardwood lines
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.62);
+      ctx.lineTo(W, H * 0.62);
+      ctx.stroke();
+
+      // Backboard & Hoop (right side)
+      const hoopX = W - 62;
+      const hoopY = 66;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(W - 22, 26, 8, H * 0.62 - 26); // pole
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#d96b27';
+      ctx.lineWidth = 3;
+      ctx.fillRect(W - 36, 22, 16, 54);
+      ctx.strokeRect(W - 36, 22, 16, 54);
+
+      // Net
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(hoopX - 18, hoopY);
+      ctx.lineTo(hoopX - 12, hoopY + 30);
+      ctx.lineTo(hoopX + 12, hoopY + 30);
+      ctx.lineTo(hoopX + 18, hoopY);
+      ctx.moveTo(hoopX - 6, hoopY);
+      ctx.lineTo(hoopX - 4, hoopY + 30);
+      ctx.moveTo(hoopX + 6, hoopY);
+      ctx.lineTo(hoopX + 4, hoopY + 30);
+      ctx.stroke();
+
+      // Rim
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(hoopX - 20, hoopY);
+      ctx.lineTo(hoopX + 24, hoopY);
+      ctx.stroke();
+
+      // Player & Defender positions
+      const floorY = H * 0.78;
+      let playerX = st.playKind === 'crossover' ? 88 : 148;
+      let playerY = floorY;
+      let defX = st.playKind === 'crossover' ? 168 : 220;
+      let defY = floorY;
+
+      // Active-pause defender slide-in
+      if (st.phase === 'ready') {
+        const approach = Math.min(1, st.phaseTime * 1.4);
+        defX = (W - 95) - approach * (st.playKind === 'crossover' ? 115 : 65);
+        defY = floorY - Math.abs(Math.sin(t * 7)) * 6;
+      } else if (st.phase === 'crossover_win') {
+        const p = Math.min(1, st.phaseTime / 0.65);
+        playerX = 88 + p * 85;
+        playerY = floorY - Math.sin(p * Math.PI) * 18;
+        defX = 168 - p * 35;
+        defY = floorY + p * 12; // defender falls back!
+      } else if (st.phase === 'swish') {
+        const p = Math.min(1, st.phaseTime / 0.75);
+        playerY = floorY - Math.sin(Math.min(1, p * 1.6) * Math.PI) * 34;
+        defY = floorY - Math.sin(Math.min(1, p * 1.4) * Math.PI) * 20;
+      } else if (st.phase === 'blocked') {
+        const p = Math.min(1, st.phaseTime / 0.65);
+        defY = floorY - Math.sin(p * Math.PI) * 42;
+      }
+
+      // Draw Defender (Red jersey)
+      ctx.save();
+      ctx.translate(defX, defY);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.roundRect(-12, -38, 24, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fcd34d';
+      ctx.beginPath();
+      ctx.arc(0, -48, 10, 0, Math.PI * 2);
+      ctx.fill();
+      // Defender arms up
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-12, -32);
+      ctx.lineTo(-22, -48);
+      ctx.moveTo(12, -32);
+      ctx.lineTo(20, -48);
+      ctx.stroke();
+      ctx.restore();
+
+      // Draw Kid Hooper (Green/Gold jersey)
+      ctx.save();
+      ctx.translate(playerX, playerY);
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.roundRect(-12, -38, 24, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, -48, 10, 0, Math.PI * 2);
+      ctx.fill();
+      // Smile
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(3, -49, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Basketball position (dribbling vs parabolic arc vs blocked)
+      let ballX = playerX + 20;
+      let ballY = playerY - 12 - Math.abs(Math.sin(t * 9)) * 22;
+
+      if (st.phase === 'swish') {
+        const p = Math.min(1, st.phaseTime / 0.72);
+        const startX = playerX + 16;
+        const startY = playerY - 46;
+        ballX = startX + (hoopX - startX) * p;
+        const arc = Math.sin(p * Math.PI) * 78;
+        ballY = startY + (hoopY + 10 - startY) * p - arc;
+      } else if (st.phase === 'blocked') {
+        const p = Math.min(1, st.phaseTime / 0.65);
+        ballX = playerX + 20 + p * 45 - p * p * 75;
+        ballY = playerY - 40 - Math.sin(p * Math.PI) * 35;
+      }
+
+      // Fire trail when streak >= 3!
+      if (st.streak >= 3) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.55)';
+        ctx.beginPath();
+        ctx.arc(ballX - 8, ballY + 2, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.65)';
+        ctx.beginPath();
+        ctx.arc(ballX - 4, ballY + 1, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw Basketball with active skin
+      ctx.save();
+      ctx.shadowColor = st.skin.glow;
+      ctx.shadowBlur = st.streak >= 3 ? 14 : 6;
+      ctx.fillStyle = st.skin.primary;
+      ctx.strokeStyle = st.skin.stripe;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ballX, ballY, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ballX - 12, ballY);
+      ctx.lineTo(ballX + 12, ballY);
+      ctx.moveTo(ballX, ballY - 12);
+      ctx.lineTo(ballX, ballY + 12);
+      ctx.stroke();
+      ctx.restore();
+
+      // Confetti particles
+      for (let i = st.confetti.length - 1; i >= 0; i--) {
+        const c = st.confetti[i];
+        c.x += c.vx;
+        c.y += c.vy;
+        c.vy += 0.14;
+        c.life -= 0.016;
+        if (c.life <= 0) {
+          st.confetti.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = c.color;
+        ctx.fillRect(c.x, c.y, 6, 6);
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [game, isDark]);
+
+  const spawnConfetti = (originX = 280, originY = 70) => {
+    const colors = ['#f97316', '#eab308', '#22c55e', '#38bdf8', '#a855f7', '#ec4899'];
+    for (let i = 0; i < 28; i++) {
+      animStateRef.current.confetti.push({
+        x: originX,
+        y: originY,
+        vx: (Math.random() - 0.5) * 6,
+        vy: -Math.random() * 5 - 1.5,
+        color: colors[i % colors.length],
+        life: 1.1 + Math.random() * 0.5,
+      });
+    }
+  };
 
   const resetHoopsRound = (nextBand: GradeBand = gradeBand) => {
     setGradeBand(nextBand);
     setQIndex(0);
+    setPlayKind('crossover');
     setStreak(0);
-    setShotAnim('idle');
+    setAnimPhase('ready');
+    animStateRef.current.phaseTime = 0;
     setGameOverReason(null);
-    setLastFeedback('New round! Tap the right answer to shoot.');
+    setLastFeedback('Defender incoming! Pick the right lane to juke him!');
   };
 
-  const handleShootChoice = (choice: string) => {
-    if (gameOverReason || shotAnim !== 'idle') return;
+  const handlePlayMove = (choice: string) => {
+    if (gameOverReason || animPhase !== 'ready') return;
+    animStateRef.current.phaseTime = 0;
+
     if (choice === currentQuestion.answer) {
-      const nextStreak = streak + 1;
-      setStreak(nextStreak);
-      setShotAnim('swish');
-      setLastFeedback(`SWISH! "${choice}" is right — ${nextStreak} in a row!`);
-      speakKid(`Swish! ${choice}.`);
-      setBestStreak(prev => {
-        const updated = Math.max(prev, nextStreak);
+      if (playKind === 'crossover') {
+        playSfx('crossover');
+        setAnimPhase('crossover_win');
+        setLastFeedback(`ANKLE BREAKER! Nice crossover! Now rise up for the JUMP SHOT!`);
+        speakKid('Nice crossover! Now shoot!');
+        window.setTimeout(() => {
+          setPlayKind('jumpshot');
+          setAnimPhase('ready');
+          animStateRef.current.phaseTime = 0;
+          setQIndex(i => i + 1);
+        }, 700);
+      } else {
+        const nextStreak = streak + 1;
+        const nextTotal = totalGoals + 1;
+        setStreak(nextStreak);
+        setTotalGoals(nextTotal);
+        setAnimPhase('swish');
+        playSfx(nextStreak % 3 === 0 ? 'fanfare' : 'swish');
+        spawnConfetti(280, 68);
+
+        const fireMsg = nextStreak >= 3 ? ' 🔥 ON FIRE!' : '';
+        setLastFeedback(`SWISH!! ${nextStreak} in a row!${fireMsg}`);
+        speakKid(nextStreak >= 3 ? `Swish! You are on fire! ${nextStreak} goals!` : `Swish! ${nextStreak}!`);
+
         try {
-          localStorage.setItem(BEST_STREAK_KEY, String(updated));
+          localStorage.setItem(TOTAL_GOALS_KEY, String(nextTotal));
         } catch {}
-        return updated;
-      });
-      window.setTimeout(() => {
-        setShotAnim('idle');
-        setQIndex(i => i + 1);
-      }, 650);
+        setBestStreak(prev => {
+          const updated = Math.max(prev, nextStreak);
+          try {
+            localStorage.setItem(BEST_STREAK_KEY, String(updated));
+          } catch {}
+          return updated;
+        });
+
+        window.setTimeout(() => {
+          setPlayKind('crossover');
+          setAnimPhase('ready');
+          animStateRef.current.phaseTime = 0;
+          setQIndex(i => i + 1);
+        }, 850);
+      }
     } else {
-      setShotAnim('miss');
-      const msg = `Missed shot! The answer was "${currentQuestion.answer}". Round over at ${streak} ${streak === 1 ? 'goal' : 'goals'}.`;
+      playSfx('miss');
+      setAnimPhase('blocked');
+      const msg = `Blocked by the defender! The right answer was ${currentQuestion.answer}. You scored ${streak} ${streak === 1 ? 'goal' : 'goals'}!`;
       setLastFeedback(msg);
-      speakKid(`Missed shot. The answer was ${currentQuestion.answer}.`);
+      speakKid(`Blocked! The answer was ${currentQuestion.answer}.`);
       window.setTimeout(() => {
-        setShotAnim('idle');
+        setAnimPhase('ready');
         setGameOverReason(msg);
-      }, 650);
+      }, 750);
     }
   };
 
@@ -333,8 +725,8 @@ export default function KidGamesHub({
     setShapeIdx(idx);
     setNextDotIdx(0);
     setFreeDrawPoints([]);
-    const target = availableShapes[idx % availableShapes.length];
-    const msg = `Let's make a ${target.name} (${target.sidesLabel}). Tap dot 1!`;
+    const target = SHAPES_BANK[idx % SHAPES_BANK.length];
+    const msg = `Connect the dots to reveal the magic ${target.name}! Tap dot 1!`;
     setShapeNotice(msg);
     speakKid(msg);
   };
@@ -344,21 +736,26 @@ export default function KidGamesHub({
       const updated = nextDotIdx + 1;
       setNextDotIdx(updated);
       if (updated >= currentShape.dots.length) {
-        const doneMsg = `Awesome job! You made a ${currentShape.name} — ${currentShape.sidesLabel}. ${currentShape.fact}`;
+        playSfx('fanfare');
+        const doneMsg = `BOOM! ${currentShape.revealName} You unlocked the ${currentShape.name} sticker!`;
         setShapeNotice(doneMsg);
-        speakKid(doneMsg);
+        speakKid(`Awesome! You unlocked the ${currentShape.revealName}`);
+        setUnlockedStickers(prev => {
+          if (prev.includes(currentShape.id)) return prev;
+          const next = [...prev, currentShape.id];
+          try {
+            localStorage.setItem(STICKERS_KEY, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
       } else {
-        const nextLabel = currentShape.dots[updated].label;
-        const msg = `Connected ${currentShape.dots[idx].label}! Next: dot ${nextLabel}.`;
-        setShapeNotice(msg);
+        playSfx('dot');
+        setShapeNotice(`Nice! Now tap dot ${currentShape.dots[updated].label}!`);
       }
-    } else if (idx < nextDotIdx) {
-      setShapeNotice(`Dot ${currentShape.dots[idx].label} is already connected.`);
-    } else {
+    } else if (idx > nextDotIdx) {
       const expected = currentShape.dots[nextDotIdx].label;
-      const msg = `Look for dot ${expected} next!`;
-      setShapeNotice(msg);
-      speakKid(msg);
+      setShapeNotice(`Find dot ${expected} next!`);
+      speakKid(`Find dot ${expected} next!`);
     }
   };
 
@@ -373,16 +770,12 @@ export default function KidGamesHub({
 
   const onCanvasPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     drawingRef.current = true;
-    const pt = toSvgCoords(e);
-    setFreeDrawPoints([pt]);
+    setFreeDrawPoints([toSvgCoords(e)]);
   };
-
   const onCanvasPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     if (!drawingRef.current) return;
-    const pt = toSvgCoords(e);
-    setFreeDrawPoints(prev => [...prev, pt]);
+    setFreeDrawPoints(prev => [...prev, toSvgCoords(e)]);
   };
-
   const onCanvasPointerUp = () => {
     drawingRef.current = false;
   };
@@ -393,7 +786,7 @@ export default function KidGamesHub({
 
   return (
     <div className="space-y-4">
-      {/* Game Switcher + Grade Scaling Bar */}
+      {/* Top Game Switcher */}
       <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 ${cardSurface}`}>
         <div className="flex flex-wrap gap-2">
           <button
@@ -404,7 +797,7 @@ export default function KidGamesHub({
               game === 'hoops' ? 'bg-[#d96b27] text-white shadow-sm' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Trophy size={14} /> Reading &amp; Spelling Hoops
+            <Trophy size={14} /> Fast Break Hoops
           </button>
           <button
             type="button"
@@ -414,16 +807,15 @@ export default function KidGamesHub({
               game === 'shapes' ? 'bg-[#366b58] text-white shadow-sm' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Shapes size={14} /> Connect-the-Dots Shapes
+            <Shapes size={14} /> Magic Shape Reveal
           </button>
         </div>
 
         {showGradeSelector && (
           <div className="flex flex-wrap items-center gap-1 text-[11px]">
-            <span className="font-semibold opacity-70">Level:</span>
             {(
               [
-                ['k1', 'K–1 (Default)'],
+                ['k1', 'K–1'],
                 ['g2_5', '2–5'],
                 ['g6_8', '6–8'],
                 ['g9_12', '9–12'],
@@ -432,10 +824,7 @@ export default function KidGamesHub({
               <button
                 key={band}
                 type="button"
-                onClick={() => {
-                  resetHoopsRound(band);
-                  selectShape(0);
-                }}
+                onClick={() => resetHoopsRound(band)}
                 className={`rounded-full px-2.5 py-1 font-semibold ${
                   gradeBand === band ? 'bg-[#45695a] text-white' : 'border border-current/15 opacity-75'
                 }`}
@@ -449,65 +838,55 @@ export default function KidGamesHub({
 
       {game === 'hoops' ? (
         <div className={`rounded-3xl border p-4 sm:p-5 ${cardSurface}`}>
-          {/* Streak & Best Scoreboard */}
+          {/* Scoreboard & Mode Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#d96b27]/15 px-3 py-1 text-xs font-bold text-[#c25614]">
-                Streak: {streak} {streak === 1 ? 'Goal' : 'Goals'}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#d96b27]/15 px-3 py-1 text-xs font-bold text-[#c25614]">
+                {streak >= 3 && <Flame size={14} className="text-[#ef4444]" />} Streak: {streak}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#45695a]/15 px-3 py-1 text-xs font-bold text-[#366b58]">
                 <Award size={13} /> Best: {bestStreak}
               </span>
-              <span className="rounded-full border border-current/15 px-2.5 py-1 text-[11px] font-semibold opacity-75">
-                {currentQuestion.badge}
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                <Star size={13} /> Total: {totalGoals}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => speakKid(`${currentQuestion.spokenHint} Choices: ${currentQuestion.choices.join(', ')}`)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-bold hover:bg-black/5"
-            >
-              <Volume2 size={14} /> Read Aloud
-            </button>
-          </div>
 
-          {/* Basketball Hoop & Ball Animation */}
-          <div className="my-4 flex flex-col items-center rounded-2xl border border-current/10 bg-gradient-to-b from-[#f8f3e6] to-[#efe7d2] p-4 dark:from-[#15221d] dark:to-[#101a16]">
-            <svg viewBox="0 0 260 125" className="h-28 w-60 overflow-visible" aria-label="Basketball hoop">
-              {/* Backboard */}
-              <rect x="155" y="10" width="10" height="58" rx="2" fill="#d96b27" />
-              <rect x="149" y="22" width="6" height="26" fill="none" stroke="#c25614" strokeWidth="2" />
-              {/* Rim */}
-              <line x1="112" y1="54" x2="155" y2="54" stroke="#e04f1f" strokeWidth="4" strokeLinecap="round" />
-              {/* Net */}
-              <path
-                d="M114 55 L120 88 L146 88 L152 55 M124 55 L128 88 M134 55 L134 88 M142 55 L138 88"
-                fill="none"
-                stroke={isDark ? '#cbd5e1' : '#64748b'}
-                strokeWidth="1.6"
-              />
-              {/* Basketball */}
-              <g
-                style={{
-                  transform:
-                    shotAnim === 'swish'
-                      ? 'translate(88px, -14px) scale(0.92)'
-                      : shotAnim === 'miss'
-                        ? 'translate(68px, -24px) rotate(35deg)'
-                        : 'translate(0px, 0px)',
-                  transition: 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
+            <div className="flex items-center gap-1 text-[11px]">
+              {(['mix', 'math', 'letters'] as HoopsMode[]).map(m => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setHoopsMode(m);
+                    setQIndex(0);
+                  }}
+                  className={`rounded-full px-2.5 py-1 font-bold uppercase ${
+                    hoopsMode === m ? 'bg-[#d96b27] text-white' : 'border border-current/15 opacity-75'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => speakKid(`${currentQuestion.spokenHint}`)}
+                className="ml-1 inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 font-bold"
               >
-                <circle cx="52" cy="88" r="16" fill="#e87a24" stroke="#7c2d12" strokeWidth="2" />
-                <path d="M36 88 Q52 80 68 88 M52 72 L52 104" fill="none" stroke="#7c2d12" strokeWidth="1.5" />
-              </g>
-            </svg>
-
-            <p className="mt-1 text-center text-xs font-semibold opacity-85">{lastFeedback}</p>
+                <Volume2 size={13} /> Hear
+              </button>
+            </div>
           </div>
+
+          {/* 60fps Live Basketball Court */}
+          <div className="my-3 overflow-hidden rounded-2xl border-2 border-[#d96b27]/30 shadow-inner">
+            <canvas ref={canvasRef} width={360} height={190} className="block h-48 w-full object-cover sm:h-56" />
+          </div>
+
+          <p className="text-center text-xs font-bold text-[#c25614] dark:text-[#fb923c]">{lastFeedback}</p>
 
           {gameOverReason ? (
-            <div className="rounded-2xl border border-[#d96b27]/40 bg-[#d96b27]/10 p-5 text-center">
+            <div className="mt-3 rounded-2xl border border-[#d96b27]/40 bg-[#d96b27]/10 p-5 text-center">
               <p className="font-display text-2xl font-bold">Round Over — {streak} {streak === 1 ? 'Goal' : 'Goals'}!</p>
               <p className="mt-1 text-xs opacity-85">{gameOverReason}</p>
               <button
@@ -520,74 +899,99 @@ export default function KidGamesHub({
               </button>
             </div>
           ) : (
-            <>
+            <div className="mt-3">
               <div className="text-center">
-                <p className="font-display text-3xl sm:text-4xl font-bold tracking-wide">{currentQuestion.prompt}</p>
-                <p className="mt-1 text-xs opacity-75">{currentQuestion.spokenHint}</p>
+                <span className="inline-block rounded-full bg-[#45695a]/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#366b58] dark:text-[#86c7ad]">
+                  {playKind === 'crossover' ? '⚡ Step 1: Crossover Move (Left or Right)' : '🏀 Step 2: Jump Shot Over Defender!'}
+                </span>
+                <p className="font-display mt-1 text-3xl font-bold sm:text-4xl">{currentQuestion.prompt}</p>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {currentQuestion.choices.map(choice => (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {currentQuestion.choices.map((choice, idx) => (
                   <button
-                    key={choice}
+                    key={`${choice}-${idx}`}
                     type="button"
                     data-testid={`hoops-choice-${choice}`}
-                    onClick={() => handleShootChoice(choice)}
-                    className="rounded-2xl border-2 border-[#45695a]/30 bg-[#45695a]/10 px-4 py-4 text-xl font-bold transition hover:-translate-y-0.5 hover:border-[#d96b27] hover:bg-[#d96b27]/15 active:scale-95"
+                    onClick={() => handlePlayMove(choice)}
+                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#d96b27]/40 bg-[#d96b27]/10 px-4 py-4 text-2xl font-extrabold transition hover:scale-[1.02] hover:bg-[#d96b27]/20 active:scale-95"
                   >
-                    {choice}
+                    <span className="text-[11px] font-bold uppercase opacity-75">
+                      {playKind === 'crossover' ? (idx === 0 ? '⬅️ Dribble Left' : 'Dribble Right ➡️') : '🏀 Shoot!'}
+                    </span>
+                    <span className="mt-0.5">{choice}</span>
                   </button>
                 ))}
               </div>
-            </>
+            </div>
           )}
+
+          {/* Trophy Locker — Unlockable Basketball Skins */}
+          <div className="mt-4 rounded-2xl border border-current/10 bg-black/[0.03] p-3 dark:bg-white/[0.03]">
+            <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">🏀 Ball Locker (Score Goals to Unlock!)</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {BALL_SKINS.map(skin => {
+                const unlocked = totalGoals >= skin.unlockAt;
+                const equipped = selectedSkinId === skin.id;
+                return (
+                  <button
+                    key={skin.id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => {
+                      setSelectedSkinId(skin.id);
+                      playSfx('dot');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                      equipped
+                        ? 'bg-[#45695a] text-white shadow-sm'
+                        : unlocked
+                          ? 'border border-current/20 hover:bg-black/5'
+                          : 'cursor-not-allowed border border-dashed border-current/20 opacity-45'
+                    }`}
+                  >
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: skin.primary }} />
+                    {skin.name} {!unlocked && `(${skin.unlockAt} goals)`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       ) : (
         <div className={`rounded-3xl border p-4 sm:p-5 ${cardSurface}`}>
-          {/* Shape Selector Pills */}
+          {/* Shape Selector */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">
-              {availableShapes.map((sp, i) => (
-                <button
-                  key={sp.id}
-                  type="button"
-                  onClick={() => selectShape(i)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    i === shapeIdx ? 'bg-[#366b58] text-white' : 'border border-current/20 opacity-80'
-                  }`}
-                >
-                  {sp.name}
-                </button>
-              ))}
+              {SHAPES_BANK.map((sp, i) => {
+                const hasSticker = unlockedStickers.includes(sp.id);
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => selectShape(i)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      i === shapeIdx ? 'bg-[#366b58] text-white' : 'border border-current/20 opacity-85'
+                    }`}
+                  >
+                    {hasSticker ? `${sp.revealEmoji} ` : ''}{sp.name}
+                  </button>
+                );
+              })}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => speakKid(`${currentShape.name}, ${currentShape.sidesLabel}. ${shapeNotice}`)}
-                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold"
-              >
-                <Volume2 size={13} /> Speak
-              </button>
-              <button
-                type="button"
-                onClick={() => selectShape(shapeIdx)}
-                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold"
-              >
-                <RotateCcw size={13} /> Reset Dots
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => selectShape(shapeIdx)}
+              className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-xs font-semibold"
+            >
+              <RotateCcw size={13} /> Reset
+            </button>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div>
-              <span className="font-bold">{currentShape.name}</span>{' '}
-              <span className="opacity-75">({currentShape.sidesLabel})</span>
-            </div>
-            <span className="font-semibold text-[#366b58] dark:text-[#7cc4a9]">{shapeNotice}</span>
-          </div>
+          <p className="mt-2 text-center text-xs font-bold text-[#366b58] dark:text-[#7cc4a9]">{shapeNotice}</p>
 
-          {/* Interactive Connect-the-Dots + Freehand Trace Board */}
-          <div className="mt-3 overflow-hidden rounded-2xl border border-current/15 bg-[#f9f6ee] dark:bg-[#121d19]">
+          {/* Interactive Connect-the-Dots + Magic Reveal */}
+          <div className="relative mt-2 overflow-hidden rounded-2xl border-2 border-[#366b58]/30 bg-[#f9f6ee] dark:bg-[#121d19]">
             <svg
               ref={svgRef}
               viewBox="0 0 100 100"
@@ -596,29 +1000,24 @@ export default function KidGamesHub({
               onPointerUp={onCanvasPointerUp}
               onPointerCancel={onCanvasPointerUp}
               className="h-72 w-full touch-none select-none sm:h-80"
-              aria-label={`Connect the dots to form ${currentShape.name}`}
+              aria-label={`Connect the dots to reveal ${currentShape.revealName}`}
             >
-              {/* Faint guide outline */}
               {currentShape.dots.length > 1 && (
                 <polygon
                   points={currentShape.dots.map(d => `${d.x},${d.y}`).join(' ')}
-                  fill={isShapeComplete && currentShape.closed ? 'rgba(54, 107, 88, 0.24)' : 'none'}
-                  stroke={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(34,56,48,0.14)'}
+                  fill={isShapeComplete ? 'rgba(54, 107, 88, 0.28)' : 'none'}
+                  stroke={isDark ? 'rgba(255,255,255,0.16)' : 'rgba(34,56,48,0.16)'}
                   strokeDasharray="2 2"
                   strokeWidth="0.9"
                 />
               )}
 
-              {/* Connected segments */}
               {nextDotIdx > 1 && (
                 <polyline
-                  points={currentShape.dots
-                    .slice(0, nextDotIdx)
-                    .map(d => `${d.x},${d.y}`)
-                    .join(' ')}
+                  points={currentShape.dots.slice(0, nextDotIdx).map(d => `${d.x},${d.y}`).join(' ')}
                   fill="none"
                   stroke="#366b58"
-                  strokeWidth="2.2"
+                  strokeWidth="2.4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -630,11 +1029,10 @@ export default function KidGamesHub({
                   x2={currentShape.dots[0].x}
                   y2={currentShape.dots[0].y}
                   stroke="#366b58"
-                  strokeWidth="2.2"
+                  strokeWidth="2.4"
                 />
               )}
 
-              {/* Optional child freehand pencil stroke */}
               {freeDrawPoints.length > 1 && (
                 <polyline
                   points={freeDrawPoints.map(p => `${p.x},${p.y}`).join(' ')}
@@ -646,7 +1044,13 @@ export default function KidGamesHub({
                 />
               )}
 
-              {/* Numbered Dots */}
+              {/* Magic Emoji Reveal inside completed shape! */}
+              {isShapeComplete && (
+                <text x="50" y="57" textAnchor="middle" fontSize="26">
+                  {currentShape.revealEmoji}
+                </text>
+              )}
+
               {currentShape.dots.map((dot, i) => {
                 const done = i < nextDotIdx;
                 const isNext = i === nextDotIdx && !isShapeComplete;
@@ -662,16 +1066,16 @@ export default function KidGamesHub({
                     <circle
                       cx={dot.x}
                       cy={dot.y}
-                      r={isNext ? 5.6 : 4.5}
+                      r={isNext ? 6.2 : 4.6}
                       fill={done ? '#366b58' : isNext ? '#d96b27' : '#ffffff'}
                       stroke={done ? '#234a3c' : isNext ? '#7c2d12' : '#366b58'}
-                      strokeWidth="1.4"
+                      strokeWidth="1.5"
                     />
                     <text
                       x={dot.x}
-                      y={dot.y + 1.4}
+                      y={dot.y + 1.5}
                       textAnchor="middle"
-                      fontSize="4.2"
+                      fontSize="4.4"
                       fontWeight="700"
                       fill={done || isNext ? '#ffffff' : '#223830'}
                     >
@@ -684,18 +1088,40 @@ export default function KidGamesHub({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 opacity-80">
-              <Sparkles size={13} className="text-[#d96b27]" /> {currentShape.fact}
+            <span className="inline-flex items-center gap-1.5 opacity-85">
+              <Sparkles size={14} className="text-[#d96b27]" /> {currentShape.fact}
             </span>
             {isShapeComplete && (
               <button
                 type="button"
-                onClick={() => selectShape((shapeIdx + 1) % availableShapes.length)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#366b58] px-4 py-1.5 font-bold text-white"
+                onClick={() => selectShape((shapeIdx + 1) % SHAPES_BANK.length)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#366b58] px-4 py-2 font-bold text-white shadow-sm"
               >
-                <CheckCircle2 size={14} /> Next Shape
+                <CheckCircle2 size={15} /> Next Magic Shape
               </button>
             )}
+          </div>
+
+          {/* Sticker Book */}
+          <div className="mt-4 rounded-2xl border border-current/10 bg-black/[0.03] p-3 dark:bg-white/[0.03]">
+            <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+              ⭐ Sticker Book ({unlockedStickers.length} / {SHAPES_BANK.length} Unlocked)
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {SHAPES_BANK.map(sp => {
+                const earned = unlockedStickers.includes(sp.id);
+                return (
+                  <span
+                    key={sp.id}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
+                      earned ? 'bg-[#366b58]/15 text-[#366b58] dark:text-[#86c7ad]' : 'border border-dashed border-current/20 opacity-40'
+                    }`}
+                  >
+                    {earned ? sp.revealEmoji : '❓'} {sp.name}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
