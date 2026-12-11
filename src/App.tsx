@@ -139,7 +139,7 @@ function NotFound() {
 
 function KidModeGuard({ children }: { children: ReactNode }) {
   const [stage, setStage] = useState<EducationStage>(() => loadEducationStage());
-  const [books] = useState<Book[]>(() => loadPdaStore().books ?? []);
+  const [books] = useState<Book[]>(() => (loadPdaStore() as { books?: Book[] }).books ?? []);
   const [notes, setNotes] = useState<ReturnType<typeof loadPdaStore>['notes']>(() => loadPdaStore().notes);
 
   useEffect(() => {
@@ -162,7 +162,7 @@ function KidModeGuard({ children }: { children: ReactNode }) {
       <KidModeDesk
         books={books}
         notes={notes}
-        onSaveToNotes={(title, body, tags) => {
+        onSaveToNotes={(title: string, body: string, tags: string[]) => {
           const st = loadPdaStore();
           const now = Date.now();
           savePdaStore({

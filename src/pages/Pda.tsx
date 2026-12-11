@@ -418,7 +418,7 @@ export default function Pda() {
     setScheduleSubTab(initialScheduleSubTab);
     const params = new URLSearchParams(search);
     if (params.get('mini') === '1') {
-      saveMiniWidgetPopped(true);
+      setMiniWidgetPopped(true);
     }
     const act = params.get('action');
     if (act === 'wednesday') setShowStudyHelper(true);
@@ -2478,7 +2478,7 @@ export default function Pda() {
                   setShowHouseWelcome(false);
                 }}
                 onJumpToday={() => setTab('today')}
-                onOpenLibrary={() => setTab('library')}
+                onOpenLibrary={() => setTab('today')}
                 onOpenBible={() => setShowBible(true)}
                 onOpenWednesday={() => {
                   setWednesdayTab('companion');

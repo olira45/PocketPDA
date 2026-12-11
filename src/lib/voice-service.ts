@@ -177,6 +177,15 @@ export function normalizeForSpeech(text: string): string {
     .replace(/\b['’]tis\b/gi, 'it is')
     .replace(/\bthro['’]/gi, 'through');
 
+  // 4c. Surgical phonetic pronunciations for Biblical names so Wednesday speaks them naturally
+  out = out
+    .replace(/\bZebulun\b/g, 'Zeb-yoo-lun')
+    .replace(/\bNaphtali\b/g, 'Naf-tuh-lie')
+    .replace(/\bIssachar\b/g, 'Iss-uh-kar')
+    .replace(/\bGoliath\b/g, 'Go-lie-uth')
+    .replace(/\bNaomi\b/g, 'Nay-oh-me')
+    .replace(/\bGalilee\b/g, 'Gal-uh-lee');
+
   // 5. Strip raw markdown & bullet symbols
   out = out
     .replace(/[*#`_~]/g, '')
@@ -749,4 +758,126 @@ export async function speakStoryPassage(
     updateSnapshot({ state: 'idle' });
     options?.onDone?.();
   }
+}
+
+/**
+ * Bimodal Vooks-style story narrator: speaks a passage using Wednesday's locked voice
+ * while emitting real-time word indices (via onboundary + smooth fallback timer) for
+ * synchronized ear-eye karaoke highlighting.
+ */
+export function speakStoryWithWordSync(
+  displayText: string,
+  options?: {
+    lang?: AppLang;
+    rate?: number;
+    source?: string;
+    onWordIndex?: (wordIdx: number) => void;
+    onDone?: () => void;
+  }
+): () => void {
+  const words = displayText.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    options?.onDone?.();
+    return () => {};
+  }
+
+  stopSpeaking();
+  unlockSpeechOnGesture();
+  const token = ++poemPlaybackToken;
+  const clean = normalizeForSpeech(displayText);
+  const bcp47 = options?.lang ? APP_LANG_LABELS[options.lang].bcp47 : 'en-US';
+  const rate = Math.max(0.75, Math.min(1.2, options?.rate ?? 0.91));
+  const pitch = getPreferredVoicePitch();
+
+  let wordIdx = 0;
+  let gotBoundary = false;
+  options?.onWordIndex?.(0);
+
+  const msPerWord = Math.max(240, Math.round(370 / rate));
+  const fallbackTimer = window.setInterval(() => {
+    if (token !== poemPlaybackToken) {
+      window.clearInterval(fallbackTimer);
+      return;
+    }
+    if (!gotBoundary && wordIdx + 1 < words.length) {
+      wordIdx += 1;
+      options?.onWordIndex?.(wordIdx);
+    }
+  }, msPerWord);
+
+  const cleanup = () => {
+    window.clearInterval(fallbackTimer);
+  };
+
+  updateSnapshot({ state: 'speaking', source: options?.source || 'kid-storybook', error: '' });
+
+  if (hasNativeAndroidTts() && window.AndroidBridge?.speakText) {
+    const uttId = `vooks-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    androidTtsHandlers.set(uttId, {
+      onEnd: () => {
+        cleanup();
+        if (token === poemPlaybackToken) {
+          options?.onWordIndex?.(words.length - 1);
+          updateSnapshot({ state: 'idle' });
+          options?.onDone?.();
+        }
+      },
+      onError: () => {
+        cleanup();
+        if (token === poemPlaybackToken) updateSnapshot({ state: 'idle' });
+      },
+    });
+    try {
+      if (window.AndroidBridge.speakText(uttId, clean, bcp47, rate, pitch, true)) {
+        return () => {
+          cleanup();
+          stopSpeaking();
+        };
+      }
+      androidTtsHandlers.delete(uttId);
+    } catch {
+      androidTtsHandlers.delete(uttId);
+    }
+  }
+
+  if (hasSpeechSynthesisSupport()) {
+    try {
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = bcp47;
+      utter.rate = rate;
+      utter.pitch = pitch;
+      const v = pickWebVoice(bcp47, true);
+      if (v) utter.voice = v;
+      utter.onboundary = ev => {
+        if (token !== poemPlaybackToken) return;
+        if (typeof ev.charIndex === 'number') {
+          gotBoundary = true;
+          const prefix = clean.slice(0, ev.charIndex).trim();
+          const approxIdx = prefix ? Math.min(words.length - 1, prefix.split(/\s+/).length) : 0;
+          wordIdx = approxIdx;
+          options?.onWordIndex?.(approxIdx);
+        }
+      };
+      utter.onend = () => {
+        cleanup();
+        if (token === poemPlaybackToken) {
+          options?.onWordIndex?.(words.length - 1);
+          updateSnapshot({ state: 'idle' });
+          options?.onDone?.();
+        }
+      };
+      utter.onerror = () => {
+        cleanup();
+        if (token === poemPlaybackToken) updateSnapshot({ state: 'idle' });
+      };
+      window.speechSynthesis.speak(utter);
+    } catch {
+      cleanup();
+    }
+  }
+
+  return () => {
+    cleanup();
+    stopSpeaking();
+  };
 }

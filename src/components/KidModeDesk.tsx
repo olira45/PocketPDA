@@ -1,476 +1,1071 @@
-import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Lock, Palette, Pencil, Shapes, Sparkles, Trophy, Undo2, Unlock, Volume2, X } from 'lucide-react';
-import { saveEducationStage, type PdaNote } from '../lib/pda-db';
-import { getDailyVerse } from '../lib/bible-prayer';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Download,
+  Eraser,
+  Gamepad2,
+  Lock,
+  Palette,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Stamp,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
+import { saveEducationStage, type PdaNote } from '../lib/pda-db';
 import { playAppSound } from '../lib/sound-fx';
-import { useTheme } from '../lib/theme';
 import KidGamesHub from './KidGamesHub';
 import KidStorybook3D from './KidStorybook3D';
-import InkPad, { type InkStroke } from './InkPad';
-import BibleModal from './BibleModal';
-import type { Book } from '../lib/library-db';
 
-interface MathGateChallenge {
-  prompt: string;
-  answer: number;
+export interface KidModeDeskProps {
+  isDark?: boolean;
+  books?: unknown[];
+  notes?: PdaNote[];
+  onSaveToNotes?: (title: string, body: string, tags: string[]) => void;
+  onExitKidMode?: () => void;
+  onAskWednesday?: (prompt: string) => void;
 }
 
-const CHALK_COLORS = [
-  { name: 'Rose Pink', hex: '#f472b6' },
-  { name: 'Sky Blue', hex: '#38bdf8' },
-  { name: 'Sunshine Gold', hex: '#facc15' },
-  { name: 'Mint Green', hex: '#34d399' },
-  { name: 'Lavender', hex: '#c084fc' },
-  { name: 'Coral', hex: '#fb7185' },
-  { name: 'Chalk White', hex: '#ffffff' },
+type KidActivity = 'studio' | 'storybook' | 'games';
+type BrushKind = 'marker' | 'glow' | 'glitter' | 'eraser';
+type StickerCategory = 'royalty' | 'space' | 'sports' | 'animals' | 'bible';
+type CanvasBgKind = 'white' | 'starry' | 'royal' | 'meadow' | 'coloring-ark' | 'coloring-crown';
+
+interface PlacedSticker {
+  id: string;
+  glyph: string;
+  x: number; // 0..1 normalized
+  y: number; // 0..1 normalized
+  scale: number;
+  rotation: number;
+  customDataUrl?: string;
+}
+
+interface SavedArtwork {
+  id: string;
+  title: string;
+  caption: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
+const STUDIO_COLORS = [
+  '#111827',
+  '#ef4444',
+  '#f97316',
+  '#facc15',
+  '#22c55e',
+  '#06b6d4',
+  '#3b82f6',
+  '#8b5cf6',
+  '#ec4899',
+  '#f43f5e',
+  '#a16207',
+  '#ffffff',
 ];
 
-function makeFourthFifthGradeChallenge(): MathGateChallenge {
-  const pool: MathGateChallenge[] = [
-    { prompt: '5 × 5', answer: 25 },
-    { prompt: '10 × 6', answer: 60 },
-    { prompt: '25 + 25', answer: 50 },
-    { prompt: '100 - 25', answer: 75 },
-    { prompt: '9 × 5', answer: 45 },
-    { prompt: '12 × 5', answer: 60 },
-    { prompt: '7 × 10', answer: 70 },
-    { prompt: '50 + 50', answer: 100 },
-  ];
-  return pool[Math.floor(Math.random() * pool.length)];
-}
+const STICKER_PACKS: Record<StickerCategory, { label: string; items: string[] }> = {
+  royalty: { label: 'Royalty', items: ['👑', '💎', '🦄', '🦋', '🌸', '🎀', '✨', '🏰'] },
+  space: { label: 'Space', items: ['🚀', '🌟', '🪐', '🛸', '🌙', '☄️', '🧑‍🚀', '🌈'] },
+  sports: { label: 'Sports', items: ['🏈', '🏀', '🏆', '🥇', '⚡', '🔥', '🎯', '👟'] },
+  animals: { label: 'Animals', items: ['🦁', '🐬', '🐶', '🐼', '🦅', '🐢', '🦒', '🐘'] },
+  bible: { label: 'Bible', items: ['🕊️', '🐑', '⛵', '🌿', '❤️', '🎵', '📜', '☀️'] },
+};
+
+const KID_GALLERY_KEY = 'pocket-pda-kid-gallery-v1';
+const CUSTOM_STAMPS_KEY = 'pocket-pda-kid-custom-stamps-v1';
+
+const GROWNUP_GATES = [
+  { question: 'What is 5 × 5 ?', answer: 25 },
+  { question: 'What is 10 × 6 ?', answer: 60 },
+  { question: 'What is 12 + 12 ?', answer: 24 },
+  { question: 'What is 9 × 4 ?', answer: 36 },
+  { question: 'What is 50 + 25 ?', answer: 75 },
+  { question: 'What is 8 × 7 ?', answer: 56 },
+];
 
 export default function KidModeDesk({
-  books,
-  notes,
+  isDark = false,
   onSaveToNotes,
+  onExitKidMode,
   onAskWednesday,
-}: {
-  books: Book[];
-  notes: PdaNote[];
-  onSaveToNotes: (title: string, body: string, tags: string[]) => void;
-  onAskWednesday: (prompt: string) => void;
-}) {
-  const { isDark } = useTheme();
-  const [activity, setActivity] = useState<'home' | 'football3d' | 'crossover3d' | 'shapes' | 'storybook' | 'chalkboard'>('home');
-  const [showExitGate, setShowExitGate] = useState(false);
-  const [challenge, setChallenge] = useState<MathGateChallenge>(() => makeFourthFifthGradeChallenge());
-  const [guessInput, setGuessInput] = useState('');
-  const [holdProgress, setHoldProgress] = useState(100);
-  const [gateError, setGateError] = useState('');
-  const [showBibleReader, setShowBibleReader] = useState(false);
-  const [chalkStrokes, setChalkStrokes] = useState<InkStroke[]>([]);
-  const [selectedChalk, setSelectedChalk] = useState<string>(CHALK_COLORS[0].hex);
-  const holdTimerRef = useRef<number | null>(null);
-  const secretTapCountRef = useRef(0);
-  const secretTapTimerRef = useRef<number | null>(null);
-
-  useEffect(() => () => {
+}: KidModeDeskProps) {
+  const triggerExitKidMode = () => {
     stopSpeaking();
-    if (holdTimerRef.current) window.clearInterval(holdTimerRef.current);
-    if (secretTapTimerRef.current) window.clearTimeout(secretTapTimerRef.current);
-  }, []);
-
-  const verse = getDailyVerse();
-
-  const exitToAdultDesk = () => {
-    if (holdTimerRef.current) {
-      window.clearInterval(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    setShowExitGate(false);
-    setGuessInput('');
-    setGateError('');
-    saveEducationStage('undergraduate');
-  };
-
-  const closeExitGate = () => {
-    if (holdTimerRef.current) {
-      window.clearInterval(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    setGuessInput('');
-    setGateError('');
-    setShowExitGate(false);
-  };
-
-  const startHoldToExit = () => {
-    setGateError('');
-    setHoldProgress(100);
-  };
-
-  const cancelHoldToExit = () => {
-    setHoldProgress(100);
-  };
-
-  const handleHeaderTap = () => {
-    secretTapCountRef.current += 1;
-    if (secretTapTimerRef.current) window.clearTimeout(secretTapTimerRef.current);
-    if (secretTapCountRef.current >= 5) {
-      secretTapCountRef.current = 0;
-      exitToAdultDesk();
-      return;
-    }
-    secretTapTimerRef.current = window.setTimeout(() => {
-      secretTapCountRef.current = 0;
-    }, 1800);
-  };
-
-  const handleUnlockSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = Number(guessInput.trim());
-    if (guessInput.trim() !== '' && parsed === challenge.answer) {
-      exitToAdultDesk();
+    if (onExitKidMode) {
+      onExitKidMode();
     } else {
-      setGateError(`Oops — try ${challenge.prompt} again!`);
-      setGuessInput('');
+      saveEducationStage('high_school');
+      window.dispatchEvent(new CustomEvent('pocket-education-stage-changed', { detail: 'high_school' }));
     }
   };
-
-  const speakLabel = (label: string) => {
+  const [activity, setActivity] = useState<KidActivity>('studio');
+  const [brushKind, setBrushKind] = useState<BrushKind>('marker');
+  const [color, setColor] = useState('#ec4899');
+  const [brushSize, setBrushSize] = useState(8);
+  const [bgKind, setBgKind] = useState<CanvasBgKind>('white');
+  const [stickerTab, setStickerTab] = useState<StickerCategory>('royalty');
+  const [stickers, setStickers] = useState<PlacedSticker[]>([]);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
+  const [showDrawer, setShowDrawer] = useState<'brushes' | 'stickers' | 'gallery' | null>('brushes');
+  const [storyCaption, setStoryCaption] = useState('');
+  const [gallery, setGallery] = useState<SavedArtwork[]>(() => {
     try {
-      speakUtterance({ text: label, rate: 0.92, source: 'kid-mode' });
+      const raw = localStorage.getItem(KID_GALLERY_KEY);
+      return raw ? (JSON.parse(raw) as SavedArtwork[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [customStamps, setCustomStamps] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_STAMPS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [toastMsg, setToastMsg] = useState('');
+
+  // Grown-up unlock state
+  const [gateOpen, setGateOpen] = useState(false);
+  const [gateSeed, setGateSeed] = useState(0);
+  const [gateInput, setGateInput] = useState('');
+  const [gateError, setGateError] = useState('');
+  const headerTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const undoStackRef = useRef<ImageData[]>([]);
+  const isDrawingRef = useRef(false);
+  const lastPtRef = useRef<{ x: number; y: number } | null>(null);
+  const dragStickerRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
+
+  const currentGate = useMemo(() => GROWNUP_GATES[gateSeed % GROWNUP_GATES.length], [gateSeed]);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => setToastMsg(prev => (prev === msg ? '' : prev)), 2400);
+  };
+
+  // Paint background layer onto canvas cleanly
+  const paintBackground = (ctx: CanvasRenderingContext2D, w: number, h: number, kind: CanvasBgKind) => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+    if (kind === 'starry') {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#090d16');
+      g.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fef08a';
+      for (let i = 0; i < 45; i++) {
+        const sx = ((i * 97) % 100) * 0.01 * w;
+        const sy = ((i * 53) % 100) * 0.01 * h;
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 3) + 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'royal') {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#fdf2f8');
+      g.addColorStop(0.5, '#f3e8ff');
+      g.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    } else if (kind === 'meadow') {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#bae6fd');
+      g.addColorStop(0.68, '#fef9c3');
+      g.addColorStop(0.69, '#86efac');
+      g.addColorStop(1, '#4ade80');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // Fillable Bible Storybook Coloring Outlines
+    if (kind === 'coloring-ark') {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 4;
+      const cx = w * 0.5;
+      const cy = h * 0.58;
+      // Rainbow arcs
+      [155, 135, 115].forEach(r => {
+        ctx.beginPath();
+        ctx.arc(cx, cy - 30, r, Math.PI, 0);
+        ctx.stroke();
+      });
+      // Ark hull
+      ctx.beginPath();
+      ctx.moveTo(cx - 130, cy);
+      ctx.lineTo(cx + 130, cy);
+      ctx.lineTo(cx + 95, cy + 65);
+      ctx.lineTo(cx - 95, cy + 65);
+      ctx.closePath();
+      ctx.stroke();
+      // Cabin & roof
+      ctx.strokeRect(cx - 75, cy - 45, 150, 45);
+      ctx.beginPath();
+      ctx.moveTo(cx - 90, cy - 45);
+      ctx.lineTo(cx, cy - 85);
+      ctx.lineTo(cx + 90, cy - 45);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (kind === 'coloring-crown') {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 4;
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      ctx.beginPath();
+      ctx.moveTo(cx - 120, cy + 60);
+      ctx.lineTo(cx - 140, cy - 50);
+      ctx.lineTo(cx - 65, cy + 5);
+      ctx.lineTo(cx, cy - 85);
+      ctx.lineTo(cx + 65, cy + 5);
+      ctx.lineTo(cx + 140, cy - 50);
+      ctx.lineTo(cx + 120, cy + 60);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  useEffect(() => {
+    if (activity !== 'studio') return;
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return;
+
+    const rect = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(300, Math.floor(rect.width));
+    const h = Math.max(300, Math.floor(rect.height));
+
+    // Preserve existing strokes across resize if possible
+    const prevImg = canvas.width > 0 && canvas.height > 0 ? canvas.toDataURL() : null;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    paintBackground(ctx, w, h, bgKind);
+
+    if (prevImg && undoStackRef.current.length > 0) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, w, h);
+      };
+      img.src = prevImg;
+    }
+  }, [activity, bgKind]);
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  const pushUndoSnapshot = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    try {
+      const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      undoStackRef.current = [...undoStackRef.current.slice(-14), snap];
     } catch {}
   };
 
-  const handleChalkChange = (next: InkStroke[]) => {
-    const colored = next.map((st, idx) =>
-      idx >= chalkStrokes.length ? { ...st, color: selectedChalk } : st
-    );
-    setChalkStrokes(colored);
+  const handleUndo = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const prev = undoStackRef.current.pop();
+    if (ctx && prev) {
+      ctx.putImageData(prev, 0, 0);
+      playAppSound('tap', { kidMode: true });
+    } else if (stickers.length > 0) {
+      setStickers(s => s.slice(0, -1));
+      playAppSound('tap', { kidMode: true });
+    }
   };
 
-  return (
-    <div
-      data-testid="kid-mode-desk"
-      className={`min-h-[100dvh] px-3 py-3 transition-colors sm:px-4 sm:py-5 ${
-        isDark ? 'bg-[#111d18] text-[#eef2ee]' : 'bg-[#f6f2e7] text-[#223830]'
-      }`}
-    >
-      <div className="mx-auto max-w-4xl space-y-4">
-        {/* Top Kid Mode Header */}
-        <header className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-[#45695a]/25 bg-[#45695a]/10 px-4 py-3">
-          <div onClick={handleHeaderTap} className="flex cursor-pointer select-none items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
-              <Sparkles size={20} />
-            </div>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#45695a] dark:text-[#86c7ad]">
-                K–5 Kid Mode · Play, Create &amp; Bible Storybooks
-              </p>
-              <h1 className="font-display text-xl font-bold sm:text-2xl">Pocket PDA Kids</h1>
-            </div>
-          </div>
+  const handleClearCanvas = () => {
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return;
+    pushUndoSnapshot();
+    const rect = stage.getBoundingClientRect();
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      paintBackground(ctx, rect.width, rect.height, bgKind);
+    }
+    setStickers([]);
+    setSelectedStickerId(null);
+    playAppSound('boing', { kidMode: true });
+  };
 
-          <div className="flex items-center gap-2">
-            {activity !== 'home' && (
-              <button
-                type="button"
-                onClick={() => setActivity('home')}
-                className="rounded-full bg-[#45695a] px-4 py-2 text-xs font-bold text-white"
-              >
-                All Kid Activities
-              </button>
-            )}
+  const getLocalPt = (clientX: number, clientY: number) => {
+    const stage = stageRef.current;
+    if (!stage) return { x: 0, y: 0 };
+    const r = stage.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    setSelectedStickerId(null);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    pushUndoSnapshot();
+    isDrawingRef.current = true;
+    const pt = getLocalPt(e.clientX, e.clientY);
+    lastPtRef.current = pt;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current || !lastPtRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const pt = getLocalPt(e.clientX, e.clientY);
+    const prev = lastPtRef.current;
+    const mid = { x: (prev.x + pt.x) * 0.5, y: (prev.y + pt.y) * 0.5 };
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = brushKind === 'eraser' ? brushSize * 2.2 : brushSize;
+    ctx.strokeStyle = brushKind === 'eraser' ? '#ffffff' : color;
+
+    if (brushKind === 'glow') {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = brushSize * 1.8;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(prev.x, prev.y);
+    ctx.quadraticCurveTo(prev.x, prev.y, mid.x, mid.y);
+    ctx.stroke();
+
+    if (brushKind === 'glitter') {
+      for (let i = 0; i < 4; i++) {
+        const ox = (Math.random() - 0.5) * brushSize * 2.6;
+        const oy = (Math.random() - 0.5) * brushSize * 2.6;
+        ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt.x + ox, pt.y + oy, 1.5 + Math.random() * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    lastPtRef.current = pt;
+  };
+
+  const handlePointerUp = () => {
+    isDrawingRef.current = false;
+    lastPtRef.current = null;
+  };
+
+  const addSticker = (glyph: string, customDataUrl?: string) => {
+    const id = `stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const next: PlacedSticker = {
+      id,
+      glyph,
+      x: 0.42 + (Math.random() - 0.5) * 0.22,
+      y: 0.45 + (Math.random() - 0.5) * 0.22,
+      scale: 1,
+      rotation: 0,
+      customDataUrl,
+    };
+    setStickers(prev => [...prev, next]);
+    setSelectedStickerId(id);
+    playAppSound('stamp', { kidMode: true });
+  };
+
+  const handleTurnDoodleIntoStamp = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    const updated = [dataUrl, ...customStamps].slice(0, 8);
+    setCustomStamps(updated);
+    try {
+      localStorage.setItem(CUSTOM_STAMPS_KEY, JSON.stringify(updated));
+    } catch {}
+    addSticker('🎨', dataUrl);
+    showToast('Saved drawing as a reusable sticker!');
+  };
+
+  const renderCompositeDataUrl = (): string => {
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return '';
+    const rect = stage.getBoundingClientRect();
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return '';
+
+    ctx.drawImage(canvas, 0, 0);
+    const scaleX = out.width / Math.max(1, rect.width);
+    const scaleY = out.height / Math.max(1, rect.height);
+
+    stickers.forEach(s => {
+      ctx.save();
+      ctx.translate(s.x * rect.width * scaleX, s.y * rect.height * scaleY);
+      ctx.rotate((s.rotation * Math.PI) / 180);
+      ctx.scale(s.scale, s.scale);
+      ctx.font = `${Math.round(52 * scaleX)}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.glyph, 0, 0);
+      ctx.restore();
+    });
+
+    if (storyCaption.trim()) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(0, out.height - 54 * scaleY, out.width, 54 * scaleY);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = `bold ${Math.round(18 * scaleX)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(storyCaption.trim(), out.width * 0.5, out.height - 20 * scaleY);
+      ctx.restore();
+    }
+
+    return out.toDataURL('image/png');
+  };
+
+  const handleSaveToGallery = () => {
+    const dataUrl = renderCompositeDataUrl();
+    if (!dataUrl) return;
+    const entry: SavedArtwork = {
+      id: `art-${Date.now()}`,
+      title: storyCaption.trim() || `Masterpiece #${gallery.length + 1}`,
+      caption: storyCaption.trim(),
+      dataUrl,
+      createdAt: Date.now(),
+    };
+    const next = [entry, ...gallery].slice(0, 18);
+    setGallery(next);
+    try {
+      localStorage.setItem(KID_GALLERY_KEY, JSON.stringify(next));
+    } catch {}
+    playAppSound('cheer', { kidMode: true });
+    onSaveToNotes?.(`Kid Art: ${entry.title}`, entry.caption || 'Created in Kid Art & Sticker Studio', ['kid-art', 'studio']);
+    showToast('Saved to Kid Art Gallery!');
+  };
+
+  const handleExportPng = () => {
+    const dataUrl = renderCompositeDataUrl();
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `pocket-pda-art-${Date.now()}.png`;
+    a.click();
+    playAppSound('save', { kidMode: true });
+  };
+
+  const handleHeaderTap = () => {
+    const now = Date.now();
+    if (now - headerTapRef.current.lastAt > 2000) {
+      headerTapRef.current = { count: 1, lastAt: now };
+    } else {
+      headerTapRef.current.count += 1;
+      headerTapRef.current.lastAt = now;
+    }
+    if (headerTapRef.current.count >= 5) {
+      headerTapRef.current.count = 0;
+      triggerExitKidMode();
+    }
+  };
+
+  const verifyGate = () => {
+    const val = Number(gateInput.trim());
+    if (Number.isFinite(val) && val === currentGate.answer) {
+      setGateOpen(false);
+      setGateInput('');
+      setGateError('');
+      triggerExitKidMode();
+      return;
+    }
+    setGateError('Not quite—try that math check again.');
+  };
+
+  const selectedSticker = stickers.find(s => s.id === selectedStickerId) || null;
+
+  // 96%+ Full-Screen Art & Sticker Studio
+  if (activity === 'studio') {
+    return (
+      <div className="fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-950 select-none">
+        {/* Slim 44px Top Header Bar — Leaves 96%+ of Viewport for Full-Bleed Canvas */}
+        <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 bg-slate-900/95 px-2.5 text-white">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              data-testid="kid-mode-exit-trigger"
               onClick={() => {
-                setShowExitGate(prev => !prev);
-                setChallenge(makeFourthFifthGradeChallenge());
-                setHoldProgress(100);
-                setGuessInput('');
+                playAppSound('tap', { kidMode: true });
+                setGateOpen(true);
+                setGateInput('');
                 setGateError('');
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-white/80 px-3.5 py-2 text-xs font-bold text-[#223830] dark:bg-black/30 dark:text-[#eef2ee]"
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20"
             >
-              <Lock size={13} /> Grown-Up Unlock
+              <ArrowLeft size={14} /> Back
+            </button>
+            <span
+              onClick={handleHeaderTap}
+              className="cursor-pointer font-display text-xs font-extrabold tracking-wide text-amber-200 sm:text-sm"
+            >
+              Art &amp; Sticker Studio
+            </span>
+          </div>
+
+          {/* Mode Switchers + Quick Actions */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap', { kidMode: true });
+                setActivity('storybook');
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              <BookOpen size={13} /> Stories
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap', { kidMode: true });
+                setActivity('games');
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-600/90 px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              <Gamepad2 size={13} /> Games
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              aria-label="Undo"
+              className="rounded-full bg-white/10 p-1.5 hover:bg-white/20"
+            >
+              <RotateCcw size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveToGallery}
+              aria-label="Save artwork"
+              className="inline-flex items-center gap-1 rounded-full bg-pink-600 px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              <Save size={13} /> Save
+            </button>
+            <button
+              type="button"
+              onClick={handleClearCanvas}
+              aria-label="Clear canvas"
+              className="rounded-full bg-white/10 p-1.5 text-rose-300 hover:bg-white/20"
+            >
+              <Trash2 size={14} />
             </button>
           </div>
         </header>
 
-        {/* Friction-Free Grown-Up Exit Gate */}
-        {showExitGate && (
-          <div
-            data-testid="kid-mode-exit-gate"
-            className="rounded-3xl border-2 border-[#45695a] bg-[#fffdf7] p-5 text-[#223830] shadow-lg dark:bg-[#192822] dark:text-[#eef2ee]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-bold">Unlock Full Pocket PDA</h2>
+        {/* Full-Bleed Interactive Drawing + Sticker Stage */}
+        <div ref={stageRef} className="relative flex-1 overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="block h-full w-full touch-none cursor-crosshair"
+          />
+
+          {/* Draggable Interactive Sticker Layer */}
+          {stickers.map(stk => {
+            const isSel = stk.id === selectedStickerId;
+            return (
+              <div
+                key={stk.id}
+                onPointerDown={e => {
+                  e.stopPropagation();
+                  setSelectedStickerId(stk.id);
+                  const stage = stageRef.current;
+                  if (!stage) return;
+                  const r = stage.getBoundingClientRect();
+                  dragStickerRef.current = {
+                    id: stk.id,
+                    offsetX: e.clientX - r.left - stk.x * r.width,
+                    offsetY: e.clientY - r.top - stk.y * r.height,
+                  };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={e => {
+                  if (!dragStickerRef.current || dragStickerRef.current.id !== stk.id) return;
+                  const stage = stageRef.current;
+                  if (!stage) return;
+                  const r = stage.getBoundingClientRect();
+                  const nx = Math.max(0.05, Math.min(0.95, (e.clientX - r.left - dragStickerRef.current.offsetX) / r.width));
+                  const ny = Math.max(0.05, Math.min(0.95, (e.clientY - r.top - dragStickerRef.current.offsetY) / r.height));
+                  setStickers(prev => prev.map(item => (item.id === stk.id ? { ...item, x: nx, y: ny } : item)));
+                }}
+                onPointerUp={() => {
+                  dragStickerRef.current = null;
+                }}
+                style={{
+                  left: `${stk.x * 100}%`,
+                  top: `${stk.y * 100}%`,
+                  transform: `translate(-50%, -50%) scale(${stk.scale}) rotate(${stk.rotation}deg)`,
+                }}
+                className={`absolute touch-none cursor-grab select-none text-5xl active:cursor-grabbing ${
+                  isSel ? 'rounded-2xl ring-2 ring-pink-500 ring-offset-2' : ''
+                }`}
+              >
+                {stk.customDataUrl ? (
+                  <img
+                    src={stk.customDataUrl}
+                    alt="Custom stamp"
+                    className="h-16 w-16 rounded-xl border-2 border-white object-cover shadow-md"
+                  />
+                ) : (
+                  stk.glyph
+                )}
+              </div>
+            );
+          })}
+
+          {/* Selected Sticker Quick Scale/Rotate Pill */}
+          {selectedSticker && (
+            <div className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-bold text-white shadow-lg">
               <button
                 type="button"
-                onClick={closeExitGate}
-                className="inline-flex items-center gap-1 rounded-full bg-[#d96b27] px-3.5 py-1.5 text-xs font-bold text-white"
+                onClick={() =>
+                  setStickers(prev =>
+                    prev.map(s => (s.id === selectedSticker.id ? { ...s, scale: Math.max(0.5, s.scale - 0.2) } : s))
+                  )
+                }
+                className="rounded-full bg-white/15 px-2 py-0.5"
               >
-                <X size={14} /> Cancel
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setStickers(prev =>
+                    prev.map(s => (s.id === selectedSticker.id ? { ...s, scale: Math.min(2.6, s.scale + 0.2) } : s))
+                  )
+                }
+                className="rounded-full bg-white/15 px-2 py-0.5"
+              >
+                A+
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setStickers(prev =>
+                    prev.map(s => (s.id === selectedSticker.id ? { ...s, rotation: (s.rotation + 25) % 360 } : s))
+                  )
+                }
+                className="rounded-full bg-white/15 px-2 py-0.5"
+              >
+                ↻
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStickers(prev => prev.filter(s => s.id !== selectedSticker.id));
+                  setSelectedStickerId(null);
+                }}
+                className="rounded-full bg-rose-600 px-2 py-0.5"
+              >
+                ✕
               </button>
             </div>
-            <p className="mt-1 text-xs opacity-80">
-              Just type the answer below to exit Kid Mode (or tap the Pocket PDA Kids title 5 times).
-            </p>
+          )}
 
+          {/* Toast Feedback */}
+          {toastMsg && (
+            <div className="absolute left-1/2 top-12 z-30 -translate-x-1/2 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-lg">
+              {toastMsg}
+            </div>
+          )}
+
+          {/* Compact Floating Tool Dock (Bottom-Left) */}
+          <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-full bg-slate-900/90 p-1.5 text-white shadow-xl backdrop-blur-sm">
             <button
               type="button"
-              data-testid="kid-gate-hold-btn"
-              onPointerDown={startHoldToExit}
-              onPointerUp={cancelHoldToExit}
-              onPointerLeave={cancelHoldToExit}
-              className="sr-only"
+              onClick={() => setShowDrawer(d => (d === 'brushes' ? null : 'brushes'))}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
+                showDrawer === 'brushes' ? 'bg-pink-600 text-white' : 'bg-white/10'
+              }`}
             >
-              Ready ({holdProgress}%)
+              <Palette size={14} /> Brushes
             </button>
-
-            <form onSubmit={handleUnlockSubmit} className="mt-4 flex flex-wrap items-center gap-3">
-              <label className="text-lg font-extrabold">{challenge.prompt} =</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                autoFocus
-                data-testid="kid-gate-answer-input"
-                value={guessInput}
-                onChange={e => setGuessInput(e.target.value)}
-                placeholder="?"
-                className="w-28 rounded-xl border-2 border-[#45695a] bg-white px-3 py-2.5 text-base font-extrabold text-[#223830]"
-              />
-              <button
-                type="submit"
-                data-testid="kid-gate-submit-btn"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#45695a] px-5 py-2.5 text-sm font-bold text-white shadow-sm"
-              >
-                <Unlock size={15} /> Unlock Now
-              </button>
-            </form>
-            {gateError && <p className="mt-2 text-xs font-semibold text-[#b91c1c]">{gateError}</p>}
+            <button
+              type="button"
+              onClick={() => setShowDrawer(d => (d === 'stickers' ? null : 'stickers'))}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
+                showDrawer === 'stickers' ? 'bg-amber-500 text-slate-950' : 'bg-white/10'
+              }`}
+            >
+              <Stamp size={14} /> Stickers
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDrawer(d => (d === 'gallery' ? null : 'gallery'))}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
+                showDrawer === 'gallery' ? 'bg-sky-500 text-slate-950' : 'bg-white/10'
+              }`}
+            >
+              <Sparkles size={14} /> Story &amp; Gallery
+            </button>
           </div>
-        )}
 
-        {activity === 'home' && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Tile 1: Living 3D Bible Video Storybooks */}
-            <div className="rounded-3xl border border-[#45695a]/35 bg-[#fffdf7] p-5 dark:bg-[#192822] sm:col-span-2">
-              <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#45695a]/15 text-[#45695a]">
-                  <BookOpen size={24} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakLabel('3D Bible Video Storybooks. Watch and tap animated 3D stories from Genesis, Noah, the 12 Tribes, Ruth, Esther, David, Daniel, Isaiah, and Jesus!')
-                  }
-                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
-                >
-                  <Volume2 size={15} />
-                </button>
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">3D Bible Video Storybooks</h2>
-              <p className="mt-1 text-xs opacity-80">
-                No quizzes—just living 3D scenes &amp; narration! Genesis, Adam &amp; Eve, Seth, Noah, Abraham, the 12 Tribes, Moses, Joshua, Samson, Ruth, Queen Esther, Samuel, David, Daniel, Isaiah, and Jesus (&ldquo;{verse.ref}&rdquo;).
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true }); setActivity('storybook');
-                    speakLabel('3D Bible Video Storybooks');
-                  }}
-                  className="flex-1 rounded-2xl bg-[#45695a] py-3 text-sm font-bold text-white shadow-sm"
-                >
-                  Watch 3D Storybook
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowBibleReader(true)}
-                  className="rounded-2xl border border-current/20 px-4 py-3 text-xs font-bold"
-                >
-                  Full Bible
-                </button>
-              </div>
-            </div>
-
-            {/* Tile 2: 3D Football Run */}
-            <div className="rounded-3xl border border-[#15803d]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
-              <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#15803d]/15 text-[#15803d]">
-                  <Trophy size={24} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakLabel('3D Football Run. Swipe left and right to score touchdowns!')}
-                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
-                >
-                  <Volume2 size={15} />
-                </button>
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">3D Football Run</h2>
-              <p className="mt-1 text-xs opacity-80">
-                3D stadium runner! Swipe left or right to burst through the target letter or number for a Touchdown.
-              </p>
-              <button
-                type="button"
-                data-testid="kid-tile-hoops"
-                onClick={() => {
-                  playAppSound('tap', { kidMode: true }); setActivity('football3d');
-                  speakLabel('3D Football Run');
-                }}
-                className="mt-4 w-full rounded-2xl bg-[#15803d] py-3 text-sm font-bold text-white shadow-sm"
-              >
-                Play 3D Football
-              </button>
-            </div>
-
-            {/* Tile 3: 3D Crossover & Dunk */}
-            <div className="rounded-3xl border border-[#d96b27]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
-              <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#d96b27]/15 text-[#d96b27]">
-                  <Sparkles size={24} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakLabel('3D Basketball Crossover. Cross over the defender and dunk it!')}
-                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
-                >
-                  <Volume2 size={15} />
-                </button>
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">3D Crossover &amp; Dunk</h2>
-              <p className="mt-1 text-xs opacity-80">
-                3D court crossover! Pick the matching letter or number to drop the defender and slam it home.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  playAppSound('tap', { kidMode: true }); setActivity('crossover3d');
-                  speakLabel('3D Basketball Crossover');
-                }}
-                className="mt-4 w-full rounded-2xl bg-[#d96b27] py-3 text-sm font-bold text-white shadow-sm"
-              >
-                Play 3D Crossover
-              </button>
-            </div>
-
-            {/* Tile 4: Magic Shape Reveal */}
-            <div className="rounded-3xl border border-[#366b58]/35 bg-[#fffdf7] p-5 dark:bg-[#192822]">
-              <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#366b58]/15 text-[#366b58]">
-                  <Shapes size={24} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakLabel('Magic Shapes. Connect the dots to unlock stickers!')}
-                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
-                >
-                  <Volume2 size={15} />
-                </button>
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Magic Shape Reveal</h2>
-              <p className="mt-1 text-xs opacity-80">
-                Connect numbered dots to reveal rockets, treasure chests, basketballs, and stars.
-              </p>
-              <button
-                type="button"
-                data-testid="kid-tile-shapes"
-                onClick={() => {
-                  playAppSound('tap', { kidMode: true }); setActivity('shapes');
-                  speakLabel('Magic Shape Reveal');
-                }}
-                className="mt-4 w-full rounded-2xl bg-[#366b58] py-3 text-sm font-bold text-white shadow-sm"
-              >
-                Build Shapes
-              </button>
-            </div>
-
-            {/* Tile 5: Color Art Chalkboard */}
-            <div className="rounded-3xl border border-[#f472b6]/40 bg-[#fffdf7] p-5 dark:bg-[#192822]">
-              <div className="flex items-start justify-between">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f472b6]/15 text-[#db2777] dark:text-[#f472b6]">
-                  <Palette size={24} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakLabel('Color Art Studio and Chalkboard. Draw with pink, gold, sky blue, mint, and lavender chalks!')}
-                  className="rounded-full border border-current/15 p-2 opacity-75 hover:opacity-100"
-                >
-                  <Volume2 size={15} />
-                </button>
-              </div>
-              <h2 className="font-display mt-3 text-2xl font-bold">Color Art Chalkboard</h2>
-              <p className="mt-1 text-xs opacity-80">
-                Full-screen art studio with Rose Pink, Gold, Sky Blue, Mint &amp; Lavender chalks ({chalkStrokes.length} strokes saved · {books.length} books &amp; {notes.length} notes safely locked).
-              </p>
-              <button
-                type="button"
-                onClick={() => setActivity('chalkboard')}
-                className="mt-4 w-full rounded-2xl bg-[#db2777] py-3 text-sm font-bold text-white shadow-sm"
-              >
-                <Pencil size={14} className="mr-1.5 inline" /> Open Art Studio
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activity === 'storybook' && (
-          <KidStorybook3D isDark={isDark} onAskWednesday={onAskWednesday} />
-        )}
-
-        {activity === 'football3d' && (
-          <KidGamesHub educationStage="elementary" defaultGame="football3d" showGradeSelector={false} isDark={isDark} />
-        )}
-
-        {activity === 'crossover3d' && (
-          <KidGamesHub educationStage="elementary" defaultGame="crossover3d" showGradeSelector={false} isDark={isDark} />
-        )}
-
-        {activity === 'shapes' && (
-          <KidGamesHub educationStage="elementary" defaultGame="shapes" showGradeSelector={false} isDark={isDark} />
-        )}
-
-        {activity === 'chalkboard' && (
-          <div className="min-h-[calc(100dvh-5.5rem)] rounded-3xl border border-current/15 bg-[#fffdf7] p-3 dark:bg-[#192822] sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          {/* Collapsible Floating Palette / Sticker / Storyteller Popover */}
+          {showDrawer === 'brushes' && (
+            <div className="absolute bottom-16 left-3 right-3 z-20 max-w-md rounded-2xl border border-white/15 bg-slate-900/95 p-3 text-white shadow-2xl">
               <div className="flex flex-wrap items-center gap-1.5">
-                {CHALK_COLORS.map(c => (
+                {STUDIO_COLORS.map(c => (
                   <button
-                    key={c.hex}
+                    key={c}
                     type="button"
-                    onClick={() => setSelectedChalk(c.hex)}
-                    aria-label={c.name}
-                    title={c.name}
-                    className={`h-8 w-8 rounded-full border-2 transition ${
-                      selectedChalk === c.hex ? 'scale-110 border-[#223830] ring-2 ring-[#d96b27] dark:border-white' : 'border-black/20'
+                    onClick={() => {
+                      setColor(c);
+                      if (brushKind === 'eraser') setBrushKind('marker');
+                    }}
+                    style={{ backgroundColor: c }}
+                    className={`h-7 w-7 rounded-full border-2 ${
+                      color === c && brushKind !== 'eraser' ? 'scale-110 border-white ring-2 ring-pink-500' : 'border-white/30'
                     }`}
-                    style={{ backgroundColor: c.hex }}
                   />
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => setChalkStrokes(prev => prev.slice(0, -1))}
-                disabled={chalkStrokes.length === 0}
-                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-bold disabled:opacity-40"
-              >
-                <Undo2 size={13} /> Undo
-              </button>
-            </div>
 
-            <InkPad
-              strokes={chalkStrokes}
-              onChange={handleChalkChange}
-              onRecognizedText={txt => {
-                if (txt.trim()) {
-                  onSaveToNotes('Kid Art Studio Drawing', txt.trim(), ['kid-mode', 'k-5']);
-                }
-              }}
-              isDark={isDark}
-            />
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'marker', label: 'Marker' },
+                    { id: 'glow', label: 'Neon Glow' },
+                    { id: 'glitter', label: 'Glitter' },
+                    { id: 'eraser', label: 'Eraser' },
+                  ] as const
+                ).map(b => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setBrushKind(b.id)}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
+                      brushKind === b.id ? 'bg-pink-600 text-white' : 'bg-white/10 text-white/85'
+                    }`}
+                  >
+                    {b.id === 'eraser' && <Eraser size={12} />}
+                    {b.label}
+                  </button>
+                ))}
+                {[4, 8, 15, 24].map(sz => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setBrushSize(sz)}
+                    className={`rounded-full px-2 py-1 text-xs font-bold ${
+                      brushSize === sz ? 'bg-amber-400 text-slate-950' : 'bg-white/10'
+                    }`}
+                  >
+                    {sz}px
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2">
+                <span className="text-[11px] font-bold uppercase opacity-70">Page:</span>
+                {(
+                  [
+                    { id: 'white', label: 'Blank' },
+                    { id: 'royal', label: 'Royal' },
+                    { id: 'starry', label: 'Starry' },
+                    { id: 'meadow', label: 'Meadow' },
+                    { id: 'coloring-ark', label: 'Color Ark' },
+                    { id: 'coloring-crown', label: 'Color Crown' },
+                  ] as const
+                ).map(bg => (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => setBgKind(bg.id)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      bgKind === bg.id ? 'bg-emerald-500 text-slate-950' : 'bg-white/10'
+                    }`}
+                  >
+                    {bg.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {showDrawer === 'stickers' && (
+            <div className="absolute bottom-16 left-3 right-3 z-20 max-w-md rounded-2xl border border-white/15 bg-slate-900/95 p-3 text-white shadow-2xl">
+              <div className="flex flex-wrap gap-1">
+                {(Object.keys(STICKER_PACKS) as StickerCategory[]).map(cat => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setStickerTab(cat)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                      stickerTab === cat ? 'bg-amber-400 text-slate-950' : 'bg-white/10'
+                    }`}
+                  >
+                    {STICKER_PACKS[cat].label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleTurnDoodleIntoStamp}
+                  className="ml-auto rounded-full bg-pink-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                >
+                  + Make Stamp
+                </button>
+              </div>
+              <div className="mt-2.5 grid grid-cols-8 gap-1.5">
+                {STICKER_PACKS[stickerTab].items.map(glyph => (
+                  <button
+                    key={glyph}
+                    type="button"
+                    onClick={() => addSticker(glyph)}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-2xl hover:bg-white/20"
+                  >
+                    {glyph}
+                  </button>
+                ))}
+              </div>
+              {customStamps.length > 0 && (
+                <div className="mt-2 flex items-center gap-1.5 border-t border-white/10 pt-2">
+                  <span className="text-[11px] font-bold opacity-75">My Stamps:</span>
+                  {customStamps.map((src, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => addSticker('🎨', src)}
+                      className="h-9 w-9 overflow-hidden rounded-lg border border-white/30"
+                    >
+                      <img src={src} alt="My stamp" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showDrawer === 'gallery' && (
+            <div className="absolute bottom-16 left-3 right-3 z-20 max-w-md rounded-2xl border border-white/15 bg-slate-900/95 p-3 text-white shadow-2xl">
+              <p className="text-xs font-bold text-amber-200">Vooks Storyteller Caption (Wednesday Reads It Aloud!)</p>
+              <div className="mt-1.5 flex gap-1.5">
+                <input
+                  type="text"
+                  value={storyCaption}
+                  onChange={e => setStoryCaption(e.target.value)}
+                  placeholder="Write a title or story for your picture..."
+                  className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (storyCaption.trim()) {
+                      speakUtterance({ text: storyCaption.trim(), rate: 0.92, source: 'kid-studio' });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold"
+                >
+                  <Volume2 size={14} /> Read
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportPng}
+                  className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950"
+                >
+                  <Download size={14} /> PNG
+                </button>
+              </div>
+              {gallery.length > 0 && (
+                <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+                  {gallery.map(item => (
+                    <div key={item.id} className="w-24 shrink-0 rounded-xl border border-white/15 bg-white/5 p-1">
+                      <img src={item.dataUrl} alt={item.title} className="h-14 w-full rounded-lg object-cover" />
+                      <p className="mt-1 truncate text-[10px] font-bold">{item.title}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Friction-Free Grown-Up Exit Gate Modal */}
+        {gateOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+            <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900 p-5 text-white shadow-2xl">
+              <div className="flex items-center gap-2 text-amber-300">
+                <Lock size={18} />
+                <h3 className="font-display text-lg font-bold">Grown-Up Unlock</h3>
+              </div>
+              <p className="mt-2 text-sm opacity-90">{currentGate.question}</p>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={gateInput}
+                onChange={e => setGateInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') verifyGate();
+                }}
+                placeholder="Type answer..."
+                className="mt-3 w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-base font-bold text-white"
+              />
+              {gateError && <p className="mt-1.5 text-xs font-bold text-rose-400">{gateError}</p>}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGateOpen(false);
+                    setGateSeed(s => s + 1);
+                  }}
+                  className="rounded-full border border-white/20 px-4 py-2 text-xs font-bold"
+                >
+                  Stay in Studio
+                </button>
+                <button
+                  type="button"
+                  onClick={verifyGate}
+                  className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-bold text-white"
+                >
+                  Unlock Desk
+                </button>
+              </div>
+            </div>
           </div>
         )}
+      </div>
+    );
+  }
 
-        {showBibleReader && (
-          <BibleModal
-            onClose={() => setShowBibleReader(false)}
-            onSaveToNotes={(title, body) => onSaveToNotes(title, body, ['kid-mode', 'bible'])}
-            onAskWednesday={onAskWednesday}
-          />
+  // Storybook & Arcade Games Shell
+  return (
+    <div
+      className={`min-h-[100dvh] p-3 sm:p-5 ${
+        isDark ? 'bg-[#121e1a] text-[#eef2ee]' : 'bg-[#f8f5ec] text-[#223830]'
+      }`}
+    >
+      <div className="mx-auto max-w-4xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 bg-white/70 px-4 py-2.5 dark:bg-white/5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setGateOpen(true);
+                setGateInput('');
+                setGateError('');
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1.5 text-xs font-bold"
+            >
+              <Lock size={13} /> Exit Kid Mode
+            </button>
+            <span onClick={handleHeaderTap} className="cursor-pointer font-display text-base font-extrabold">
+              Pocket PDA Kids
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap', { kidMode: true });
+                setActivity('studio');
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3.5 py-1.5 text-xs font-bold"
+            >
+              <Palette size={14} /> 96% Art Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap', { kidMode: true });
+                setActivity('storybook');
+              }}
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                activity === 'storybook' ? 'bg-[#366b58] text-white' : 'border border-current/20'
+              }`}
+            >
+              <BookOpen size={14} /> 3D Storybooks
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap', { kidMode: true });
+                setActivity('games');
+              }}
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                activity === 'games' ? 'bg-[#d96b27] text-white' : 'border border-current/20'
+              }`}
+            >
+              <Gamepad2 size={14} /> Arcade 2.0
+            </button>
+          </div>
+        </div>
+
+        {activity === 'storybook' && <KidStorybook3D isDark={isDark} onAskWednesday={onAskWednesday} />}
+        {activity === 'games' && <KidGamesHub isDark={isDark} />}
+
+        {gateOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+            <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900 p-5 text-white shadow-2xl">
+              <div className="flex items-center gap-2 text-amber-300">
+                <Lock size={18} />
+                <h3 className="font-display text-lg font-bold">Grown-Up Unlock</h3>
+              </div>
+              <p className="mt-2 text-sm opacity-90">{currentGate.question}</p>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={gateInput}
+                onChange={e => setGateInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') verifyGate();
+                }}
+                placeholder="Type answer..."
+                className="mt-3 w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-base font-bold text-white"
+              />
+              {gateError && <p className="mt-1.5 text-xs font-bold text-rose-400">{gateError}</p>}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGateOpen(false);
+                    setGateSeed(s => s + 1);
+                  }}
+                  className="rounded-full border border-white/20 px-4 py-2 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={verifyGate}
+                  className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-bold text-white"
+                >
+                  Unlock Desk
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
