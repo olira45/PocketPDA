@@ -1,0 +1,7 @@
+# Pocket PDA — Mark V (v5.2.0) "Four Sides of One Mountain" Seal
+
+## Sealed Deliverables
+- **Ground-Up Terminal Introspection CLI (`scripts/audit-mountain.mjs`, `npm run audit:mountain`):** Deterministic codebase scanner generating `docs/MOUNTAIN_AUDIT_5_2.md` across all UI surfaces, libraries, TinpetBus capabilities, storage vaults, and Four-Nations hooks (`Water/APK`, `Air/Dock`, `Earth/Shield TV`, `Fire/Audi Q5 Car-Desk`).
+- **Universal `SpatialRoomShell` Parity (`src/components/SpatialRoomShell.tsx`):** All 18 spatial rooms automatically report active room state to `TinpetBus` (`setActiveTinpetRoom`), inherit `--tinpet-overscan` 10-foot Shield TV padding & focus management, and support non-touchscreen Audi Q5 physical MMI rotary dial focus stepping in `CAR_DESK`.
+- **Full 21-Room Declarative Registry & Diagnostics Readout (`src/lib/app-registry.ts`, `src/components/DiagnosticsOmnitrixRoom.tsx`):** All 21 Pocket PDA rooms (including protected non-game surfaces for the 14-spread Genesis Storybook and Chalkboard) and 28 cartridges are registered with live Four-Nations parity telemetry inside the private Diagnostics Vault.
+- **Unified Audio Safety & Dead-Code Retirement (`src/lib/sound-fx.ts`, `src/lib/learning-hub-arts.ts`, `src/lib/tinpet-runtime.ts`):** Unified `CAR_DESK` silence across `sharedAudioBus64`, UI/ambient `sound-fx.ts`, and Conservatory piano tones, added `useTheme()` to `KidShapeTracer.tsx`, and retired 2,291 lines of orphaned legacy arcade files (`KidGalaga.tsx`, `KidPacMaze.tsx`, `KidPitfall.tsx`).

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { playAppSound } from '../lib/sound-fx';
+import { useTheme } from '../lib/theme';
 import { speakUtterance } from '../lib/voice-service';
 
 export interface KidShapeTracerProps {
@@ -153,6 +154,8 @@ const AUTO_COMPLETE_COVERAGE = 0.84;
 const HIT_TOLERANCE_SQUARE = 0.25;
 
 export default function KidShapeTracer({ onBack }: KidShapeTracerProps) {
+  const { isDark } = useTheme();
+  void isDark;
   const [shapeIdx, setShapeIdx] = useState(0);
   const [coveragePct, setCoveragePct] = useState(0);
   const [gradeResult, setGradeResult] = useState<{ score: number; stars: number; label: string } | null>(null);

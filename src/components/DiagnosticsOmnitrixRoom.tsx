@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { getOmnitrixResolution, setOmnitrixOverride } from '../lib/omnitrix-modality';
-import { CARTRIDGE_MANIFESTS, ROOM_MANIFESTS } from '../lib/app-registry';
+import { getMountainParitySummary } from '../lib/app-registry';
 import { sharedAudioBus64 } from '../lib/engine-64bit';
 import type { BusAuditRecord, OSModality } from '../lib/tinpet-os';
 
@@ -28,6 +28,7 @@ export const DiagnosticsOmnitrixRoom: React.FC<DiagnosticsOmnitrixRoomProps> = (
 }) => {
   const [res, setRes] = useState(() => getOmnitrixResolution());
   const [pin, setPin] = useState(res.pinnedAcrossRestarts);
+  const parity = getMountainParitySummary();
 
   const engageCore = (modality: OSModality | null) => {
     const next = setOmnitrixOverride(modality, pin);
@@ -116,7 +117,14 @@ export const DiagnosticsOmnitrixRoom: React.FC<DiagnosticsOmnitrixRoomProps> = (
       {/* Mark 5.2.0 Registry Summary & Live Slot 0 Audit Ring */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-xs">
         <div className="font-bold text-slate-200">
-          Registry Parity: {ROOM_MANIFESTS.length} Rooms • {CARTRIDGE_MANIFESTS.length} Cartridges
+          Mountain Parity: {parity.totalRooms} Rooms ({parity.spatialRooms} Spatial · {parity.protectedSurfaces} Protected) • {parity.totalCartridges} Cartridges
+        </div>
+        <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-emerald-300/90">
+          <span>Water(APK): {parity.nations.waterMobile}</span>
+          <span>Air(Dock): {parity.nations.airWebDock}</span>
+          <span>Earth(TV): {parity.nations.earthShieldTv}</span>
+          <span>Fire(Car): {parity.nations.fireCarDesk}</span>
+          <span>Bus: {parity.tinpetBusRooms}</span>
         </div>
         <div className="mt-2 max-h-40 space-y-1 overflow-y-auto font-mono text-[11px] text-slate-400">
           {auditEntries.length === 0 ? (

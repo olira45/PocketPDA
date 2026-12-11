@@ -1,3 +1,4 @@
+import type { OSModality } from './tinpet-os';
 // Offline Web Audio Synthesizer — Tiered Adult (Subtle) vs. Kid Mode (Expressive) + Procedural Ambient Loops
 
 export type SoundCue =
@@ -19,6 +20,7 @@ const SOUND_PREFS_KEY = 'pocket-pda-sound-fx-v1';
 let sharedCtx: AudioContext | null = null;
 let activeAmbientStop: (() => void) | null = null;
 let activeAmbientScene: AmbientScene = 'none';
+let activeSoundModality: OSModality = 'POCKET_PDA';
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -48,6 +50,22 @@ export function setSoundFxEnabled(enabled: boolean): void {
   if (!enabled) stopAmbientSoundscape();
 }
 
+export function setSoundFxModality(modality: OSModality): void {
+  activeSoundModality = modality;
+  if (modality === 'CAR_DESK') {
+    stopAmbientSoundscape();
+    if (sharedCtx && sharedCtx.state === 'running') {
+      void sharedCtx.suspend().catch(() => {});
+    }
+  } else if (sharedCtx && sharedCtx.state === 'suspended') {
+    void sharedCtx.resume().catch(() => {});
+  }
+}
+
+export function isSoundFxSilencedByModality(): boolean {
+  return activeSoundModality === 'CAR_DESK';
+}
+
 export function stopAmbientSoundscape(): void {
   if (activeAmbientStop) {
     try {
@@ -65,7 +83,7 @@ export function stopAmbientSoundscape(): void {
 export function startAmbientSoundscape(scene: AmbientScene): void {
   if (scene === activeAmbientScene) return;
   stopAmbientSoundscape();
-  if (scene === 'none' || !isSoundFxEnabled()) return;
+  if (scene === 'none' || !isSoundFxEnabled() || activeSoundModality === 'CAR_DESK') return;
   const ctx = getCtx();
   if (!ctx) return;
 
@@ -137,7 +155,7 @@ export function startAmbientSoundscape(scene: AmbientScene): void {
  * on repeated cues to prevent listener fatigue.
  */
 export function playAppSound(cue: SoundCue, options?: { kidMode?: boolean; combo?: number }): void {
-  if (!isSoundFxEnabled()) return;
+  if (!isSoundFxEnabled() || activeSoundModality === 'CAR_DESK') return;
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime;

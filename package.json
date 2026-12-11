@@ -1,7 +1,7 @@
 {
   "name": "pocket-library",
   "private": true,
-  "version": "5.1.0",
+  "version": "5.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,8 @@
     "pocket-os:prep": "node scripts/prep-pocket-os.mjs",
     "pocket-os:img": "sudo bash scripts/build-pocket-os-img.sh",
     "pocket-station": "node scripts/build-pocket-station.mjs && node scripts/sync-all-drops.mjs",
-    "sync-drops": "node scripts/sync-all-drops.mjs"
+    "sync-drops": "node scripts/sync-all-drops.mjs",
+    "audit:mountain": "node scripts/audit-mountain.mjs"
   },
   "dependencies": {
     "@types/three": "^0.187.0",

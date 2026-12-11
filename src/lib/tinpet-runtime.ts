@@ -10,6 +10,7 @@ import { PocketTinpetKernel } from './tinpet-kernel';
 import { mountPocketRooms } from './tinpet-rooms';
 import { applyModalityCssTokens } from './omnitrix-modality';
 import { sharedAudioBus64 } from './engine-64bit';
+import { setSoundFxModality } from './sound-fx';
 import type {
   BusAuditRecord,
   ModalityPolicy,
@@ -137,6 +138,7 @@ export async function ensureTinpetBooted(): Promise<PocketTinpetKernel> {
         mountPocketRooms(kernel);
         applyModalityCssTokens(kernel.getModality());
         sharedAudioBus64.setModality(kernel.getModality());
+        setSoundFxModality(kernel.getModality());
         emitSnapshot();
         return kernel;
       })
@@ -153,6 +155,7 @@ export async function switchTinpetModality(modality: OSModality): Promise<Tinpet
   saveOSModality(modality);
   applyModalityCssTokens(modality);
   sharedAudioBus64.setModality(modality);
+  setSoundFxModality(modality);
   emitSnapshot();
   return getTinpetRuntimeSnapshot();
 }
@@ -181,4 +184,18 @@ export function subscribeTinpetRuntime(
 
 export function getTinpetAuditLog(): readonly BusAuditRecord[] {
   return recentAuditLog.slice();
+}
+
+let activeSpatialRoomId: string | null = null;
+
+export function setActiveTinpetRoom(roomId: string | null): void {
+  activeSpatialRoomId = roomId;
+  const kernel = getTinpetKernel();
+  if (kernel.isBooted()) {
+    kernel.setActiveRoom(roomId);
+  }
+}
+
+export function getActiveTinpetRoom(): string | null {
+  return activeSpatialRoomId;
 }

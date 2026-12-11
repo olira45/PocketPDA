@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import { registerSpatialRoom, summonWednesdayDrawer } from '../lib/wednesday-desk';
+import { setActiveTinpetRoom } from '../lib/tinpet-runtime';
 
 export interface SpatialRoomShellProps {
   breadcrumbs: string[];
@@ -41,10 +42,19 @@ export function SpatialRoomShell({
   const { isDark } = useTheme();
   const { lang } = useI18n();
   const backBtnRef = useRef<HTMLButtonElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (typeof document !== 'undefined' && document.documentElement.classList.contains('tv-mode')) {
-      window.setTimeout(() => backBtnRef.current?.focus({ preventScroll: true }), 40);
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement;
+      const isTvOrCar =
+        root.classList.contains('tv-mode') ||
+        root.getAttribute('data-tv-mode') === 'true' ||
+        root.getAttribute('data-tinpet-modality') === 'SHIELD_TV_10FT' ||
+        root.getAttribute('data-tinpet-modality') === 'CAR_DESK';
+      if (isTvOrCar) {
+        window.setTimeout(() => backBtnRef.current?.focus({ preventScroll: true }), 40);
+      }
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -66,8 +76,36 @@ export function SpatialRoomShell({
   }, [onBack]);
 
   useEffect(() => {
-    return registerSpatialRoom(title);
+    setActiveTinpetRoom(title);
+    const unregister = registerSpatialRoom(title);
+    return () => {
+      setActiveTinpetRoom(null);
+      unregister();
+    };
   }, [title]);
+
+  // Audi Q5 Physical MMI Rotary Dial focus navigation (zero touchscreen in CAR_DESK)
+  useEffect(() => {
+    const onRotary = (e: WheelEvent) => {
+      if (typeof document === 'undefined') return;
+      if (document.documentElement.getAttribute('data-tinpet-modality') !== 'CAR_DESK') return;
+      const container = shellRef.current;
+      if (!container) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      e.preventDefault();
+      const idx = focusables.indexOf(document.activeElement as HTMLElement);
+      const step = (e.deltaY || e.deltaX) >= 0 ? 1 : -1;
+      const nextIdx = idx === -1 ? 0 : (idx + step + focusables.length) % focusables.length;
+      focusables[nextIdx]?.focus({ preventScroll: false });
+    };
+    window.addEventListener('wheel', onRotary, { passive: false });
+    return () => window.removeEventListener('wheel', onRotary);
+  }, []);
 
   const isOwnWednesdayRoom = /\b(wednesday\s*\/\s*(study|estudio|étude)|study companion|compañero de estudio|compagnon d'étude)\b/i.test(
     `${title} ${breadcrumbs.join(' ')}`
@@ -82,6 +120,7 @@ export function SpatialRoomShell({
 
   return (
     <div
+      ref={shellRef}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -91,8 +130,8 @@ export function SpatialRoomShell({
       style={{
         paddingTop: 'env(safe-area-inset-top, 0px)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        paddingLeft: 'env(safe-area-inset-left, 0px)',
-        paddingRight: 'env(safe-area-inset-right, 0px)',
+        paddingLeft: 'max(env(safe-area-inset-left, 0px), var(--tinpet-overscan, 0px))',
+        paddingRight: 'max(env(safe-area-inset-right, 0px), var(--tinpet-overscan, 0px))',
       }}
     >
       <header

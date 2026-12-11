@@ -1,4 +1,6 @@
-import { CARTRIDGE_MANIFESTS, ROOM_MANIFESTS } from '../src/lib/app-registry';
+import { existsSync as _existsSync } from 'node:fs';
+import { CARTRIDGE_MANIFESTS, getMountainParitySummary, ROOM_MANIFESTS } from '../src/lib/app-registry';
+import { isSoundFxSilencedByModality, setSoundFxModality } from '../src/lib/sound-fx';
 import { DEFAULT_MODALITY_POLICIES } from '../src/lib/tinpet-bus';
 import {
   computeDecagonSectorWeights,
@@ -1936,9 +1938,9 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
 });
 
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.4.0 Seal', () => {
-  assert.equal(APP_VERSION, '5.1.0');
+  assert.equal(APP_VERSION, '5.2.0');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '5.1.0');
+  assert.equal(pkg.version, '5.2.0');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
@@ -1987,7 +1989,7 @@ test('Mark 5.1.0: 4-way dominant snapping, Q*bert isometric & dual-wing score is
 });
 
 test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark V core modules', () => {
-  assert.equal(APP_VERSION, '5.1.0');
+  assert.equal(APP_VERSION, '5.2.0');
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark V');
   const seal = _readFileSync('docs/MARK_V_5_1_SEAL.md', 'utf8');
   for (const k of ['Mark V', '5.1.0', 'engine-64bit.ts', 'DecagonAtariDeck.tsx', 'DiagnosticsOmnitrixRoom.tsx', 'SHIELD_TV_10FT', 'app-registry.ts']) {
@@ -1998,4 +2000,35 @@ test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark 
   assert.ok(gamesSrc.includes('DecagonAtariDeck'), 'KidGamesHub must mount DecagonAtariDeck');
   const settingsSrc = _readFileSync('src/components/SettingsModal.tsx', 'utf8');
   assert.ok(settingsSrc.includes('button-settings-diagnostics-vault'), 'Diagnostics vault must be tucked at bottom of Settings');
+});
+
+test('Mark 5.2.0 Mountain Parity: 21-room registry, SpatialRoomShell 4-Nations inheritance, CAR_DESK audio silence & zero orphaned arcade files', () => {
+  const summary = getMountainParitySummary();
+  assert.ok(summary.totalRooms >= 21, `Expected >= 21 registered rooms, got ${summary.totalRooms}`);
+  assert.equal(summary.protectedSurfaces, 2);
+  assert.ok(summary.nations.earthShieldTv >= 21);
+  assert.ok(summary.nations.fireCarDesk >= 8);
+
+  const storybook = ROOM_MANIFESTS.find((r) => r.id === 'room.genesis_storybook');
+  const chalk = ROOM_MANIFESTS.find((r) => r.id === 'room.kid_chalkboard');
+  assert.equal(storybook?.usesEngine64Bit, false);
+  assert.equal(chalk?.usesEngine64Bit, false);
+
+  // Confirm orphaned legacy arcade files stay retired
+  assert.equal(_existsSync('src/components/KidGalaga.tsx'), false);
+  assert.equal(_existsSync('src/components/KidPacMaze.tsx'), false);
+  assert.equal(_existsSync('src/components/KidPitfall.tsx'), false);
+
+  // Confirm SpatialRoomShell inherits TinpetBus + Shield TV overscan + Audi Q5 MMI rotary
+  const shellSrc = _readFileSync('src/components/SpatialRoomShell.tsx', 'utf8');
+  assert.ok(shellSrc.includes('setActiveTinpetRoom'));
+  assert.ok(shellSrc.includes('--tinpet-overscan'));
+  assert.ok(shellSrc.includes('SHIELD_TV_10FT'));
+  assert.ok(shellSrc.includes('CAR_DESK'));
+
+  // Confirm unified sound-fx CAR_DESK silence guardrail
+  setSoundFxModality('CAR_DESK');
+  assert.equal(isSoundFxSilencedByModality(), true);
+  setSoundFxModality('POCKET_PDA');
+  assert.equal(isSoundFxSilencedByModality(), false);
 });

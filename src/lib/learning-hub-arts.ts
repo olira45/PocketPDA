@@ -1,3 +1,4 @@
+import { isSoundFxSilencedByModality } from './sound-fx';
 // ============================================================================
 // POCKET PDA — LEARNING HUB: MUSIC CONSERVATORY & ART APPRECIATION DATA
 // Target: src/lib/learning-hub-arts.ts
@@ -284,6 +285,7 @@ function ensureAudioCtx(): AudioContext | null {
 }
 
 export function playPianoNote(midi: number, durationMs = 450): void {
+  if (isSoundFxSilencedByModality()) return;
   const ctx = ensureAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
