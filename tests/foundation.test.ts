@@ -1948,3 +1948,5 @@ test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing 
   const workerSrc = _readFileSync('worker/index.ts', 'utf8');
   assert.ok(workerSrc.includes('if (isDecoyTrapPath(url.pathname))'), 'Top-level worker fetch must guard decoy traps');
 });
+
+import './tinpet-sprint2.test';
