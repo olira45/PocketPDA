@@ -1,4 +1,4 @@
-// Stamped dist/sw.js at 2026-12-12T06:22:40.037Z (23 assets, /packs/ excluded)
+// Stamped dist/sw.js at 2026-12-12T06:30:31.581Z (23 assets, /packs/ excluded)
 const CACHE_NAME = 'pocket-pda-mark2-v8';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];

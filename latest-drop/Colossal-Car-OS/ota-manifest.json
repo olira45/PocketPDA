@@ -3,10 +3,10 @@
   "version": "6.0.0",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.0.0)",
-  "builtAt": "2026-12-12T06:22:24.840Z",
-  "bundleHash": "6bfcb5ad4619c175bec229094d58d156252bb8635624949895f5c8b8181f0ea8",
+  "builtAt": "2026-12-12T06:30:17.410Z",
+  "bundleHash": "2a04b2f26863f7a036bb07df026fc543cf999a0e453a424d4da39c2d6bb08784",
   "totalShellBytes": 50047887,
-  "totalPackBytes": 12427199,
+  "totalPackBytes": 12428931,
   "files": [
     {
       "path": "index.html",
@@ -15,7 +15,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "956a6f83fc15b5da962107d0952e6ecaeb435113a1b1c54e1fbd36b9b40c9d49",
+      "sha256": "e72eec034db791adf5c4da232b4ba9dbcb8715f925afa52f04a452a05e209944",
       "bytes": 164
     },
     {
@@ -147,8 +147,8 @@
     },
     {
       "path": "packs/wednesday-orb/wednesday-orb-512.webp",
-      "sha256": "3c43882c38634a1e7b0ce0e44c186f6bcd98b905d3bab77cbafad628df57f7a2",
-      "bytes": 19860
+      "sha256": "17eb090e433d21147ce2bc637373b59f878e65b69963d4ed7a9e71c574f53884",
+      "bytes": 21592
     },
     {
       "path": "packs/wednesday-orb/wednesday-orb-loop.webm",
