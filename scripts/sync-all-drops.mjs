@@ -3,13 +3,17 @@ import { join, resolve } from 'node:path';
 
 const root = resolve('.');
 const dropDir = join(root, 'latest-drop');
+const distDir = join(root, 'dist');
+const sdStageDir = join(root, 'dist-pocket-os');
 
 const usbDirs = [];
 for (const base of ['/mnt/shared/removable', '/mnt/chromeos/removable']) {
   if (!existsSync(base)) continue;
   for (const entry of readdirSync(base)) {
     const full = join(base, entry);
-    if (!full.includes('pocket-library-safe')) usbDirs.push(join(full, 'PocketPDA-Latest'));
+    if (!full.includes('pocket-library-safe')) {
+      usbDirs.push(join(full, 'PocketPDA-Latest'));
+    }
   }
 }
 
@@ -25,34 +29,57 @@ const downloadDirs = [
 const targets = [...new Set([dropDir, ...downloadDirs, ...usbDirs])];
 const stamp = new Date().toISOString();
 
+function syncColossalApp(destDir) {
+  if (!existsSync(distDir)) return;
+  mkdirSync(destDir, { recursive: true });
+  for (const entry of readdirSync(destDir)) {
+    if (entry === 'books' || entry === 'boot-car-os.sh' || entry === 'boot-car-os.bat') continue;
+    rmSync(join(destDir, entry), { recursive: true, force: true });
+  }
+  for (const entry of readdirSync(distDir)) {
+    if (entry === 'books') continue;
+    cpSync(join(distDir, entry), join(destDir, entry), { recursive: true, force: true });
+  }
+  for (const launcher of ['boot-car-os.sh', 'boot-car-os.bat']) {
+    const srcLauncher = join(sdStageDir, launcher);
+    if (existsSync(srcLauncher) && resolve(srcLauncher) !== resolve(join(destDir, launcher))) {
+      cpSync(srcLauncher, join(destDir, launcher), { force: true });
+    }
+  }
+}
+
+// Keep local dist-pocket-os/ synced (preserving /books & launchers)
+syncColossalApp(sdStageDir);
+console.log('SD Stage Sync ->', sdStageDir, '(preserved /books & boot-car-os launchers)');
+
 for (const dir of targets) {
   try {
-    rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    if (existsSync(join(root, 'pocket-station-128gb'))) {
-      cpSync(join(root, 'pocket-station-128gb'), join(dir, 'pocket-station-128gb'), { recursive: true });
+
+    // Refresh Android Field Kit / 128GB bundle if present
+    const kitSrc = join(root, 'pocket-station-128gb');
+    const kitDest = join(dir, 'pocket-station-128gb');
+    if (existsSync(kitSrc)) {
+      rmSync(kitDest, { recursive: true, force: true });
+      cpSync(kitSrc, kitDest, { recursive: true });
     }
+
+    // Refresh Mark VI — Colossal (v6.0.0) Web/Car OS drop (preserving /books)
+    syncColossalApp(join(dir, 'Colossal-Car-OS'));
+
     writeFileSync(
       join(dir, 'LATEST-UPDATE.txt'),
-      `POCKET PDA — MARK VI: COLOSSAL (v6.0.0) AUTOMATIC UPDATE STAMP\nUpdated: ${stamp}\nAPK Path: pocket-station-128gb/2-Android-Field-Kit/PocketPDA-v4.1.1.apk\n`,
-      'utf8'
+      [
+        'POCKET PDA — MARK VI: COLOSSAL (v6.0.0) AUTOMATIC UPDATE STAMP',
+        `Updated: ${stamp}`,
+        'Release Tag: MarkVI-Colossal-V6.0.0',
+        'Car OS / Offline Web Drop: Colossal-Car-OS/ (run boot-car-os.sh or boot-car-os.bat -> http://127.0.0.1:4173)',
+        'APK Path: pocket-station-128gb/2-Android-Field-Kit/PocketPDA-v4.1.1.apk',
+      ].join('\n') + '\n',
+      'utf8',
     );
     console.log('Clean Sync ->', dir);
   } catch (err) {
     console.warn('Skip:', dir, err.message);
   }
-}
-
-
-// Also sync the fresh Colossal web bundle into dist-pocket-os/ for Monday's SD card drop
-// without disturbing the 715 MB dist-pocket-os/books/ offline vault or boot-car-os launchers.
-const sdStageDir = join(root, 'dist-pocket-os');
-const distDir = join(root, 'dist');
-if (existsSync(distDir)) {
-  mkdirSync(sdStageDir, { recursive: true });
-  for (const entry of readdirSync(distDir)) {
-    if (entry === 'books') continue;
-    cpSync(join(distDir, entry), join(sdStageDir, entry), { recursive: true, force: true });
-  }
-  console.log('SD Stage Sync ->', sdStageDir, '(preserved /books & boot-car-os launchers)');
 }

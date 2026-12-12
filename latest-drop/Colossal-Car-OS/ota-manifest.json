@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "version": "6.0.0",
+  "codename": "Mark VI: Colossal",
+  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.0.0)",
+  "builtAt": "2026-12-12T00:48:18.505Z",
+  "bundleHash": "f01087a334665ad2539ca932cc0db1ba2e25fffab10b46dbfff144e75a8bf361",
+  "totalShellBytes": 50024829,
+  "totalPackBytes": 12096217,
+  "files": [
+    {
+      "path": "index.html",
+      "sha256": "07d00ac833658c0732ff20e8aa0f54bffb473785cd0c3e1f517e1bb2341ec9cf",
+      "bytes": 1611
+    },
+    {
+      "path": "version.json",
+      "sha256": "2020e1f616dee785c76a6425b86db51159fd4206e268a6f468c8943e7e2f22dd",
+      "bytes": 164
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "c5bb46bb85a3075f020ec26d4a5833fd8ded55dd0fccfd6b23027cc2e00ccd6b",
+      "bytes": 3495
+    },
+    {
+      "path": "icon-192.png",
+      "sha256": "8ba3da3b8c295a17912d9811cd8bbbbddca568caeb080608bf10285e8d7cea27",
+      "bytes": 968
+    },
+    {
+      "path": "icon-512.png",
+      "sha256": "7bd8c62a95ed9e8b483b7ddc5fcc5dc392ad5119c65df843886d5ecf6f79eadd",
+      "bytes": 4349
+    },
+    {
+      "path": "assets/before-BhsCRun4.jpg",
+      "sha256": "bc81a9b98e0e2732e024f202ba431c66ebb22184b43b3e6c371a45c9d3bf6667",
+      "bytes": 2810533
+    },
+    {
+      "path": "assets/cain-abel-BcDl-gAq.jpg",
+      "sha256": "2904985e1e10d3a661f3e1e3215e78e028fb1374fabb41ab5998c208b902e972",
+      "bytes": 3066782
+    },
+    {
+      "path": "assets/day1-xoKSg8Hq.jpg",
+      "sha256": "133e0f0d50a70fe21f0fc25c90ee766eec99a1c6d8c25263c4763bc2640e95b2",
+      "bytes": 3134513
+    },
+    {
+      "path": "assets/day2-Ba41Citd.jpg",
+      "sha256": "616521058fb6b84cab5ac7fcf563ccc10c35af8d836f4ae2f3e93d440a7d8d25",
+      "bytes": 2929844
+    },
+    {
+      "path": "assets/day3-Vr_UimC_.jpg",
+      "sha256": "d2b6837190e6265bd612f2265e96d7e35e7f8dd413606eaf694d0f193745d647",
+      "bytes": 3393086
+    },
+    {
+      "path": "assets/day4-37fyby90.jpg",
+      "sha256": "597f2faefd1a309aa54210904bba6867ce5562cf0527bcdd875416539138a306",
+      "bytes": 3275420
+    },
+    {
+      "path": "assets/day5-esOmK33b.jpg",
+      "sha256": "c08d4008d861d1c420c5034bd44f47328455eeaae8973cec8a1ad17299495fd7",
+      "bytes": 3366728
+    },
+    {
+      "path": "assets/day6-CWnN6pc8.jpg",
+      "sha256": "a5ac2b3d8bdb7fda159feb2836e1720966f838dc4f54b1624088f22a261d71ba",
+      "bytes": 3791291
+    },
+    {
+      "path": "assets/day7-W0OAmil9.jpg",
+      "sha256": "8b05f31b6c151db77eae71147ecd2709f4ff8d136513a850d36a5e9073050279",
+      "bytes": 3466355
+    },
+    {
+      "path": "assets/eden-Dpcw5Kz_.jpg",
+      "sha256": "75dd93d5f05ca642b7bdb7de5f762816a6364a4bca43009af7be37dbaf65393d",
+      "bytes": 3552128
+    },
+    {
+      "path": "assets/enoch-noah-Bv41zxua.jpg",
+      "sha256": "e60a6b64d3abfbedac2061ed7a80ff04aba150d92f46618c144043d4faa68d41",
+      "bytes": 3078874
+    },
+    {
+      "path": "assets/index-Bp7ofsOr.js",
+      "sha256": "b8f982d0ff7f13a5d05678647990f3875bf771c8e3c6e400cc8bc6638d7b8b8f",
+      "bytes": 2760589
+    },
+    {
+      "path": "assets/index-KLeQvMCE.css",
+      "sha256": "fe339cd7ab19ee4f72a7d500d3046e78e230cd90a2cb557bfb1de10dbc1c9e12",
+      "bytes": 124894
+    },
+    {
+      "path": "assets/leaving-BRzSR7EW.jpg",
+      "sha256": "2b6d50bd0502aeb594fb9cb1af7f531b24d464c76eb6d028e5c129fb5d147beb",
+      "bytes": 3323849
+    },
+    {
+      "path": "assets/mistake-_0Twh8u7.jpg",
+      "sha256": "3f1b3605af62fe126440ff70c3031aceb9cda7a28826ff5e2dcfec6d05df7434",
+      "bytes": 3455466
+    },
+    {
+      "path": "assets/pdf.worker.min-iDqQPrd3.mjs",
+      "sha256": "52fadd5b81b6abd1eb665bab0c3749a8ad6a293fcb6ee9d9e0309f29d4f82619",
+      "bytes": 1232303
+    },
+    {
+      "path": "assets/seth-BzegVB9W.jpg",
+      "sha256": "dbe4472d5ce6de469541fc2678f767d2377726cf9106607cb4389584114d0714",
+      "bytes": 3251587
+    }
+  ],
+  "packs": [
+    {
+      "path": "packs/bible-full.json",
+      "sha256": "2ebae59aa4a08b68a0ae899614d1d0ec46e7a8bc9235a52c55952427175cf4f3",
+      "bytes": 4217899
+    },
+    {
+      "path": "packs/learning-primers.json",
+      "sha256": "53d98ab8346ccfbd915a5cfe161a2a229c2d18806234f272ecb510348604a317",
+      "bytes": 26071
+    },
+    {
+      "path": "packs/lexicon-academic.json",
+      "sha256": "01320c3f371c5465a54a5f99334c99e1ae532a2ec96ca2950a2d816048a0df7c",
+      "bytes": 7852247
+    }
+  ]
+}
