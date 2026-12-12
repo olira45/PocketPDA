@@ -4,6 +4,7 @@ import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import { registerSpatialRoom, summonWednesdayDrawer } from '../lib/wednesday-desk';
 import { setActiveTinpetRoom } from '../lib/tinpet-runtime';
+import { TabletSplitFrame } from './TabletSplitFrame';
 
 export interface SpatialRoomShellProps {
   breadcrumbs: string[];
@@ -198,6 +199,13 @@ export function SpatialRoomShell({
           </div>
         </div>
       </header>
+      <TabletSplitFrame
+        title={title}
+        breadcrumbs={breadcrumbs}
+        isGameRoom={isGameRoom}
+        hideWednesdaySummon={hideWednesdaySummon}
+      >
+
 
       {fixedHeightBody ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-x-clip">{children}</div>
@@ -208,6 +216,8 @@ export function SpatialRoomShell({
           </div>
         </div>
       )}
+    
+      </TabletSplitFrame>
     </div>
   );
 }
