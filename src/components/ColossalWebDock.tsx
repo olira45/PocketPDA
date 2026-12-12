@@ -5,7 +5,7 @@
  * Active when OSModality === 'POCKET_STATION_DOCK'
  * - Left Navigation Rail (220px): Four-Faces Switcher + Ctrl/Cmd+K Quick Search
  * - Center Main Stage (1fr): Study/Scripture, Tasks/Calendar, Weather & 85-File Vault
- * - Right Context Drawer (320px, collapsible): Today Timeline, Wednesday & Live Telemetry
+ * - Right Context Drawer (320px, collapsible): Wednesday Golden Orb, 5-Tier Steward & Veronica
  * ============================================================================
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -34,9 +34,7 @@ import {
   loadBibleProgress,
 } from '../lib/bible-prayer';
 import {
-  setRenderTierOverride,
   useDisplayProfile,
-  type RenderTierOverride,
 } from '../lib/display-engine';
 import {
   loadPdaStore,
@@ -45,7 +43,7 @@ import {
   type PdaStore,
   type PdaTask,
 } from '../lib/pda-db';
-import { measureNetworkPing, usePerfSnapshot } from '../lib/perf-monitor';
+import { usePerfSnapshot } from '../lib/perf-monitor';
 import {
   getTinpetRuntimeSnapshot,
   subscribeTinpetRuntime,
@@ -53,6 +51,30 @@ import {
   type TinpetRuntimeSnapshot,
 } from '../lib/tinpet-runtime';
 import type { OSModality } from '../lib/tinpet-os';
+import { useI18n } from '../lib/i18n';
+import { GoldenOrbCompanion, type OrbVisualState } from './GoldenOrbCompanion';
+import {
+  CHRISTIAN_LITURGY_HOURS,
+  LEARNER_TIER_LABELS,
+  SOLAR_PRAYER_WINDOWS,
+  WEDNESDAY_IDENTITY,
+  isSundaySabbath,
+  type LearnerTier,
+} from '../lib/wednesday-identity';
+import {
+  composeBlueLabelPlate,
+  executeVeronicaProtocol,
+  normalizeOfflineTranscript,
+  searchBlueLabelNodes,
+  spinGoldenOrb,
+  type BlueLabelNode,
+  type StewardSessionContext,
+  type VeronicaChannelProviders,
+} from '../lib/wednesday-veronica';
+import {
+  sharedGentlemanVoice,
+  type GentlemanVoiceProfile,
+} from '../lib/voice-service-v61';
 import {
   formatLastSyncedLabel,
   loadCachedWeatherSync,
@@ -61,7 +83,7 @@ import {
   type WeatherSnapshot,
 } from '../lib/weather-service';
 
-type WebTabId = 'overview' | 'study' | 'tasks' | 'library' | 'telemetry';
+type WebTabId = 'overview' | 'study' | 'tasks' | 'library' | 'chapel';
 
 interface OfflineBookItem {
   readonly filename: string;
@@ -85,9 +107,29 @@ export const ColossalWebDock: React.FC = () => {
   const [prayerIdx, setPrayerIdx] = useState(0);
   const [books, setBooks] = useState<readonly OfflineBookItem[]>([]);
   const [wednesdayInput, setWednesdayInput] = useState('');
-  const [wednesdayOutput, setWednesdayOutput] = useState(
-    'Colossal Web Dock online. Ask about tasks, Parkway Village weather, Scripture, or Audi Q5 vitals.',
+  const i18n = useI18n();
+  void i18n;
+  const [activeTier, setActiveTier] = useState<LearnerTier>('UNDERGRAD_TRADE');
+  const [guestMode, setGuestMode] = useState(false);
+  const [orbState, setOrbState] = useState<OrbVisualState>('IDLE');
+  const [voiceProfile, setVoiceProfile] = useState<GentlemanVoiceProfile>(
+    () => sharedGentlemanVoice.getProfile(),
   );
+  const [sliceNodes, setSliceNodes] = useState<readonly BlueLabelNode[]>([]);
+  const [wednesdayOutput, setWednesdayOutput] = useState(
+    isSundaySabbath()
+      ? 'Peaceful Sunday, brother. The House is set to Sabbath pace.'
+      : WEDNESDAY_IDENTITY.houseGreetingAcronym + '.',
+  );
+
+  useEffect(() => {
+    fetch('/packs/vertical-slice-sample.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.nodes)) setSliceNodes(data.nodes);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const bibleProgress = useMemo(() => loadBibleProgress(), []);
@@ -175,37 +217,196 @@ export const ColossalWebDock: React.FC = () => {
     }
   };
 
-  const handleWednesdaySubmit = (e: React.FormEvent) => {
+  const buildSessionCtx = (): StewardSessionContext => ({
+    modality: 'POCKET_STATION_DOCK',
+    gear: 'LESSON',
+    activeTier,
+    guestMode,
+    speedMph: 0,
+  });
+
+  const buildVeronicaProviders = (): VeronicaChannelProviders => ({
+    queryScriptureAndWwjd: async (q) => {
+      if (!/(pray|bible|verse|god|lord|peace|scripture|sunday|sabbath|house)/i.test(q)) return null;
+      const p = DIRECT_TO_GOD_PRAYERS[prayerIdx % DIRECT_TO_GOD_PRAYERS.length];
+      return {
+        channelId: '1_SCRIPTURE_ANCHOR',
+        roomName: 'Chapel & Holy Bible',
+        score: 0.85,
+        oneSentenceInsight: p ? `${p.title}: ${p.prayerText}` : `66-book Bible vault ready (${totalCanonVerses} verses).`,
+        citation: p?.scriptureAnchor ?? 'Revelation 21:5',
+      };
+    },
+    queryPersonalLibrary86: async (q) => {
+      const match = books.find((b) => b.title.toLowerCase().includes(q.toLowerCase()) || b.filename.toLowerCase().includes(q.toLowerCase()));
+      if (!match) return null;
+      return {
+        channelId: '2_PERSONAL_LIBRARY_86',
+        roomName: 'Pocket Library',
+        score: 0.8,
+        oneSentenceInsight: `Matched local volume "${match.title}" in the offline shelf`,
+        citation: match.filename,
+      };
+    },
+    queryLexiconAndBlueLabel: async (q, tier, gm) => {
+      const hit = searchBlueLabelNodes(q, sliceNodes, gm);
+      if (!hit) return null;
+      return {
+        channelId: '3_LEXICON_BLUE_LABEL',
+        roomName: 'Blue Label Vault',
+        score: Math.min(1, hit.score / 4),
+        oneSentenceInsight: composeBlueLabelPlate(hit.node, { ...buildSessionCtx(), activeTier: tier, guestMode: gm }),
+        citation: hit.node.id,
+      };
+    },
+    queryTodayScheduleLedger: async () => {
+      const openTasks = pdaStore.tasks.filter((t) => !t.completed);
+      if (openTasks.length === 0) return null;
+      return {
+        channelId: '4_TODAY_LEDGER',
+        roomName: 'Command Ledger',
+        score: 0.55,
+        oneSentenceInsight: `You have ${openTasks.length} open tasks today, led by "${openTasks[0]?.title}"`,
+      };
+    },
+    queryStillnessAndFormation: async () => ({
+      channelId: '5_STILLNESS_FORMATION',
+      roomName: 'Stillness Studio',
+      score: isSundaySabbath() ? 0.75 : 0.3,
+      oneSentenceInsight: isSundaySabbath()
+        ? 'Sunday Sabbath pacing is active across the House'
+        : 'Stillness Studio stands ready for quiet focus and unhurried prayer',
+    }),
+    queryAudiQ5AndGazetteer: async (q) => {
+      if (/(audi|q5|oil|tire|vin|ea888|car)/i.test(q)) {
+        const v = AUDI_Q5_VEHICLE_PROFILE.roadsideVitals;
+        return {
+          channelId: '6_AUDI_Q5_GAZETTEER',
+          roomName: 'Audi Q5 Garage',
+          score: 0.92,
+          oneSentenceInsight: `2013 Audi Q5 (${AUDI_Q5_VEHICLE_PROFILE.vin}) uses ${v.oilSpec} (${v.oilCapacityQuarts}) and ${v.tirePsiFront}F/${v.tirePsiRear}R PSI`,
+        };
+      }
+      if (weatherSnap && /(weather|rain|temp|memphis|parkway)/i.test(q)) {
+        return {
+          channelId: '6_AUDI_Q5_GAZETTEER',
+          roomName: 'Mid-South Weather',
+          score: 0.88,
+          oneSentenceInsight: `${weatherSnap.location.name} is ${Math.round(weatherSnap.current.tempF)}°F (${weatherSnap.current.conditionLabel})`,
+        };
+      }
+      return null;
+    },
+    queryContinuityCursor: async () => ({
+      channelId: '7_CONTINUITY_CURSOR',
+      roomName: 'Continuity Vault',
+      score: 0.25,
+      oneSentenceInsight: `Air Workstation is anchored on the ${tab} room at ${LEARNER_TIER_LABELS[activeTier].short} scale`,
+    }),
+    auditTinpetReadOnly: () => undefined,
+  });
+
+  const handleDeployVeronica = async (promptText: string) => {
+    setDrawerOpen(true);
+    setOrbState('VERONICA');
+    const result = await executeVeronicaProtocol(promptText, buildVeronicaProviders(), buildSessionCtx());
+    setWednesdayOutput(result.spokenBriefing);
+    setOrbState('SPEAKING');
+    await sharedGentlemanVoice.speakGentleman(result.spokenBriefing, {
+      isVeronica: true,
+      leadStem: 'VERONICA_CHIME',
+    });
+    setOrbState('IDLE');
+  };
+
+  const handleSpinOrb = async () => {
+    setOrbState('THINKING');
+    const spin = spinGoldenOrb(sliceNodes, buildSessionCtx());
+    if (!spin) {
+      setWednesdayOutput('Add your Wonder & Thesis cards to public/packs/vertical-slice-sample.json to spin the Golden Orb.');
+      setOrbState('IDLE');
+      return;
+    }
+    setWednesdayOutput(spin.spokenText);
+    setOrbState('SPEAKING');
+    await sharedGentlemanVoice.speakGentleman(spin.spokenText, { leadStem: 'RIGHT_AWAY' });
+    setOrbState('IDLE');
+  };
+
+  const toggleVoiceProfile = () => {
+    const next: GentlemanVoiceProfile =
+      voiceProfile === 'BRITISH_STEWARD' ? 'AMERICAN_EDUCATOR' : 'BRITISH_STEWARD';
+    sharedGentlemanVoice.setProfile(next);
+    setVoiceProfile(next);
+  };
+
+  useEffect(() => {
+    const onVeronicaHotkey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        void handleDeployVeronica(wednesdayInput || 'full house briefing');
+      }
+    };
+    window.addEventListener('keydown', onVeronicaHotkey);
+    return () => window.removeEventListener('keydown', onVeronicaHotkey);
+  }, [wednesdayInput, activeTier, guestMode, sliceNodes, books, pdaStore, weatherSnap]);
+
+  const handleWednesdaySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const q = wednesdayInput.trim().toLowerCase();
-    if (!q) return;
+    const raw = wednesdayInput.trim();
+    if (!raw) return;
+    setWednesdayInput('');
+
+    const { explicitVeronicaTrigger, explicitWonderTrigger, tierOverride } =
+      normalizeOfflineTranscript(raw);
+
+    if (explicitVeronicaTrigger) {
+      await handleDeployVeronica(raw);
+      return;
+    }
+    if (explicitWonderTrigger) {
+      await handleSpinOrb();
+      return;
+    }
+
+    setOrbState('THINKING');
+    const nodeHit = searchBlueLabelNodes(raw, sliceNodes, guestMode);
+    if (nodeHit) {
+      const plated = composeBlueLabelPlate(nodeHit.node, buildSessionCtx(), tierOverride);
+      setWednesdayOutput(plated);
+      setOrbState('SPEAKING');
+      await sharedGentlemanVoice.speakGentleman(plated, { leadStem: 'PULL_LEDGER' });
+      setOrbState('IDLE');
+      return;
+    }
+
+    const q = raw.toLowerCase();
     const openTasks = pdaStore.tasks.filter((t) => !t.completed);
+    let reply = '';
     if (q.includes('weather') || q.includes('rain') || q.includes('temp')) {
-      setWednesdayOutput(
-        weatherSnap
-          ? `${weatherSnap.location.name}: ${Math.round(weatherSnap.current.tempF)}°F (${weatherSnap.current.conditionLabel}), H ${Math.round(weatherSnap.current.highF)}° / L ${Math.round(weatherSnap.current.lowF)}°.`
-          : 'Parkway Village fallback cached: 58°F Clear Sky. Click Sync Weather when online.',
-      );
+      reply = weatherSnap
+        ? `${weatherSnap.location.name}: ${Math.round(weatherSnap.current.tempF)}°F (${weatherSnap.current.conditionLabel}), H ${Math.round(weatherSnap.current.highF)}° / L ${Math.round(weatherSnap.current.lowF)}°.`
+        : 'Parkway Village fallback cached: 58°F Clear Sky. Click Sync Weather when online.';
     } else if (q.includes('audi') || q.includes('q5') || q.includes('oil') || q.includes('tire') || q.includes('vin')) {
       const v = AUDI_Q5_VEHICLE_PROFILE.roadsideVitals;
-      setWednesdayOutput(
-        `2013 Audi Q5 (${AUDI_Q5_VEHICLE_PROFILE.vin}): Oil ${v.oilSpec} (${v.oilCapacityQuarts}), Tire PSI ${v.tirePsiFront}F/${v.tirePsiRear}R, Lug Torque ${v.lugTorqueFtLbs} ft-lbs, Fuel ${v.fuelOctane}.`,
-      );
-    } else if (q.includes('task') || q.includes('today') || q.includes('schedule')) {
-      setWednesdayOutput(
+      reply = `2013 Audi Q5 (${AUDI_Q5_VEHICLE_PROFILE.vin}): Oil ${v.oilSpec} (${v.oilCapacityQuarts}), Tire PSI ${v.tirePsiFront}F/${v.tirePsiRear}R, Lug Torque ${v.lugTorqueFtLbs} ft-lbs, Fuel ${v.fuelOctane}.`;
+    } else if (!guestMode && (q.includes('task') || q.includes('today') || q.includes('schedule'))) {
+      reply =
         openTasks.length > 0
           ? `You have ${openTasks.length} open tasks. Top priority: "${openTasks[0]?.title}".`
-          : 'All Pocket PDA tasks are checked off.',
-      );
+          : 'All Pocket PDA tasks are checked off.';
     } else if (q.includes('pray') || q.includes('bible') || q.includes('verse')) {
       const p = DIRECT_TO_GOD_PRAYERS[prayerIdx % DIRECT_TO_GOD_PRAYERS.length];
-      setWednesdayOutput(`${p?.title ?? 'Prayer'} (${p?.scriptureAnchor ?? 'Revelation 21:5'}): ${p?.prayerText ?? ''}`);
+      reply = `${p?.title ?? 'Prayer'} (${p?.scriptureAnchor ?? 'Revelation 21:5'}): ${p?.prayerText ?? ''}`;
     } else {
-      setWednesdayOutput(
-        `Offline Colossal Brain ready (${display.renderTier.toUpperCase()} · ${perf.hzTier}Hz · 0ms local). Open tasks: ${openTasks.length}. Indexed library books: ${books.length}.`,
-      );
+      await handleDeployVeronica(raw);
+      return;
     }
-    setWednesdayInput('');
+
+    setWednesdayOutput(reply);
+    setOrbState('SPEAKING');
+    await sharedGentlemanVoice.speakGentleman(reply, { leadStem: 'RIGHT_AWAY' });
+    setOrbState('IDLE');
   };
 
   const qLower = query.trim().toLowerCase();
@@ -279,7 +480,7 @@ export const ColossalWebDock: React.FC = () => {
                 ['study', 'Scripture & Prayer', BookOpen],
                 ['tasks', 'Tasks & Schedule', Calendar],
                 ['library', `Offline Vault (${books.length})`, HardDrive],
-                ['telemetry', 'Display & Sync', Sparkles],
+                ['chapel', 'Chapel & Stillness', Sparkles],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -481,48 +682,51 @@ export const ColossalWebDock: React.FC = () => {
             </div>
           )}
 
-          {tab === 'telemetry' && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-black text-[#e0a23b]">Colossal Hardware &amp; Resolution Engine</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-xl border border-[#27362f] bg-[#111a16] p-3.5 text-xs">
-                  <p className="text-[#8fd0b0]">Form Factor</p>
-                  <p className="mt-1 text-base font-black">{display.formFactor}</p>
+          {tab === 'chapel' && (
+            <div className="space-y-4 dark:text-[#eef3ef]">
+              <h2 className="text-xl font-black text-[#e0a23b]">Chapel &amp; Stillness Studio</h2>
+              <p className="text-xs text-[#a8b5ae]">
+                Direct-to-God liturgy anchored in Christ. Hardware diagnostics &amp; Omnitrix remain locked inside Settings.
+              </p>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-[#27362f] bg-[#111a16] dark:bg-[#0b100e] p-4 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#e0a23b]">
+                    4-Part Christian Liturgy of the Hours
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CHRISTIAN_LITURGY_HOURS.map((hour) => (
+                      <span key={hour} className="rounded-lg border border-[#45695a] bg-[#16221d] px-2.5 py-1 text-xs font-semibold text-[#8fd0b0]">
+                        {hour}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div className="rounded-xl border border-[#27362f] bg-[#111a16] p-3.5 text-xs">
-                  <p className="text-[#8fd0b0]">Render Tier</p>
-                  <p className="mt-1 text-base font-black uppercase">{display.renderTier}</p>
-                </div>
-                <div className="rounded-xl border border-[#27362f] bg-[#111a16] p-3.5 text-xs">
-                  <p className="text-[#8fd0b0]">Refresh / FPS</p>
-                  <p className="mt-1 text-base font-black">{perf.hzTier}Hz · {perf.currentFps} FPS</p>
-                </div>
-                <div className="rounded-xl border border-[#27362f] bg-[#111a16] p-3.5 text-xs">
-                  <p className="text-[#8fd0b0]">Latency</p>
-                  <p className="mt-1 text-base font-black">0ms Local / {perf.networkPingMs ?? '—'}ms</p>
+                <div className="rounded-xl border border-[#27362f] bg-[#111a16] dark:bg-[#0b100e] p-4 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#8fd0b0]">
+                    5 Daily Solar Prayer Windows (Unmixed)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SOLAR_PRAYER_WINDOWS.map((win) => (
+                      <span key={win} className="rounded-lg border border-[#2f4239] bg-[#0b100e] px-2.5 py-1 text-xs font-semibold text-[#d2ddd7]">
+                        {win}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {(['auto', '1080p', '720p', '480p'] as RenderTierOverride[]).map((tier) => (
-                  <button
-                    key={tier}
-                    type="button"
-                    onClick={() => setRenderTierOverride(tier)}
-                    className={`rounded-xl border px-4 py-2 text-xs font-bold uppercase ${
-                      display.renderTierOverride === tier
-                        ? 'border-[#e0a23b] bg-[#22322b] text-[#e0a23b]'
-                        : 'border-[#27362f] bg-[#111a16]'
-                    }`}
-                  >
-                    {tier}
-                  </button>
-                ))}
+              <div className="rounded-xl border border-[#27362f] bg-[#111a16] p-4 space-y-2">
+                <p className="text-xs font-bold text-[#e0a23b]">
+                  {DIRECT_TO_GOD_PRAYERS[prayerIdx % DIRECT_TO_GOD_PRAYERS.length]?.title ?? 'Direct-to-God Prayer'}
+                </p>
+                <p className="text-xs leading-relaxed text-[#d9e4de]">
+                  {DIRECT_TO_GOD_PRAYERS[prayerIdx % DIRECT_TO_GOD_PRAYERS.length]?.prayerText ?? ''}
+                </p>
                 <button
                   type="button"
-                  onClick={() => void measureNetworkPing()}
-                  className="rounded-xl border border-[#45695a] bg-[#16221d] px-4 py-2 text-xs font-bold text-[#8fd0b0]"
+                  onClick={() => setPrayerIdx((i) => i + 1)}
+                  className="rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1 text-xs font-bold text-[#8fd0b0]"
                 >
-                  Ping Sync Vault
+                  Next Direct Prayer
                 </button>
               </div>
             </div>
@@ -531,49 +735,110 @@ export const ColossalWebDock: React.FC = () => {
 
         {/* RIGHT CONTEXT DRAWER (320px, collapsible) */}
         {drawerOpen && (
-          <aside className="hidden w-[320px] flex-col justify-between gap-4 border-l border-[#26352e] bg-[#101815] p-4 lg:flex">
+          <aside className="hidden w-[320px] flex-col justify-between gap-4 border-l border-[#26352e] bg-[#101815] dark:bg-[#0b100e] p-4 lg:flex">
             <div className="space-y-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">
-                Ask W.E.D.N.E.S.D.A.Y. Sidekick
-              </p>
-              <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3 text-xs leading-relaxed">
+              <div className="flex items-center justify-between gap-2">
+                <GoldenOrbCompanion
+                  state={orbState}
+                  sizePx={52}
+                  onActivate={() => void handleDeployVeronica(wednesdayInput || 'house briefing')}
+                  onSpinWonder={() => void handleSpinOrb()}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <select
+                  aria-label="Desk Learner Tier"
+                  value={activeTier}
+                  onChange={(e) => setActiveTier(e.target.value as LearnerTier)}
+                  className="flex-1 rounded-lg border border-[#2f4239] bg-[#0b100e] px-2 py-1 text-[11px] text-[#e7efe9]"
+                >
+                  {(Object.keys(LEARNER_TIER_LABELS) as LearnerTier[]).map((tierKey) => (
+                    <option key={tierKey} value={tierKey}>
+                      {LEARNER_TIER_LABELS[tierKey].short} · {LEARNER_TIER_LABELS[tierKey].roleTitle}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setGuestMode((g) => !g)}
+                  className={`rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                    guestMode
+                      ? 'border-[#22c55e] bg-[#142c1d] text-[#86efac]'
+                      : 'border-[#2f4239] bg-[#0b100e] text-[#a8b5ae]'
+                  }`}
+                >
+                  {guestMode ? 'Guest: ON' : 'Guest: OFF'}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between text-[10px] text-[#8fd0b0]">
+                <span>Voice: {voiceProfile === 'BRITISH_STEWARD' ? 'British Steward' : 'American Educator'}</span>
+                <button
+                  type="button"
+                  onClick={toggleVoiceProfile}
+                  className="rounded border border-[#2f4239] px-2 py-0.5 text-[10px] hover:border-[#e0a23b]"
+                >
+                  Switch
+                </button>
+              </div>
+
+              <div className="max-h-[210px] overflow-y-auto rounded-xl border border-[#27362f] bg-[#0b100e] p-3 text-xs leading-relaxed">
                 {wednesdayOutput}
               </div>
-              <form onSubmit={handleWednesdaySubmit} className="flex gap-1.5">
-                <input
-                  value={wednesdayInput}
-                  onChange={(e) => setWednesdayInput(e.target.value)}
-                  placeholder="Ask tasks, weather, Audi Q5..."
-                  className="flex-1 rounded-lg border border-[#2f4239] bg-[#0b100e] px-2.5 py-1.5 text-xs outline-none focus:border-[#e0a23b]"
-                />
+
+              <form onSubmit={(e) => void handleWednesdaySubmit(e)} className="space-y-1.5">
+                <div className="flex gap-1.5">
+                  <input
+                    value={wednesdayInput}
+                    onChange={(e) => setWednesdayInput(e.target.value)}
+                    placeholder="Ask steward, set a plate, or summon Veronica..."
+                    className="flex-1 rounded-lg border border-[#2f4239] bg-[#0b100e] px-2.5 py-1.5 text-xs outline-none focus:border-[#e0a23b]"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-bold text-[#8fd0b0]"
+                  >
+                    Ask
+                  </button>
+                </div>
                 <button
-                  type="submit"
-                  className="rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-bold text-[#8fd0b0]"
+                  type="button"
+                  onClick={() => void handleDeployVeronica(wednesdayInput || 'full counsel')}
+                  className="w-full rounded-lg border border-[#e0a23b]/50 bg-[#e0a23b]/10 px-2.5 py-1 text-[11px] font-bold text-[#e0a23b] hover:bg-[#e0a23b]/20"
                 >
-                  Ask
+                  Deploy Veronica (Ctrl+Shift+V)
                 </button>
               </form>
             </div>
 
             <div className="space-y-2 border-t border-[#26352e] pt-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
-                Open Tasks ({pdaStore.tasks.filter((t) => !t.completed).length})
-              </p>
-              <div className="space-y-1.5">
-                {pdaStore.tasks
-                  .filter((t) => !t.completed)
-                  .slice(0, 4)
-                  .map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => toggleTask(t.id)}
-                      className="block w-full truncate rounded-lg border border-[#27362f] bg-[#0b100e] px-2.5 py-2 text-left text-xs hover:border-[#e0a23b]"
-                    >
-                      {t.title}
-                    </button>
-                  ))}
-              </div>
+              {guestMode ? (
+                <div className="rounded-lg border border-[#22c55e]/40 bg-[#142c1d]/60 p-2.5 text-[11px] text-[#86efac]">
+                  Guest Mode Active — Private Tasks, Notes &amp; Formation Logs Sealed.
+                </div>
+              ) : (
+                <>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
+                    Open Tasks ({pdaStore.tasks.filter((t) => !t.completed).length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {pdaStore.tasks
+                      .filter((t) => !t.completed)
+                      .slice(0, 4)
+                      .map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => toggleTask(t.id)}
+                          className="block w-full truncate rounded-lg border border-[#27362f] bg-[#0b100e] px-2.5 py-2 text-left text-xs hover:border-[#e0a23b]"
+                        >
+                          {t.title}
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
             </div>
           </aside>
         )}

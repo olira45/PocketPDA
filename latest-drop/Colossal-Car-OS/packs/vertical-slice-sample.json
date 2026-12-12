@@ -1,0 +1,102 @@
+{
+  "version": "6.1.0-vertical-slice",
+  "nodes": [
+    {
+      "id": "Q5-EA888-OIL-MIN-001",
+      "domain": "AUDI_Q5_EA888",
+      "linkedRoomId": "room.field_manual",
+      "title": "2013 Audi Q5 2.0T (EA888) Yellow Oil Minimum Warning",
+      "guestModeSafe": true,
+      "intentTriggers": [
+        "yellow oil min light",
+        "add oil max 1 qt",
+        "AUDI_Q5_OIL_MIN",
+        "what oil does my 2013 q5 take"
+      ],
+      "keywordsLemmatized": ["oil", "yellow", "min", "quart", "vw50200", "5w40", "ea888", "audi_q5_ea888"],
+      "principleOrScripture": "A turbocharged engine operates under high heat and pressure; keeping oil volume full protects bearings and timing components before wear begins.",
+      "tierPlates": {
+        "K_5": {
+          "directAnswer": "That yellow oil badge means the car's engine is thirsty for fresh oil, not broken.",
+          "lewisAnalogy": "It is like a water bottle down to its last sips reminding you to refill at the next stop.",
+          "stealthProbeStep": "Remind the driver when we park to pour in fresh oil from the trunk kit.",
+          "spokenCarCap": "The yellow oil light means the engine needs fresh oil soon. It is safe to reach the next stop and add one quart."
+        },
+        "G6_8": {
+          "directAnswer": "The yellow Oil Min alert means the 2.0T turbo engine is down about one quart of oil while oil pressure remains safe.",
+          "lewisAnalogy": "Like a bicycle chain before a long hill, it still rolls smoothly now, yet needs fresh lubricant soon.",
+          "stealthProbeStep": "Open the MMI Car menu after parking and watch the electronic gauge update after the top-up.",
+          "spokenCarCap": "Your Q5 is down roughly one quart of oil with normal pressure. Finish driving calmly and add one quart of VW 502 00 synthetic oil when parked."
+        },
+        "G9_12": {
+          "directAnswer": "Yellow Oil Min signals the sump is roughly one quart low—safe to finish your drive, unlike a red oil-pressure warning.",
+          "lewisAnalogy": "A yellow level light is a lantern down to its last finger of oil; it still burns cleanly while giving you time to reach the shed.",
+          "stealthProbeStep": "Verify the trunk bottle reads VW 502 00 5W-40, add half a quart on level ground, and re-check the MMI bar.",
+          "spokenCarCap": "Yellow oil minimum means roughly one quart low, not lost pressure. Reach the next exit and add half a quart of VW 502 00 5W-40 on level ground."
+        },
+        "UNDERGRAD_TRADE": {
+          "directAnswer": "Yellow Oil Min on the 2013 Audi Q5 2.0T EA888 (VIN WA1LFAFP6DA093851) indicates ~1.0L below full while oil pressure remains intact.",
+          "lewisAnalogy": "Like a lantern down to its last finger of oil, it still burns cleanly while giving you time to reach the shed.",
+          "depthNoteOrSpec": "Spec: VW 502 00 / 504 00 full synthetic SAE 5W-40 (4.6L capacity). Do not overfill past 1.0 qt.",
+          "stealthProbeStep": "Park level, wait two minutes warm with engine off, add 0.5 qt of VW 502 00 5W-40, and log mileage in the Q5 ledger.",
+          "spokenCarCap": "Yellow oil minimum means one quart low with normal gallery pressure. Reach the next stop, park level, and top up half a quart of VW 502 00 5W-40."
+        },
+        "POST_GRAD": {
+          "directAnswer": "The EA888 Gen 2 ultrasonic sump sensor has reached its ~1.0L depletion threshold while hydrodynamic gallery pressure remains within spec.",
+          "depthNoteOrSpec": "Primary drivers: PCV oil-separator diaphragm wear and ring blow-by; maintain ACEA A3/B4 + VW 502 00 (HTHS >= 3.5 mPa s).",
+          "stealthProbeStep": "Add 0.5L increments of VW 502 00 5W-40, confirm capacitive MMI stabilization, and inspect PCV vacuum if consumption exceeds 1 qt per 1,200 miles.",
+          "spokenCarCap": "EA888 level threshold reached at one quart low while gallery pressure holds nominal. Add half a quart of VW 502 00 5W-40 when parked and log the interval."
+        }
+      }
+    },
+    {
+      "id": "WONDER-HONEYBEE-Q5-001",
+      "domain": "WONDER_AND_THESIS",
+      "wonderTheme": "CREATION_SCRIPTURE",
+      "linkedRoomId": "room.holy_bible",
+      "title": "Why Honeybees Build Exact Six-Sided Hexagons",
+      "guestModeSafe": true,
+      "intentTriggers": [
+        "honeybee hexagon fun fact",
+        "why do bees make hexagons",
+        "honeycomb geometry",
+        "audi q5 honeycomb grille"
+      ],
+      "keywordsLemmatized": ["honeybee", "bee", "hexagon", "honeycomb", "geometry", "stewardship", "grille"],
+      "principleOrScripture": "Under the Honeycomb Conjecture, a regular hexagon encloses maximum volume with minimum wall material and zero wasted gaps—revealing deliberate order and stewardship woven into creation.",
+      "tierPlates": {
+        "K_5": {
+          "directAnswer": "Honeybees never build round or square rooms—every hive on earth builds exact six-sided hexagons tilted gently upward so honey never spills.",
+          "lewisAnalogy": "Round cups packed in a box leave empty holes between them, while six-sided tiles fit snug so every wall holds up its neighbor.",
+          "stealthProbeStep": "Look closely at the front grille of the Audi Q5 next time we park and spot the exact same six-sided bee pattern.",
+          "spokenCarCap": "Honeybees build exact six-sided hexagons because no other shape holds more honey with less wax. Engineers copied that exact shape for the Q5 front grille."
+        },
+        "G6_8": {
+          "directAnswer": "Bees build six-sided hexagons tilted 13 degrees upward because mathematicians proved hexagons store the most honey using the least possible wax.",
+          "lewisAnalogy": "Pack round soda cans into a crate and you waste triangle gaps of air; use six-sided cells and zero space or material goes to waste.",
+          "stealthProbeStep": "Check the front honeycomb grille on the Q5 to see how car designers borrowed that exact geometry for strength and radiator airflow.",
+          "spokenCarCap": "Hexagons hold the most honey with the least wax and zero wasted gaps. Car engineers copied that exact shape for the Q5 grille."
+        },
+        "G9_12": {
+          "directAnswer": "Every honeybee comb uses regular hexagons pitched at 13 degrees—the exact optimal solution to the 2,000-year-old Honeycomb Conjecture.",
+          "lewisAnalogy": "Shared walls cut construction cost in half while turning one fragile wax sheet into a rigid lattice that holds pounds of honey.",
+          "stealthProbeStep": "Compare a square grid against a hexagonal lattice on paper and notice how every hexagon meets at sturdy 120-degree joints.",
+          "spokenCarCap": "Hexagonal cells minimize wax perimeter for maximum honey volume, meeting at strong 120-degree joints. Automotive grilles borrow that same lattice for rigid airflow."
+        },
+        "UNDERGRAD_TRADE": {
+          "directAnswer": "Honeybee combs tile space in 13-degree-pitched regular hexagons—mathematically proven to minimize perimeter-to-area ratio with zero interstitial waste.",
+          "lewisAnalogy": "Packing circular cylinders wastes roughly nine percent of volume in voids; hexagonal cells share every load-bearing wall at 120-degree equilibrium.",
+          "depthNoteOrSpec": "Proven in 1999 by Thomas Hales (Honeycomb Conjecture); mirrored directly in aerospace honeycomb cores and the B8.5 Audi Q5 radiator grille.",
+          "stealthProbeStep": "Inspect the Q5 front grille lattice next time you wash the car to see maximum open cooling area paired with high torsional rigidity.",
+          "spokenCarCap": "Hexagonal tiling minimizes wall material per unit volume with sturdy 120-degree joints. That exact efficiency is why aerospace panels and the Q5 grille use honeycomb geometry."
+        },
+        "POST_GRAD": {
+          "directAnswer": "Regular hexagonal tessellation minimizes total boundary perimeter per unit area in the Euclidean plane (Hales, 1999) while equilibrating surface tension at 120-degree Plateau borders.",
+          "depthNoteOrSpec": "Combines variational optimization with practical mechanical load distribution and 13-degree anti-drip inclination.",
+          "stealthProbeStep": "Trace how minimal-surface optimization in biological structures parallels structural stewardship principles across both engineering and moral economy.",
+          "spokenCarCap": "Hexagonal tessellation achieves the Euclidean minimum perimeter per unit area with 120-degree Plateau equilibrium—linking biological optimization directly to aerospace and automotive lattice design."
+        }
+      }
+    }
+  ]
+}

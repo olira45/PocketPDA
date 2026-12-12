@@ -881,3 +881,7 @@ export function speakStoryWithWordSync(
     stopSpeaking();
   };
 }
+
+// Mark VI Colossal (v6.1.0) — Non-breaking 3-Tier Gentleman Voice bridge
+export { sharedGentlemanVoice, GentlemanVoiceServiceV61 } from './voice-service-v61';
+export type { GentlemanVoiceProfile, AlfredStemKey, VoicePlaybackCallbacks } from './voice-service-v61';

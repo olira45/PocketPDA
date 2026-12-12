@@ -3,19 +3,19 @@
   "version": "6.0.0",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.0.0)",
-  "builtAt": "2026-12-12T00:48:18.505Z",
-  "bundleHash": "f01087a334665ad2539ca932cc0db1ba2e25fffab10b46dbfff144e75a8bf361",
-  "totalShellBytes": 50024829,
-  "totalPackBytes": 12096217,
+  "builtAt": "2026-12-12T06:22:24.840Z",
+  "bundleHash": "6bfcb5ad4619c175bec229094d58d156252bb8635624949895f5c8b8181f0ea8",
+  "totalShellBytes": 50047887,
+  "totalPackBytes": 12427199,
   "files": [
     {
       "path": "index.html",
-      "sha256": "07d00ac833658c0732ff20e8aa0f54bffb473785cd0c3e1f517e1bb2341ec9cf",
+      "sha256": "874af6781add070a9919c3d2457d35e71818fa76b55c581fb8c4f85a3a528848",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "2020e1f616dee785c76a6425b86db51159fd4206e268a6f468c8943e7e2f22dd",
+      "sha256": "956a6f83fc15b5da962107d0952e6ecaeb435113a1b1c54e1fbd36b9b40c9d49",
       "bytes": 164
     },
     {
@@ -89,14 +89,14 @@
       "bytes": 3078874
     },
     {
-      "path": "assets/index-Bp7ofsOr.js",
-      "sha256": "b8f982d0ff7f13a5d05678647990f3875bf771c8e3c6e400cc8bc6638d7b8b8f",
-      "bytes": 2760589
+      "path": "assets/index-BfldyKQ1.css",
+      "sha256": "2e8c2c9169e6136bc4f84c86292f8380c1fe254605fe71c6f1c61696662e9485",
+      "bytes": 126058
     },
     {
-      "path": "assets/index-KLeQvMCE.css",
-      "sha256": "fe339cd7ab19ee4f72a7d500d3046e78e230cd90a2cb557bfb1de10dbc1c9e12",
-      "bytes": 124894
+      "path": "assets/index-DYpkJ3xm.js",
+      "sha256": "961470574102d386b23e15b85e8f6ab4659d7d84326e2e5d6926d45fd1b4d626",
+      "bytes": 2782483
     },
     {
       "path": "assets/leaving-BRzSR7EW.jpg",
@@ -126,6 +126,11 @@
       "bytes": 4217899
     },
     {
+      "path": "packs/books-rag-index.json",
+      "sha256": "ddf0044eb828307264b70831c5e3795027b8490ab5988222e6b9387f628d709a",
+      "bytes": 30898
+    },
+    {
       "path": "packs/learning-primers.json",
       "sha256": "53d98ab8346ccfbd915a5cfe161a2a229c2d18806234f272ecb510348604a317",
       "bytes": 26071
@@ -134,6 +139,21 @@
       "path": "packs/lexicon-academic.json",
       "sha256": "01320c3f371c5465a54a5f99334c99e1ae532a2ec96ca2950a2d816048a0df7c",
       "bytes": 7852247
+    },
+    {
+      "path": "packs/vertical-slice-sample.json",
+      "sha256": "5b93e3c7e4d3311248ee6714c05f51df687adde8b642ac8aa01245088bd3797e",
+      "bytes": 8642
+    },
+    {
+      "path": "packs/wednesday-orb/wednesday-orb-512.webp",
+      "sha256": "3c43882c38634a1e7b0ce0e44c186f6bcd98b905d3bab77cbafad628df57f7a2",
+      "bytes": 19860
+    },
+    {
+      "path": "packs/wednesday-orb/wednesday-orb-loop.webm",
+      "sha256": "ffa484da8478ad25ac17cf54be0f093fe7e8a9ad37d883b3f324cbeee16ad22a",
+      "bytes": 271582
     }
   ]
 }

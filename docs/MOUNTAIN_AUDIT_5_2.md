@@ -1,8 +1,8 @@
-# Pocket PDA — Mark 5.2.0 Ground-Up Mountain Audit (Baseline v6.0.0)
+# Pocket PDA — Mark 5.2.0 Ground-Up Mountain Audit (Baseline v6.1.0)
 
 ## 1. Whole-App Inventory
-- **UI Surfaces (`src/pages` + `src/components`):** 67 total (61 major rooms/modals >= 120 lines)
-- **Core Libraries (`src/lib`):** 77 modules
+- **UI Surfaces (`src/pages` + `src/components`):** 68 total (62 major rooms/modals >= 120 lines)
+- **Core Libraries (`src/lib`):** 80 modules
 - **Automated Test Suite (`tests/`):** 6 files, 94 test cases
 - **Registry Coverage (`src/lib/app-registry.ts`):** 21 declared rooms (room.home_desk, room.library_shelf, room.book_reader, room.holy_bible, room.calendar, room.weather, room.calculator, room.dictionary, room.academic_studio, room.learning_hub, room.stillness_studio, room.study_helper, room.universal_suite, room.wednesday_parlor, room.palm_folio, room.kid_arcade, room.genesis_storybook, room.kid_chalkboard, room.field_manual, room.settings, room.diagnostics_omnitrix) · 28 cartridges
 - **TinpetBus Capabilities Detected:** 30
@@ -10,9 +10,9 @@
 - **React.lazy Violations:** 0
 
 ## 2. Four-Nations & Shared-Tech Parity Across Major Surfaces (>= 120 lines)
-- **Shells:** SpatialRoomShell=19 | Protected=1 | Legacy/Custom=41
-- **Shared Tech:** Theme/Night=51/61 | i18n(EN/ES/FR)=33/61 | Voice=18/61 | Audio/SFX=7/61 | Keyboard=23/61
-- **Kernel & 64-Bit:** TinpetBus=25/61 | Engine64Bit=4/61
+- **Shells:** SpatialRoomShell=19 | Protected=1 | Legacy/Custom=42
+- **Shared Tech:** Theme/Night=51/62 | i18n(EN/ES/FR)=34/62 | Voice=20/62 | Audio/SFX=7/62 | Keyboard=23/62
+- **Kernel & 64-Bit:** TinpetBus=25/62 | Engine64Bit=4/62
 - **Four Nations Direct Hooks:** Water(Android)=10 | Air(Kiosk/Dock)=6 | Earth(ShieldTV)=23 | Fire(CarDesk)=26
 
 ## 3. Room-by-Room Parity Matrix (Major Surfaces)
@@ -35,7 +35,7 @@
 | CarDeskA2UIBanner | 148 | Legacy | Y | . | . | . | Y | . | . | . | Y | . | . |
 | CarDeskCockpit | 1664 | Legacy | Y | . | . | . | Y | . | Y | Y | Y | Y | . |
 | CarrySyncCard | 301 | Legacy | . | . | Y | Y | . | . | . | . | . | . | . |
-| ColossalWebDock | 597 | Legacy | Y | . | . | . | . | . | Y | Y | Y | Y | . |
+| ColossalWebDock | 862 | Legacy | Y | . | Y | . | Y | . | Y | Y | Y | Y | . |
 | CyberJudoShield | 263 | Legacy | . | . | Y | Y | . | . | . | . | . | . | . |
 | DecagonAtariDeck | 194 | Legacy | . | Y | . | . | . | Y | . | . | . | . | . |
 | DiagnosticsOmnitrixRoom | 144 | Legacy | Y | Y | . | . | . | Y | . | Y | Y | Y | . |
@@ -44,6 +44,7 @@
 | FieldManualModal | 421 | Spatial | Y | . | Y | Y | . | . | Y | Y | Y | . | . |
 | FloatingMiniWidget | 173 | Legacy | . | . | . | Y | . | . | . | . | . | . | . |
 | FloatingWednesdayBubble | 550 | Spatial | Y | . | Y | Y | Y | . | Y | Y | Y | . | . |
+| GoldenOrbCompanion | 131 | Legacy | . | . | . | . | Y | . | . | . | . | . | . |
 | HouseWelcomeBanner | 163 | Legacy | . | . | . | Y | . | . | . | . | . | . | . |
 | InkPad | 271 | Legacy | . | . | . | Y | . | . | . | . | . | . | Y |
 | KidGamesHub | 2031 | Legacy | Y | Y | . | Y | . | Y | Y | . | Y | . | . |
@@ -145,15 +146,18 @@
 - `src/lib/torah-613.ts` (57 lines)
 - `src/lib/update-checker.ts` (366 lines)
 - `src/lib/usage-tracker.ts` (113 lines)
-- `src/lib/voice-service.ts` (884 lines)
+- `src/lib/voice-service-v61.ts` (387 lines)
+- `src/lib/voice-service.ts` (888 lines)
 - `src/lib/weather-service.ts` (683 lines)
 - `src/lib/wednesday-chess.ts` (655 lines)
 - `src/lib/wednesday-desk.ts` (376 lines)
 - `src/lib/wednesday-formation.ts` (856 lines)
 - `src/lib/wednesday-hermetic-game.ts` (279 lines)
+- `src/lib/wednesday-identity.ts` (155 lines)
 - `src/lib/wednesday-memory.ts` (315 lines)
 - `src/lib/wednesday-offline-nlp.ts` (524 lines)
 - `src/lib/wednesday-poetry.ts` (497 lines)
+- `src/lib/wednesday-veronica.ts` (394 lines)
 - `src/lib/wednesday-words.ts` (200 lines)
 - `src/lib/wednesday.ts` (2588 lines)
 - `src/lib/wwjd-teachings.ts` (167 lines)
@@ -192,8 +196,8 @@
 - `system.kernel.status`
 
 ## 6. Top Parity Gaps for Mark 5.2.0 Catch-Up
-- **Legacy-shell major views (30):** Library, Reader, AdultConstellationStudio, AudioRecorderBar, BookEditor, CameraMeasurePanel, CarArcadeCanvas, CarDeskCockpit, ColossalWebDock, CyberJudoShield, DiagnosticsOmnitrixRoom, FloatingMiniWidget, InkPad, KidGamesHub, KidModeDesk, KidShapeTracer, LearningHubArtsStudio, ModularEmptyFrameWidget, MonteCarloSimPanel, NotesMajorMinorScanner, PalmFolioSymbols, PalmFolioTools, PhotoScanSheet, SabbathRestCurtain, SettingsTargetTester, SourceNotebookPanel, Torah613Tab, WednesdayGameEmblems, WednesdayVocationalSpine, WwjdTab
+- **Legacy-shell major views (31):** Library, Reader, AdultConstellationStudio, AudioRecorderBar, BookEditor, CameraMeasurePanel, CarArcadeCanvas, CarDeskCockpit, ColossalWebDock, CyberJudoShield, DiagnosticsOmnitrixRoom, FloatingMiniWidget, GoldenOrbCompanion, InkPad, KidGamesHub, KidModeDesk, KidShapeTracer, LearningHubArtsStudio, ModularEmptyFrameWidget, MonteCarloSimPanel, NotesMajorMinorScanner, PalmFolioSymbols, PalmFolioTools, PhotoScanSheet, SabbathRestCurtain, SettingsTargetTester, SourceNotebookPanel, Torah613Tab, WednesdayGameEmblems, WednesdayVocationalSpine, WwjdTab
 - **Spatial rooms not yet wired to TinpetBus (0):** None
-- **Major surfaces missing useI18n EN/ES/FR (23):** Reader, AcademicStudioHelpDrawer, AdultConstellationStudio, AudioRecorderBar, BookEditor, CarArcadeCanvas, CarDeskCockpit, ColossalWebDock, DiagnosticsOmnitrixRoom, FloatingMiniWidget, InkPad, KidGamesHub, KidModeDesk, KidShapeTracer, KidStorybook3D, LearningHubArtsStudio, PalmFolioSymbols, PalmFolioTools, SettingsTargetTester, ShareSheetModal, SourceNotebookPanel, TabletSplitFrame, WednesdayGameEmblems
-- **Major surfaces missing explicit Theme/Night-Mode hooks (10):** CarArcadeCanvas, CarDeskA2UIBanner, CarDeskCockpit, ColossalWebDock, DecagonAtariDeck, DiagnosticsOmnitrixRoom, PalmFolioSymbols, PalmFolioTools, SettingsTargetTester, WednesdayGameEmblems
-- **Unregistered rooms vs `app-registry.ts`:** 40 major surfaces not yet declared in `ROOM_MANIFESTS`
+- **Major surfaces missing useI18n EN/ES/FR (23):** Reader, AcademicStudioHelpDrawer, AdultConstellationStudio, AudioRecorderBar, BookEditor, CarArcadeCanvas, CarDeskCockpit, DiagnosticsOmnitrixRoom, FloatingMiniWidget, GoldenOrbCompanion, InkPad, KidGamesHub, KidModeDesk, KidShapeTracer, KidStorybook3D, LearningHubArtsStudio, PalmFolioSymbols, PalmFolioTools, SettingsTargetTester, ShareSheetModal, SourceNotebookPanel, TabletSplitFrame, WednesdayGameEmblems
+- **Major surfaces missing explicit Theme/Night-Mode hooks (11):** CarArcadeCanvas, CarDeskA2UIBanner, CarDeskCockpit, ColossalWebDock, DecagonAtariDeck, DiagnosticsOmnitrixRoom, GoldenOrbCompanion, PalmFolioSymbols, PalmFolioTools, SettingsTargetTester, WednesdayGameEmblems
+- **Unregistered rooms vs `app-registry.ts`:** 41 major surfaces not yet declared in `ROOM_MANIFESTS`
