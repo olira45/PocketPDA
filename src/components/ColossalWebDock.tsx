@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEDICATED 1080P 3-ZONE WEB WORKSPACE — MARK VI ("COLOSSAL" v6.0.0)
+ * DEDICATED 1080P 3-ZONE WEB WORKSPACE — MARK VI ("COLOSSAL" v6.1.0)
  * Target: src/components/ColossalWebDock.tsx
  * Active when OSModality === 'POCKET_STATION_DOCK'
  * - Left Navigation Rail (220px): Four-Faces Switcher + Ctrl/Cmd+K Quick Search
@@ -186,7 +186,7 @@ export const ColossalWebDock: React.FC = () => {
     const created: PdaTask = {
       id: `web-task-${now}`,
       title: trimmed,
-      notes: 'Created from Colossal Web Dock (v6.0.0)',
+      notes: 'Created from Colossal Web Dock (v6.1.0)',
       dueDate: todayIso,
       dueTime: '',
       priority: 'medium',
@@ -437,7 +437,7 @@ export const ColossalWebDock: React.FC = () => {
       <header className="flex items-center justify-between gap-3 border-b border-[#26352e] bg-[#111a16] px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span className="rounded-lg border border-[#e0a23b]/50 bg-[#1e2923] px-2.5 py-1 text-xs font-black tracking-wider text-[#e0a23b]">
-            COLOSSAL WEB OS · v6.0.0
+            COLOSSAL WEB OS · v6.1.0
           </span>
           <span className="hidden text-xs text-[#8fd0b0] sm:inline">
             One Mountain, Four Faces · {display.formFactor} · {display.renderTier.toUpperCase()} · {perf.hzTier}Hz · {perf.currentFps}FPS

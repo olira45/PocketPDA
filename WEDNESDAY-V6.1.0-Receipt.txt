@@ -1,0 +1,9 @@
+POCKET PDA & W.E.D.N.E.S.D.A.Y. — MARK VI COLOSSAL (v6.1.0)
+Indexed Books: 86 | Searchable Passages: 86
+Golden Orb Assets: wednesday-orb-512.webp (21.1 KB), wednesday-orb-loop.webm (265.2 KB)
+
+--- SEALED GIT COMMITS ---
+86e971c MarkVI-Colossal-V6.1.0: Full 86-book PDF index
+01271c6 MarkVI-Colossal-V6.1.0: Golden Orb, 86-book index, Gentleman Voice, Veronica
+ef6a65f MarkVI-Colossal-V6.1.0: Golden Orb, 3-tier Gentleman Voice, 5-tier Blue Label brain, 7-channel Veronica, 4-gate audit
+20ab8e3 Mark VI — Colossal (v6.0.0): full drop sync (Computer + SanDisk), audit report & GitHub/Cloudflare seal

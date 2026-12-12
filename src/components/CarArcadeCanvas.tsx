@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * 64-BIT ATARI CAR ARCADE CANVAS — MARK VI ("COLOSSAL" v6.0.0)
+ * 64-BIT ATARI CAR ARCADE CANVAS — MARK VI ("COLOSSAL" v6.1.0)
  * Target: src/components/CarArcadeCanvas.tsx
  * - FixedTimestepLoop (1000/60ms, 100ms clamp) -> identical 60/90/120Hz speed
  * - DisplayEngine DPR scaling (1080p/720p/480p) + FPS hysteresis cap

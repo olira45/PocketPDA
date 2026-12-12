@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CAR OS ("CAR_DESK") — MARK VI ("COLOSSAL" v6.0.0-beta) ENGINE-WIRED COCKPIT
+ * CAR OS ("CAR_DESK") — MARK VI ("COLOSSAL" v6.1.0-beta) ENGINE-WIRED COCKPIT
  * Target: src/components/CarDeskCockpit.tsx
  * Vehicle: 2013 Audi Q5 2.0T Premium Plus (WA1LFAFP6DA093851, B8.5 MMI 3G+)
  * Wired Engines:

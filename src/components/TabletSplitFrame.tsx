@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TABLET / IPAD 2-COLUMN AUTO-SPLIT SHELL — MARK VI ("COLOSSAL" v6.0.0)
+ * TABLET / IPAD 2-COLUMN AUTO-SPLIT SHELL — MARK VI ("COLOSSAL" v6.1.0)
  * Target: src/components/TabletSplitFrame.tsx
  * Automatically expands SpatialRoomShell into a 32% Left Context Rail +
  * 68% Right Active Room Pane on TABLET form factors while keeping all 21

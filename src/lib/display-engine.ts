@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * UNIVERSAL DISPLAY & CAPABILITY ENGINE — MARK VI ("COLOSSAL" v6.0.0)
+ * UNIVERSAL DISPLAY & CAPABILITY ENGINE — MARK VI ("COLOSSAL" v6.1.0)
  * Target: src/lib/display-engine.ts
  * Decouples ergonomic formFactor from pixel-budget renderTier (1080p/720p/480p)
  * and manages Safari-safe container tokens + Sunset-Aware Cabin Night Dimmer.
