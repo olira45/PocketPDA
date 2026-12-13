@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 
-const BOOKS_DIR = process.argv[2] || path.resolve(process.cwd(), 'dist-pocket-os', 'books');
+const BOOKS_DIR = process.argv[2] || path.resolve(process.cwd(), 'offline-vault', 'books');
 const OUT_FILE = path.resolve(process.cwd(), 'public', 'packs', 'books-rag-index.json');
 const STOP = new Set(['the','and','for','that','with','this','from','have','were','they','their','which','into','about','would','there']);
 const SKIP = new Set(['manifest.json', 'books-manifest.json', 'index.json', 'catalog.json']);

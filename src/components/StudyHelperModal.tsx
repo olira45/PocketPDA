@@ -1096,35 +1096,6 @@ export default function StudyHelperModal({
                   </div>
                 </div>
 
-                {!prefs.localOnly && (
-                  <div>
-                    <label className="mb-1 block font-semibold opacity-80">
-                      Gemini API Key (AIza… or AQ.…, stored on-device)
-                    </label>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="password"
-                        value={apiKey}
-                        onChange={e => handleKeyChange(e.target.value)}
-                        placeholder="Paste Gemini API key…"
-                        className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
-                      />
-                      <button
-                        type="button"
-                        disabled={testingConn || !apiKey.trim()}
-                        onClick={() => void handleTestConnection()}
-                        className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#45695a] hover:bg-[#45695a]/10 disabled:opacity-50"
-                      >
-                        {testingConn ? 'Testing…' : 'Test Connection'}
-                      </button>
-                    </div>
-                    {connResult && (
-                      <p className={`mt-1.5 text-[11px] font-semibold ${connResult.ok ? 'text-[#45695a]' : 'text-[#b24b3a]'}`}>
-                        {connResult.message}
-                      </p>
-                    )}
-                  </div>
-                )}
 
                 <div>
                   <p className="mb-1.5 font-semibold opacity-80">Context shared with Wednesday:</p>

@@ -3,19 +3,19 @@
   "version": "6.1.6",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.1.6)",
-  "builtAt": "2026-12-13T18:42:42.984Z",
-  "bundleHash": "f16545b299560e1c4e67a3d7b5bfee4e854ecd3b34caf6621a7e3a8e110d4ee0",
-  "totalShellBytes": 50164266,
-  "totalPackBytes": 12450209,
+  "builtAt": "2026-12-13T20:28:35.510Z",
+  "bundleHash": "328c809ffac3d4a06c6c3acfd27f03f40f5c7f2861c3c9b6654b41825b070d52",
+  "totalShellBytes": 50160760,
+  "totalPackBytes": 12856279,
   "files": [
     {
       "path": "index.html",
-      "sha256": "439dfa6cdf894db7749b8268ef2bfad982fba502e4672f467058b6545fbf1819",
+      "sha256": "a4e6539e8c75558ed98b9266f5615abbb01349ee76c0f38c6833f26b98da907c",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "a54e1b91dfabf35b6266d9a31173a3d263c6fe972a68598677fa10b88bb7e0c8",
+      "sha256": "a60963c41712ba78860d323148e45e88a6cc4f19eea6813c2be345b3384220e3",
       "bytes": 164
     },
     {
@@ -89,14 +89,14 @@
       "bytes": 3078874
     },
     {
-      "path": "assets/index-BDekfJ_K.css",
-      "sha256": "f9dd6c3206d19813b8b433c944cd245766311d2a582a744a482256813efac8b8",
-      "bytes": 150022
+      "path": "assets/index-C3rdFFbE.js",
+      "sha256": "c1e343e83303302a3bf9461c05e8f27f17cb916078af0896e9e19c56216819a0",
+      "bytes": 2871636
     },
     {
-      "path": "assets/index-CZcmMnPg.js",
-      "sha256": "a59371fa7d370967c7b350d69c2b55906ecfaa94dbdc6fa85f79eac403399832",
-      "bytes": 2874898
+      "path": "assets/index-NqB8593g.css",
+      "sha256": "23429547f39af93408cf399472a06c1299987600488ad2902a4e8b669e68db26",
+      "bytes": 149778
     },
     {
       "path": "assets/leaving-BRzSR7EW.jpg",
@@ -127,8 +127,8 @@
     },
     {
       "path": "packs/books-rag-index.json",
-      "sha256": "0c74eaed8db204a3a29f06e935edd2142d1bb614baf748dd0a3a4c42699bc61a",
-      "bytes": 52176
+      "sha256": "f8744ee26a780e51bdf310c07297a9507c6351c103c1bb8d23163c61ef624090",
+      "bytes": 458246
     },
     {
       "path": "packs/learning-primers.json",

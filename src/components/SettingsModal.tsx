@@ -530,46 +530,6 @@ export default function SettingsModal({
               </button>
             </div>
 
-            {!studyPrefs.localOnly && (
-              <div>
-                <label className="mb-1 block font-semibold opacity-80">
-                  {t('geminiKeyLabel')}
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="password"
-                    value={apiKey}
-                    onChange={e => {
-                      setApiKey(e.target.value);
-                      saveGeminiApiKey(e.target.value);
-                      resetGeminiRuntimeStatus();
-                      setGeminiTestMsg(null);
-                    }}
-                    placeholder={t('pasteGeminiPlaceholder')}
-                    className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
-                  />
-                  <button
-                    type="button"
-                    disabled={testingGemini || !apiKey.trim()}
-                    onClick={() => {
-                      setTestingGemini(true);
-                      setGeminiTestMsg(null);
-                      void verifyGeminiConnection(apiKey)
-                        .then(r => setGeminiTestMsg({ ok: r.ok, text: r.message }))
-                        .finally(() => setTestingGemini(false));
-                    }}
-                    className="shrink-0 rounded-xl border border-[#45695a] px-3 py-2 text-xs font-semibold text-[#274e3e] hover:bg-[#45695a]/15 disabled:opacity-50 dark:border-[#85cba8]/65 dark:text-[#c7ecd8] dark:hover:bg-[#45695a]/30"
-                  >
-                    {testingGemini ? t('testingEllipsis') : t('testConnection')}
-                  </button>
-                </div>
-                {geminiTestMsg && (
-                  <p className={`mt-1.5 text-[11px] font-semibold ${geminiTestMsg.ok ? 'text-[#2b5845] dark:text-[#9ee0bd]' : 'text-[#b24b3a] dark:text-[#f2a699]'}`}>
-                    {geminiTestMsg.text}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           <LiveSyncCard onSyncApplied={msg => { setStatusMsg(msg); onSnapshotRestored(msg); }} />
