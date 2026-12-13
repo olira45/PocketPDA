@@ -42,8 +42,10 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
 export async function openPdf(book: Book) {
   if (book.pdf.type === 'application/vnd.pocket-vault-epub+json') {
     const meta = JSON.parse(await book.pdf.text()) as { vaultFile: string };
-    const resp = await fetch(`/books/${encodeURIComponent(meta.vaultFile)}`);
-    if (!resp.ok) throw new Error(`Could not load ${meta.vaultFile} from vault.`);
+    const resp = await fetch(`/books/${meta.vaultFile}`, { cache: 'force-cache' });
+    if (!resp.ok || (resp.headers.get('content-type') || '').includes('text/html')) {
+      throw new Error(`Vault file ${meta.vaultFile} is unavailable offline. Refresh once while connected.`);
+    }
     const epubBlob = await resp.blob();
     return (await openVirtualDocument({ ...book, pdf: epubBlob })) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
   }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-pda-mark6-v6.1.7';
+const CACHE_NAME = 'pocket-pda-mark6-v6.2.0';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 const PRECACHE_ASSETS = [...APP_SHELL];
@@ -30,6 +30,23 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+
+  if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
+    event.respondWith(
+      caches.open('pocket-pda-books-vault-v1').then(async cache => {
+        const cached = await cache.match(request);
+        if (cached && !(cached.headers.get('content-type') || '').includes('text/html')) {
+          return cached;
+        }
+        const fresh = await fetch(request, { cache: 'no-store' });
+        if (fresh.ok && !(fresh.headers.get('content-type') || '').includes('text/html')) {
+          cache.put(request, fresh.clone());
+        }
+        return fresh;
+      })
+    );
+    return;
+  }
 
   if (request.method === 'POST' && url.origin === self.location.origin && url.searchParams.has('share-target')) {
     event.respondWith(

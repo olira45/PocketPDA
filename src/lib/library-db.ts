@@ -144,41 +144,35 @@ export async function seedPreloadedBooksIfNeeded(): Promise<void> {
   seedPromise = (async () => {
     try {
       const existing = await getBooks();
-      const existingIds = new Set(existing.map(b => b.id));
-      const res = await fetch('/packs/books-rag-index.json');
-      if (!res.ok) return;
-      const rag = await res.json() as { chunks?: Array<{ book: string; title: string; page: number }> };
-      const chunks = Array.isArray(rag.chunks) ? rag.chunks : [];
-      const byBook = new Map<string, { title: string; author: string; maxPage: number }>();
-      for (const c of chunks) {
-        if (!c.book) continue;
-        const raw = c.title || c.book.replace(/\.epub$/i, '');
-        const parts = raw.split(' — ');
-        const title = parts[0]?.trim() || raw;
-        const author = parts.slice(1).join(' — ').trim() || 'Pocket Library';
-        const prev = byBook.get(c.book);
-        byBook.set(c.book, {
-          title,
-          author,
-          maxPage: Math.max(prev?.maxPage ?? 12, (c.page || 1) * 4),
-        });
+      const existingIds = new Set<string>();
+      for (const b of existing) {
+        if (b.id.startsWith('vault-epub-')) {
+          await deleteBook(b.id);
+        } else {
+          existingIds.add(b.id);
+        }
       }
-
+      const res = await fetch('/packs/books-catalog.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json() as {
+        books?: Array<{ id: string; slugFile: string; title: string; author: string; totalPages: number }>;
+      };
+      const list = Array.isArray(data.books) ? data.books : [];
       let idx = 0;
-      for (const [fileName, meta] of byBook.entries()) {
-        const id = `vault-epub-${fileName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-        if (existingIds.has(id)) continue;
-        // Store a lightweight pointer blob; openPdf() fetches /books/<fileName> lazily on open
-        const pointerBlob = new Blob([JSON.stringify({ vaultFile: fileName })], { type: 'application/vnd.pocket-vault-epub+json' });
+      for (const item of list) {
+        if (existingIds.has(item.id)) continue;
+        const pointerBlob = new Blob([JSON.stringify({ vaultFile: item.slugFile })], {
+          type: 'application/vnd.pocket-vault-epub+json',
+        });
         await saveBook({
-          id,
-          title: meta.title,
-          author: meta.author,
+          id: item.id,
+          title: item.title,
+          author: item.author,
           genre: 'Foundational Vault',
           tags: ['epub', 'vault'],
           pdf: pointerBlob,
-          cover: makeCleanCoverBlob(meta.title, meta.author),
-          totalPages: meta.maxPage,
+          cover: makeCleanCoverBlob(item.title, item.author),
+          totalPages: item.totalPages,
           currentPage: 1,
           addedAt: Date.now() - idx * 1000,
           lastReadAt: null,
@@ -186,7 +180,7 @@ export async function seedPreloadedBooksIfNeeded(): Promise<void> {
         idx += 1;
       }
     } catch {
-      // Offline fallback if index not yet fetched
+      // Offline fallback if catalog not yet cached
     }
   })();
   return seedPromise;

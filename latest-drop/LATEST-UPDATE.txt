@@ -1,5 +1,5 @@
 POCKET PDA — MARK VI: COLOSSAL (v6.1.7) AUTOMATIC UPDATE STAMP
-Updated: 2026-12-13T22:14:18.117Z
+Updated: 2026-12-13T23:10:07.240Z
 Release Tag: MarkVI-Colossal-V6.1.7
 Car OS / Offline Web Drop: Colossal-Car-OS/ (run boot-car-os.sh or boot-car-os.bat -> http://127.0.0.1:4173)
 APK Path: pocket-station-128gb/2-Android-Field-Kit/PocketPDA-v6.1.7-64bit.apk

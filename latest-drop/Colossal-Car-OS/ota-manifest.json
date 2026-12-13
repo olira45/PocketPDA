@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "6.1.7",
+  "version": "6.2.0",
   "codename": "Mark VI: Colossal",
-  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.1.7)",
-  "builtAt": "2026-12-13T22:14:02.244Z",
-  "bundleHash": "a93695d1f4eb68bd911d78b1b23161c0a85cf24c61d6b9cbd4897aa002942031",
-  "totalShellBytes": 50158216,
-  "totalPackBytes": 13013030,
+  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.2.0)",
+  "builtAt": "2026-12-13T23:09:49.973Z",
+  "bundleHash": "806b478c8661e47e5bbd85f62b1cbe424a316b17cf9944b9f558b557d6356833",
+  "totalShellBytes": 50256870,
+  "totalPackBytes": 13025167,
   "files": [
     {
       "path": "index.html",
-      "sha256": "31d3477baddb61fc2b5eb36a0614b536a2dc9da0d9303aa68fcd41add0518fa2",
+      "sha256": "6ce4fc037fb91128b28749e775788cbd30076fea30dfdf02d5efc1e9f681abeb",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "394a7c7160f64a6cd5bf59ad282a72524dff7ea99212d91a2e0c0c2a70b35caa",
+      "sha256": "ce1bac493e41612aba10abcafc98a7b2fa3713c9bd2e3a3acc7ecc3bb68f3894",
       "bytes": 164
     },
     {
@@ -89,14 +89,14 @@
       "bytes": 3078874
     },
     {
-      "path": "assets/index-DTXoqtkO.css",
-      "sha256": "0589cde802a581ecd20f061deb73f22b9279d2179ac64ebdfa0e0089bbe2342c",
-      "bytes": 148363
+      "path": "assets/index-B4DChYQm.css",
+      "sha256": "bce15727de2f37015c436accbcd08f656ec41aee9b00167a45d9fc5c166520e3",
+      "bytes": 164466
     },
     {
-      "path": "assets/index-g-WdL1zO.js",
-      "sha256": "bdc4d488078eea04adeb298b9720bee4570e97d6a010cfae1449051389d5a462",
-      "bytes": 2870507
+      "path": "assets/index-Qe9CbNQ0.js",
+      "sha256": "11053e75ba9752653412679d9ad36f77b3dd6bdeb1ce93b26255f16aea7cd5f7",
+      "bytes": 2953058
     },
     {
       "path": "assets/leaving-BRzSR7EW.jpg",
@@ -124,6 +124,11 @@
       "path": "packs/bible-full.json",
       "sha256": "2ebae59aa4a08b68a0ae899614d1d0ec46e7a8bc9235a52c55952427175cf4f3",
       "bytes": 4217899
+    },
+    {
+      "path": "packs/books-catalog.json",
+      "sha256": "ace0f99ee514d0dbb8f510d79f6763e35f9047243bcc3ef77fd608d36992363d",
+      "bytes": 12137
     },
     {
       "path": "packs/books-rag-index.json",

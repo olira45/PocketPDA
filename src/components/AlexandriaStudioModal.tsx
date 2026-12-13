@@ -66,7 +66,7 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
       updatedAtIso: new Date().toISOString(),
       sourceWing: isEInk ? 'READER_EINK' : 'WEB_DOCK'
     });
-    speakUtterance(token.normalizedSpokenText, 'en');
+    speakUtterance({ text: token.normalizedSpokenText });
   };
 
   return (

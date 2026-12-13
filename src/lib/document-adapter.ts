@@ -33,11 +33,13 @@ function extractParagraphsFromWordXml(xml: string): string[] {
 }
 
 function extractParagraphsFromHtml(html: string): string[] {
-  const withoutScripts = html
+  const withoutNoise = html
+    .replace(/<head\b[\s\S]*?<\/head>/gi, ' ')
     .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ');
-  const blockSplit = withoutScripts
-    .replace(/<\/(p|div|h[1-6]|li|tr|blockquote|br)\s*>/gi, '\n\n')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ');
+  const blockSplit = withoutNoise
+    .replace(/<\/(p|div|h[1-6]|li|tr|blockquote|section|article|br)\s*>/gi, '\n\n')
     .replace(/<br\s*\/?>/gi, '\n');
   const stripped = decodeXmlEntities(blockSplit.replace(/<[^>]+>/g, ' '));
   return stripped
@@ -122,13 +124,55 @@ export async function extractDocumentPagesFromBlob(blob: Blob, hintName = ''): P
         return paginateParagraphs(paras);
       }
 
-      // 2. EPUB archive (concatenate XHTML/HTML spine chapters in order)
-      const htmlEntries = entries
-        .filter(e => /\.(xhtml|html|htm)$/i.test(e.name) && !e.name.toLowerCase().includes('nav'))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      if (htmlEntries.length > 0) {
+      // 2. EPUB archive (follow true META-INF/container.xml -> OPF <spine> reading order)
+      const byPath = new Map(entries.map(e => [e.name.replace(/\\/g, '/'), e]));
+      let opfPath = '';
+      const containerEntry = entries.find(e => e.name.replace(/\\/g, '/').toLowerCase() === 'meta-inf/container.xml');
+      if (containerEntry) {
+        const cXml = decoder.decode(containerEntry.bytes);
+        const m = cXml.match(/full-path=["']([^"']+)["']/i);
+        if (m) opfPath = m[1];
+      }
+      if (!opfPath) {
+        const anyOpf = entries.find(e => /\.opf$/i.test(e.name));
+        if (anyOpf) opfPath = anyOpf.name.replace(/\\/g, '/');
+      }
+      let orderedEntries: typeof entries = [];
+      if (opfPath && byPath.has(opfPath)) {
+        const opfXml = decoder.decode(byPath.get(opfPath)!.bytes);
+        const baseDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+        const manifest = new Map<string, string>();
+        for (const tag of opfXml.match(/<item\b[^>]*>/gi) || []) {
+          const idM = tag.match(/\bid=["']([^"']+)["']/i);
+          const hrefM = tag.match(/\bhref=["']([^"']+)["']/i);
+          if (idM && hrefM) {
+            const rawHref = decodeURIComponent(hrefM[1].split('#')[0]);
+            const parts = (baseDir + rawHref).split('/');
+            const norm: string[] = [];
+            for (const seg of parts) {
+              if (!seg || seg === '.') continue;
+              if (seg === '..') norm.pop();
+              else norm.push(seg);
+            }
+            manifest.set(idM[1], norm.join('/'));
+          }
+        }
+        for (const ref of opfXml.match(/<itemref\b[^>]*>/gi) || []) {
+          const idrefM = ref.match(/\bidref=["']([^"']+)["']/i);
+          if (idrefM && manifest.has(idrefM[1])) {
+            const hit = byPath.get(manifest.get(idrefM[1])!);
+            if (hit) orderedEntries.push(hit);
+          }
+        }
+      }
+      if (orderedEntries.length === 0) {
+        orderedEntries = entries
+          .filter(e => /\.(xhtml|html|htm)$/i.test(e.name) && !e.name.toLowerCase().includes('nav'))
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+      }
+      if (orderedEntries.length > 0) {
         const allParas: string[] = [];
-        for (const entry of htmlEntries) {
+        for (const entry of orderedEntries) {
           allParas.push(...extractParagraphsFromHtml(decoder.decode(entry.bytes)));
         }
         return paginateParagraphs(allParas);

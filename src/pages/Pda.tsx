@@ -70,7 +70,6 @@ import { HorizonRoutePicker } from '../components/HorizonRoutePicker';
 import FeedbackModal from '../components/FeedbackModal';
 import FieldManualModal from '../components/FieldManualModal';
 import { ExportBridgeButton } from '../components/ExportBridgeButton';
-import { buildDemoSafeOverlayStore, loadDemoSafeMode, saveDemoSafeMode } from '../lib/demo-safe';
 import { buildNotesExportPayload } from '../lib/export-bridge';
 import DictionaryModal from '../components/DictionaryModal';
 import InkPad from '../components/InkPad';
@@ -81,7 +80,9 @@ import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModa
 import StillnessStudioModal, { type StillnessDoor } from '../components/StillnessStudioModal';
 import StudyHelperModal from '../components/StudyHelperModal';
 import { SpatialRoomShell } from '../components/SpatialRoomShell';
-import { CarDeskA2UIBanner } from '../components/CarDeskA2UIBanner';
+import { OfflineWorkbench } from '../components/multimodal/OfflineWorkbench';
+import { OfflineAudiobookReader } from '../components/multimodal/OfflineAudiobookReader';
+import { OfflineReferenceVault } from '../components/multimodal/OfflineReferenceVault';
 import SystemCheckModal from '../components/SystemCheckModal';
 import UniversalSuiteModal from '../components/UniversalSuiteModal';
 import UsageInsightsModal from '../components/UsageInsightsModal';
@@ -287,8 +288,7 @@ export default function Pda() {
   const [showSettings, setShowSettings] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showFieldManual, setShowFieldManual] = useState(false);
-  const [demoSafe, setDemoSafe] = useState<boolean>(loadDemoSafeMode);
-  const [miniWidgetPopped, setMiniWidgetPopped] = useState<boolean>(loadMiniWidgetPopped);
+    const [miniWidgetPopped, setMiniWidgetPopped] = useState<boolean>(loadMiniWidgetPopped);
   const [showSystemCheck, setShowSystemCheck] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -366,6 +366,10 @@ export default function Pda() {
 
   // Notes / Journal state
   const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal' | 'major' | 'minor'>('all');
+  const [notesMode, setNotesMode] = useState<'entries' | 'jarvis' | 'audiobook' | 'vault20'>('entries');
+  const [mmVaultCount, setMmVaultCount] = useState<number>(0);
+  const [mmExternalQuery, setMmExternalQuery] = useState<{ query: string; nonce: number } | null>(null);
+  const [mmBookRequest, setMmBookRequest] = useState<{ bookId: string; nonce: number } | null>(null);
   const [noteQuery, setNoteQuery] = useState('');
   const [noteModal, setNoteModal] = useState<Partial<PdaNote> | null>(null);
   const [noteCardDrafts, setNoteCardDrafts] = useState<OfflineFlashcardCandidate[]>([]);
@@ -641,21 +645,7 @@ export default function Pda() {
 
   useEffect(() => subscribeLiveSyncStatus(setLiveSyncStatus), []);
 
-  useEffect(() => {
-    const onDemoChanged = () => setDemoSafe(loadDemoSafeMode());
-    const onMiniChanged = () => setMiniWidgetPopped(loadMiniWidgetPopped());
-    window.addEventListener('pocket-demo-safe-changed', onDemoChanged);
-    window.addEventListener('pocket-mini-widget-changed', onMiniChanged);
-    return () => {
-      window.removeEventListener('pocket-demo-safe-changed', onDemoChanged);
-      window.removeEventListener('pocket-mini-widget-changed', onMiniChanged);
-    };
-  }, []);
-
-  const displayStore = useMemo(
-    () => (demoSafe ? buildDemoSafeOverlayStore(today) : store),
-    [demoSafe, store, today]
-  );
+  const displayStore = store;
 
   useEffect(() => {
     const syncWidget = () => {
@@ -2469,25 +2459,10 @@ export default function Pda() {
       <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {tab === 'today' && (
           <div className="space-y-3.5">
-            {demoSafe && (
-              <div
-                data-testid="banner-demo-safe-active"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200"
-              >
-                <span>Projector Demo-Safe Mode Active (CBU Sample Data Shown · Personal Data Hidden)</span>
-                <button
-                  type="button"
-                  onClick={() => saveDemoSafeMode(false)}
-                  className="rounded-full bg-amber-700 px-3 py-1 text-[11px] font-bold text-white"
-                >
-                  Exit Demo Mode
-                </button>
-              </div>
-            )}
+            
             {showHouseWelcome && (
               <>
-                <CarDeskA2UIBanner />
-          <HouseWelcomeBanner
+                          <HouseWelcomeBanner
                 isDark={isDark}
                 onDismiss={() => {
                   setHouseWelcomeDismissed(true);
@@ -3303,7 +3278,7 @@ export default function Pda() {
                 setActiveParlorGame('palm'); setWednesdayTab('games');
                 setShowStudyHelper(true);
               }}
-              onSaveScratchAsNote={text => {
+              onSaveScratchAsNote={(text: string) => {
                 setTab('notes');
                 setNoteModal({
                   title: 'Quick Desk Note',
@@ -3387,6 +3362,71 @@ export default function Pda() {
             onBack={() => stepBackUi(() => setTab('today'))}
           >
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setNotesMode('entries')}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                >
+                  Notes &amp; Journal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotesMode('jarvis')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'jarvis' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-80'}`}
+                >
+                  <Sparkles size={13} /> J.A.R.V.I.S. Workbench
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotesMode('audiobook')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                >
+                  <Volume2 size={13} /> Audiobook Studio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotesMode('vault20')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'vault20' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                >
+                  <BookOpen size={13} /> 20-Pillar Vault
+                </button>
+              </div>
+              <span className="text-[11px] opacity-70">Camera · Screen · Voice · Understand · Mirror · Concordance</span>
+            </div>
+
+            {notesMode !== 'entries' ? (
+              <div className="space-y-4 rounded-2xl border border-current/15 bg-slate-50 p-3 text-slate-900 sm:p-4">
+                {notesMode === 'jarvis' && (
+                  <OfflineWorkbench
+                    vaultBookCount={mmVaultCount || books.length}
+                    selectedExternalQuery={mmExternalQuery}
+                  />
+                )}
+                {notesMode === 'audiobook' && (
+                  <OfflineAudiobookReader
+                    vaultBookCount={mmVaultCount || books.length}
+                    selectedBookRequest={mmBookRequest}
+                    onBookCaptured={setMmVaultCount}
+                  />
+                )}
+                {notesMode === 'vault20' && (
+                  <OfflineReferenceVault
+                    onLibraryChanged={setMmVaultCount}
+                    onQueryPillarInWorkbench={(query) => {
+                      setMmExternalQuery({ query, nonce: Date.now() });
+                      setNotesMode('jarvis');
+                    }}
+                    onListenBook={(bookId) => {
+                      setMmBookRequest({ bookId, nonce: Date.now() });
+                      setNotesMode('audiobook');
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+            <>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <label className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-xs">
@@ -3592,7 +3632,8 @@ export default function Pda() {
                     </p>
                   </article>
                 ))}
-              </div>
+              </div>            )}
+            </>
             )}
           </div>
           </SpatialRoomShell>

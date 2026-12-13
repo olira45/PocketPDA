@@ -65,7 +65,7 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
       sharedAudioBus64.unlock();
       let rx = 0;
       let ry = 0;
-      if (profile === 'ISOMETRIC_4WAY') {
+      if ((profile as string) === 'ISOMETRIC_4WAY') {
         // Diagonal pyramid alignment for Q*bert on Cross D-Pad
         if (dir === 'UP') { rx = 0.72; ry = -0.72; }
         else if (dir === 'RIGHT') { rx = 0.72; ry = 0.72; }

@@ -1,5 +1,5 @@
-// Stamped dist/sw.js at 2026-12-13T22:04:37.707Z (23 assets, /packs/ excluded)
-const CACHE_NAME = 'pocket-pda-mark6-v6.1.7';
+// Stamped dist/sw.js at 2026-12-13T23:04:38.629Z (23 assets, /packs/ excluded)
+const CACHE_NAME = 'pocket-pda-mark6-v6.2.0';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 const PRECACHE_ASSETS = [
@@ -20,8 +20,8 @@ const PRECACHE_ASSETS = [
   "/assets/day7-W0OAmil9.jpg",
   "/assets/eden-Dpcw5Kz_.jpg",
   "/assets/enoch-noah-Bv41zxua.jpg",
-  "/assets/index-CFpeHoMB.css",
-  "/assets/index-CXxscU9a.js",
+  "/assets/index-CvZz6Hoc.css",
+  "/assets/index-DKMX2_I7.js",
   "/assets/leaving-BRzSR7EW.jpg",
   "/assets/mistake-_0Twh8u7.jpg",
   "/assets/pdf.worker.min-iDqQPrd3.mjs",
@@ -55,6 +55,23 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+
+  if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
+    event.respondWith(
+      caches.open('pocket-pda-books-vault-v1').then(async cache => {
+        const cached = await cache.match(request);
+        if (cached && !(cached.headers.get('content-type') || '').includes('text/html')) {
+          return cached;
+        }
+        const fresh = await fetch(request, { cache: 'no-store' });
+        if (fresh.ok && !(fresh.headers.get('content-type') || '').includes('text/html')) {
+          cache.put(request, fresh.clone());
+        }
+        return fresh;
+      })
+    );
+    return;
+  }
 
   if (request.method === 'POST' && url.origin === self.location.origin && url.searchParams.has('share-target')) {
     event.respondWith(

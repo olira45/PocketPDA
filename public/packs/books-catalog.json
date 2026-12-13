@@ -1,0 +1,366 @@
+{
+  "generatedAt": "2026-12-13T22:46:15.698Z",
+  "count": 40,
+  "books": [
+    {
+      "id": "vault-v2-book-01",
+      "slugFile": "book-01-a-court-of-splintered-harmony.epub",
+      "originalFile": "A Court of Splintered Harmony — Sarah J. Maas.epub",
+      "title": "A Court of Splintered Harmony",
+      "author": "Sarah J. Maas",
+      "totalPages": 352,
+      "chapters": 44
+    },
+    {
+      "id": "vault-v2-book-02",
+      "slugFile": "book-02-a-grief-observed.epub",
+      "originalFile": "A Grief Observed — C.S. Lewis.epub",
+      "title": "A Grief Observed",
+      "author": "C.S. Lewis",
+      "totalPages": 59,
+      "chapters": 18
+    },
+    {
+      "id": "vault-v2-book-03",
+      "slugFile": "book-03-atomic-habits.epub",
+      "originalFile": "Atomic Habits — James Clear.epub",
+      "title": "Atomic Habits",
+      "author": "James Clear",
+      "totalPages": 260,
+      "chapters": 149
+    },
+    {
+      "id": "vault-v2-book-04",
+      "slugFile": "book-04-binding-13.epub",
+      "originalFile": "Binding 13 — Chloe Walsh.epub",
+      "title": "Binding 13",
+      "author": "Chloe Walsh",
+      "totalPages": 694,
+      "chapters": 83
+    },
+    {
+      "id": "vault-v2-book-05",
+      "slugFile": "book-05-deserts-and-steppes.epub",
+      "originalFile": "Deserts and Steppes — John P. Rafferty.epub",
+      "title": "Deserts and Steppes",
+      "author": "John P. Rafferty",
+      "totalPages": 220,
+      "chapters": 15
+    },
+    {
+      "id": "vault-v2-book-06",
+      "slugFile": "book-06-flow-the-psychology-of-optimal-experience.epub",
+      "originalFile": "Flow The Psychology of Optimal Experience — Mihaly Csikszentmihalyi.epub",
+      "title": "Flow The Psychology of Optimal Experience",
+      "author": "Mihaly Csikszentmihalyi",
+      "totalPages": 457,
+      "chapters": 28
+    },
+    {
+      "id": "vault-v2-book-07",
+      "slugFile": "book-07-forests-and-grasslands.epub",
+      "originalFile": "Forests and Grasslands — John P. Rafferty.epub",
+      "title": "Forests and Grasslands",
+      "author": "John P. Rafferty",
+      "totalPages": 233,
+      "chapters": 14
+    },
+    {
+      "id": "vault-v2-book-08",
+      "slugFile": "book-08-influence-the-psychology-of-persuasion.epub",
+      "originalFile": "Influence The Psychology of Persuasion — Robert B. Cialdini.epub",
+      "title": "Influence The Psychology of Persuasion",
+      "author": "Robert B. Cialdini",
+      "totalPages": 377,
+      "chapters": 27
+    },
+    {
+      "id": "vault-v2-book-09",
+      "slugFile": "book-09-lakes-and-wetlands.epub",
+      "originalFile": "Lakes and Wetlands — John P. Rafferty.epub",
+      "title": "Lakes and Wetlands",
+      "author": "John P. Rafferty",
+      "totalPages": 223,
+      "chapters": 19
+    },
+    {
+      "id": "vault-v2-book-10",
+      "slugFile": "book-10-make-it-stick-the-science-of-successful-learning.epub",
+      "originalFile": "Make It Stick The Science of Successful Learning — Peter C. Brown, Henry L. Roediger III, Mark A. McDaniel.epub",
+      "title": "Make It Stick The Science of Successful Learning",
+      "author": "Peter C. Brown, Henry L. Roediger III, Mark A. McDaniel",
+      "totalPages": 314,
+      "chapters": 113
+    },
+    {
+      "id": "vault-v2-book-11",
+      "slugFile": "book-11-mere-christianity.epub",
+      "originalFile": "Mere Christianity — C.S. Lewis.epub",
+      "title": "Mere Christianity",
+      "author": "C.S. Lewis",
+      "totalPages": 209,
+      "chapters": 62
+    },
+    {
+      "id": "vault-v2-book-12",
+      "slugFile": "book-12-miracles.epub",
+      "originalFile": "Miracles — C.S. Lewis.epub",
+      "title": "Miracles",
+      "author": "C.S. Lewis",
+      "totalPages": 221,
+      "chapters": 68
+    },
+    {
+      "id": "vault-v2-book-13",
+      "slugFile": "book-13-money-cometh-to-the-body-of-christ.epub",
+      "originalFile": "Money Cometh to the Body of Christ — Leroy Thompson.epub",
+      "title": "Money Cometh to the Body of Christ",
+      "author": "Leroy Thompson",
+      "totalPages": 381,
+      "chapters": 21
+    },
+    {
+      "id": "vault-v2-book-14",
+      "slugFile": "book-14-oceans-and-oceanography.epub",
+      "originalFile": "Oceans and Oceanography — John P. Rafferty.epub",
+      "title": "Oceans and Oceanography",
+      "author": "John P. Rafferty",
+      "totalPages": 258,
+      "chapters": 17
+    },
+    {
+      "id": "vault-v2-book-15",
+      "slugFile": "book-15-out-of-the-silent-planet.epub",
+      "originalFile": "Out of the Silent Planet — C.S. Lewis.epub",
+      "title": "Out of the Silent Planet",
+      "author": "C.S. Lewis",
+      "totalPages": 182,
+      "chapters": 8
+    },
+    {
+      "id": "vault-v2-book-16",
+      "slugFile": "book-16-perelandra.epub",
+      "originalFile": "Perelandra — C.S. Lewis.epub",
+      "title": "Perelandra",
+      "author": "C.S. Lewis",
+      "totalPages": 290,
+      "chapters": 38
+    },
+    {
+      "id": "vault-v2-book-17",
+      "slugFile": "book-17-rivers-and-streams.epub",
+      "originalFile": "Rivers and Streams — Britannica Educational Publishing.epub",
+      "title": "Rivers and Streams",
+      "author": "Britannica Educational Publishing",
+      "totalPages": 278,
+      "chapters": 22
+    },
+    {
+      "id": "vault-v2-book-18",
+      "slugFile": "book-18-second-variety.epub",
+      "originalFile": "Second Variety — Philip K. Dick.epub",
+      "title": "Second Variety",
+      "author": "Philip K. Dick",
+      "totalPages": 60,
+      "chapters": 19
+    },
+    {
+      "id": "vault-v2-book-19",
+      "slugFile": "book-19-stoic-six-pack.epub",
+      "originalFile": "Stoic Six Pack — Marcus Aurelius, Epictetus, Seneca.epub",
+      "title": "Stoic Six Pack",
+      "author": "Marcus Aurelius, Epictetus, Seneca",
+      "totalPages": 1092,
+      "chapters": 438
+    },
+    {
+      "id": "vault-v2-book-20",
+      "slugFile": "book-20-studies-in-medieval-and-renaissance-literature.epub",
+      "originalFile": "Studies in Medieval and Renaissance Literature — C.S. Lewis.epub",
+      "title": "Studies in Medieval and Renaissance Literature",
+      "author": "C.S. Lewis",
+      "totalPages": 247,
+      "chapters": 130
+    },
+    {
+      "id": "vault-v2-book-21",
+      "slugFile": "book-21-surprised-by-joy.epub",
+      "originalFile": "Surprised by Joy — C.S. Lewis.epub",
+      "title": "Surprised by Joy",
+      "author": "C.S. Lewis",
+      "totalPages": 222,
+      "chapters": 23
+    },
+    {
+      "id": "vault-v2-book-22",
+      "slugFile": "book-22-that-hideous-strength.epub",
+      "originalFile": "That Hideous Strength — C.S. Lewis.epub",
+      "title": "That Hideous Strength",
+      "author": "C.S. Lewis",
+      "totalPages": 291,
+      "chapters": 31
+    },
+    {
+      "id": "vault-v2-book-23",
+      "slugFile": "book-23-the-abolition-of-man.epub",
+      "originalFile": "The Abolition of Man — C.S. Lewis.epub",
+      "title": "The Abolition of Man",
+      "author": "C.S. Lewis",
+      "totalPages": 68,
+      "chapters": 17
+    },
+    {
+      "id": "vault-v2-book-24",
+      "slugFile": "book-24-the-alchemist.epub",
+      "originalFile": "The Alchemist — Paulo Coelho.epub",
+      "title": "The Alchemist",
+      "author": "Paulo Coelho",
+      "totalPages": 131,
+      "chapters": 16
+    },
+    {
+      "id": "vault-v2-book-25",
+      "slugFile": "book-25-the-body-keeps-the-score.epub",
+      "originalFile": "The Body Keeps the Score — Bessel van der Kolk.epub",
+      "title": "The Body Keeps the Score",
+      "author": "Bessel van der Kolk",
+      "totalPages": 605,
+      "chapters": 85
+    },
+    {
+      "id": "vault-v2-book-26",
+      "slugFile": "book-26-the-business-of-heaven.epub",
+      "originalFile": "The Business of Heaven — C.S. Lewis.epub",
+      "title": "The Business of Heaven",
+      "author": "C.S. Lewis",
+      "totalPages": 331,
+      "chapters": 25
+    },
+    {
+      "id": "vault-v2-book-27",
+      "slugFile": "book-27-the-chronicles-of-narnia-complete-7-book-collect.epub",
+      "originalFile": "The Chronicles of Narnia Complete 7-Book Collection — C.S. Lewis.epub",
+      "title": "The Chronicles of Narnia Complete 7-Book Collection",
+      "author": "C.S. Lewis",
+      "totalPages": 973,
+      "chapters": 130
+    },
+    {
+      "id": "vault-v2-book-28",
+      "slugFile": "book-28-the-dark-tower.epub",
+      "originalFile": "The Dark Tower — C.S. Lewis.epub",
+      "title": "The Dark Tower",
+      "author": "C.S. Lewis",
+      "totalPages": 163,
+      "chapters": 17
+    },
+    {
+      "id": "vault-v2-book-29",
+      "slugFile": "book-29-the-four-loves.epub",
+      "originalFile": "The Four Loves — C.S. Lewis.epub",
+      "title": "The Four Loves",
+      "author": "C.S. Lewis",
+      "totalPages": 137,
+      "chapters": 10
+    },
+    {
+      "id": "vault-v2-book-30",
+      "slugFile": "book-30-the-great-divorce.epub",
+      "originalFile": "The Great Divorce — C.S. Lewis.epub",
+      "title": "The Great Divorce",
+      "author": "C.S. Lewis",
+      "totalPages": 94,
+      "chapters": 30
+    },
+    {
+      "id": "vault-v2-book-31",
+      "slugFile": "book-31-the-mysterious-howling.epub",
+      "originalFile": "The Mysterious Howling — Maryrose Wood.epub",
+      "title": "The Mysterious Howling",
+      "author": "Maryrose Wood",
+      "totalPages": 69,
+      "chapters": 79
+    },
+    {
+      "id": "vault-v2-book-32",
+      "slugFile": "book-32-the-naked-sun.epub",
+      "originalFile": "The Naked Sun — Isaac Asimov.epub",
+      "title": "The Naked Sun",
+      "author": "Isaac Asimov",
+      "totalPages": 217,
+      "chapters": 18
+    },
+    {
+      "id": "vault-v2-book-33",
+      "slugFile": "book-33-the-problem-of-evil-selected-readings.epub",
+      "originalFile": "The Problem of Evil Selected Readings — Michael L. Peterson.epub",
+      "title": "The Problem of Evil Selected Readings",
+      "author": "Michael L. Peterson",
+      "totalPages": 804,
+      "chapters": 46
+    },
+    {
+      "id": "vault-v2-book-34",
+      "slugFile": "book-34-the-universal-compendium-of-wisdom-and-virtue.epub",
+      "originalFile": "The Universal Compendium of Wisdom and Virtue — O. Lira.epub",
+      "title": "The Universal Compendium of Wisdom and Virtue",
+      "author": "O. Lira",
+      "totalPages": 5,
+      "chapters": 14
+    },
+    {
+      "id": "vault-v2-book-35",
+      "slugFile": "book-35-the-weight-of-glory.epub",
+      "originalFile": "The Weight of Glory — C.S. Lewis.epub",
+      "title": "The Weight of Glory",
+      "author": "C.S. Lewis",
+      "totalPages": 1,
+      "chapters": 2
+    },
+    {
+      "id": "vault-v2-book-36",
+      "slugFile": "book-36-think-again.epub",
+      "originalFile": "Think Again — Adam Grant.epub",
+      "title": "Think Again",
+      "author": "Adam Grant",
+      "totalPages": 871,
+      "chapters": 146
+    },
+    {
+      "id": "vault-v2-book-37",
+      "slugFile": "book-37-till-we-have-faces.epub",
+      "originalFile": "Till We Have Faces — C.S. Lewis.epub",
+      "title": "Till We Have Faces",
+      "author": "C.S. Lewis",
+      "totalPages": 244,
+      "chapters": 29
+    },
+    {
+      "id": "vault-v2-book-38",
+      "slugFile": "book-38-what-is-religion-what-is-reason.epub",
+      "originalFile": "What is Religion What is Reason — Dr. Nathan Agee.epub",
+      "title": "What is Religion What is Reason",
+      "author": "Dr. Nathan Agee",
+      "totalPages": 26,
+      "chapters": 37
+    },
+    {
+      "id": "vault-v2-book-39",
+      "slugFile": "book-39-with-folded-hands-and-searching-mind.epub",
+      "originalFile": "With Folded Hands... and Searching Mind — Jack Williamson.epub",
+      "title": "With Folded Hands... and Searching Mind",
+      "author": "Jack Williamson",
+      "totalPages": 56,
+      "chapters": 14
+    },
+    {
+      "id": "vault-v2-book-40",
+      "slugFile": "book-40-yours-jack-spiritual-direction-from-c-s-lewis.epub",
+      "originalFile": "Yours, Jack Spiritual Direction from C.S. Lewis — C.S. Lewis.epub",
+      "title": "Yours, Jack Spiritual Direction from C.S. Lewis",
+      "author": "C.S. Lewis",
+      "totalPages": 414,
+      "chapters": 49
+    }
+  ]
+}
