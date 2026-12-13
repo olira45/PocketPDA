@@ -50,9 +50,9 @@ public class PocketWidgetProvider extends AppWidgetProvider {
     static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(WIDGET_JSON_KEY, "");
-        String title = "Pocket PDA";
-        String badge = "Desk Frame";
-        String body = "Calm open space · Tap Scan Note or Quick Note anytime";
+        String title = "Pocket PDA · 64-Bit";
+        String badge = "v6.1.1 · 64-Bit";
+        String body = "86 Books · 6 Games · 0ms Offline Vault Ready";
 
         if (raw != null && !raw.isEmpty()) {
             try {

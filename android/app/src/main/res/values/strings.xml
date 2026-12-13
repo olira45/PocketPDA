@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pocket PDA</string>
-    <string name="widget_label">Pocket PDA Desk Frame</string>
+    <string name="widget_label">Pocket PDA Hybrid Desk (64-Bit)</string>
     <string name="widget_desc">Quick launch for Scan Note, Quick Note, Wednesday, and Bible</string>
     <string name="shortcut_scan_short">Scan Note</string>
     <string name="shortcut_scan_long">Snap &amp; Scan Note</string>
@@ -11,4 +11,6 @@
     <string name="shortcut_wed_long">Ask W.E.D.N.E.S.D.A.Y.</string>
     <string name="shortcut_bible_short">Daily Verse</string>
     <string name="shortcut_bible_long">Open Holy Bible</string>
+    <string name="wednesday_widget_label">W.E.D.N.E.S.D.A.Y. Steward (3x2)</string>
+    <string name="wednesday_widget_desc">Obsidian &amp; gold quick command for Baritone Talk, Veronica, and Scan</string>
 </resources>

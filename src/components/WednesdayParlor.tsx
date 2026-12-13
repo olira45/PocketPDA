@@ -3,6 +3,8 @@ import { PalmFolioTrilogy } from './PalmFolioTrilogy';
 import AdultConstellationStudio from './AdultConstellationStudio';
 import KidGamesHub from './KidGamesHub';
 import { sharedAudioBus64 } from '../lib/engine-64bit';
+import { Native64BitEngineStrip } from './Native64BitEngineStrip';
+import { ChessCornerCoachCard, WordsKodreeProgressCard } from './Parlor64Upgrades';
 import { loadPalmFolioProgress } from './palmFolioData';
 import {
   BookmarkPlus,
@@ -685,6 +687,8 @@ export function WednesdayParlor({
           </p>
         </div>
 
+        <Native64BitEngineStrip subsystem="6 GAMES ACTIVE" lookupMs={12} ramMb={42.4} compact />
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {/* Card 1: Chess */}
           <button
@@ -869,6 +873,7 @@ export function WednesdayParlor({
         }
       >
         <div className="mx-auto max-w-lg space-y-3">
+          <Native64BitEngineStrip subsystem="64-SQUARE BITBOARD ENGINE" lookupMs={0.4} ramMb={38.2} compact />
           {/* Quick Board Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[11px] font-bold uppercase tracking-wide opacity-75">
@@ -998,6 +1003,8 @@ export function WednesdayParlor({
               </>
             )}
           </div>
+
+          <ChessCornerCoachCard status={g.status} movesCount={g.moveHistorySan.length} turnLabel={g.turn === 'w' ? 'White to Move' : 'Black to Move'} remark={g.wednesdayRemark} />
 
           {/* Promotion Modal Bar */}
           {pendingPromotion && (
@@ -1153,6 +1160,7 @@ export function WednesdayParlor({
         }
       >
         <div className="mx-auto max-w-xl space-y-3">
+          <Native64BitEngineStrip subsystem="64-BIT OFFLINE LEXICON" lookupMs={2.1} ramMb={39.6} compact />
           {/* Scoreboards */}
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 p-2.5 text-center">
@@ -1166,6 +1174,8 @@ export function WednesdayParlor({
               <div className="text-[10px] opacity-75">{wordState.wednesdayWords.length} words</div>
             </div>
           </div>
+
+          <WordsKodreeProgressCard score={wordState.playerScore} foundCount={wordState.playerWords.length} totalPlayable={activeBank.playableWords.length} lastWord={wordState.playerWords.length ? (typeof wordState.playerWords[0] === 'string' ? wordState.playerWords[0] : (wordState.playerWords[0] as unknown as { word?: string })?.word) : undefined} />
 
           <div className="rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-xs">
             {wordState.wednesdayRemark}

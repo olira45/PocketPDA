@@ -95,6 +95,7 @@ import {
 } from '../lib/wednesday-offline-nlp';
 
 import WednesdayParlor, { type ParlorGameId } from './WednesdayParlor';
+import { WednesdayCommandDeck } from './WednesdayCommandDeck';
 
 interface StudyHelperModalProps {
   educationStage?: EducationStage;
@@ -496,13 +497,14 @@ export default function StudyHelperModal({
               modalTab === 'games' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Gamepad2 size={12} /> Games (5)
+            <Gamepad2 size={12} /> Games (6)
           </button>
         </div>
 
         <div className="space-y-3 text-xs">
           {modalTab === 'companion' && (
             <>
+              <WednesdayCommandDeck onSaveNote={onSaveAsNote} onDeployVeronica={(p) => void runAction('custom', p)} />
               <div className="rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3">
                 <p className="font-semibold text-[#45695a]">At your service! I am Wednesday.</p>
                 <p className="mt-0.5 text-[11px] font-medium leading-relaxed">{WEDNESDAY_IDENTITY_LINE}</p>

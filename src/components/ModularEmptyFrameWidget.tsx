@@ -119,6 +119,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
   }, [state.countdownDate]);
 
   const modules: Array<{ id: FrameModuleId; label: string }> = [
+    { id: 'steward_hub', label: copy('Hybrid Steward Desk (64-Bit)', 'Escritorio Híbrido (64-Bit)', 'Bureau Hybride (64-Bit)') },
     { id: 'empty', label: copy('Blank Frame (Breathing Space)', 'Marco Vacío', 'Cadre Vide') },
     { id: 'palm_folio', label: copy('The Palm Folio Trilogy', 'Trilogía Folio de Palma', 'Trilogie Folio') },
     { id: 'daily_proverb', label: copy('Daily Wisdom Anchor', 'Proverbio Diario', 'Proverbe du Jour') },
@@ -209,6 +210,22 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
               {m.label}
             </button>
           ))}
+        </div>
+      )}
+
+      {state.module === 'steward_hub' && !pickerOpen && (
+        <div className="mt-2.5 space-y-2 rounded-xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-inner">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-xs font-black text-amber-300">✦ W.E.D.N.E.S.D.A.Y. Hybrid Desk</span>
+            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">64-Bit · 6 Games · 86 Books</span>
+          </div>
+          <p className="text-[11px] text-zinc-300">{nextTaskTitle ? `Next Focus: ${nextTaskTitle}` : `Palm Folio: ${folioStats.solved}/21 Seals · ${folioStats.symbols}/6 Symbols · Offline Vault Ready`}</p>
+          <div className="grid grid-cols-4 gap-1.5 text-[10px] font-bold">
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('pocket-wednesday-summon', { detail: { prompt: 'Brief me for today' } }))} className="rounded-lg bg-amber-600 py-1.5 text-white">🎙️ Steward</button>
+            <button type="button" onClick={onOpenPalmFolio} className="rounded-lg border border-amber-500/40 bg-zinc-900 py-1.5 text-amber-200">✒️ Folio</button>
+            <button type="button" onClick={onOpenTasks} className="rounded-lg border border-zinc-700 bg-zinc-900 py-1.5 text-zinc-200">✓ Tasks</button>
+            <button type="button" onClick={onOpenBible} className="rounded-lg border border-zinc-700 bg-zinc-900 py-1.5 text-zinc-200">📖 Bible</button>
+          </div>
         </div>
       )}
 

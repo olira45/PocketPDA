@@ -1,6 +1,7 @@
 import { getNativeBridge } from './platform-bridge';
 
 export type FrameModuleId =
+  | 'steward_hub'
   | 'empty'
   | 'palm_folio'
   | 'daily_proverb'
@@ -20,6 +21,7 @@ export const FRAME_STORAGE_KEY = 'pocket-pda-modular-frame-v1';
 export const MINI_WIDGET_OPEN_KEY = 'pocket-pda-mini-widget-popped-v1';
 
 const VALID_MODULES: ReadonlyArray<FrameModuleId> = [
+  'steward_hub',
   'empty',
   'palm_folio',
   'daily_proverb',
@@ -30,7 +32,7 @@ const VALID_MODULES: ReadonlyArray<FrameModuleId> = [
 
 export function defaultFrameState(): FrameState {
   return {
-    module: 'empty',
+    module: 'steward_hub',
     countdownLabel: 'Semester Milestone',
     countdownDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     scratchText: '',
@@ -40,7 +42,8 @@ export function defaultFrameState(): FrameState {
 
 export function normalizeFrameState(raw?: Partial<FrameState> | null): FrameState {
   const def = defaultFrameState();
-  const mod = raw?.module && VALID_MODULES.includes(raw.module) ? raw.module : 'empty';
+  const rawMod = raw?.module === 'empty' && !raw?.updatedAt ? 'steward_hub' : raw?.module;
+  const mod = rawMod && VALID_MODULES.includes(rawMod) ? rawMod : 'steward_hub';
   return {
     module: mod,
     countdownLabel: typeof raw?.countdownLabel === 'string' ? raw.countdownLabel : def.countdownLabel,
@@ -113,6 +116,11 @@ export function computeFrameWidgetSummary(
   extras?: { nextTaskTitle?: string; palmSolved?: number; palmSymbols?: number }
 ): { badge: string; body: string } {
   switch (state.module) {
+    case 'steward_hub':
+      return {
+        badge: 'v6.1.1 · 64-Bit',
+        body: extras?.nextTaskTitle ? `Next: ${extras.nextTaskTitle} · 86 Books · 6 Games` : `86 Books · 6 Games · ${extras?.palmSolved ?? 0}/21 Seals Ready`,
+      };
     case 'palm_folio':
       return {
         badge: 'Palm Folio',
@@ -161,7 +169,7 @@ export function pushFrameToAndroidWidget(
     const summary = computeFrameWidgetSummary(state, extras);
     bridge.updateHomeWidget(
       JSON.stringify({
-        title: 'Pocket PDA',
+        title: 'Pocket PDA · 64-Bit',
         badge: summary.badge,
         body: summary.body,
         module: state.module,

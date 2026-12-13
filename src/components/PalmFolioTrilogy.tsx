@@ -42,6 +42,9 @@ import {
   type TrilogyProgress,
 } from './palmFolioData';
 import { useI18n } from '../lib/i18n';
+import { loadFrameState, saveFrameState } from '../lib/modular-frame';
+import { Native64BitEngineStrip } from './Native64BitEngineStrip';
+import { PalmFolioHardwareDeckBar } from './Parlor64Upgrades';
 
 const EXTENDED_BOOK_SEALS: Record<number, { id: string; title: string; clue: string; answer: string }[]> = {
   1: [
@@ -105,6 +108,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const folioLang: FolioLang = lang;
+  const [obsidianInk, setObsidianInk] = useState(false);
   const [extendedSolved, setExtendedSolved] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('palm-folio-ext-v1') || '[]'); } catch { return []; } });
   const [extInputs, setExtInputs] = useState<Record<string, string>>({});
   const [activeExtSealId, setActiveExtSealId] = useState<string | null>(null);
@@ -399,7 +403,9 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
         </div>
       }
     >
-      <div className="mx-auto max-w-2xl space-y-3 pb-6">
+      <div className={`mx-auto max-w-2xl space-y-3 pb-6 transition-colors ${obsidianInk ? 'rounded-2xl bg-[#0b101b] p-3 text-zinc-100' : ''}`}>
+        <Native64BitEngineStrip subsystem="PALM FOLIO 64 · 21 SEALS" lookupMs={4.2} ramMb={37.8} compact />
+        <PalmFolioHardwareDeckBar solved={solvedCount + extendedSolved.length} total={21} symbols={progress.unlockedSymbols.length} obsidian={obsidianInk} onToggleInk={() => setObsidianInk(v => !v)} onSyncWidget={() => saveFrameState({ ...loadFrameState(), module: 'palm_folio' })} />
         {/* Book Switcher — min-h anchored for EN/ES/FR stability */}
         <div className="grid grid-cols-3 gap-1.5">
           {FOLIO_BOOKS.map(book => {

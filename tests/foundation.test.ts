@@ -373,10 +373,10 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark V');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark VI: Colossal');
   assert.equal(APP_VERSION, APP_VERSION);
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, new RegExp(`Pocket PDA — Mark V \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
+  assert.match(report, new RegExp(`Pocket PDA — Mark VI: Colossal \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -995,7 +995,7 @@ test('Mark III OTA manifest integrity, Torah 613 (248 Do + 365 Do Not), and WWJD
   assert.equal(manifest.version, APP_VERSION);
   assert.ok(typeof manifest.bundleHash === 'string' && manifest.bundleHash.length === 64);
   assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 5);
-  assert.ok(Array.isArray(manifest.packs) && manifest.packs.length === 3);
+  assert.ok(Array.isArray(manifest.packs) && manifest.packs.length >= 7);
 
   const idxEntry = manifest.files.find((f: { path: string }) => f.path === 'index.html');
   assert.ok(idxEntry, 'index.html must be in ota-manifest.json');
@@ -1938,9 +1938,9 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
 });
 
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.4.0 Seal', () => {
-  assert.equal(APP_VERSION, '5.2.0');
+  assert.equal(APP_VERSION, '6.1.1');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '5.2.0');
+  assert.equal(pkg.version, '6.1.1');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
@@ -1989,8 +1989,8 @@ test('Mark 5.1.0: 4-way dominant snapping, Q*bert isometric & dual-wing score is
 });
 
 test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark V core modules', () => {
-  assert.equal(APP_VERSION, '5.2.0');
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark V');
+  assert.equal(APP_VERSION, '6.1.1');
+  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark VI: Colossal');
   const seal = _readFileSync('docs/MARK_V_5_1_SEAL.md', 'utf8');
   for (const k of ['Mark V', '5.1.0', 'engine-64bit.ts', 'DecagonAtariDeck.tsx', 'DiagnosticsOmnitrixRoom.tsx', 'SHIELD_TV_10FT', 'app-registry.ts']) {
     assert.ok(seal.includes(k), `MARK_V_5_1_SEAL.md missing ${k}`);

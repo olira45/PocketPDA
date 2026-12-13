@@ -527,21 +527,12 @@ export default function FloatingWednesdayBubble() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           style={{ left: `${coords.x}px`, top: `${coords.y}px`, touchAction: 'none' }}
-          className={`fixed z-40 flex h-12 w-12 select-none items-center justify-center rounded-full border-2 shadow-xl transition-colors ${
-            voiceSnap.state === 'listening'
-              ? 'border-white bg-[#b24b3a] text-white'
-              : voiceSnap.state === 'speaking'
-                ? 'border-white bg-[#36594d] text-white'
-                : 'border-white/60 bg-[#45695a] text-white hover:bg-[#3b5c4e]'
-          }`}
-        >
-          <div className="flex h-5 items-center gap-[3px]" aria-hidden="true">
-            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-2.5'}`} style={{ animationDelay: '0ms' }} />
-            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-4'}`} style={{ animationDelay: '150ms' }} />
-            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-3'}`} style={{ animationDelay: '300ms' }} />
-            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-4.5'}`} style={{ animationDelay: '450ms' }} />
-            <span className={`w-[3px] rounded-full bg-white ${isActive ? 'h-5 wave-bar' : 'h-2'}`} style={{ animationDelay: '600ms' }} />
-          </div>
+          className={`fixed z-40 flex h-14 w-14 select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#0b101b] p-0 shadow-xl transition-transform ${voiceSnap.state === 'listening' ? 'scale-105 border-rose-400 shadow-rose-500/40' : voiceSnap.state === 'speaking' || busy ? 'scale-105 border-amber-300 shadow-amber-400/60' : 'border-amber-400/80 shadow-amber-500/35 hover:scale-105'}`}>
+          {isActive || busy ? (
+            <video src="/packs/wednesday-orb/wednesday-orb-loop.webm" poster="/packs/wednesday-orb/wednesday-orb-512.webp" autoPlay loop muted playsInline className="h-full w-full object-cover" />
+          ) : (
+            <img src="/packs/wednesday-orb/wednesday-orb-512.webp" alt="W.E.D.N.E.S.D.A.Y. Golden Orb" className="h-full w-full object-cover" />
+          )}
         </button>
       )}
     </>
