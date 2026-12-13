@@ -1938,9 +1938,9 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
 });
 
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.4.0 Seal', () => {
-  assert.equal(APP_VERSION, '6.1.4');
+  assert.equal(APP_VERSION, '6.1.5');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '6.1.4');
+  assert.equal(pkg.version, '6.1.5');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
@@ -1989,7 +1989,7 @@ test('Mark 5.1.0: 4-way dominant snapping, Q*bert isometric & dual-wing score is
 });
 
 test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark V core modules', () => {
-  assert.equal(APP_VERSION, '6.1.4');
+  assert.equal(APP_VERSION, '6.1.5');
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark VI: Colossal');
   const seal = _readFileSync('docs/MARK_V_5_1_SEAL.md', 'utf8');
   for (const k of ['Mark V', '5.1.0', 'engine-64bit.ts', 'DecagonAtariDeck.tsx', 'DiagnosticsOmnitrixRoom.tsx', 'SHIELD_TV_10FT', 'app-registry.ts']) {
@@ -2037,14 +2037,14 @@ test('Mark VI v6.1.3: Built-in Database Capability Receipt embeds in PdaStore an
   const { loadPdaStore } = await import('../src/lib/pda-db.ts');
   const { formatCapabilityReceiptMarkdown } = await import('../src/lib/wednesday-capability-receipt.ts');
   const store = loadPdaStore();
-  assert.equal(store.capabilityReceipt?.receiptId, 'WED-MARK6-V614-CAPABILITY-RECEIPT');
-  assert.equal(store.capabilityReceipt?.version, '6.1.4');
+  assert.equal(store.capabilityReceipt?.receiptId, 'WED-MARK6-V615-CAPABILITY-RECEIPT');
+  assert.equal(store.capabilityReceipt?.version, '6.1.5');
   assert.equal(store.capabilityReceipt?.crossAgentHandshake.coordinator, 'NotebookLM');
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Alpha'));
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Air'));
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Anti-Gravity (Aggie)'));
   const md = formatCapabilityReceiptMarkdown(store.capabilityReceipt);
-  assert.ok(md.includes('WED-MARK6-V614-CAPABILITY-RECEIPT'));
+  assert.ok(md.includes('WED-MARK6-V615-CAPABILITY-RECEIPT'));
   assert.ok(md.includes('NotebookLM'));
 });
 
@@ -2064,7 +2064,7 @@ test('Mark VI v6.1.4: Dual Auto-Sensing Pixel 6 Dark-Glass HUD Widgets, 16-Bit F
     scratchText: '',
     updatedAt: 1,
   });
-  assert.equal(summary.badge, 'v6.1.4 · 64-Bit');
+  assert.equal(summary.badge, 'v6.1.5 · 64-Bit');
   assert.ok(summary.body.includes('25 Games'));
 
   const pocketWidgetJava = _readFileSync('android/app/src/main/java/com/olira45/pocketlibrary/PocketWidgetProvider.java', 'utf8');
@@ -2072,4 +2072,49 @@ test('Mark VI v6.1.4: Dual Auto-Sensing Pixel 6 Dark-Glass HUD Widgets, 16-Bit F
   assert.ok(pocketWidgetJava.includes('pocket_widget_compact'));
   const wedWidgetXml = _readFileSync('android/app/src/main/res/layout/wednesday_widget.xml', 'utf8');
   assert.ok(wedWidgetXml.includes('25 Games'));
+});
+
+test('Mark VI v6.1.5: The Grand Synthesis Seal (20 Alexandria Pillars, 8 Prayer Virtues, E-Ink NLP & Automotive CAN Lab)', async () => {
+  const {
+    ALEXANDRIA_20_PILLARS_REGISTRY,
+    FLORILEGIUM_EIGHT_VIRTUES_VAULT,
+    runKwicConcordanceSearch,
+    calculateOfflineLunarEphemeris
+  } = await import('../src/lib/alexandria-20-pillars.ts');
+  const {
+    normalizeTextForBaritoneSpeech,
+    cleanPdfPageForImmersionAudio
+  } = await import('../src/lib/immersion-reader-engine.ts');
+  const {
+    inspectLongCodingHexString,
+    toggleLongCodingBit,
+    simulateEducationalUds0x27Handshake
+  } = await import('../src/lib/auto-can-embedded-dossier.ts');
+  const { WED_MARK6_V615_CAPABILITY_RECEIPT } = await import('../src/lib/wednesday-capability-receipt.ts');
+
+  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.version, '6.1.5');
+  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.androidVersionCode, 32);
+  assert.equal(ALEXANDRIA_20_PILLARS_REGISTRY.length, 20);
+  assert.equal(FLORILEGIUM_EIGHT_VIRTUES_VAULT.length, 8);
+  assert.ok(calculateOfflineLunarEphemeris().phaseName.length > 0);
+
+  const kwic = runKwicConcordanceSearch('knock');
+  assert.equal(kwic[0]?.reference, 'Matthew 7:7');
+
+  const spoken = normalizeTextForBaritoneSpeech('Read Matt 7:7 and unlock UDS 0x27 on Mark VI.');
+  assert.ok(spoken.includes('Matthew chapter 7, verse 7'));
+  assert.ok(spoken.includes('hex 27'));
+  assert.ok(spoken.includes('Mark 6'));
+
+  const cleanedPdf = cleanPdfPageForImmersionAudio([
+    { text: 'Header Page 1', yNormalized: 0.04 },
+    { text: 'Faithful steward-', yNormalized: 0.45 },
+    { text: 'ship in the house.', yNormalized: 0.50 },
+    { text: 'Footer Copyright', yNormalized: 0.96 }
+  ]);
+  assert.equal(cleanedPdf, 'Faithful stewardship in the house.');
+
+  const toggled = toggleLongCodingBit('26 00', 0, 0);
+  assert.equal(inspectLongCodingHexString(toggled).bytesHex[0], '27');
+  assert.ok(simulateEducationalUds0x27Handshake().step1RequestHex.includes('27 01'));
 });

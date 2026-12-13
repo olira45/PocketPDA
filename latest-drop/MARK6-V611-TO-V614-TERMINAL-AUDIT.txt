@@ -1,0 +1,249 @@
+====================================================================
+  POCKET PDA & W.E.D.N.E.S.D.A.Y. — MARK VI (v6.1.1 -> v6.1.4) AUDIT
+====================================================================
+Current Version : 6.1.4
+Git Head        : main @ 4aa9957
+Receipt ID      : WED-MARK6-V614-CAPABILITY-RECEIPT
+Linux Disk      : /dev/vdb         32G   17G   16G  52% /
+
+--- 1. GIT COMMIT LOG (RECENT MARK VI / 6.1.x COMMITS) ---
+4aa9957 (HEAD -> main, origin/main, origin/HEAD) Mark VI Colossal v6.1.4: Dual Pixel 6 HUDs, 16-Bit Parlor & Door Physics ASMR
+4986708 Release Mark VI: Colossal v6.1.3 — Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
+feaa79b Release Mark VI: Colossal v6.1.3 — Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
+43f53b3 Add Pegasus Hi Kaiba Canary Trap, Tarpit, Proper Authorities Dispatcher & 5-Tier Active Defense Manual (v6.1.2)
+f6f8719 Release Mark VI: Colossal v6.1.2 — Zero-Lazy Purge, Memory Pulse 64, Pac-Man Maze & Blue Label 2K/4K Parlor
+d31ba47 Release Mark VI: Colossal v6.1.1 — Visible Vessel, 64-Bit Parlor & Obsidian Hybrid Widgets
+2cf91ad MarkVI-Colossal-V6.1.0: Stamp live version.json & OTA manifest to 6.1.0
+86e971c MarkVI-Colossal-V6.1.0: Full 86-book PDF index
+01271c6 MarkVI-Colossal-V6.1.0: Golden Orb, 86-book index, Gentleman Voice, Veronica
+ef6a65f MarkVI-Colossal-V6.1.0: Golden Orb, 3-tier Gentleman Voice, 5-tier Blue Label brain, 7-channel Veronica, 4-gate audit
+20ab8e3 (tag: MarkVI-Colossal-V6.0.0) Mark VI — Colossal (v6.0.0): full drop sync (Computer + SanDisk), audit report & GitHub/Cloudflare seal
+4f9f404 Mark VI — Colossal (v6.0.0): Tablet/iPad 2-column auto-split & pre-Sunday audit seal
+ccf7533 Mark VI — Colossal (v6.0.0-rc1): 3-zone Web Dock, clock-aware live Weather, Direct Prayers & SD auto-stage
+5302f06 Mark VI — Colossal (v6.0.0-beta): live Weather, persistent PdaStore, playable 5-game Arcade & SW /books/ guard
+e3ffca5 Mark VI — Colossal (v6.0.0-alpha): DisplayEngine, PerfMonitor & full-bleed CarDeskCockpit
+
+--- 2. FILE CHANGE SUMMARY ACROSS RECENT COMMITS ---
+commit 4aa995754c230d151f5c22ca3c8f7bc2b19eed5b
+Author: olira45 <o.lira45@gmail.com>
+Date:   Sun Dec 13 02:13:12 2026 -0600
+
+    Mark VI Colossal v6.1.4: Dual Pixel 6 HUDs, 16-Bit Parlor & Door Physics ASMR
+
+ android/app/build.gradle                                     |   4 +-
+ .../java/com/olira45/pocketlibrary/PocketWidgetProvider.java | 115 +++-
+ .../com/olira45/pocketlibrary/WednesdayWidgetProvider.java   |  53 +-
+ android/app/src/main/res/drawable/widget_badge_emerald.xml   |   6 +
+ android/app/src/main/res/drawable/widget_bg.xml              |   8 +-
+ android/app/src/main/res/drawable/widget_cal_day_active.xml  |   5 +
+ android/app/src/main/res/drawable/widget_cal_day_idle.xml    |   5 +
+ android/app/src/main/res/drawable/widget_card_glass.xml      |   6 +
+ android/app/src/main/res/drawable/widget_card_scripture.xml  |   6 +
+ android/app/src/main/res/drawable/widget_outline_pill.xml    |   6 +-
+ android/app/src/main/res/drawable/widget_pill_bg.xml         |   4 +-
+ android/app/src/main/res/layout/pocket_widget.xml            | 515 ++++++++++++++++-
+ android/app/src/main/res/layout/pocket_widget_compact.xml    | 123 +++++
+ android/app/src/main/res/layout/wednesday_widget.xml         | 152 ++++-
+ android/app/src/main/res/values/strings.xml                  |   8 +-
+ android/app/src/main/res/xml/pocket_widget_info.xml          |   6 +-
+ android/app/src/main/res/xml/wednesday_widget_info.xml       |  16 +-
+ latest-drop/Colossal-Car-OS/assets/index-CIWNXjBa.css        |   1 -
+ .../assets/{index-Gp6up4By.js => index-CSLvkj46.js}          | 794 +++++++++++++--------------
+ latest-drop/Colossal-Car-OS/assets/index-m1CZK863.css        |   1 +
+ latest-drop/Colossal-Car-OS/index.html                       |   4 +-
+ latest-drop/Colossal-Car-OS/ota-manifest.json                |  26 +-
+ latest-drop/Colossal-Car-OS/sw.js                            |   6 +-
+ latest-drop/Colossal-Car-OS/version.json                     |   6 +-
+ latest-drop/LATEST-UPDATE.txt                                |   8 +-
+ package.json                                                 |   2 +-
+ public/version.json                                          |   6 +-
+ scripts/sync-all-drops.mjs                                   |  12 +-
+ src/components/DecagonAtariDeck.tsx                          | 350 +++++++++---
+ src/components/KidGamesHub.tsx                               | 356 ++++++++++--
+ src/components/ModularEmptyFrameWidget.tsx                   |  33 +-
+ src/components/Pixel6DualHudWidgetsV614.tsx                  | 367 +++++++++++++
+ src/components/SpatialRoomShell.tsx                          |   8 +-
+ src/components/WednesdayCommandDeck.tsx                      |   6 +-
+ src/lib/door-physics-asmr.ts                                 | 106 ++++
+ src/lib/modular-frame.ts                                     |   4 +-
+ src/lib/pda-db.ts                                            |   2 +-
+ src/lib/wednesday-capability-receipt.ts                      |  14 +-
+ src/pages/Pda.tsx                                            |  13 +
+ src/styles/colossal-display.css                              |  27 +
+ tests/foundation.test.ts                                     |  38 +-
+ 41 files changed, 2569 insertions(+), 659 deletions(-)
+
+commit 4986708482805b2a8bdb7ddd71576963a430bdee
+Author: olira45 <o.lira45@gmail.com>
+Date:   Sun Dec 13 00:17:56 2026 -0600
+
+    Release Mark VI: Colossal v6.1.3 — Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
+
+ latest-drop/Colossal-Car-OS/ota-manifest.json | 6 +++---
+ latest-drop/Colossal-Car-OS/sw.js             | 2 +-
+ latest-drop/Colossal-Car-OS/version.json      | 2 +-
+ latest-drop/LATEST-UPDATE.txt                 | 2 +-
+ public/version.json                           | 2 +-
+ 5 files changed, 7 insertions(+), 7 deletions(-)
+
+commit feaa79b777477c9f4be43887be7e88e894a6cda5
+Author: olira45 <o.lira45@gmail.com>
+Date:   Sun Dec 13 00:05:19 2026 -0600
+
+    Release Mark VI: Colossal v6.1.3 — Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
+
+ android/app/build.gradle                                     |   4 +-
+ .../java/com/olira45/pocketlibrary/PocketWidgetProvider.java |   2 +-
+ android/app/src/main/res/layout/pocket_widget.xml            |   2 +-
+ latest-drop/Colossal-Car-OS/assets/index-BTfHB3vb.css        |   1 -
+ latest-drop/Colossal-Car-OS/assets/index-CIWNXjBa.css        |   1 +
+ .../assets/{index-Dy39d6oX.js => index-Gp6up4By.js}          | 487 ++++++++++++++-------------
+ latest-drop/Colossal-Car-OS/index.html                       |   4 +-
+ latest-drop/Colossal-Car-OS/ota-manifest.json                |  26 +-
+ latest-drop/Colossal-Car-OS/sw.js                            |   6 +-
+ latest-drop/Colossal-Car-OS/version.json                     |   6 +-
+ latest-drop/LATEST-UPDATE.txt                                |   8 +-
+ package.json                                                 |   2 +-
+ public/version.json                                          |   6 +-
+ scripts/audit-mountain-gates.mjs                             |   6 +-
+ scripts/sync-all-drops.mjs                                   |  12 +-
+ src/components/ColossalWebDock.tsx                           |   6 +-
+ src/components/WednesdayCommandDeck.tsx                      |  30 +-
+ src/lib/audi-q5-profile.ts                                   |   4 +-
+ src/lib/cloud-sync.ts                                        |   6 +
+ src/lib/modular-frame.ts                                     |   2 +-
+ src/lib/pda-db.ts                                            |  10 +-
+ src/lib/wednesday-capability-receipt.ts                      | 175 ++++++++++
+ src/lib/wednesday-identity.ts                                |   4 +-
+ tests/foundation.test.ts                                     |  21 +-
+ 24 files changed, 530 insertions(+), 301 deletions(-)
+
+commit 43f53b3ec6862928ef5f859771e7011750364e9e
+Author: olira45 <o.lira45@gmail.com>
+Date:   Sat Dec 12 23:52:34 2026 -0600
+
+    Add Pegasus Hi Kaiba Canary Trap, Tarpit, Proper Authorities Dispatcher & 5-Tier Active Defense Manual (v6.1.2)
+
+ latest-drop/Colossal-Car-OS/assets/index-BTfHB3vb.css        |   1 +
+ .../assets/{index-BWLuxX3K.js => index-Dy39d6oX.js}          | 665 ++++++++++++++-------------
+ latest-drop/Colossal-Car-OS/assets/index-dYmsnTvW.css        |   1 -
+ latest-drop/Colossal-Car-OS/index.html                       |   4 +-
+ latest-drop/Colossal-Car-OS/ota-manifest.json                |  22 +-
+ latest-drop/Colossal-Car-OS/sw.js                            |   6 +-
+ latest-drop/Colossal-Car-OS/version.json                     |   2 +-
+ latest-drop/LATEST-UPDATE.txt                                |   2 +-
+ public/version.json                                          |   2 +-
+ src/App.tsx                                                  |  24 +
+ src/components/CyberJudoShield.tsx                           |  88 +++-
+ src/components/WednesdayKaibaTrapModal.tsx                   | 153 ++++++
+ src/lib/cyber-kaiba-dossier.ts                               |  71 +++
+ src/lib/cyber-sentinel-64.ts                                 | 143 ++++++
+ worker/wednesday-rabbit.ts                                   |  30 +-
+ wrangler.jsonc                                               |   9 +-
+ 16 files changed, 867 insertions(+), 356 deletions(-)
+
+commit f6f87196ce747f7b47ced96d8fe460aa2cdd854e
+Author: olira45 <o.lira45@gmail.com>
+Date:   Sat Dec 12 23:20:37 2026 -0600
+
+    Release Mark VI: Colossal v6.1.2 — Zero-Lazy Purge, Memory Pulse 64, Pac-Man Maze & Blue Label 2K/4K Parlor
+
+ android/app/build.gradle                                     |    4 +-
+ .../java/com/olira45/pocketlibrary/PocketWidgetProvider.java |    2 +-
+ android/app/src/main/res/layout/pocket_widget.xml            |    2 +-
+ latest-drop/Colossal-Car-OS/assets/index-B5HRcfUr.js         | 1980 --------------------------
+ latest-drop/Colossal-Car-OS/assets/index-BWLuxX3K.js         | 1980 ++++++++++++++++++++++++++
+ latest-drop/Colossal-Car-OS/assets/index-BtnnPfxt.css        |    1 -
+ latest-drop/Colossal-Car-OS/assets/index-dYmsnTvW.css        |    1 +
+ latest-drop/Colossal-Car-OS/index.html                       |    4 +-
+ latest-drop/Colossal-Car-OS/ota-manifest.json                |   26 +-
+ latest-drop/Colossal-Car-OS/sw.js                            |    6 +-
+ latest-drop/Colossal-Car-OS/version.json                     |    6 +-
+ latest-drop/LATEST-UPDATE.txt                                |    8 +-
+ package.json                                                 |    2 +-
+ public/version.json                                          |    6 +-
+ scripts/audit-mountain-gates.mjs                             |    8 +-
+ scripts/sync-all-drops.mjs                                   |   12 +-
+ src/components/AdultConstellationStudio.tsx                  |  860 -----------
+ src/components/CarDeskCockpit.tsx                            |    2 +-
+ src/components/ColossalWebDock.tsx                           |    6 +-
+ src/components/KidGamesHub.tsx                               |   75 +-
+ src/components/KidModeDesk.tsx                               |    6 +-
+ src/components/MemoryPulse64.tsx                             |  181 +++
+ src/components/Native64BitEngineStrip.tsx                    |    4 +-
+ src/components/PalmFolioTrilogy.tsx                          |   14 +-
+ src/components/StauntonVectorPieces64.tsx                    |   97 ++
+ src/components/WednesdayCommandDeck.tsx                      |    2 +-
+ src/components/WednesdayParlor.tsx                           |  128 +-
+ src/lib/arcade-scores-v612.ts                                |   77 +
+ src/lib/audi-q5-profile.ts                                   |    4 +-
+ src/lib/i18n.tsx                                             |    6 +-
+ src/lib/modular-frame.ts                                     |    2 +-
+ src/lib/pacman-64-engine.ts                                  |  452 ++++++
+ src/lib/pda-db.ts                                            |    2 +-
+ src/lib/wednesday-identity.ts                                |    4 +-
+ tests/foundation.test.ts                                     |    6 +-
+ 35 files changed, 2944 insertions(+), 3032 deletions(-)
+
+commit d31ba472e64dbdf07779e8136aaa83c8208d65fc
+Author: olira45 <o.lira45@gmail.com>
+Date:   Sat Dec 12 22:22:59 2026 -0600
+
+    Release Mark VI: Colossal v6.1.1 — Visible Vessel, 64-Bit Parlor & Obsidian Hybrid Widgets
+
+ android/app/build.gradle                                     |   4 +-
+ android/app/src/main/AndroidManifest.xml                     |   4 +
+ .../java/com/olira45/pocketlibrary/PocketWidgetProvider.java |   6 +-
+ .../com/olira45/pocketlibrary/WednesdayWidgetProvider.java   |  27 +
+ android/app/src/main/res/drawable/widget_bg.xml              |   8 +-
+ android/app/src/main/res/drawable/widget_outline_pill.xml    |   7 +-
+ android/app/src/main/res/drawable/widget_pill_bg.xml         |   6 +-
+ android/app/src/main/res/layout/pocket_widget.xml            | 134 +----
+ android/app/src/main/res/layout/wednesday_widget.xml         |  22 +
+ android/app/src/main/res/values/strings.xml                  |   4 +-
+ android/app/src/main/res/xml/wednesday_widget_info.xml       |   6 +
+ .../assets/{index-DwD1tVbz.js => index-B5HRcfUr.js}          | 752 ++++++++++++++-------------
+ latest-drop/Colossal-Car-OS/assets/index-BfldyKQ1.css        |   1 -
+ latest-drop/Colossal-Car-OS/assets/index-BtnnPfxt.css        |   1 +
+ latest-drop/Colossal-Car-OS/index.html                       |   4 +-
+ latest-drop/Colossal-Car-OS/ota-manifest.json                |  26 +-
+ latest-drop/Colossal-Car-OS/sw.js                            |   6 +-
+ latest-drop/Colossal-Car-OS/version.json                     |   6 +-
+ latest-drop/LATEST-UPDATE.txt                                |   8 +-
+ package.json                                                 |   2 +-
+ public/version.json                                          |   6 +-
+ scripts/audit-mountain-gates.mjs                             |   6 +-
+ scripts/sync-all-drops.mjs                                   |  15 +-
+ src/components/ColossalWebDock.tsx                           |   6 +-
+ src/components/DiagnosticsOmnitrixRoom.tsx                   |   1 +
+ src/components/FloatingWednesdayBubble.tsx                   |  21 +-
+ src/components/ModularEmptyFrameWidget.tsx                   |  17 +
+ src/components/Native64BitEngineStrip.tsx                    |  33 ++
+ src/components/PalmFolioTrilogy.tsx                          |   8 +-
+ src/components/Parlor64Upgrades.tsx                          | 116 +++++
+ src/components/StudyHelperModal.tsx                          |   4 +-
+ src/components/WednesdayCommandDeck.tsx                      | 130 +++++
+ src/components/WednesdayParlor.tsx                           |  10 +
+ src/lib/app-registry.ts                                      |   4 +-
+ src/lib/audi-q5-profile.ts                                   |   4 +-
+ src/lib/i18n.tsx                                             |   6 +-
+ src/lib/modular-frame.ts                                     |  14 +-
+ src/lib/pda-db.ts                                            |   2 +-
+ src/lib/wednesday-identity.ts                                |   4 +-
+ tests/foundation.test.ts                                     |  14 +-
+ 40 files changed, 874 insertions(+), 581 deletions(-)
+
+--- 3. V6.1.x KEY ARTIFACT LINE COUNTS ---
+  [OK] src/lib/voice-service-v61.ts (387 lines)
+  [OK] src/lib/arcade-scores-v612.ts (78 lines)
+  [OK] src/lib/pacman-64-engine.ts (453 lines)
+  [OK] src/components/Parlor64Upgrades.tsx (117 lines)
+  [OK] src/components/StauntonVectorPieces64.tsx (98 lines)
+  [OK] src/components/MemoryPulse64.tsx (182 lines)
+  [OK] src/lib/wednesday-capability-receipt.ts (176 lines)
+  [OK] src/lib/door-physics-asmr.ts (107 lines)
+  [OK] src/components/Pixel6DualHudWidgetsV614.tsx (368 lines)
+  [OK] src/components/DecagonAtariDeck.tsx (386 lines)
+  [OK] src/components/KidGamesHub.tsx (2252 lines)
+  [OK] android/app/src/main/java/com/olira45/pocketlibrary/PocketWidgetProvider.java (165 lines)
+  [OK] android/app/src/main/java/com/olira45/pocketlibrary/WednesdayWidgetProvider.java (67 lines)

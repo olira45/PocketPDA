@@ -23,7 +23,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:text="✦ W.E.D.N.E.S.D.A.Y. · v6.1.4"
+                android:text="✦ W.E.D.N.E.S.D.A.Y. · v6.1.5"
                 android:textColor="#FBBF24"
                 android:textSize="13sp"
                 android:textStyle="bold" />

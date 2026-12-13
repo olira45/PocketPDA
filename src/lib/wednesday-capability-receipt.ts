@@ -1,10 +1,10 @@
-// src/lib/wednesday-capability-receipt.ts — Mark VI: Colossal v6.1.4
+// src/lib/wednesday-capability-receipt.ts — Mark VI: Colossal v6.1.5
 // Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
 
 export interface WednesdayCapabilityReceipt {
   readonly schemaVersion: '1.0.0';
   readonly receiptId: string;
-  readonly version: '6.1.4';
+  readonly version: '6.1.5';
   readonly codename: 'Mark VI: Colossal';
   readonly stewardName: 'W.E.D.N.E.S.D.A.Y.';
   readonly acronymExpansion: string;
@@ -40,13 +40,13 @@ export interface WednesdayCapabilityReceipt {
   };
 }
 
-export const CAPABILITY_RECEIPT_STORAGE_KEY = 'pocket-pda-capability-receipt-v614';
+export const CAPABILITY_RECEIPT_STORAGE_KEY = 'pocket-pda-capability-receipt-v615';
 
 export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
   return {
     schemaVersion: '1.0.0',
-    receiptId: 'WED-MARK6-V614-CAPABILITY-RECEIPT',
-    version: '6.1.4',
+    receiptId: 'WED-MARK6-V615-CAPABILITY-RECEIPT',
+    version: '6.1.5',
     codename: 'Mark VI: Colossal',
     stewardName: 'W.E.D.N.E.S.D.A.Y.',
     acronymExpansion:
@@ -173,3 +173,26 @@ export function formatCapabilityReceiptMarkdown(
     `- **TinpetBus Tier 0 URIs:** \`${r.crossAgentHandshake.tinpetTier0Uris.join('`, `')}\``,
   ].join('\n');
 }
+
+export const WED_MARK6_V615_CAPABILITY_RECEIPT = {
+  receiptId: 'WED-MARK6-V615-CAPABILITY-RECEIPT',
+  version: '6.1.5',
+  androidVersionCode: 32,
+  codename: 'Mark VI: Colossal — The Grand Synthesis Seal',
+  reactLazyCount: 0,
+  domainsSealed: [
+    'DOMAIN_I_ALEXANDRIA_20_PILLARS',
+    'DOMAIN_II_EINK_IMMERSION_AUDIO_STUDIO',
+    'DOMAIN_III_AUTOMOTIVE_EMBEDDED_CAN_LAB'
+  ],
+  florilegiumVirtuesLocked: [
+    'FORTITUDE',
+    'JUSTICE',
+    'TEMPERANCE',
+    'PRUDENCE',
+    'PROVIDENCE',
+    'GRACE',
+    'MERCY',
+    'WISDOM'
+  ]
+} as const;

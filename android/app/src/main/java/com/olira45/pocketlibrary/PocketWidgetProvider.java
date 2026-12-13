@@ -68,7 +68,7 @@ public class PocketWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(WIDGET_JSON_KEY, "");
         String title = "86 Books · 25 Games · 21 Rooms · Offline HUD";
-        String badge = "v6.1.4 · 64-Bit";
+        String badge = "v6.1.5 · 64-Bit";
         String body = "Focus: Worship, Study & Organization Ready · Tap for Schedule & Tasks";
 
         if (raw != null && !raw.isEmpty()) {
@@ -76,7 +76,7 @@ public class PocketWidgetProvider extends AppWidgetProvider {
                 JSONObject obj = new JSONObject(raw);
                 String b = obj.optString("badge", "");
                 String m = obj.optString("body", "");
-                if (!b.isEmpty()) badge = b.replace("6.1.3", "6.1.4");
+                if (!b.isEmpty()) badge = b.replace("6.1.3", "6.1.5");
                 if (!m.isEmpty()) body = m.replace("6 Games", "25 Games");
             } catch (Exception ignored) {
             }

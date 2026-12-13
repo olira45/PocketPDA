@@ -1,4 +1,5 @@
-import { Pixel6DualHudWidgetsV614 } from './Pixel6DualHudWidgetsV614';
+import { AlexandriaStudioModal } from './AlexandriaStudioModal';
+import { Pixel6DualHudWidgetsV615 } from './Pixel6DualHudWidgetsV614';
 // ModularEmptyFrameWidget.tsx
 // Customizable & Synced Desk Frame — Leave Blank, Snap Any Mini-Module In, or Pop Out for Pixelbook
 
@@ -58,6 +59,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
   const { isDark } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showHudPreview, setShowHudPreview] = useState(false);
+  const [showAlexandriaStudio, setShowAlexandriaStudio] = useState(false);
   const [state, setState] = useState<FrameState>(loadFrameState);
   const [popped, setPopped] = useState<boolean>(loadMiniWidgetPopped);
   const [syncTick, setSyncTick] = useState(0);
@@ -219,13 +221,20 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
         <div className="mt-2.5 space-y-2 rounded-xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-inner">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="text-xs font-black text-amber-300">✦ W.E.D.N.E.S.D.A.Y. Hybrid Desk</span>
-            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">v6.1.4 · 25 Games · 86 Books</span>
+            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">v6.1.5 · 20 Pillars · 25 Games</span>
               <button
                 type="button"
                 onClick={() => setShowHudPreview(p => !p)}
                 className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-500/30"
               >
                 {showHudPreview ? 'Hide Pixel HUDs' : '📱 Preview 2 Pixel HUDs'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAlexandriaStudio(s => !s)}
+                className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/30"
+              >
+                {showAlexandriaStudio ? 'Hide Studio' : '🏛️ 20 Pillars · E-Ink · CAN'}
               </button>
           </div>
           <p className="text-[11px] text-zinc-300">{nextTaskTitle ? `Next Focus: ${nextTaskTitle}` : `Palm Folio: ${folioStats.solved}/21 Seals · ${folioStats.symbols}/6 Symbols · Offline Vault Ready`}</p>
@@ -382,9 +391,14 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
         </div>
       )}
     
+      {showAlexandriaStudio && (
+        <div className="mt-3">
+          <AlexandriaStudioModal onClose={() => setShowAlexandriaStudio(false)} />
+        </div>
+      )}
       {showHudPreview && (
         <div className="mt-3">
-          <Pixel6DualHudWidgetsV614
+          <Pixel6DualHudWidgetsV615
             nextTaskTitle={nextTaskTitle}
             onTriggerBaritoneVoice={() =>
               window.dispatchEvent(new CustomEvent('pocket-wednesday-summon', { detail: { prompt: 'Brief me for today' } }))

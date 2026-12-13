@@ -33,7 +33,7 @@
             android:paddingTop="2dp"
             android:paddingRight="7dp"
             android:paddingBottom="2dp"
-            android:text="v6.1.4 · 64-Bit"
+            android:text="v6.1.5 · 64-Bit"
             android:textColor="#6EE7B7"
             android:textSize="10sp"
             android:textStyle="bold" />

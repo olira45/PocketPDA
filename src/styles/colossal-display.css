@@ -102,3 +102,21 @@ button:not(:disabled) {
 button:not(:disabled):active {
   transform: scale(0.97);
 }
+
+/* ============================================================================
+ * MARK VI v6.1.5 — ZERO-GHOSTING E_INK_PAPER DISPLAY MODALITY
+ * ============================================================================ */
+html[data-ink-mode="e-ink"] *,
+html[data-ink-mode="e-ink"] *::before,
+html[data-ink-mode="e-ink"] *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-ink-mode="e-ink"] body {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+}
