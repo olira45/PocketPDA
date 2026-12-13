@@ -1,3 +1,4 @@
+import { persistCapabilityReceiptToDb, type WednesdayCapabilityReceipt } from './wednesday-capability-receipt';
 import {
   cancelPlatformAlarm,
   dismissPlatformNotification,
@@ -195,6 +196,7 @@ export interface PdaStore {
   reminders: PdaReminder[];
   contacts: PdaContact[];
   sessions: PdaStudySession[];
+  capabilityReceipt?: WednesdayCapabilityReceipt;
 }
 
 export interface StudyContextScopes {
@@ -277,7 +279,7 @@ export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VI: Colossal';
-export const APP_VERSION = '6.1.2';
+export const APP_VERSION = '6.1.3';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -309,9 +311,10 @@ export function toLocalDateIso(d: Date = new Date()): string {
 }
 
 export function loadPdaStore(): PdaStore {
+  const capabilityReceipt = persistCapabilityReceiptToDb();
   try {
     const raw = localStorage.getItem(PDA_STORAGE_KEY);
-    if (!raw) return EMPTY_PDA_STORE;
+    if (!raw) return { ...EMPTY_PDA_STORE, capabilityReceipt };
     const parsed = JSON.parse(raw) as Partial<PdaStore>;
     return {
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
@@ -320,9 +323,10 @@ export function loadPdaStore(): PdaStore {
       reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
       contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      capabilityReceipt,
     };
   } catch {
-    return EMPTY_PDA_STORE;
+    return { ...EMPTY_PDA_STORE, capabilityReceipt };
   }
 }
 

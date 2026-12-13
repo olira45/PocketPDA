@@ -1938,9 +1938,9 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
 });
 
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.4.0 Seal', () => {
-  assert.equal(APP_VERSION, '6.1.2');
+  assert.equal(APP_VERSION, '6.1.3');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '6.1.2');
+  assert.equal(pkg.version, '6.1.3');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
@@ -1989,7 +1989,7 @@ test('Mark 5.1.0: 4-way dominant snapping, Q*bert isometric & dual-wing score is
 });
 
 test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark V core modules', () => {
-  assert.equal(APP_VERSION, '6.1.2');
+  assert.equal(APP_VERSION, '6.1.3');
   assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark VI: Colossal');
   const seal = _readFileSync('docs/MARK_V_5_1_SEAL.md', 'utf8');
   for (const k of ['Mark V', '5.1.0', 'engine-64bit.ts', 'DecagonAtariDeck.tsx', 'DiagnosticsOmnitrixRoom.tsx', 'SHIELD_TV_10FT', 'app-registry.ts']) {
@@ -2031,4 +2031,19 @@ test('Mark 5.2.0 Mountain Parity: 21-room registry, SpatialRoomShell 4-Nations i
   assert.equal(isSoundFxSilencedByModality(), true);
   setSoundFxModality('POCKET_PDA');
   assert.equal(isSoundFxSilencedByModality(), false);
+});
+
+test('Mark VI v6.1.3: Built-in Database Capability Receipt embeds in PdaStore and exports JSON/Markdown for cross-agent sharing', async () => {
+  const { loadPdaStore } = await import('../src/lib/pda-db.ts');
+  const { formatCapabilityReceiptMarkdown } = await import('../src/lib/wednesday-capability-receipt.ts');
+  const store = loadPdaStore();
+  assert.equal(store.capabilityReceipt?.receiptId, 'WED-MARK6-V613-CAPABILITY-RECEIPT');
+  assert.equal(store.capabilityReceipt?.version, '6.1.3');
+  assert.equal(store.capabilityReceipt?.crossAgentHandshake.coordinator, 'NotebookLM');
+  assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Alpha'));
+  assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Air'));
+  assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Anti-Gravity (Aggie)'));
+  const md = formatCapabilityReceiptMarkdown(store.capabilityReceipt);
+  assert.ok(md.includes('WED-MARK6-V613-CAPABILITY-RECEIPT'));
+  assert.ok(md.includes('NotebookLM'));
 });

@@ -56,7 +56,7 @@ const builtApk = join(root, 'android/app/build/outputs/apk/debug/app-debug.apk')
 if (existsSync(builtApk)) {
   const kitApkDir = join(root, 'pocket-station-128gb/2-Android-Field-Kit');
   mkdirSync(kitApkDir, { recursive: true });
-  cpSync(builtApk, join(kitApkDir, 'PocketPDA-v6.1.2-64bit.apk'), { force: true });
+  cpSync(builtApk, join(kitApkDir, 'PocketPDA-v6.1.3-64bit.apk'), { force: true });
 }
 for (const dir of targets) {
   try {
@@ -70,18 +70,18 @@ for (const dir of targets) {
       cpSync(kitSrc, kitDest, { recursive: true });
     }
 
-    // Refresh Mark VI — Colossal (v6.1.2) Web/Car OS drop (preserving /books)
+    // Refresh Mark VI — Colossal (v6.1.3) Web/Car OS drop (preserving /books)
     syncColossalApp(join(dir, 'Colossal-Car-OS'));
-    if (existsSync(builtApk)) cpSync(builtApk, join(dir, 'PocketPDA-v6.1.2-64bit.apk'), { force: true });
+    if (existsSync(builtApk)) cpSync(builtApk, join(dir, 'PocketPDA-v6.1.3-64bit.apk'), { force: true });
 
     writeFileSync(
       join(dir, 'LATEST-UPDATE.txt'),
       [
-        'POCKET PDA — MARK VI: COLOSSAL (v6.1.2) AUTOMATIC UPDATE STAMP',
+        'POCKET PDA — MARK VI: COLOSSAL (v6.1.3) AUTOMATIC UPDATE STAMP',
         `Updated: ${stamp}`,
-        'Release Tag: MarkVI-Colossal-V6.1.2',
+        'Release Tag: MarkVI-Colossal-V6.1.3',
         'Car OS / Offline Web Drop: Colossal-Car-OS/ (run boot-car-os.sh or boot-car-os.bat -> http://127.0.0.1:4173)',
-        'APK Path: pocket-station-128gb/2-Android-Field-Kit/PocketPDA-v6.1.2-64bit.apk',
+        'APK Path: pocket-station-128gb/2-Android-Field-Kit/PocketPDA-v6.1.3-64bit.apk',
       ].join('\n') + '\n',
       'utf8',
     );

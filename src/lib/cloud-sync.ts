@@ -1,3 +1,4 @@
+import { CAPABILITY_RECEIPT_STORAGE_KEY, persistCapabilityReceiptToDb, type WednesdayCapabilityReceipt } from './wednesday-capability-receipt';
 import {
   loadExamGoals,
   loadFlashcards,
@@ -86,6 +87,7 @@ export interface FullPocketSnapshot {
   prayerLocation?: SavedPrayerLocation | null;
   liturgyPrefs?: LiturgyPrefs;
   extraLocalState?: Record<string, string>;
+  capabilityReceipt?: WednesdayCapabilityReceipt;
 }
 
 const CLOUD_CONFIG_KEY = 'pocket-library-cloud-sync-v1';
@@ -128,6 +130,9 @@ const EXTRA_RECOVERY_KEYS = [
   'pocket-library-parked-thoughts-v1',
   'pocket-library-stillness-log-v1',
   'pocket-library-habits-v1',
+  CAPABILITY_RECEIPT_STORAGE_KEY,
+  'pocket-pda-arcade-scores-v612',
+  'pocket-pda-cyber-sentinel-forensics-v612',
 ];
 
 function collectExtraLocalState(): Record<string, string> {
@@ -172,6 +177,7 @@ export async function buildFullSnapshot(booksOverride?: Book[]): Promise<FullPoc
     prayerLocation: loadPrayerLocation(),
     liturgyPrefs: loadLiturgyPrefs(),
     extraLocalState: collectExtraLocalState(),
+    capabilityReceipt: persistCapabilityReceiptToDb(),
   };
 }
 
