@@ -101,7 +101,7 @@ export const PalmFolioHardwareDeckBar: React.FC<{
   solved: number; total: number; symbols: number; obsidian: boolean; onToggleInk: () => void; onSyncWidget: () => void;
 }> = ({ solved, total, symbols, obsidian, onToggleInk, onSyncWidget }) => (
   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/45 bg-[#090d16] px-3 py-2 font-mono text-[10px] text-emerald-300 shadow-inner">
-    <span>✒️ PALM FOLIO 64 · {solved}/{total} SEALS · {symbols}/6 SYMBOLS · AES-256 SEALED</span>
+    <span>✒️ {solved}/{total} Seals · {symbols}/6 Symbols</span>
     <div className="flex items-center gap-1.5">
       <button type="button" onClick={onToggleInk}
         className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 font-sans text-[10px] font-bold text-amber-200">

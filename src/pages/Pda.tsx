@@ -112,7 +112,7 @@ import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import { downloadIcsCalendarEvent, importCalendarFromText, importTasksFromText } from '../lib/importers';
 import { SUBJECT_CENTERS, type SubjectId , extractSubjectTagsFromText} from '../lib/learning-hub';
 import type { Book } from '../lib/library-db';
-import { getBooks, saveBook } from '../lib/library-db';
+import { getBooks, saveBook, seedPreloadedBooksIfNeeded } from '../lib/library-db';
 import {
   cancelTaskNativeAlarm,
   syncTaskNativeAlarm,
@@ -628,7 +628,7 @@ export default function Pda() {
   }, [homeSearch, store, books, lang]);
 
   useEffect(() => {
-    void getBooks()
+    void seedPreloadedBooksIfNeeded().then(() => getBooks())
       .then(list => {
         setBooks(list);
         void saveDailyRecoveryPointIfNeeded(list);

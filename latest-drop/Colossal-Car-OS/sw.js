@@ -1,5 +1,5 @@
-// Stamped dist/sw.js at 2026-12-13T20:57:20.018Z (23 assets, /packs/ excluded)
-const CACHE_NAME = 'pocket-pda-mark2-v8';
+// Stamped dist/sw.js at 2026-12-13T22:14:17.642Z (23 assets, /packs/ excluded)
+const CACHE_NAME = 'pocket-pda-mark6-v6.1.7';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 const PRECACHE_ASSETS = [
@@ -20,8 +20,8 @@ const PRECACHE_ASSETS = [
   "/assets/day7-W0OAmil9.jpg",
   "/assets/eden-Dpcw5Kz_.jpg",
   "/assets/enoch-noah-Bv41zxua.jpg",
-  "/assets/index-C3rdFFbE.js",
-  "/assets/index-NqB8593g.css",
+  "/assets/index-DTXoqtkO.css",
+  "/assets/index-g-WdL1zO.js",
   "/assets/leaving-BRzSR7EW.jpg",
   "/assets/mistake-_0Twh8u7.jpg",
   "/assets/pdf.worker.min-iDqQPrd3.mjs",

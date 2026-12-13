@@ -40,6 +40,13 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
 }
 
 export async function openPdf(book: Book) {
+  if (book.pdf.type === 'application/vnd.pocket-vault-epub+json') {
+    const meta = JSON.parse(await book.pdf.text()) as { vaultFile: string };
+    const resp = await fetch(`/books/${encodeURIComponent(meta.vaultFile)}`);
+    if (!resp.ok) throw new Error(`Could not load ${meta.vaultFile} from vault.`);
+    const epubBlob = await resp.blob();
+    return (await openVirtualDocument({ ...book, pdf: epubBlob })) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
+  }
   const bytes = new Uint8Array(await book.pdf.arrayBuffer());
   if (!isPdfBytes(bytes)) {
     return (await openVirtualDocument(book)) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];

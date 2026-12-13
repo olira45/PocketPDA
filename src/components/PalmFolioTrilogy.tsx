@@ -433,11 +433,11 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                     ? 'border-[#8c6d46] bg-[#faf3e3] text-[#2b2118] shadow-sm ring-2 ring-[#b88635]/40'
                     : unlocked
                     ? 'border-current/20 bg-white/75 text-[#2b2118] hover:bg-[#faf3e3]'
-                    : 'cursor-not-allowed border-zinc-700/70 bg-[#121826]/75 text-zinc-400'
+                    : 'cursor-not-allowed border-zinc-600/80 bg-[#161d2e] text-zinc-100'
                 }`}
               >
                 <div className="flex w-full items-center justify-between text-[10px] font-black uppercase tracking-wider">
-                  <span style={{ color: book.accentHex }}>
+                  <span style={{ color: unlocked ? book.accentHex : "#fcd34d" }}>
                     {UI_COPY.bookLabel[folioLang]} {book.roman}
                   </span>
                   {unlocked ? <span>{bookSolved + (EXTENDED_BOOK_SEALS[book.id] || []).filter(s => extendedSolved.includes(s.id)).length}/7</span> : <Lock size={11} />}

@@ -2189,18 +2189,11 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
             <Trophy size={14} /> {score}
           </span>
           <span className="text-[11px] text-emerald-300">Best {bestScore}</span>
-          <span className="text-sky-300">Wave {wave}</span>
+          {gameId !== 'pong' && <span className="text-sky-300">Wave {wave}</span>}
           <span className="hidden text-slate-300 sm:inline">{activeMeta.hint}</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>{'❤️'.repeat(Math.max(0, Math.min(7, lives)))}</span>
-          <button
-            type="button"
-            onClick={() => setResetTick(t => t + 1)}
-            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white"
-          >
-            <RotateCcw size={12} /> Reset
-          </button>
+          {gameId !== 'pong' && <span>{'❤️'.repeat(Math.max(0, Math.min(7, lives)))}</span>}
         </div>
       </div>
 

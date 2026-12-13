@@ -884,6 +884,33 @@ function evaluateGraspOffline(
   return { text: lines.join('\n'), analogyId: analogy.id };
 }
 
+
+interface VaultRagChunk {
+  id: string;
+  book: string;
+  title: string;
+  page: number;
+  keywords: string[];
+  excerpt: string;
+}
+
+let cachedVaultRagChunks: VaultRagChunk[] | null = null;
+function primeVaultRagIndex(): void {
+  if (cachedVaultRagChunks !== null) return;
+  cachedVaultRagChunks = [];
+  if (typeof fetch === 'function') {
+    void fetch('/packs/books-rag-index.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then((data: { chunks?: VaultRagChunk[] } | null) => {
+        if (data && Array.isArray(data.chunks)) {
+          cachedVaultRagChunks = data.chunks;
+        }
+      })
+      .catch(() => {});
+  }
+}
+primeVaultRagIndex();
+
 function runLayer3LocalDeskSearch(
   query: string,
   store: PdaStore,
@@ -930,6 +957,35 @@ function runLayer3LocalDeskSearch(
         score: s,
         line: `• [Note: ${n.title}] ${snippet.slice(0, 200)}${snippet.length > 200 ? '…' : ''}`,
         source: n.title,
+      });
+    }
+  }
+
+  // 2b. 40-Book Preloaded EPUB Vault Index (with clickable [Title, p. X] jump-links)
+  primeVaultRagIndex();
+  if (cachedVaultRagChunks && cachedVaultRagChunks.length > 0) {
+    const ragScored: Array<{ score: number; chunk: VaultRagChunk }> = [];
+    for (const chunk of cachedVaultRagChunks) {
+      let s = 0;
+      const titleLow = (chunk.title || '').toLowerCase();
+      const excerptLow = (chunk.excerpt || '').toLowerCase();
+      for (const kw of keywords) {
+        if (titleLow.includes(kw)) s += 3;
+        if (chunk.keywords?.includes(kw)) s += 2;
+        if (excerptLow.includes(kw)) s += 2;
+      }
+      if (query.trim().length >= 5 && excerptLow.includes(query.trim().toLowerCase())) s += 5;
+      if (s > 0) ragScored.push({ score: s, chunk });
+    }
+    ragScored.sort((a, b) => b.score - a.score);
+    for (const { score, chunk } of ragScored.slice(0, 3)) {
+      const cleanTitle = (chunk.title || chunk.book.replace(/\.epub$/i, '')).split(' — ')[0].trim();
+      const pageNum = Math.max(1, (chunk.page || 1) * 4 - 3);
+      const snippet = (chunk.excerpt || '').replace(/^offline-vault\/books\/[^\s]+\s*/i, '').replace(/\s+/g, ' ').trim();
+      hits.push({
+        score: score + 1,
+        line: `• [${cleanTitle}, p. ${pageNum}] ${snippet.slice(0, 210)}${snippet.length > 210 ? '…' : ''}`,
+        source: `${cleanTitle} (p. ${pageNum})`,
       });
     }
   }

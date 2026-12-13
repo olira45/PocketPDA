@@ -4,7 +4,7 @@ import { Link, useLocation } from 'wouter';
 import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, ArrowLeft } from 'lucide-react';
 import { loadShelfBookmarks } from '../lib/desk-sync';
 import type { Book } from '../lib/library-db';
-import { deleteBook, getBooks, saveBook, storageMessage } from '../lib/library-db';
+import { deleteBook, getBooks, saveBook, seedPreloadedBooksIfNeeded, storageMessage } from '../lib/library-db';
 import { openPdf, readPdf } from '../lib/pdf-tools';
 import BackupModal from '../components/BackupModal';
 import BookEditor from '../components/BookEditor';
@@ -114,7 +114,7 @@ export default function Library() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    try { setBooks(await getBooks()); } catch (e) { setImportError(storageMessage(e)); }
+    try { await seedPreloadedBooksIfNeeded(); setBooks(await getBooks()); } catch (e) { setImportError(storageMessage(e)); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);

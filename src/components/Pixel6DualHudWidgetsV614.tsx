@@ -1,4 +1,4 @@
-// src/components/Pixel6DualHudWidgetsV615.tsx — Mark VI: Colossal v6.1.6
+// src/components/Pixel6DualHudWidgetsV615.tsx — Mark VI: Colossal v6.1.7
 // Live In-App Showcase for Dual Auto-Sensing Google Pixel 6 Dark-Glass Cockpit HUD Widgets
 
 import React, { useMemo, useState } from 'react';
@@ -79,7 +79,7 @@ export const Pixel6DualHudWidgetsV615: React.FC<Pixel6DualHudProps> = ({
           📱 GOOGLE PIXEL 6 HOME WIDGETS PREVIEW (2 NATIVE HUDS)
         </span>
         <span style={{ fontSize: '10px', color: '#34D399', fontFamily: 'monospace', fontWeight: 700 }}>
-          v6.1.6 · AUTO-SENSING
+          v6.1.7 · AUTO-SENSING
         </span>
       </div>
 
@@ -115,7 +115,7 @@ export const Pixel6DualHudWidgetsV615: React.FC<Pixel6DualHudProps> = ({
                 W.E.D.N.E.S.D.A.Y. · 4×2 COMPANION HUD
               </div>
               <div style={{ fontSize: '11px', color: '#34D399', fontWeight: 600 }}>
-                86 Books · 25 Games · 21 Rooms · {palmSolved}/21 Seals
+                40 Books · 25 Games · 21 Rooms · {palmSolved}/21 Seals
               </div>
             </div>
           </div>

@@ -34,7 +34,7 @@ const TIERS: ReadonlyArray<{ id: LearnerTier; badge: string; role: string; ans: 
 ];
 
 const GATES = [
-  { label: '1: Bible', priv: false }, { label: '2: 86 Books', priv: false }, { label: '3: 100k Lexicon', priv: false },
+  { label: '1: Bible', priv: false }, { label: '2: 40 Books', priv: false }, { label: '3: 100k Lexicon', priv: false },
   { label: '4: Schedule', priv: true }, { label: '5: Stillness', priv: true }, { label: '6: Audi Q5', priv: false },
   { label: '7: AES Vault', priv: true },
 ] as const;
@@ -70,7 +70,7 @@ export const WednesdayCommandDeck: React.FC<{
     <div className="space-y-2.5 rounded-2xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2">
         <div>
-          <div className="text-xs font-black tracking-wide text-amber-300">◈ W.E.D.N.E.S.D.A.Y. STEWARD OS v6.1.6</div>
+          <div className="text-xs font-black tracking-wide text-amber-300">◈ W.E.D.N.E.S.D.A.Y. STEWARD OS v6.1.7</div>
           <div className="text-[10px] text-zinc-400">{plate.role} · {receipt}</div>
         </div>
         <button type="button" onClick={() => setGuest((g) => !g)}
@@ -79,7 +79,7 @@ export const WednesdayCommandDeck: React.FC<{
         </button>
       </div>
 
-      <Native64BitEngineStrip subsystem="86 BOOKS · 100K MATRIX" lookupMs={11} ramMb={41.8} compact />
+      <Native64BitEngineStrip subsystem="40 BOOKS" lookupMs={11} ramMb={41.8} compact />
 
       <div className="grid grid-cols-5 gap-1">
         {TIERS.map((t) => (
@@ -121,38 +121,11 @@ export const WednesdayCommandDeck: React.FC<{
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        <button type="button" onClick={() => void speakPlate()} className="flex-1 rounded-xl bg-amber-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-amber-500">🎙️ Speak Baritone</button>
-        <button type="button" onClick={fireVeronica} className="flex-1 rounded-xl bg-sky-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-sky-500">⚡ Deploy Veronica</button>
+        <button type="button" onClick={() => void speakPlate()} className="flex-1 rounded-xl bg-amber-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-amber-500">🔊 Read Aloud</button>
+        <button type="button" onClick={fireVeronica} className="flex-1 rounded-xl bg-sky-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-sky-500">✦ Daily Briefing</button>
         <button type="button" onClick={() => { onSaveNote(`Wednesday (${plate.role})`, `${plate.ans}\n\nPrinciple: ${plate.princ}\nAnalogy: ${plate.analogy}\nNext Step: ${plate.step}`); setReceipt('Saved 4-Quadrant Card to Notes'); }}
           className="rounded-xl border border-amber-500/50 bg-amber-500/15 px-3 py-2 text-[11px] font-bold text-amber-200">📌 Save Card</button>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-amber-500/30 bg-[#090d16] px-2.5 py-2">
-        <span className="text-[10px] font-bold text-amber-200">
-          🧾 DB Receipt · NotebookLM · AI Studios · Aggie · Alpha · Air
-        </span>
-        <div className="flex gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(JSON.stringify(buildWednesdayCapabilityReceipt(), null, 2));
-              setReceipt('Copied v6.1.6 JSON Receipt for Alpha / Air / Aggie');
-            }}
-            className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-500/25"
-          >
-            📋 JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(formatCapabilityReceiptMarkdown());
-              setReceipt('Copied v6.1.6 Markdown Receipt for NotebookLM / AI Studios');
-            }}
-            className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25"
-          >
-            📝 Markdown
-          </button>
-        </div>
       </div>
-    </div>
   );
 };

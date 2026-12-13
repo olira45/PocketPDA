@@ -163,49 +163,21 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
       className="select-none rounded-2xl border border-amber-500/40 bg-gradient-to-b from-[#151926] to-[#090c13] px-3 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
       style={{ touchAction: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
     >
-      {/* Recessed 16-Bit Handheld Console Switch Strip */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-1 rounded-xl border border-white/10 bg-black/55 px-2 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-200">
+      {/* Clean Arcade Console Strip */}
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/55 px-2.5 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-200">
         <button
           type="button"
           onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onSelectGame(); }}
-          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2 py-1 hover:bg-zinc-700"
+          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-3 py-1 hover:bg-zinc-700"
         >
-          SELECT
+          NEXT GAME
         </button>
         <button
           type="button"
           onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onResetGame(); }}
-          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2 py-1 hover:bg-zinc-700"
+          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-3 py-1 hover:bg-zinc-700"
         >
           RESET
-        </button>
-        <button
-          type="button"
-          onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onToggleDifficulty(); }}
-          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2 py-1 hover:bg-zinc-700"
-        >
-          DIFF {difficultyA ? 'A' : 'B'}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            triggerDoorKnockHapticAndSpring('SOFT_TICK');
-            if (onCycleShader) onCycleShader();
-            else onToggleCrt();
-          }}
-          className="rounded-lg border border-amber-500/45 bg-amber-500/15 px-2 py-1 text-amber-200 hover:bg-amber-500/25"
-        >
-          {shaderLabel}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            triggerDoorKnockHapticAndSpring('SOFT_TICK');
-            setDeckMode((m) => (m === 'DPAD_16BIT' ? 'DECAGON_STICK' : 'DPAD_16BIT'));
-          }}
-          className="rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2 py-1 text-emerald-300 hover:bg-emerald-500/25"
-        >
-          {deckMode === 'DPAD_16BIT' ? 'D-PAD' : 'STICK'}
         </button>
       </div>
 

@@ -911,7 +911,7 @@ export function WednesdayParlor({
           <Native64BitEngineStrip subsystem="64-SQUARE BITBOARD ENGINE" lookupMs={0.4} ramMb={38.2} compact />
           {/* Quick Board Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-amber-200">🏆 {chessBest.highScore}W{chessBest.fastestMovesOrTime ? ` · Best ${chessBest.fastestMovesOrTime}m` : ""} · 
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-[#141923] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-300 shadow-sm">🏆 {chessBest.highScore}W{chessBest.fastestMovesOrTime ? ` · Best ${chessBest.fastestMovesOrTime}m` : ""} · 
               {isGameOver
                 ? g.status
                 : g.status === 'check'
@@ -1238,7 +1238,7 @@ export function WednesdayParlor({
                   type="button"
                   disabled={used}
                   onClick={() => handleToggleTile(letterIdx)}
-                  className={`parlor-ghost-transition relative flex h-12 w-11 items-center justify-center rounded-xl border text-lg font-extrabold shadow ${
+                  className={`parlor-ghost-transition relative flex h-11 w-9 sm:h-12 sm:w-11 shrink-0 items-center justify-center rounded-xl border text-base sm:text-lg font-extrabold shadow ${
                     used
                       ? 'border-amber-900/40 bg-[#0d0906]/70 text-zinc-600 opacity-35 shadow-inner'
                       : 'border-amber-300/90 bg-gradient-to-b from-[#fffdf8] via-[#f8edd5] to-[#e5cba0] text-[#1c130a] shadow-[0_5px_0_#7d5224,0_8px_14px_rgba(0,0,0,0.55)] hover:-translate-y-0.5 active:translate-y-0.5'
