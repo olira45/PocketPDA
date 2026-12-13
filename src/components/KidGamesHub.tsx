@@ -1,5 +1,5 @@
 // ============================================================================
-// POCKET PDA — 32-BIT ARCADE (ALL 25 CLASSICS IN ONE MODULAR FILE)
+// POCKET PDA — 64-BIT ARCADE (ALL 25 CLASSICS IN ONE MODULAR FILE)
 // Target: src/components/KidGamesHub.tsx
 // Canvas: 380x300 @ 60fps | Audio: Web Audio API | Controls: Touch + D-Pad + Keys
 // ============================================================================
@@ -18,6 +18,7 @@ import {
   type StickSample,
 } from '../lib/engine-64bit';
 import { DecagonAtariDeck } from './DecagonAtariDeck';
+import { createAuthenticPacManEngine } from '../lib/pacman-64-engine';
 
 export interface KidGamesHubProps {
   isDark?: boolean;
@@ -1300,75 +1301,7 @@ function createSpaceInvadersEngine(): GameEngine {
 // ============================================================================
 
 function createPacManEngine(): GameEngine {
-  let px = 190, py = 150, vx = 2.2, vy = 0, score = 0, lives = 3, power = 0, tick = 0;
-  let dots: { x: number; y: number; big: boolean; alive: boolean }[] = [];
-  const ghosts = [
-    { x: 60, y: 50, vx: 1.5, vy: 1.2, c: '#ef4444' },
-    { x: 320, y: 250, vx: -1.5, vy: -1.2, c: '#f472b6' },
-    { x: 320, y: 50, vx: -1.3, vy: 1.4, c: '#22d3ee' },
-  ];
-  const resetDots = () => {
-    dots = [];
-    for (let x = 32; x <= W - 32; x += 32) {
-      for (let y = 32; y <= H - 32; y += 32) {
-        const big = (x === 32 || x >= W - 64) && (y === 32 || y >= H - 64);
-        dots.push({ x, y, big, alive: true });
-      }
-    }
-  };
-  return {
-    init(hud) {
-      px = 190; py = 150; vx = 2.2; vy = 0; score = 0; lives = 3; power = 0; resetDots();
-      hud.setScore(0); hud.setLives(3); hud.setWave(1); hud.setGameOver(false);
-    },
-    update(inp, hud) {
-      tick++;
-      if (inp.left) { vx = -2.4; vy = 0; }
-      if (inp.right) { vx = 2.4; vy = 0; }
-      if (inp.up) { vx = 0; vy = -2.4; }
-      if (inp.down) { vx = 0; vy = 2.4; }
-      px = (px + vx + W) % W; py = Math.max(16, Math.min(H - 16, py + vy));
-      if (power > 0) power--;
-      for (const d of dots) {
-        if (d.alive && Math.hypot(d.x - px, d.y - py) < 14) {
-          d.alive = false; score += d.big ? 50 : 10;
-          if (d.big) { power = 260; playArcadeSfx('power'); } else playArcadeSfx('blip');
-          hud.setScore(score);
-        }
-      }
-      for (const g of ghosts) {
-        g.x += g.vx; g.y += g.vy;
-        if (g.x < 16 || g.x > W - 16) g.vx *= -1;
-        if (g.y < 16 || g.y > H - 16) g.vy *= -1;
-        if (Math.hypot(g.x - px, g.y - py) < 16) {
-          if (power > 0) {
-            score += 200; g.x = 40; g.y = 40; playArcadeSfx('power'); hud.setScore(score);
-          } else {
-            lives--; px = 190; py = 150; playArcadeSfx('hurt'); hud.setLives(lives);
-            if (lives <= 0) hud.setGameOver(true);
-          }
-        }
-      }
-      if (dots.every(d => !d.alive)) { resetDots(); playArcadeSfx('win'); }
-    },
-    draw(ctx) {
-      drawBackdrop(ctx, '#060914', '#0f172a');
-      ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3; ctx.strokeRect(8, 8, W - 16, H - 16);
-      for (const d of dots) {
-        if (!d.alive) continue;
-        ctx.fillStyle = d.big ? '#fef08a' : '#fde68a';
-        ctx.beginPath(); ctx.arc(d.x, d.y, d.big ? 5.5 : 2.5, 0, Math.PI * 2); ctx.fill();
-      }
-      const m = 0.25 + Math.abs(Math.sin(tick * 0.25)) * 0.35;
-      const ang = Math.atan2(vy, vx);
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 11, ang + m, ang + Math.PI * 2 - m); ctx.closePath(); ctx.fill();
-      for (const g of ghosts) {
-        ctx.fillStyle = power > 0 ? '#2563eb' : g.c;
-        ctx.beginPath(); ctx.arc(g.x, g.y, 10, 0, Math.PI * 2); ctx.fill();
-      }
-    },
-  };
+  return createAuthenticPacManEngine(playArcadeSfx);
 }
 
 function createFroggerEngine(): GameEngine {
@@ -1709,7 +1642,7 @@ function createPolePositionEngine(): GameEngine {
 }
 
 // ============================================================================
-// PART 3: UNIFIED 32-BIT ARCADE ENGINE REGISTRY & REACT SHELL
+// PART 3: UNIFIED 64-BIT ARCADE ENGINE REGISTRY & REACT SHELL
 // ============================================================================
 
 const ENGINES: Record<ArcadeGameId, () => GameEngine> = {

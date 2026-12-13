@@ -521,7 +521,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     window.addEventListener('offline', onNet);
     window.addEventListener('storage', onStorage);
 
-    // Lazy-fetch 85-file SD library manifest without blocking t=0ms cold boot
+    // Eager background preload of 85-file SD library manifest without blocking t=0ms cold boot
     let cancelled = false;
     void fetch('./books/books-manifest.json', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))

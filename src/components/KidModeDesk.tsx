@@ -975,7 +975,7 @@ export default function KidModeDesk({
     );
   }
 
-  // 2. KID MODE FRONT HUB + SUB-VIEWS (Storybook & 32-Bit Arcade)
+  // 2. KID MODE FRONT HUB + SUB-VIEWS (Storybook & 64-Bit Arcade)
   return (
     <div
       style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
@@ -1079,9 +1079,9 @@ export default function KidModeDesk({
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-600 text-white">
                     <Gamepad2 size={24} />
                   </span>
-                  <h2 className="mt-3 font-display text-xl font-extrabold">32-Bit Arcade</h2>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">64-Bit Arcade</h2>
                   <p className="mt-1 text-xs leading-relaxed opacity-80">
-                    32-Bit Star Galaga, Jungle Pitfall Runner, and Neon Pac-Maze!
+                    64-Bit Star Galaga, Jungle Pitfall Runner, and Neon Pac-Maze!
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-600 px-4 py-2 text-xs font-extrabold text-white self-start">

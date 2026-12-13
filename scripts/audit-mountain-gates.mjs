@@ -1,4 +1,4 @@
-// scripts/audit-mountain-gates.mjs — Mark VI Colossal v6.1.1 Hard Gates
+// scripts/audit-mountain-gates.mjs — Mark VI Colossal v6.1.2 Hard Gates
 // Zero React.lazy | He/Him Persona & Zero Trailing '?' | Liturgy Separation | Zero Everyday Clutter
 
 import fs from 'node:fs';
@@ -35,7 +35,7 @@ export function runBlueLabelHardGates(projectRoot = process.cwd()) {
     const relPath = path.relative(projectRoot, filePath);
     const content = fs.readFileSync(filePath, 'utf8');
 
-    if (/\bReact\.lazy\s*\(/.test(content) || /\blazy\s*\(\s*\(\)\s*=>/.test(content)) {
+    if (/\bReact\.lazy|loading\s*=\s*["']lazy["']|\bimport\s*\(\s*\(/.test(content) || /\blazy\s*\(\s*\(\)\s*=>/.test(content)) {
       failures.push(`[GATE 1: ZERO_LAZY] ${relPath} uses React.lazy(). All components must be eagerly imported.`);
     }
 
@@ -146,13 +146,13 @@ export function runBlueLabelHardGates(projectRoot = process.cwd()) {
   }
 
   if (failures.length > 0) {
-    console.error('\n❌ MARK VI v6.1.1 MOUNTAIN AUDIT HARD GATES FAILED:');
+    console.error('\n❌ MARK VI v6.1.2 MOUNTAIN AUDIT HARD GATES FAILED:');
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
 
   console.log(
-    `✅ MARK VI v6.1.1 HARD GATES PASSED (${codeFiles.length} src files, ${packFiles.length} pack files) | React.lazy=0 | Persona Locked | Liturgy Pure | Zero Clutter.`
+    `✅ MARK VI v6.1.2 HARD GATES PASSED (${codeFiles.length} src files, ${packFiles.length} pack files) | React.lazy=0 | Persona Locked | Liturgy Pure | Zero Clutter.`
   );
 }
 

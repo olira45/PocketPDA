@@ -69,7 +69,7 @@ export const WednesdayCommandDeck: React.FC<{
     <div className="space-y-2.5 rounded-2xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2">
         <div>
-          <div className="text-xs font-black tracking-wide text-amber-300">◈ W.E.D.N.E.S.D.A.Y. STEWARD OS v6.1.1</div>
+          <div className="text-xs font-black tracking-wide text-amber-300">◈ W.E.D.N.E.S.D.A.Y. STEWARD OS v6.1.2</div>
           <div className="text-[10px] text-zinc-400">{plate.role} · {receipt}</div>
         </div>
         <button type="button" onClick={() => setGuest((g) => !g)}

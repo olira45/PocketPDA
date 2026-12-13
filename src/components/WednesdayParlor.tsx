@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PalmFolioTrilogy } from './PalmFolioTrilogy';
-import AdultConstellationStudio from './AdultConstellationStudio';
+import MemoryPulse64 from './MemoryPulse64';
+import { StauntonVectorPiece64 } from './StauntonVectorPieces64';
+
+const SESSION_POEMS_READ = new Set<string>();
+let lastRecordedChessWinSig = '';
+import { universalHighScores } from '../lib/arcade-scores-v612';
 import KidGamesHub from './KidGamesHub';
 import { sharedAudioBus64 } from '../lib/engine-64bit';
 import { Native64BitEngineStrip } from './Native64BitEngineStrip';
@@ -69,7 +74,7 @@ import {
   WordRackEmblem,
 } from './WednesdayGameEmblems';
 
-export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm' | 'constellation' | 'arcade';
+export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm' | 'memory' | 'arcade';
 
 interface WednesdayParlorProps {
   activeGame?: ParlorGameId;
@@ -671,6 +676,36 @@ export function WednesdayParlor({
   };
 
   // ======================== LAUNCHER GRID (2x2) ========================
+  useEffect(() => {
+    if (wordState.playerScore > 0) {
+      universalHighScores.recordScore('PARLOR', 'word-rack-64', wordState.playerScore, wordState.playerWords.length);
+    }
+  }, [wordState.playerScore, wordState.playerWords.length]);
+
+  useEffect(() => {
+    const g = chessBundle.game;
+    const sig = g.moveHistorySan.join(',');
+    if (g.status === 'checkmate' && g.turn !== chessBundle.playerColor && sig && sig !== lastRecordedChessWinSig) {
+      lastRecordedChessWinSig = sig;
+      const prev = universalHighScores.getRecord('PARLOR', 'chess-64');
+      universalHighScores.recordScore('PARLOR', 'chess-64', prev.highScore + 1, prev.bestStreak + 1, g.fullmove);
+    }
+  }, [chessBundle.game.status, chessBundle.game.turn, chessBundle.playerColor, chessBundle.game.fullmove, chessBundle.game.moveHistorySan]);
+
+  useEffect(() => {
+    if (activeGame === 'poetry' && activePoem?.id && !SESSION_POEMS_READ.has(activePoem.id)) {
+      SESSION_POEMS_READ.add(activePoem.id);
+      const prev = universalHighScores.getRecord('PARLOR', 'poetry-parlor-64');
+      const nextCount = Math.min(24, Math.max(prev.highScore, SESSION_POEMS_READ.size));
+      universalHighScores.recordScore('PARLOR', 'poetry-parlor-64', nextCount, prev.bestStreak + 1);
+    }
+  }, [activeGame, activePoem?.id]);
+
+  const chessBest = universalHighScores.getRecord('PARLOR', 'chess-64');
+  const wordBest = universalHighScores.getRecord('PARLOR', 'word-rack-64');
+  const poetryBest = universalHighScores.getRecord('PARLOR', 'poetry-parlor-64');
+  const folioBest = universalHighScores.getRecord('PARLOR', 'palm-folio-trilogy-64');
+
   if (activeGame === 'launcher') {
     const chessInProgress = chessBundle.game.moveHistorySan.length > 0;
     const wordsInProgress = wordState.playerWords.length > 0 || wordState.wednesdayWords.length > 0;
@@ -699,7 +734,7 @@ export function WednesdayParlor({
             <div className="flex items-start justify-between gap-2">
               <ChessKingEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#263e37]">
-                {chessInProgress ? `${t('moveLabel')} ${chessBundle.game.fullmove}` : t('readyLabel')}
+                {chessInProgress ? `${t('moveLabel')} ${chessBundle.game.fullmove}` : t('readyLabel')} · 🏆 {chessBest.highScore}W
               </span>
             </div>
             <div className="mt-2">
@@ -722,7 +757,7 @@ export function WednesdayParlor({
             <div className="flex items-start justify-between gap-2">
               <WordRackEmblem className="h-14 w-24 shrink-0" />
               <span className="rounded-full bg-[#8c6d46]/15 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {wordsInProgress ? `${wordState.playerScore} pts` : t('tiles7Label')}
+                {wordsInProgress ? `${wordState.playerScore} pts` : t('tiles7Label')} · 🏆 {wordBest.highScore}
               </span>
             </div>
             <div className="mt-2">
@@ -745,7 +780,7 @@ export function WednesdayParlor({
             <div className="flex items-start justify-between gap-2">
               <PoetryScrollEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#263e37]">
-                {t('classics24Label')}
+                {t('classics24Label')} · 🏆 {poetryBest.highScore}/24
               </span>
             </div>
             <div className="mt-2">
@@ -768,7 +803,7 @@ export function WednesdayParlor({
             <div className="flex items-start justify-between gap-2">
               <PalmFolioEmblem className="h-14 w-14 shrink-0" />
               <span className="rounded-full bg-[#b88635]/20 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {trilogySolvedCount}/21 {t('sealsLabel')}
+                {Math.max(trilogySolvedCount, folioBest.highScore)}/21 {t('sealsLabel')} · 🏆
               </span>
             </div>
             <div className="mt-2">
@@ -781,28 +816,28 @@ export function WednesdayParlor({
               {t('openFolio')} <ChevronRight size={13} />
             </div>
           </button>
-          {/* Card 5: Celestial Connect (50 / 75 / 100 Dots Full-Screen) */}
+          {/* Card 5: Memory Pulse 64 (4-Color Tactile Pattern Memory) */}
           <button
             type="button"
-            onClick={() => switchParlorView('constellation')}
-            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#45695a]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8] sm:col-span-2"
+            onClick={() => switchParlorView('memory')}
+            className="group flex flex-col justify-between rounded-2xl border border-amber-500/45 bg-gradient-to-br from-[#0b101b] via-[#121826] to-[#1a1510] p-4 text-left text-zinc-100 shadow-md transition hover:border-amber-400 sm:col-span-2"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#263e37] text-amber-300">
-                <Sparkles size={22} />
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/50 bg-amber-500/15 text-xl">
+                🎛️
               </span>
-              <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#263e37]">
-                25 · 40 · 55 Dots
+              <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                🏆 BEST: {String(universalHighScores.getRecord('PARLOR', 'memory-pulse-64').highScore).padStart(2, '0')} · 4-PAD SYNTH
               </span>
             </div>
             <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">Abstract Connect-the-Dots</div>
-              <p className="mt-0.5 text-xs text-[#45504a]">
-                Geometric low-poly art puzzles with clustered interior points—choose 25, 40, or 55 dots and reveal the finished shape.
+              <div className="text-sm font-black tracking-wide text-amber-200">Memory Pulse 64</div>
+              <p className="mt-0.5 text-xs text-zinc-300">
+                4-color tactile hardware pattern memory (Emerald, Ruby, Amber, Sapphire) with acoustic tones, live step counter, and persistent high score.
               </p>
             </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
-              Open Studio <ChevronRight size={13} />
+            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+              Play Pattern Memory <ChevronRight size={13} />
             </div>
           </button>
           {/* Card 6: 64-Bit Atari Classics (Adult Parlor Wing) */}
@@ -876,7 +911,7 @@ export function WednesdayParlor({
           <Native64BitEngineStrip subsystem="64-SQUARE BITBOARD ENGINE" lookupMs={0.4} ramMb={38.2} compact />
           {/* Quick Board Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wide opacity-75">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-amber-200">🏆 {chessBest.highScore}W{chessBest.fastestMovesOrTime ? ` · Best ${chessBest.fastestMovesOrTime}m` : ""} · 
               {isGameOver
                 ? g.status
                 : g.status === 'check'
@@ -909,10 +944,10 @@ export function WednesdayParlor({
 
           {/* Locked 8x8 Chessboard (overflow-anchor: none; dynamic commentary lives below in fixed-height slot) */}
           <div
-            className="chessboard-locked mx-auto w-full max-w-[380px] overflow-hidden rounded-xl border-2 border-[#263e37] shadow-md"
+            className="chessboard-locked mx-auto w-full max-w-[400px] overflow-hidden rounded-2xl border-2 border-amber-500/75 bg-[#090d16] p-2 shadow-[0_18px_40px_rgba(0,0,0,0.72)] ring-1 ring-amber-300/35"
             style={{ overflowAnchor: 'none' }}
           >
-            <div className="grid grid-cols-8">
+            <div className="grid grid-cols-8 overflow-hidden rounded-xl border border-amber-400/45 shadow-inner">
               {chessBoardRows.flat().map(sq => {
                 const rank = Math.floor(sq / 8);
                 const file = sq % 8;
@@ -926,19 +961,13 @@ export function WednesdayParlor({
 
                 let bgClass =
                   chessTheme === 'walnut'
-                    ? isLight
-                      ? 'bg-[#f5ebd6]'
-                      : 'bg-[#7c5338]'
+                    ? isLight ? 'bg-[#ede0c4]' : 'bg-[#6b442a]'
                     : chessTheme === 'slate'
-                      ? isLight
-                        ? 'bg-[#e7ecee]'
-                        : 'bg-[#465763]'
-                      : isLight
-                        ? 'bg-[#f4ecd8]'
-                        : 'bg-[#6e8c7d]';
-                if (isLast) bgClass = isLight ? 'bg-[#e6da9c]' : 'bg-[#8a9a5b]';
-                if (isSelected) bgClass = 'bg-[#d8b75c]';
-                if (isInCheckSq) bgClass = 'bg-[#d96b5b]';
+                      ? isLight ? 'bg-[#dce4ea]' : 'bg-[#2a3946]'
+                      : isLight ? 'bg-[#e8e2d0]' : 'bg-[#28483c]';
+                if (isLast) bgClass = isLight ? 'bg-[#e7d48c] ring-1 ring-inset ring-amber-400/80' : 'bg-[#5d7238] ring-1 ring-inset ring-amber-300/70';
+                if (isSelected) bgClass = 'bg-[#d9a638] ring-2 ring-inset ring-amber-100';
+                if (isInCheckSq) bgClass = 'bg-[#c93b3b] ring-2 ring-inset ring-rose-200';
 
                 return (
                   <button
@@ -951,13 +980,9 @@ export function WednesdayParlor({
                     {piece && (
                       <span
                         key={`${sq}-${piece.color}-${piece.type}-${g.lastMove?.to === sq ? g.moveHistorySan.length : 0}`}
-                        className={`parlor-piece-enter text-2xl leading-none sm:text-[30px] ${
-                          piece.color === 'w'
-                            ? 'text-[#ffffff] [text-shadow:0_1px_2px_rgba(24,38,33,0.9)]'
-                            : 'text-[#1c2623]'
-                        }`}
+                        className="parlor-piece-enter flex h-full w-full items-center justify-center transition-transform duration-150"
                       >
-                        {PIECE_UNICODE[piece.color][piece.type]}
+                        <StauntonVectorPiece64 type={piece.type} color={piece.color} />
                       </span>
                     )}
                     {file === 0 && (
@@ -974,10 +999,10 @@ export function WednesdayParlor({
                       <span className="parlor-pulse-ring pointer-events-none absolute inset-1 rounded-full border-2 border-white" />
                     )}
                     {legalDest && !piece && (
-                      <span className="parlor-pulse-ring h-3 w-3 rounded-full bg-[#263e37]/55" />
+                      <span className="parlor-pulse-ring h-3.5 w-3.5 rounded-full bg-amber-400/80 shadow-[0_0_10px_rgba(251,191,36,0.9)]" />
                     )}
                     {legalDest && piece && (
-                      <span className="parlor-pulse-ring pointer-events-none absolute inset-1 rounded-full border-2 border-[#263e37]/80" />
+                      <span className="parlor-pulse-ring pointer-events-none absolute inset-1 rounded-full border-2 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.85)]" />
                     )}
                   </button>
                 );
@@ -1017,7 +1042,7 @@ export function WednesdayParlor({
                   onClick={() => executePlayerChessMove(m)}
                   className="rounded-lg bg-[#45695a] px-3 py-1.5 text-base font-bold text-white"
                 >
-                  {PIECE_UNICODE[chessBundle.playerColor][m.promotion || 'q']} {m.promotion?.toUpperCase()}
+                  <span className="inline-flex items-center gap-1"><StauntonVectorPiece64 type={m.promotion || 'q'} color={chessBundle.playerColor} className="h-6 w-6" /> {m.promotion?.toUpperCase()}</span>
                 </button>
               ))}
             </div>
@@ -1182,16 +1207,16 @@ export function WednesdayParlor({
           </div>
 
           {/* Assembled Staging Box */}
-          <div className="surface-locked-ink flex min-h-[52px] flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#8c6d46]/45 bg-[#f7eed7]/90 px-3 py-2 text-[#1f2f28]">
+          <div className="flex min-h-[60px] flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-amber-500/55 bg-gradient-to-b from-[#090d16] via-[#111726] to-[#171d2c] px-3 py-2.5 text-amber-100 shadow-[inset_0_4px_14px_rgba(0,0,0,0.8)]">
             {pickedTileIndices.length === 0 ? (
-              <span className="text-xs text-[#4a3a26]">{t('tapTilesHint')}</span>
+              <span className="font-mono text-xs text-amber-200/75">{t('tapTilesHint')} · 🏆 BEST: {wordBest.highScore} pts</span>
             ) : (
               pickedTileIndices.map(idx => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => handleToggleTile(idx)}
-                  className="parlor-tile-pop parlor-ghost-transition relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#8c6d46] bg-[#fffaf0] text-[#1f2f28] text-sm font-extrabold text-[#263e37] shadow-sm"
+                  className="parlor-tile-pop parlor-ghost-transition relative flex h-10 w-10 items-center justify-center rounded-xl border border-amber-300 bg-gradient-to-b from-[#fffdf7] via-[#f7ebd2] to-[#e6cfa2] text-base font-black text-[#1d140c] shadow-[0_4px_0_#855726,0_6px_12px_rgba(0,0,0,0.55)] active:translate-y-0.5"
                 >
                   {activeBank.letters[idx]}
                   <span className="absolute bottom-0.5 right-1 text-[8px] opacity-65">
@@ -1203,7 +1228,7 @@ export function WednesdayParlor({
           </div>
 
           {/* Interactive 7-Tile Wooden Rack */}
-          <div className="surface-locked-ink flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#7a5837]/40 bg-[#e9dcc1] p-3">
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-amber-600/55 bg-gradient-to-b from-[#2c1d11] via-[#1d130b] to-[#110b06] p-3.5 shadow-[0_14px_30px_rgba(0,0,0,0.65)]">
             {wordState.rackOrder.map(letterIdx => {
               const ch = activeBank.letters[letterIdx];
               const used = pickedTileIndices.includes(letterIdx);
@@ -1215,8 +1240,8 @@ export function WednesdayParlor({
                   onClick={() => handleToggleTile(letterIdx)}
                   className={`parlor-ghost-transition relative flex h-12 w-11 items-center justify-center rounded-xl border text-lg font-extrabold shadow ${
                     used
-                      ? 'border-current/10 bg-black/5 opacity-30'
-                      : 'border-[#8c6d46] bg-[#f7eed7] text-[#1f2f28] hover:-translate-y-0.5'
+                      ? 'border-amber-900/40 bg-[#0d0906]/70 text-zinc-600 opacity-35 shadow-inner'
+                      : 'border-amber-300/90 bg-gradient-to-b from-[#fffdf8] via-[#f8edd5] to-[#e5cba0] text-[#1c130a] shadow-[0_5px_0_#7d5224,0_8px_14px_rgba(0,0,0,0.55)] hover:-translate-y-0.5 active:translate-y-0.5'
                   }`}
                 >
                   {ch}
@@ -1397,6 +1422,7 @@ export function WednesdayParlor({
         }
       >
         <div className="mx-auto max-w-2xl space-y-3">
+          <Native64BitEngineStrip subsystem={`POETRY PARLOR 64 · 🏆 ${poetryBest.highScore}/24 CLASSICS`} lookupMs={1.2} ramMb={35.4} compact />
           {/* Primary Reading Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1447,7 +1473,7 @@ export function WednesdayParlor({
           </div>
 
           {/* Poem Scroll Card */}
-          <div className={`surface-locked-ink rounded-2xl border border-[#8c6d46]/30 bg-[#f9f4e7] p-4 shadow-sm text-[#1f2f28] ${poetryAmbience !== 'none' ? 'parlor-hearth-glow' : ''}`}>
+          <div className={`surface-locked-ink rounded-2xl border-2 border-amber-500/60 bg-[#fbf5e7] p-5 shadow-[0_16px_36px_rgba(0,0,0,0.45)] ring-1 ring-amber-300/30 text-[#1f2f28] ${poetryAmbience !== 'none' ? 'parlor-hearth-glow' : ''}`}>
             <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
             <div className="mb-3 text-xs font-medium text-[#7a5837]">
               {activePoem.author} ({activePoem.year})
@@ -1571,8 +1597,8 @@ export function WednesdayParlor({
     );
   }
 
-  if (activeGame === 'constellation') {
-    return <AdultConstellationStudio onBack={() => switchParlorView('launcher')} />;
+  if (activeGame === 'memory') {
+    return <MemoryPulse64 onBack={() => switchParlorView('launcher')} wing="PARLOR" />;
   }
 
   if (activeGame === 'arcade') {

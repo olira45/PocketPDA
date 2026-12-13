@@ -6,7 +6,7 @@ export const PARLOR_6_GAMES = [
   { id: 'words', title: '7-Letter Word Rack', engine: '64-Bit Lexicon · 2.1ms' },
   { id: 'poetry', title: 'Poetry Parlor', engine: '24 Classics · Acoustic' },
   { id: 'palm', title: 'The Palm Folio', engine: '21 Seals · AES-256-GCM' },
-  { id: 'constellation', title: 'Abstract Connect-the-Dots', engine: '64-Bit Vector Canvas' },
+  { id: 'memory', title: 'Memory Pulse 64', engine: '64-Bit Acoustic · 4-Pad' },
   { id: 'arcade', title: '64-Bit Atari Parlor Cabinet', engine: '25 Classics · Decagon 64' },
 ] as const;
 
@@ -23,7 +23,7 @@ export const Native64BitEngineStrip: React.FC<{
       <span className="text-emerald-400">{subsystem}</span>
     </div>
     <div className="flex flex-wrap items-center gap-2 text-zinc-200">
-      <span>Graph: <strong className="text-emerald-400">React.lazy = 0</strong></span>
+      <span className="text-emerald-400 font-bold">100% Eager Preload · 0ms Offline Switch</span>
       <span>|</span>
       <span>Lookup: <strong className="text-amber-300">{lookupMs}ms</strong></span>
       <span>|</span>

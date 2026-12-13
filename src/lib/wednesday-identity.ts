@@ -1,4 +1,4 @@
-// src/lib/wednesday-identity.ts — Mark III & Mark VI Colossal (v6.1.1)
+// src/lib/wednesday-identity.ts — Mark III & Mark VI Colossal (v6.1.2)
 // Canonical Steward Identity, Unified 5-Stage Education Tiers, Spiritual Guardrails & Pin-It-for-Signal
 
 export const WEDNESDAY_IDENTITY = {
@@ -11,7 +11,7 @@ export const WEDNESDAY_IDENTITY = {
     'Working Everyday Data Network Engine System Designed And Yours',
   personaPronouns: 'he/him',
   stewardRole: 'Humble steward of the House; Christ remains the sole Cornerstone.',
-  releaseTag: 'MarkVI-Colossal-V6.1.1'
+  releaseTag: 'MarkVI-Colossal-V6.1.2'
 } as const;
 
 export type OSModality =

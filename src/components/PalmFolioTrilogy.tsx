@@ -45,6 +45,7 @@ import { useI18n } from '../lib/i18n';
 import { loadFrameState, saveFrameState } from '../lib/modular-frame';
 import { Native64BitEngineStrip } from './Native64BitEngineStrip';
 import { PalmFolioHardwareDeckBar } from './Parlor64Upgrades';
+import { universalHighScores } from '../lib/arcade-scores-v612';
 
 const EXTENDED_BOOK_SEALS: Record<number, { id: string; title: string; clue: string; answer: string }[]> = {
   1: [
@@ -361,6 +362,11 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
     );
   };
 
+  useEffect(() => {
+    const totalDone = solvedCount + extendedSolved.length;
+    if (totalDone > 0) universalHighScores.recordScore('PARLOR', 'palm-folio-trilogy-64', totalDone, totalDone);
+  }, [solvedCount, extendedSolved.length]);
+
   const liveBufferMatch = practiceBuffer ? REVERSE_MORSE_TABLE[practiceBuffer] || '?' : '—';
 
   return (
@@ -427,7 +433,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                     ? 'border-[#8c6d46] bg-[#faf3e3] text-[#2b2118] shadow-sm ring-2 ring-[#b88635]/40'
                     : unlocked
                     ? 'border-current/20 bg-white/75 text-[#2b2118] hover:bg-[#faf3e3]'
-                    : 'cursor-not-allowed border-current/10 bg-black/5 opacity-45'
+                    : 'cursor-not-allowed border-zinc-700/70 bg-[#121826]/75 text-zinc-400'
                 }`}
               >
                 <div className="flex w-full items-center justify-between text-[10px] font-black uppercase tracking-wider">
@@ -520,10 +526,10 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                   isCurrent
                     ? 'border-[#b88635] bg-[#b88635] text-white shadow'
                     : solved
-                    ? 'border-[#45695a]/50 bg-[#45695a]/15 text-[#2b2118]'
+                    ? 'border-emerald-400/80 bg-gradient-to-r from-[#0a291f] via-[#103b2c] to-[#173022] text-emerald-200 shadow-sm ring-1 ring-amber-400/35'
                     : unlocked
                     ? 'border-[#8c6d46]/35 bg-white/80 text-[#2b2118] hover:bg-amber-50'
-                    : 'cursor-not-allowed border-current/10 bg-black/5 opacity-40'
+                    : 'cursor-not-allowed border-zinc-700/70 bg-[#121826]/75 text-zinc-400'
                 }`}
               >
                 <span className="truncate">
@@ -550,7 +556,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                   isCurrent
                     ? 'border-[#b88635] bg-[#b88635] text-white shadow'
                     : solved
-                    ? 'border-[#45695a]/50 bg-[#45695a]/15 text-[#2b2118]'
+                    ? 'border-emerald-400/80 bg-gradient-to-r from-[#0a291f] via-[#103b2c] to-[#173022] text-emerald-200 shadow-sm ring-1 ring-amber-400/35'
                     : 'border-[#8c6d46]/35 bg-white/80 text-[#2b2118] hover:bg-amber-50'
                 }`}
               >
