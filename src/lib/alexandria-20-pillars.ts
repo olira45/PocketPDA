@@ -1,4 +1,4 @@
-// src/lib/alexandria-20-pillars.ts — Mark VI Colossal v6.1.5 ("The Grand Synthesis Seal")
+// src/lib/alexandria-20-pillars.ts — Mark VI Colossal v6.1.6 ("The Grand Synthesis Seal")
 // Complete Offline Engine & Data Core for All 20 Alexandria Knowledge Pillars (React.lazy = 0)
 
 export type AlexandriaWingId = 'WING_A_LEXICAL' | 'WING_B_SPATIAL_TIME' | 'WING_C_COMPILATION';

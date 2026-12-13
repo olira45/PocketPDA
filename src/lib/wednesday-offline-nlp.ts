@@ -523,14 +523,14 @@ export function evaluateTeachItBackOffline(
 }
 
 
-// Mark VI v6.1.5 Grand Synthesis Offline Knowledge Router (20 Alexandria Pillars, E-Ink TTS, Automotive CAN)
+// Mark VI v6.1.6 Grand Synthesis Offline Knowledge Router (20 Alexandria Pillars, E-Ink TTS, Automotive CAN)
 export function buildV615GrandSynthesisKnowledgeReply(rawPrompt: string): string | null {
   const q = (rawPrompt || '').trim().toLowerCase();
   if (!q) return null;
 
   if (/\b(florilegium|chrestomathy|festschrift|gazetteer|concordance|collocation|etymolog|miscellany|compendium|omnibus|alexandria)\b/.test(q)) {
     return [
-      'Here is how the 20-Pillar Alexandria Engine organizes human knowledge offline in v6.1.5:',
+      'Here is how the 20-Pillar Alexandria Engine organizes human knowledge offline in v6.1.6:',
       '• Lexical & Linguistic (1–8): Dictionary (IPA & sense order), Thesaurus (Roget 6-Class tree), Encyclopedia, Glossary, Lexicon (Hebrew/Greek roots), Collocation Matrix, Etymological Dictionary (*PIE roots), and Style Guide Comparator (Chicago/AP/APA/MLA).',
       '• Spatial & Temporal (9–12): Astronomical/Sabbath Almanac, Multi-Layer Atlas, KWIC Concordance, and Gazetteer (coordinates & ancient/modern place names).',
       '• Literary & Scholarly Compilations (13–20): Anthology, Compendium, Omnibus, Chrestomathy, Florilegium (indexed by Fortitude, Justice, Temperance, Prudence, Providence, Grace, Mercy, and Wisdom), Seminar Reader, Miscellany, and Festschrift.'
@@ -539,7 +539,7 @@ export function buildV615GrandSynthesisKnowledgeReply(rawPrompt: string): string
 
   if (/\b(e-ink|e ink|kaleido|whispersync|voiceview|onyx boox)\b/.test(q)) {
     return [
-      'Universal E-Ink & Immersion Audio Studio (v6.1.5):',
+      'Universal E-Ink & Immersion Audio Studio (v6.1.6):',
       '• Zero-Ghosting E-Ink Paper Mode locks pure #FFFFFF matte paper with #000000 ink, 2px borders, zero CSS animations, and 3-zone page tap navigation for Onyx Boox, PocketBook, and bright sunlight.',
       '• Pre-Speech NLP Normalizer expands citations (Matt 7:7), hex codes (0x27), and Roman numerals before local baritone narration, while Cross-Wing Whispersync saves your exact sentence offset between Reader and Audi Q5 Car Desk.'
     ].join('\n');
@@ -547,7 +547,7 @@ export function buildV615GrandSynthesisKnowledgeReply(rawPrompt: string): string
 
   if (/\b(uds|0x27|seed-key|seed key|med17|winols|td1|savvycan|socketcan|secoc|cmac|sfd|can injection|relay attack|can bus)\b/.test(q)) {
     return [
-      'Automotive Embedded Systems & Defensive Cybersecurity Breakdown (v6.1.5):',
+      'Automotive Embedded Systems & Defensive Cybersecurity Breakdown (v6.1.6):',
       '1. Soft-Modding / UDS (ISO 14229): Modifies NVRAM/EEPROM Long-Coding bitmasks via Service 0x27 Seed-Key challenge-response handshakes (VCDS, OBDeleven, FORScan, BimmerCode).',
       '2. ECU / TCU Remapping: Reshapes 3D boost, timing, and fueling maps (e.g., Bosch MED17 / ZF 8HP) with block checksum recalculation; increments dealership flash counters (TD1).',
       '3. Hardware MitM & SocketCAN: Bridges LVDS video + CAN rotary frames (ID 0x461) without altering factory flash, or isolates differential hex bytes via Linux SocketCAN/SavvyCAN.',

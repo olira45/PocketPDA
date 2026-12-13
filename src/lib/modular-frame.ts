@@ -118,7 +118,7 @@ export function computeFrameWidgetSummary(
   switch (state.module) {
     case 'steward_hub':
       return {
-        badge: 'v6.1.5 · 64-Bit',
+        badge: 'v6.1.6 · 64-Bit',
         body: extras?.nextTaskTitle ? `Next: ${extras.nextTaskTitle} · 86 Books · 25 Games` : `86 Books · 25 Games · ${extras?.palmSolved ?? 0}/21 Seals Ready`,
       };
     case 'palm_folio':

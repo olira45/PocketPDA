@@ -221,7 +221,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
         <div className="mt-2.5 space-y-2 rounded-xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-inner">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="text-xs font-black text-amber-300">✦ W.E.D.N.E.S.D.A.Y. Hybrid Desk</span>
-            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">v6.1.5 · 20 Pillars · 25 Games</span>
+            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">v6.1.6 · 20 Pillars · 25 Games</span>
               <button
                 type="button"
                 onClick={() => setShowHudPreview(p => !p)}

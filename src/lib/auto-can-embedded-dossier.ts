@@ -1,4 +1,4 @@
-// src/lib/auto-can-embedded-dossier.ts — Mark VI Colossal v6.1.5 (Domain III)
+// src/lib/auto-can-embedded-dossier.ts — Mark VI Colossal v6.1.6 (Domain III)
 // 5-Module Automotive Embedded Systems Corpus, UDS Bitwise Inspector, SocketCAN Differential Lab & SecOC Defense
 
 export interface LongCodingBitDescriptor {

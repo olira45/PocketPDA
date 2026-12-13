@@ -1,4 +1,4 @@
-// src/components/AlexandriaStudioModal.tsx — Mark VI Colossal v6.1.5
+// src/components/AlexandriaStudioModal.tsx — Mark VI Colossal v6.1.6
 // Unified 3-Wing Alexandria 20-Pillar Studio + E-Ink Immersion Reader + Automotive Embedded CAN Lab
 
 import React, { useState } from 'react';
@@ -71,7 +71,7 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
 
   return (
     <section
-      aria-label="Mark VI Colossal v6.1.5 — Grand Synthesis Studio"
+      aria-label="Mark VI Colossal v6.1.6 — Grand Synthesis Studio"
       style={{
         ...surfaceStyle,
         borderRadius: '18px',
@@ -95,7 +95,7 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
       >
         <div>
           <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: isEInk ? '#000000' : '#FDE68A' }}>
-            🏛️ W.E.D.N.E.S.D.A.Y. GRAND SYNTHESIS STUDIO · v6.1.5
+            🏛️ W.E.D.N.E.S.D.A.Y. GRAND SYNTHESIS STUDIO · v6.1.6
           </h2>
           <div style={{ fontSize: '11px', color: isEInk ? '#000000' : '#34D399', fontFamily: 'monospace' }}>
             20 Alexandria Pillars · E-Ink Immersion TTS · Automotive Embedded CAN Lab · 100% Offline

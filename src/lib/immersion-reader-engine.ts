@@ -1,4 +1,4 @@
-// src/lib/immersion-reader-engine.ts — Mark VI Colossal v6.1.5 (Domain II)
+// src/lib/immersion-reader-engine.ts — Mark VI Colossal v6.1.6 (Domain II)
 // E-Ink Paper Modality, Pre-Speech NLP Normalizer, PDF Hyphen/Header Cleaner & Cross-Wing Whispersync
 
 import type React from 'react';

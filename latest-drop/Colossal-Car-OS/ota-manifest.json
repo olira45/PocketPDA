@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "6.1.5",
+  "version": "6.1.6",
   "codename": "Mark VI: Colossal",
-  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.1.5)",
-  "builtAt": "2026-12-13T09:04:27.386Z",
-  "bundleHash": "8237043c999d1f829d57185ea91f036d99b55fd28533435d1eb991a6b8d41772",
+  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.1.6)",
+  "builtAt": "2026-12-13T18:42:42.984Z",
+  "bundleHash": "f16545b299560e1c4e67a3d7b5bfee4e854ecd3b34caf6621a7e3a8e110d4ee0",
   "totalShellBytes": 50164266,
-  "totalPackBytes": 12447374,
+  "totalPackBytes": 12450209,
   "files": [
     {
       "path": "index.html",
-      "sha256": "ef30d7514302dccdf4537dadeb9b0b5894fe807578aa0def47fe51f43e5258b8",
+      "sha256": "439dfa6cdf894db7749b8268ef2bfad982fba502e4672f467058b6545fbf1819",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "c01c1f86aaa2947a4cb2d1db09defba9a32543e854fefd008f57a0acae500bba",
+      "sha256": "a54e1b91dfabf35b6266d9a31173a3d263c6fe972a68598677fa10b88bb7e0c8",
       "bytes": 164
     },
     {
@@ -89,14 +89,14 @@
       "bytes": 3078874
     },
     {
-      "path": "assets/index-B27vPhbc.js",
-      "sha256": "ea10e93b319eb81a9707d00e02320819fc1525783b1930ae71b2f31553df5941",
-      "bytes": 2874898
-    },
-    {
       "path": "assets/index-BDekfJ_K.css",
       "sha256": "f9dd6c3206d19813b8b433c944cd245766311d2a582a744a482256813efac8b8",
       "bytes": 150022
+    },
+    {
+      "path": "assets/index-CZcmMnPg.js",
+      "sha256": "a59371fa7d370967c7b350d69c2b55906ecfaa94dbdc6fa85f79eac403399832",
+      "bytes": 2874898
     },
     {
       "path": "assets/leaving-BRzSR7EW.jpg",
@@ -127,8 +127,8 @@
     },
     {
       "path": "packs/books-rag-index.json",
-      "sha256": "f29a7ae7c3d641bfa6a04a127719ebb316bcea436b744252246a0accbb712f55",
-      "bytes": 49341
+      "sha256": "0c74eaed8db204a3a29f06e935edd2142d1bb614baf748dd0a3a4c42699bc61a",
+      "bytes": 52176
     },
     {
       "path": "packs/learning-primers.json",

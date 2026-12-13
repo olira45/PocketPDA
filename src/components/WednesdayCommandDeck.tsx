@@ -70,7 +70,7 @@ export const WednesdayCommandDeck: React.FC<{
     <div className="space-y-2.5 rounded-2xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2">
         <div>
-          <div className="text-xs font-black tracking-wide text-amber-300">◈ W.E.D.N.E.S.D.A.Y. STEWARD OS v6.1.5</div>
+          <div className="text-xs font-black tracking-wide text-amber-300">◈ W.E.D.N.E.S.D.A.Y. STEWARD OS v6.1.6</div>
           <div className="text-[10px] text-zinc-400">{plate.role} · {receipt}</div>
         </div>
         <button type="button" onClick={() => setGuest((g) => !g)}
@@ -135,7 +135,7 @@ export const WednesdayCommandDeck: React.FC<{
             type="button"
             onClick={() => {
               void navigator.clipboard?.writeText(JSON.stringify(buildWednesdayCapabilityReceipt(), null, 2));
-              setReceipt('Copied v6.1.5 JSON Receipt for Alpha / Air / Aggie');
+              setReceipt('Copied v6.1.6 JSON Receipt for Alpha / Air / Aggie');
             }}
             className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-500/25"
           >
@@ -145,7 +145,7 @@ export const WednesdayCommandDeck: React.FC<{
             type="button"
             onClick={() => {
               void navigator.clipboard?.writeText(formatCapabilityReceiptMarkdown());
-              setReceipt('Copied v6.1.5 Markdown Receipt for NotebookLM / AI Studios');
+              setReceipt('Copied v6.1.6 Markdown Receipt for NotebookLM / AI Studios');
             }}
             className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25"
           >
