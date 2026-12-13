@@ -17,7 +17,7 @@ import {
   type EightWayDir,
   type StickSample,
 } from '../lib/engine-64bit';
-import { DecagonAtariDeck } from './DecagonAtariDeck';
+import { DecagonAtariDeck, type ParlorShaderMode } from './DecagonAtariDeck';
 import { createAuthenticPacManEngine } from '../lib/pacman-64-engine';
 
 export interface KidGamesHubProps {
@@ -1304,52 +1304,305 @@ function createPacManEngine(): GameEngine {
   return createAuthenticPacManEngine(playArcadeSfx);
 }
 
+// 16-Bit SNES/GBA Frogger DX: 110ms (7-frame @ 60Hz) discrete hop latch + 320ms hold guard
+export const FROGGER_HOP_COOLDOWN_MS = 110;
+const FROGGER_TAP_COOLDOWN_FRAMES = 7;   // ~116ms @ 60Hz fixed accumulator
+const FROGGER_HOLD_REPEAT_FRAMES = 19;   // ~316ms intentional hold guard (stops runaway lane jumps)
+
 function createFroggerEngine(): GameEngine {
-  let fx = 190, fy = 276, cd = 0, score = 0, lives = 3;
+  const ROW_Y = [28, 60, 92, 124, 156, 188, 220, 252, 278];
+  // Row 0 = 5 Lilypad Home Berths
+  // Rows 1,2,3 = Cedar River Logs
+  // Row 4 = Safe Grassy Median
+  // Rows 5,6,7 = Highway Traffic (Coupes & 18-Wheeler Rigs)
+  // Row 8 = Safe Starting Roadside Grass
+  let frogRow = 8;
+  let fx = 190;
+  let facing: 'N' | 'S' | 'E' | 'W' = 'N';
+  let hopCooldown = 0;
+  let dirWasHeld = false;
+  let hopAnim = 0;
+  let waterPhase = 0;
+  let score = 0;
+  let lives = 3;
+  let wave = 1;
+  let berthsFilled = [false, false, false, false, false];
+  const BERTH_X = [46, 118, 190, 262, 334];
+
   const lanes = [
-    { y: 232, vx: 2.0, w: 34, c: '#ef4444', items: [40, 180, 310] },
-    { y: 196, vx: -2.4, w: 36, c: '#facc15', items: [80, 240] },
-    { y: 120, vx: 1.7, w: 72, c: '#92400e', items: [30, 190] },
-    { y: 84, vx: -1.9, w: 68, c: '#78350f', items: [60, 230] },
+    // River Logs (rows 1..3) — calm, smooth 60Hz speeds
+    { row: 1, river: true, vx: 0.92, w: 82, kind: 'LOG', c1: '#78350f', c2: '#b45309', items: [50, 230] },
+    { row: 2, river: true, vx: -1.05, w: 92, kind: 'LOG', c1: '#7c2d12', c2: '#c2410c', items: [85, 275] },
+    { row: 3, river: true, vx: 0.82, w: 76, kind: 'LOG', c1: '#78350f', c2: '#b45309', items: [35, 195, 340] },
+    // Highway Vehicles (rows 5..7)
+    { row: 5, river: false, vx: -1.18, w: 40, kind: 'COUPE', c1: '#dc2626', c2: '#fca5a5', items: [70, 250] },
+    { row: 6, river: false, vx: 0.86, w: 62, kind: 'RIG', c1: '#d97706', c2: '#fde68a', items: [60, 245] },
+    { row: 7, river: false, vx: -0.96, w: 40, kind: 'COUPE', c1: '#2563eb', c2: '#93c5fd', items: [40, 185, 325] },
   ];
+
+  const resetFrogPos = () => {
+    frogRow = 8;
+    fx = 190;
+    facing = 'N';
+    hopAnim = 0;
+    hopCooldown = FROGGER_TAP_COOLDOWN_FRAMES;
+  };
+
   return {
     init(hud) {
-      fx = 190; fy = 276; score = 0; lives = 3; cd = 0;
-      hud.setScore(0); hud.setLives(3); hud.setWave(1); hud.setGameOver(false);
+      resetFrogPos();
+      score = 0;
+      lives = 3;
+      wave = 1;
+      dirWasHeld = false;
+      berthsFilled = [false, false, false, false, false];
+      hud.setScore(0);
+      hud.setLives(3);
+      hud.setWave(1);
+      hud.setGameOver(false);
     },
     update(inp, hud) {
-      if (cd > 0) cd--;
-      if (cd <= 0) {
-        if (inp.up) { fy -= 36; cd = 9; playArcadeSfx('jump'); }
-        else if (inp.down) { fy = Math.min(276, fy + 36); cd = 9; }
-        else if (inp.left) { fx = Math.max(20, fx - 28); cd = 9; }
-        else if (inp.right) { fx = Math.min(W - 20, fx + 28); cd = 9; }
+      waterPhase += 0.05;
+      if (hopAnim > 0) hopAnim = Math.max(0, hopAnim - 0.14);
+      if (hopCooldown > 0) hopCooldown--;
+
+      const wantUp = inp.up || inp.fireJustPressed;
+      const anyDir = wantUp || inp.down || inp.left || inp.right;
+      if (!anyDir) {
+        dirWasHeld = false;
       }
+
+      if (anyDir && hopCooldown <= 0) {
+        let moved = false;
+        if (wantUp && frogRow > 0) {
+          frogRow -= 1;
+          facing = 'N';
+          moved = true;
+          score += 10;
+          hud.setScore(score);
+        } else if (inp.down && frogRow < 8) {
+          frogRow += 1;
+          facing = 'S';
+          moved = true;
+        } else if (inp.left) {
+          fx = Math.max(22, fx - 26);
+          facing = 'W';
+          moved = true;
+        } else if (inp.right) {
+          fx = Math.min(W - 22, fx + 26);
+          facing = 'E';
+          moved = true;
+        }
+
+        if (moved) {
+          hopAnim = 1;
+          hopCooldown = dirWasHeld ? FROGGER_HOLD_REPEAT_FRAMES : FROGGER_TAP_COOLDOWN_FRAMES;
+          dirWasHeld = true;
+          playArcadeSfx('jump');
+        }
+      }
+
+      const speedScale = (inp.difficultyA ? 1.18 : 0.92) * (1 + (wave - 1) * 0.08);
       for (const l of lanes) {
-        l.items = l.items.map(x => ((x + l.vx + W + 80) % (W + 80)) - 40);
+        const stepVx = l.vx * speedScale;
+        l.items = l.items.map((x) => {
+          let nx = x + stepVx;
+          if (stepVx > 0 && nx > W + 54) nx = -54;
+          if (stepVx < 0 && nx < -54) nx = W + 54;
+          return nx;
+        });
+
+        if (frogRow === l.row) {
+          if (l.river) {
+            const onLog = l.items.some((x) => Math.abs(x - fx) <= l.w * 0.5 + 3);
+            if (onLog) {
+              fx = Math.max(18, Math.min(W - 18, fx + stepVx));
+            } else {
+              lives--;
+              playArcadeSfx('hurt');
+              hud.setLives(lives);
+              resetFrogPos();
+              if (lives <= 0) hud.setGameOver(true);
+            }
+          } else {
+            const hitCar = l.items.some((x) => Math.abs(x - fx) <= l.w * 0.5 + 6);
+            if (hitCar) {
+              lives--;
+              playArcadeSfx('hurt');
+              hud.setLives(lives);
+              resetFrogPos();
+              if (lives <= 0) hud.setGameOver(true);
+            }
+          }
+        }
       }
-      if (fy > 175 && fy < 255) {
-        const hit = lanes.slice(0, 2).some(l => Math.abs(l.y - fy) < 18 && l.items.some(x => Math.abs(x - fx) < l.w / 2 + 8));
-        if (hit) { lives--; fx = 190; fy = 276; playArcadeSfx('hurt'); hud.setLives(lives); if (lives <= 0) hud.setGameOver(true); }
-      }
-      if (fy < 140 && fy > 60) {
-        const logLane = lanes.slice(2).find(l => Math.abs(l.y - fy) < 18 && l.items.some(x => Math.abs(x - fx) < l.w / 2 + 6));
-        if (logLane) fx += logLane.vx;
-        else { lives--; fx = 190; fy = 276; playArcadeSfx('hurt'); hud.setLives(lives); if (lives <= 0) hud.setGameOver(true); }
-      }
-      if (fy <= 48) {
-        score += 200; fx = 190; fy = 276; playArcadeSfx('win'); hud.setScore(score);
+
+      // Top Lilypad Berth Check (Row 0)
+      if (frogRow === 0) {
+        let nearestIdx = 0;
+        let bestDist = 999;
+        BERTH_X.forEach((bx, idx) => {
+          const d = Math.abs(bx - fx);
+          if (d < bestDist) {
+            bestDist = d;
+            nearestIdx = idx;
+          }
+        });
+        if (bestDist <= 30 && !berthsFilled[nearestIdx]) {
+          berthsFilled[nearestIdx] = true;
+          score += 200;
+          playArcadeSfx('win');
+          if (berthsFilled.every(Boolean)) {
+            score += 500;
+            wave += 1;
+            berthsFilled = [false, false, false, false, false];
+            hud.setWave(wave);
+          }
+          hud.setScore(score);
+          resetFrogPos();
+        } else {
+          // Missed lilypad cove into river bank
+          lives--;
+          playArcadeSfx('hurt');
+          hud.setLives(lives);
+          resetFrogPos();
+          if (lives <= 0) hud.setGameOver(true);
+        }
       }
     },
     draw(ctx) {
-      drawBackdrop(ctx, '#0284c7', '#1e293b');
-      ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, W, 56); ctx.fillRect(0, 146, W, 28); ctx.fillRect(0, 258, W, 42);
-      for (const l of lanes) {
-        ctx.fillStyle = l.c;
-        for (const x of l.items) ctx.fillRect(x - l.w / 2, l.y - 11, l.w, 22);
+      // 1. 16-Bit Layered River, Grass & Asphalt Tiles
+      const riverGrad = ctx.createLinearGradient(0, 0, 0, 142);
+      riverGrad.addColorStop(0, '#082f49');
+      riverGrad.addColorStop(1, '#0369a1');
+      ctx.fillStyle = riverGrad;
+      ctx.fillRect(0, 0, W, 142);
+
+      // Animated 16-Bit Water Shimmer Ripples
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.22)';
+      for (let r = 0; r < 10; r++) {
+        const rx = ((r * 47 + waterPhase * 18) % (W + 30)) - 15;
+        const ry = 48 + (r % 3) * 32;
+        ctx.fillRect(rx, ry, 18, 2);
       }
-      ctx.fillStyle = '#4ade80';
-      ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2); ctx.fill();
+
+      // Top Crown Bank & 5 Recessed Lilypad Coves
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(0, 0, W, 42);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(0, 39, W, 3);
+      BERTH_X.forEach((bx, idx) => {
+        ctx.fillStyle = '#082f49';
+        ctx.fillRect(bx - 18, 6, 36, 36);
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.arc(bx, 24, 12, 0.2, Math.PI * 1.85);
+        ctx.fill();
+        if (berthsFilled[idx]) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(bx - 7, 17, 14, 13);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(bx - 5, 15, 3, 3);
+          ctx.fillRect(bx + 2, 15, 3, 3);
+        }
+      });
+
+      // Safe Center Grassy Median (Row 4) & Starting Roadside Grass (Row 8)
+      for (const gy of [142, 265]) {
+        const gh = gy === 142 ? 28 : 35;
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(0, gy, W, gh);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(0, gy, W, 3);
+        ctx.fillStyle = '#166534';
+        for (let tx = 12; tx < W; tx += 28) {
+          ctx.fillRect(tx, gy + 8, 6, 4);
+          ctx.fillRect(tx + 14, gy + 16, 6, 4);
+        }
+      }
+
+      // Asphalt Highway (Rows 5..7) + Dashed Gold Lane Dividers
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, 170, W, 95);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(0, 170, W, 2);
+      ctx.fillRect(0, 263, W, 2);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+      for (const ly of [203, 235]) {
+        for (let lx = 8; lx < W; lx += 26) ctx.fillRect(lx, ly, 14, 2);
+      }
+
+      // 2. 16-Bit Shaded River Logs & Highway Vehicles
+      for (const l of lanes) {
+        const cy = ROW_Y[l.row];
+        for (const x of l.items) {
+          const left = x - l.w / 2;
+          if (l.kind === 'LOG') {
+            ctx.fillStyle = '#451a03';
+            ctx.fillRect(left - 1, cy - 11, l.w + 2, 22);
+            ctx.fillStyle = l.c1;
+            ctx.fillRect(left, cy - 10, l.w, 20);
+            ctx.fillStyle = l.c2;
+            ctx.fillRect(left + 3, cy - 8, l.w - 6, 4);
+            ctx.fillRect(left + 8, cy + 2, l.w - 18, 3);
+            // Cedar end-grain ring
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(left + l.w - 6, cy - 7, 4, 14);
+          } else if (l.kind === 'RIG') {
+            // 18-Wheeler Diesel Rig + Cab
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(left + 4, cy - 12, 10, 3);
+            ctx.fillRect(left + l.w - 14, cy - 12, 10, 3);
+            ctx.fillRect(left + 4, cy + 9, 10, 3);
+            ctx.fillRect(left + l.w - 14, cy + 9, 10, 3);
+            ctx.fillStyle = l.c1;
+            ctx.fillRect(left, cy - 10, l.w - 14, 20);
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(left + l.w - 12, cy - 9, 12, 18);
+            ctx.fillStyle = l.c2;
+            ctx.fillRect(left + 2, cy - 8, l.w - 18, 4);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(left + l.w - 6, cy - 7, 4, 14);
+          } else {
+            // 16-Bit Shaded Turbo Coupe
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(left + 4, cy - 12, 8, 3);
+            ctx.fillRect(left + l.w - 12, cy - 12, 8, 3);
+            ctx.fillRect(left + 4, cy + 9, 8, 3);
+            ctx.fillRect(left + l.w - 12, cy + 9, 8, 3);
+            ctx.fillStyle = l.c1;
+            ctx.fillRect(left, cy - 9, l.w, 18);
+            ctx.fillStyle = l.c2;
+            ctx.fillRect(left + 6, cy - 7, l.w - 12, 5);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(left + 8, cy - 6, 7, 12);
+            ctx.fillStyle = '#fef08a';
+            const hlX = l.vx < 0 ? left : left + l.w - 3;
+            ctx.fillRect(hlX, cy - 7, 3, 4);
+            ctx.fillRect(hlX, cy + 3, 3, 4);
+          }
+        }
+      }
+
+      // 3. Articulated 16-Bit Emerald Frog Sprite
+      const fy = ROW_Y[frogRow] - hopAnim * 6;
+      const legStretch = hopAnim > 0.2 ? 4 : 0;
+      ctx.fillStyle = '#15803d';
+      // Hind & front limbs
+      ctx.fillRect(fx - 11, fy - 8 - legStretch, 4, 6);
+      ctx.fillRect(fx + 7, fy - 8 - legStretch, 4, 6);
+      ctx.fillRect(fx - 11, fy + 3, 4, 6 + legStretch);
+      ctx.fillRect(fx + 7, fy + 3, 4, 6 + legStretch);
+      // Shaded emerald torso + dorsal highlight
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(fx - 8, fy - 8, 16, 16);
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(fx - 5, fy - 5, 10, 9);
+      // Directional golden 16-bit eyes
+      ctx.fillStyle = '#facc15';
+      const eyeY = facing === 'S' ? fy + 4 : fy - 8;
+      ctx.fillRect(fx - 6, eyeY, 4, 4);
+      ctx.fillRect(fx + 2, eyeY, 4, 4);
     },
   };
 }
@@ -1679,6 +1932,9 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
   const [bestScore, setBestScore] = useState(() => loadWingScore(wing, 'pong').bestScore);
   const [difficultyA, setDifficultyA] = useState(() => loadWingScore(wing, 'pong').difficultyA);
   const [crtEnabled, setCrtEnabled] = useState(true);
+  const [shaderMode, setShaderMode] = useState<ParlorShaderMode>('CRT');
+  const shaderRef = useRef<ParlorShaderMode>('CRT');
+  shaderRef.current = shaderMode;
   const [lives, setLives] = useState(3);
   const [wave, setWave] = useState(1);
   const [gameOver, setGameOver] = useState(false);
@@ -1840,7 +2096,27 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
 
       ctx.save();
       ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      // 16-Bit SNES/GBA Automatic Specular Bevel Pass for Classic Geometric Sprites
+      const rawFillRect = ctx.fillRect.bind(ctx);
+      let inBevel = false;
+      if (gameId !== 'frogger') {
+        ctx.fillRect = (rx: number, ry: number, rw: number, rh: number) => {
+          rawFillRect(rx, ry, rw, rh);
+          if (!inBevel && rw >= 8 && rw <= 150 && rh >= 6 && rh <= 85 && ctx.globalAlpha >= 0.85) {
+            inBevel = true;
+            const savedFill = ctx.fillStyle;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+            rawFillRect(rx, ry, rw, Math.min(2, rh * 0.25));
+            rawFillRect(rx, ry, Math.min(2, rw * 0.2), rh);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+            rawFillRect(rx, ry + rh - Math.min(2, rh * 0.25), rw, Math.min(2, rh * 0.25));
+            ctx.fillStyle = savedFill;
+            inBevel = false;
+          }
+        };
+      }
       engine.draw(ctx);
+      ctx.fillRect = rawFillRect;
 
       if (bloomCtx) {
         bloomCtx.clearRect(0, 0, surface.bloomCanvas.width, surface.bloomCanvas.height);
@@ -1855,8 +2131,12 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
         surface.particles.render(ctx);
       }
 
-      if (crtRef.current) {
+      if (shaderRef.current === 'CRT' && crtRef.current) {
         ctx.drawImage(surface.crtOverlay, 0, 0, W, H);
+      } else if (shaderRef.current === 'GBA_LCD') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+        for (let gx = 0; gx < W; gx += 3) ctx.fillRect(gx, 0, 1, H);
+        for (let gy = 0; gy < H; gy += 3) ctx.fillRect(0, gy, W, 1);
       }
       ctx.restore();
       return true;
@@ -1903,7 +2183,7 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-amber-200">
         <div className="flex items-center gap-3">
           <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-            64-BIT · {wing}
+            16-BIT / 64-BIT · {wing}
           </span>
           <span className="inline-flex items-center gap-1 text-amber-400">
             <Trophy size={14} /> {score}
@@ -1952,11 +2232,19 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
         profile={activeProfile}
         difficultyA={difficultyA}
         crtEnabled={crtEnabled}
+        shaderMode={shaderMode}
         onInputChange={applyStickSample}
         onSelectGame={cycleNextGame}
         onResetGame={() => setResetTick(t => t + 1)}
         onToggleDifficulty={() => setDifficultyA(d => !d)}
         onToggleCrt={() => setCrtEnabled(c => !c)}
+        onCycleShader={() =>
+          setShaderMode((s) => {
+            const next = s === 'CRT' ? 'GBA_LCD' : s === 'GBA_LCD' ? 'RAW_16BIT' : 'CRT';
+            setCrtEnabled(next !== 'RAW_16BIT');
+            return next;
+          })
+        }
       />
     </div>
   );

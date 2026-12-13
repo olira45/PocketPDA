@@ -1,3 +1,4 @@
+import { WING_ASMR_ATMOSPHERES, detectWingAtmosphereFromTitle, triggerDoorKnockHapticAndSpring } from '../lib/door-physics-asmr';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
@@ -78,6 +79,7 @@ export function SpatialRoomShell({
 
   useEffect(() => {
     setActiveTinpetRoom(title);
+    triggerDoorKnockHapticAndSpring('DOOR_OPEN');
     const unregister = registerSpatialRoom(title);
     return () => {
       setActiveTinpetRoom(null);
@@ -115,6 +117,8 @@ export function SpatialRoomShell({
     `${title} ${breadcrumbs.join(' ')}`
   );
   const showDockedWednesday = !hideWednesdaySummon && !isOwnWednesdayRoom;
+  const wingAtmos = detectWingAtmosphereFromTitle(`${title} ${breadcrumbs.join(' ')}`);
+  const wingHeaderDark = WING_ASMR_ATMOSPHERES[wingAtmos].headerBgDark;
 
   const askLabel =
     lang === 'es' ? 'Preguntar a Wednesday' : lang === 'fr' ? 'Demander à Wednesday' : 'Ask Wednesday';
@@ -137,7 +141,7 @@ export function SpatialRoomShell({
     >
       <header
         className={`shrink-0 border-b backdrop-blur-sm ${
-          isDark ? 'border-white/12 bg-[#1a2822]/95' : 'border-[#e3e0d3] bg-[#fffdf7]/95'
+          isDark ? wingHeaderDark : 'border-[#e3e0d3] bg-[#fffdf7]/95'
         }`}
       >
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
@@ -145,7 +149,7 @@ export function SpatialRoomShell({
             <button
               ref={backBtnRef}
               type="button"
-              onClick={onBack}
+              onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onBack(); }}
               className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 ${
                 isDark ? 'border-white/20 bg-white/5 text-[#e6e4d8]' : 'border-[#d6d1be] bg-[#f8f6ee] text-[#263e37]'
               }`}

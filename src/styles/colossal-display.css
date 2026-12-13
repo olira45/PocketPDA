@@ -75,3 +75,30 @@ html[data-cabin-night="true"] .colossal-cabin-surface {
 html[data-render-tier="480p"] .colossal-secondary-detail {
   display: none !important;
 }
+
+/* ============================================================================
+ * MARK VI v6.1.4 — 2026 VISUAL ASMR & MATTHEW 7:7 DOOR-UNFOLD SPRING PHYSICS
+ * ============================================================================ */
+@keyframes colossalDoorOpenSpring {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) scale(0.972) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) scale(1) translateY(0);
+  }
+}
+
+.room-glide-enter {
+  animation: colossalDoorOpenSpring 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+button:not(:disabled) {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease, background-color 160ms ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}

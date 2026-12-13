@@ -1,3 +1,4 @@
+import { Pixel6DualHudWidgetsV614 } from './Pixel6DualHudWidgetsV614';
 // ModularEmptyFrameWidget.tsx
 // Customizable & Synced Desk Frame — Leave Blank, Snap Any Mini-Module In, or Pop Out for Pixelbook
 
@@ -56,6 +57,7 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
   const { lang } = useI18n();
   const { isDark } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [showHudPreview, setShowHudPreview] = useState(false);
   const [state, setState] = useState<FrameState>(loadFrameState);
   const [popped, setPopped] = useState<boolean>(loadMiniWidgetPopped);
   const [syncTick, setSyncTick] = useState(0);
@@ -217,7 +219,14 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
         <div className="mt-2.5 space-y-2 rounded-xl border border-amber-500/45 bg-[#0b101b] p-3 text-zinc-100 shadow-inner">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="text-xs font-black text-amber-300">✦ W.E.D.N.E.S.D.A.Y. Hybrid Desk</span>
-            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">64-Bit · 6 Games · 86 Books</span>
+            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">v6.1.4 · 25 Games · 86 Books</span>
+              <button
+                type="button"
+                onClick={() => setShowHudPreview(p => !p)}
+                className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-500/30"
+              >
+                {showHudPreview ? 'Hide Pixel HUDs' : '📱 Preview 2 Pixel HUDs'}
+              </button>
           </div>
           <p className="text-[11px] text-zinc-300">{nextTaskTitle ? `Next Focus: ${nextTaskTitle}` : `Palm Folio: ${folioStats.solved}/21 Seals · ${folioStats.symbols}/6 Symbols · Offline Vault Ready`}</p>
           <div className="grid grid-cols-4 gap-1.5 text-[10px] font-bold">
@@ -370,6 +379,28 @@ export const ModularEmptyFrameWidget: React.FC<ModularEmptyFrameWidgetProps> = (
               </button>
             </div>
           )}
+        </div>
+      )}
+    
+      {showHudPreview && (
+        <div className="mt-3">
+          <Pixel6DualHudWidgetsV614
+            nextTaskTitle={nextTaskTitle}
+            onTriggerBaritoneVoice={() =>
+              window.dispatchEvent(new CustomEvent('pocket-wednesday-summon', { detail: { prompt: 'Brief me for today' } }))
+            }
+            onOpenDoor={(doorId) => {
+              if (doorId === 'BIBLE_CHAPEL') onOpenBible();
+              else if (doorId === 'STILLNESS_CHAPEL') window.location.assign('/?action=stillness');
+              else if (doorId === 'PARLOR_16BIT_25') window.location.assign('/?action=parlor-arcade');
+              else if (doorId === 'AUDI_Q5_DESK') window.location.assign('/?action=car-desk');
+              else if (doorId === 'LIBRARY_86') window.location.assign('/library');
+              else if (doorId === 'SCAN_FOLIO') window.location.assign('/?action=scan-note');
+              else if (doorId === 'QUICK_NOTE') window.location.assign('/?action=quick-note');
+              else if (doorId === 'TASKS_CALENDAR') onOpenTasks();
+              else window.dispatchEvent(new CustomEvent('pocket-wednesday-summon', { detail: {} }));
+            }}
+          />
         </div>
       )}
     </div>

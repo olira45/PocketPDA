@@ -424,6 +424,19 @@ export default function Pda() {
     const act = params.get('action');
     if (act === 'wednesday') setShowStudyHelper(true);
     else if (act === 'bible') setShowBible(true);
+    else if (act === 'stillness') setShowStillnessStudio(true);
+    else if (act === 'tasks') {
+      setScheduleSubTab('tasks');
+      setTab('calendar');
+    } else if (act === 'parlor-arcade') {
+      setActiveParlorGame('arcade');
+      setWednesdayTab('games');
+      setShowStudyHelper(true);
+    } else if (act === 'car-desk') {
+      document.documentElement.setAttribute('data-tinpet-modality', 'CAR_DESK');
+      window.dispatchEvent(new CustomEvent('tinpet-modality-change', { detail: 'CAR_DESK' }));
+      setShowStudyHelper(true);
+    }
     else if (act === 'scan-note') {
       setTab('notes');
       setShowInkPad(false);

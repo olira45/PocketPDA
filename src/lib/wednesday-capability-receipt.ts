@@ -1,10 +1,10 @@
-// src/lib/wednesday-capability-receipt.ts — Mark VI: Colossal v6.1.3
+// src/lib/wednesday-capability-receipt.ts — Mark VI: Colossal v6.1.4
 // Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
 
 export interface WednesdayCapabilityReceipt {
   readonly schemaVersion: '1.0.0';
   readonly receiptId: string;
-  readonly version: '6.1.3';
+  readonly version: '6.1.4';
   readonly codename: 'Mark VI: Colossal';
   readonly stewardName: 'W.E.D.N.E.S.D.A.Y.';
   readonly acronymExpansion: string;
@@ -40,13 +40,13 @@ export interface WednesdayCapabilityReceipt {
   };
 }
 
-export const CAPABILITY_RECEIPT_STORAGE_KEY = 'pocket-pda-capability-receipt-v613';
+export const CAPABILITY_RECEIPT_STORAGE_KEY = 'pocket-pda-capability-receipt-v614';
 
 export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
   return {
     schemaVersion: '1.0.0',
-    receiptId: 'WED-MARK6-V613-CAPABILITY-RECEIPT',
-    version: '6.1.3',
+    receiptId: 'WED-MARK6-V614-CAPABILITY-RECEIPT',
+    version: '6.1.4',
     codename: 'Mark VI: Colossal',
     stewardName: 'W.E.D.N.E.S.D.A.Y.',
     acronymExpansion:
@@ -80,7 +80,7 @@ export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
       'Offline OCR Scanner + Real .PDF, .DOCX, .PPTX, .XLSX, .ICS & .ZIP Document Forge',
       'Stillness Studio (11-Branch Psychology Core, Imago-Dei-Safe RAIN, Sabbath Override)',
       '2013 Audi Q5 2.0T TFSI (WA1LFAFP6DA093851) ELM327 OBD-II Diagnostic Profile',
-      'Native Android 64-Bit APK + Obsidian & Gold Home Widgets + Leanback 10-Ft TV Mode',
+      'Native Android 64-Bit APK + Dual Auto-Sensing Pixel 6 Dark-Glass HUD Widgets (4x2 Companion + 4x5/4x6 Full-Page Briefing) + 10-Ft TV Mode',
     ],
     parlorAndArcade64: {
       parlorModules: [
@@ -89,7 +89,7 @@ export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
         'Poetry Parlor 64 (24 Classics + Hearth Ambience + Voice Recitation)',
         'Palm Folio Trilogy (21 Hermetic & Cipher Seals)',
         'Memory Pulse 64 (4-Color Backlit Hardware Synth Simon)',
-        '64-Bit Atari Cabinet (25 Cartridges + Authentic 19x15 Pac-Man Maze)',
+        '16-Bit / 64-Bit Parlor Cabinet (25 Cartridges + Frogger DX 110ms Hop Lock + FullRoid-Style D-Pad/A-B + CRT/GBA Shaders)',
       ],
       highScoreIsolation: 'Wing-Isolated Offline High-Score Ledger (PARLOR, KID, CAR_DESK, TV_10FT)',
     },
