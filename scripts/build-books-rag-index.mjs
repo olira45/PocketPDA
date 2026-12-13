@@ -64,7 +64,7 @@ async function readPdf(fp, maxPages = 28) {
 
 function readEpub(fp) {
   if (!PYTHON3) return '';
-  const py = "import sys,zipfile,re\nwith zipfile.ZipFile(sys.argv[1]) as z:\n print(' '.join(re.sub(r'<[^>]+>',' ',z.read(n).decode('utf-8','ignore')) for n in sorted(z.namelist())[:45] if n.lower().endswith(('.xhtml','.html','.htm')))[:70000])";
+  const py = "import sys,zipfile,re\nwith zipfile.ZipFile(sys.argv[1]) as z:\n print(' '.join(re.sub(r'<[^>]+>',' ',z.read(n).decode('utf-8','ignore')) for n in [f for f in sorted(z.namelist()) if f.lower().endswith(('.xhtml','.html','.htm'))][:60])[:70000])";
   try { return execFileSync(PYTHON3, ['-c', py, fp], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }); } catch { return ''; }
 }
 

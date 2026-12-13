@@ -3,10 +3,10 @@
   "version": "6.1.6",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.1.6)",
-  "builtAt": "2026-12-13T20:40:58.980Z",
-  "bundleHash": "18f016531cc48baa597961422a1ee655124e427dc9e7f18f483dc45f23d20871",
+  "builtAt": "2026-12-13T20:57:04.012Z",
+  "bundleHash": "4a48c8c72e5960dcf69bae56c4dd6459a4e32d71a41052b1c407e69896c77ab6",
   "totalShellBytes": 50160760,
-  "totalPackBytes": 12858429,
+  "totalPackBytes": 13013030,
   "files": [
     {
       "path": "index.html",
@@ -15,7 +15,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "8e146cad2a0d8c60defa684121e663644f45efcd0aa58aa0aad0452f35053892",
+      "sha256": "b2f35de4a4e35b8ebd389e767051be9d29b2f01a871bf3f6309259a52c28bfd5",
       "bytes": 164
     },
     {
@@ -127,8 +127,8 @@
     },
     {
       "path": "packs/books-rag-index.json",
-      "sha256": "ca13cac100e82438756ebf82c93d8cac83e5068931f58446b92db4606d0bf7cd",
-      "bytes": 460396
+      "sha256": "7cb2ffcd95dc21e41c4daf9787a09f0ada89132e75644a0019aeef815df32a8d",
+      "bytes": 614997
     },
     {
       "path": "packs/learning-primers.json",
