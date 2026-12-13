@@ -23,7 +23,14 @@
       "/vault-keys/*",
       "/master-keys",
       "/master-keys/*",
-      "/config.json"
+      "/config.json",
+      "/alcatraz",
+      "/alcatraz/*",
+      "/kaiba-backdoor",
+      "/kaiba-backdoor/*",
+      "/blue-eyes-virus",
+      "/passwords.txt",
+      "/root-vault-export"
     ]
   },
   "durable_objects": {

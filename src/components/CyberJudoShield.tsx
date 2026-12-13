@@ -5,6 +5,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, KeyRound, Search, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
+import { pegasusSentinel, type ForensicIntrusionReceipt } from '../lib/cyber-sentinel-64';
+import { CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY, type DossierTierKey } from '../lib/cyber-kaiba-dossier';
+import { WednesdayKaibaTrapModal } from './WednesdayKaibaTrapModal';
 
 const HYGIENE_KEY = 'pocket-cyber-judo-hygiene-v1';
 
@@ -27,6 +30,9 @@ export const CyberJudoShield: React.FC = () => {
   const [urlInput, setUrlInput] = useState('');
   const [passInput, setPassInput] = useState('');
   const [copiedClean, setCopiedClean] = useState(false);
+  const [activeKaibaReceipt, setActiveKaibaReceipt] = useState<ForensicIntrusionReceipt | null>(null);
+  const [dossierTier, setDossierTier] = useState<DossierTierKey>('G9_12');
+  const [incidentCount, setIncidentCount] = useState(() => pegasusSentinel.getRecentIncidents().length);
 
   const [hygiene, setHygiene] = useState<Record<string, boolean>>(() => {
     try {
@@ -258,6 +264,86 @@ export const CyberJudoShield: React.FC = () => {
           })}
         </div>
       </div>
+      {/* 4. Pegasus Active Defense ("Hi, Kaiba!" Canary, Tarpit & Proper Authorities Dispatch) */}
+      <div className="space-y-2.5 border-t border-current/10 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-300">
+              🎩 Pegasus Active Defense · Alcatraz Canary &amp; Tarpit
+            </p>
+            <p className="text-[11px] opacity-80">
+              Traps /alcatraz &amp; /admin snoops on 3 monitors, freezes bots in digital quicksand, and preps CISA / FBI IC3 / ISP Abuse reports.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const rec = pegasusSentinel.logIntrusionAndSpringTrap(
+                'CANARY_HONEYPOT_DOOR',
+                '/alcatraz (Sunday Demo Simulation)',
+                '198.51.100.42 (KaibaCorp Satellite Relay — Simulated)'
+              );
+              setIncidentCount(pegasusSentinel.getRecentIncidents().length);
+              setActiveKaibaReceipt(rec);
+            }}
+            className="rounded-xl border border-amber-400 bg-gradient-to-b from-amber-500 to-amber-700 px-3 py-1.5 text-[11px] font-black text-white shadow hover:brightness-110"
+          >
+            🎩 Test &ldquo;Hi, Kaiba!&rdquo; Trap ({incidentCount})
+          </button>
+        </div>
+
+        {/* 5-Tier Active Defense & Clifford Stoll / Yu-Gi-Oh! Field Manual */}
+        <div className="rounded-xl border border-amber-500/30 bg-[#0c111d] p-3 text-zinc-100">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-[11px] font-black text-amber-300">
+              📖 Active Defense Field Manual (5 Tiers)
+            </span>
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ['K_5', 'K–5'],
+                  ['G6_8', '6–8'],
+                  ['G9_12', '9–12'],
+                  ['UNDERGRAD_TRADE', 'Trade'],
+                  ['POST_GRAD', 'Post-Grad'],
+                ] as ReadonlyArray<[DossierTierKey, string]>
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setDossierTier(key)}
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                    dossierTier === key
+                      ? 'bg-amber-400 text-zinc-950'
+                      : 'bg-white/10 text-zinc-300 hover:bg-white/20'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="text-xs font-semibold leading-relaxed text-zinc-100">
+            {CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY.stagePlates[dossierTier].directAnswer}
+          </p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-amber-200/90">
+            <strong>Analogy:</strong> {CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY.stagePlates[dossierTier].lewisAnalogy}
+          </p>
+          {CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY.stagePlates[dossierTier].depthNoteOrSpec && (
+            <p className="mt-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-1.5 text-[11px] text-emerald-300">
+              {CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY.stagePlates[dossierTier].depthNoteOrSpec}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {activeKaibaReceipt && (
+        <WednesdayKaibaTrapModal
+          receipt={activeKaibaReceipt}
+          isOwnerView
+          onDismissOwnerOnly={() => setActiveKaibaReceipt(null)}
+        />
+      )}
     </div>
   );
 };

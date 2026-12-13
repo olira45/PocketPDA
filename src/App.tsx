@@ -24,6 +24,8 @@ import { ThemeProvider } from './lib/theme';
 import { applyPendingAppUpdate, initUpdateChecker, subscribeAppUpdate, type AppUpdateState } from './lib/update-checker';
 import { recordFeatureSeconds } from './lib/usage-tracker';
 import type { WednesdayActionType } from './lib/wednesday';
+import { pegasusSentinel, type ForensicIntrusionReceipt } from './lib/cyber-sentinel-64';
+import { WednesdayKaibaTrapModal } from './components/WednesdayKaibaTrapModal';
 
 class ErrorBoundary extends Component<
   { children: ReactNode; resetKey: string },
@@ -210,11 +212,21 @@ export default function App() {
   }, []);
 
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
+  const [kaibaTrapReceipt, setKaibaTrapReceipt] = useState<ForensicIntrusionReceipt | null>(null);
 
   useEffect(() => {
     if (isRunningOnTv()) document.documentElement.classList.add('tv-mode');
     if (isKioskMode()) document.documentElement.classList.add('kiosk-mode');
     scheduleBackgroundVaultUnpack();
+    if (typeof window !== 'undefined' && pegasusSentinel.isHoneypotCanaryPath(window.location.pathname)) {
+      setKaibaTrapReceipt(
+        pegasusSentinel.logIntrusionAndSpringTrap(
+          'CANARY_HONEYPOT_DOOR',
+          window.location.pathname,
+          'Direct Client Canary Route Probe'
+        )
+      );
+    }
     initUpdateChecker();
     const stopLiveSync = startLiveSyncEngine();
     const stopUpdates = subscribeAppUpdate(setUpdateState);
@@ -249,6 +261,18 @@ export default function App() {
           </Switch>
           </KidModeGuard>
           <GlobalCompanionAndTracking />
+          {kaibaTrapReceipt && (
+            <WednesdayKaibaTrapModal
+              receipt={kaibaTrapReceipt}
+              isOwnerView
+              onDismissOwnerOnly={() => {
+                setKaibaTrapReceipt(null);
+                if (typeof window !== 'undefined' && pegasusSentinel.isHoneypotCanaryPath(window.location.pathname)) {
+                  window.history.replaceState({}, '', '/');
+                }
+              }}
+            />
+          )}
         </RoutedErrorBoundary>
       </I18nProvider>
     

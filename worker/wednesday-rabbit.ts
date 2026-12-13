@@ -5,6 +5,11 @@ export const DECOY_TRAP_PATHS: ReadonlyArray<string> = [
   '/vault-keys',
   '/master-keys',
   '/config.json',
+  '/alcatraz',
+  '/kaiba-backdoor',
+  '/blue-eyes-virus',
+  '/passwords.txt',
+  '/root-vault-export',
 ];
 
 export const WEDNESDAY_RABBIT_MESSAGE =
@@ -25,7 +30,14 @@ export function isDecoyTrapPath(pathname: string): boolean {
     lower === '/master-keys' ||
     lower.startsWith('/master-keys/') ||
     lower === '/config.json' ||
-    lower.startsWith('/config.json/')
+    lower.startsWith('/config.json/') ||
+    lower === '/alcatraz' ||
+    lower.startsWith('/alcatraz/') ||
+    lower === '/kaiba-backdoor' ||
+    lower.startsWith('/kaiba-backdoor/') ||
+    lower === '/blue-eyes-virus' ||
+    lower === '/passwords.txt' ||
+    lower === '/root-vault-export'
   );
 }
 
@@ -129,7 +141,21 @@ export function buildWednesdayRabbitTrapHtml(pathname: string): string {
         <circle cx="70" cy="118" r="4" fill="#d8a74a" stroke="#2c1f14" stroke-width="2"/>
       </svg>
     </div>
-    <h1>Wednesday Rabbit Sentinel</h1>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px;">
+      <div style="background:#090d16;border:1.5px solid #f59e0b;border-radius:10px;padding:8px 4px;">
+        <div style="font-size:9px;color:#fbbf24;font-family:monospace;">MON-01</div>
+        <div style="font-size:13px;font-weight:900;color:#fef08a;">&ldquo;HI, KAIBA!&rdquo;</div>
+      </div>
+      <div style="background:#090d16;border:1.5px solid #f59e0b;border-radius:10px;padding:8px 4px;">
+        <div style="font-size:9px;color:#fbbf24;font-family:monospace;">MON-02</div>
+        <div style="font-size:13px;font-weight:900;color:#fef08a;">&ldquo;HI, KAIBA!&rdquo;</div>
+      </div>
+      <div style="background:#090d16;border:1.5px solid #f59e0b;border-radius:10px;padding:8px 4px;">
+        <div style="font-size:9px;color:#fbbf24;font-family:monospace;">MON-03</div>
+        <div style="font-size:13px;font-weight:900;color:#fef08a;">&ldquo;HI, KAIBA!&rdquo;</div>
+      </div>
+    </div>
+    <h1>Wednesday Rabbit Sentinel · &ldquo;Hi, Kaiba!&rdquo;</h1>
     <p class="quote">${WEDNESDAY_RABBIT_MESSAGE}</p>
     <div class="maze">
       <div class="maze-row"><span>Decoy Hallway Door:</span><strong id="door">#1</strong></div>
