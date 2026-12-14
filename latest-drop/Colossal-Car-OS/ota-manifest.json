@@ -3,8 +3,8 @@
   "version": "6.3.0",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.3.0)",
-  "builtAt": "2026-12-14T04:37:44.281Z",
-  "bundleHash": "4635601262cb43493229e56968749931bfde4f4f6e59be6403b140ab039842de",
+  "builtAt": "2026-12-14T04:48:41.345Z",
+  "bundleHash": "629c6711e8c4f70d95ed20e495fb8761a3ce719e1ad654ecb454df08a260ac8c",
   "totalShellBytes": 11253349,
   "totalPackBytes": 13994356,
   "files": [
@@ -15,7 +15,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "d1c192b06420eb4f78950ae7fe8e402c597ea5ae5046723779af327dda3a8137",
+      "sha256": "48623553a5461744ee9c4ec9d8194561b1fffc0be514961cfdbb5d6a315f1dfd",
       "bytes": 164
     },
     {
