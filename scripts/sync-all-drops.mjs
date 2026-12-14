@@ -34,11 +34,10 @@ function syncColossalApp(destDir) {
   if (!existsSync(distDir)) return;
   mkdirSync(destDir, { recursive: true });
   for (const entry of readdirSync(destDir)) {
-    if (entry === 'books' || entry === 'boot-car-os.sh' || entry === 'boot-car-os.bat') continue;
+    if (entry === 'boot-car-os.sh' || entry === 'boot-car-os.bat') continue;
     rmSync(join(destDir, entry), { recursive: true, force: true });
   }
   for (const entry of readdirSync(distDir)) {
-    if (entry === 'books') continue;
     cpSync(join(distDir, entry), join(destDir, entry), { recursive: true, force: true });
   }
   for (const launcher of ['boot-car-os.sh', 'boot-car-os.bat']) {

@@ -363,7 +363,7 @@ export interface HardwarePlatform {
 export const HARDWARE_PLATFORMS: HardwarePlatform[] = [
   {
     id: 'gemini-live',
-    name: 'Google Gemini Live',
+    name: 'Smartphone Camera & Voice',
     category: 'Smartphones',
     availability: 'Available today · Android & iOS',
     summary:
@@ -418,10 +418,10 @@ export const HARDWARE_PLATFORMS: HardwarePlatform[] = [
     category: 'Mixed Reality',
     availability: 'Available today · Spatial headsets',
     summary:
-      'Bulkier mixed-reality headsets with passthrough cameras and 3D spatial displays. Developers pair multimodal AI with spatial anchors so the AI can visually circle or highlight exact objects in front of you.',
+      'Bulkier mixed-reality headsets with passthrough cameras and 3D spatial displays. Developers pair on-device sensors with spatial anchors so the AI can visually circle or highlight exact objects in front of you.',
     bestUseCases: [
       'Guided hardware repair with glowing visual callouts',
-      'Multi-window virtual workbench with live AI oversight',
+      'Multi-window virtual workbench with local overlays',
       'Spatial assembly instructions anchored in 3D space',
     ],
     handsFree: 'Full hands-free + spatial depth',

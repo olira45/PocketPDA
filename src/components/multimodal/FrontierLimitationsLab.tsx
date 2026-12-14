@@ -120,7 +120,7 @@ export function FrontierLimitationsLab() {
             Why it is not quite movie-level yet
           </h2>
           <p className="text-base text-slate-600 leading-relaxed">
-            Live multimodal AI feels remarkable in short demos, but four hard
+            Automated sensing systems have four practical engineering limits you should understand
             physical and architectural bottlenecks still separate today&apos;s
             systems from a true all-day assistant. Adjust each stress test below.
           </p>
@@ -492,7 +492,7 @@ export function FrontierLimitationsLab() {
             </div>
           </div>
 
-          {/* Bottleneck 4: Reactive vs Proactive AI */}
+          {/* Bottleneck 4: Reactive vs Proactive Tools */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-6">
             <div className="space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3">

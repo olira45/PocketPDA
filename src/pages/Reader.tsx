@@ -493,7 +493,7 @@ export default function Reader() {
     if (!text) return;
     updateAnnotations(prev => ({
       ...prev,
-      pageNotes: [{ id: crypto.randomUUID(), page, note: `[AI Study Note] ${text}`, createdAt: Date.now() }, ...prev.pageNotes],
+      pageNotes: [{ id: crypto.randomUUID(), page, note: `[Study Note] ${text}`, createdAt: Date.now() }, ...prev.pageNotes],
     }));
     setAiError('');
     setShowAi(false);
@@ -1117,7 +1117,7 @@ export default function Reader() {
         )}
         <button type="button" onClick={() => { setMindPillOpen(v => !v); setMindSummary(''); }} aria-label="Park a Thought or Explain Page Plainly" title="Park a Thought or Explain Page Plainly" className={`grid h-8 w-8 place-items-center rounded-full ${night ? 'bg-white/10 text-[#d8e6dc]' : 'bg-black/5 text-[#263e37]'}`}><Brain size={15} /></button>
         <button type="button" data-testid="button-read-aloud" aria-label={isSpeaking?'Stop read-along':'Start read-along'} aria-pressed={isSpeaking} onClick={()=>void toggleSpeech()} className={`grid h-9 w-9 place-items-center rounded-full transition ${isSpeaking?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>{isSpeaking?<Square size={14} fill="currentColor"/>:<Volume2 size={18}/>}</button>
-        <button type="button" data-testid="button-ai-study" aria-label="AI Study and Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
+        <button type="button" data-testid="button-ai-study" aria-label="Page Study & Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
         <button type="button" data-testid="button-aa-menu" aria-label="Reading settings" aria-expanded={showAa} onClick={()=>setShowAa(s=>!s)} className={`h-9 rounded-full px-2.5 text-sm font-bold transition ${showAa?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>Aa</button>
         <button data-testid="button-night-reading" aria-label={night?'Turn off night reading':'Turn on night reading'} aria-pressed={night} onClick={toggleTheme} className="grid h-9 w-9 place-items-center rounded-full hover:bg-black/5">{night?<Sun size={18}/>:<Moon size={18}/>}</button>
         <button data-testid="button-reader-fullscreen" aria-label="Toggle fullscreen" onClick={()=>document.fullscreenElement?void document.exitFullscreen():void document.documentElement.requestFullscreen?.()} className="hidden h-9 w-9 place-items-center rounded-full hover:bg-black/5 sm:grid"><Maximize size={17}/></button>
@@ -1554,13 +1554,13 @@ export default function Reader() {
             <div className="flex items-center gap-2"><Sparkles size={17} className="text-[#45695a]"/><h2 className="font-display text-lg">AI Study &amp; Translate</h2><span className="text-[11px] opacity-60">Page {page}</span></div>
             <div className="flex items-center gap-1">
               <button type="button" onClick={()=>setShowKeyInput(s=>!s)} className="rounded-full border border-current/15 px-2.5 py-1 text-[11px] font-semibold">{geminiKey?'Key ✓':'Set Key'}</button>
-              <button type="button" aria-label="Close AI panel" onClick={()=>setShowAi(false)} className="rounded-full p-1.5 hover:bg-black/5"><X size={16}/></button>
+              <button type="button" aria-label="Close Study Panel" onClick={()=>setShowAi(false)} className="rounded-full p-1.5 hover:bg-black/5"><X size={16}/></button>
             </div>
           </div>
 
           {showKeyInput && (
             <div className="mb-3 rounded-2xl border border-current/15 p-3 text-xs">
-              <p className="mb-1.5 opacity-80">Paste a free Gemini API key from <strong>aistudio.google.com</strong> (stored only on this device):</p>
+              <p className="mb-1.5 opacity-80">Offline Page Study & Local Book Notes (100% on-device):</p>
               <input type="password" value={geminiKey} onChange={e=>saveApiKey(e.target.value)} placeholder="AQ…" className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${night?'border-white/15 bg-black/20':'border-black/15 bg-white'}`}/>
             </div>
           )}

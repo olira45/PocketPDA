@@ -714,15 +714,92 @@ function maybeAttachRestReminder(
 const STOP_TERMS = new Set([
   'about', 'above', 'after', 'again', 'against', 'almost', 'alone', 'along', 'already', 'also',
   'although', 'always', 'among', 'another', 'answer', 'around', 'because', 'become', 'before',
-  'being', 'below', 'between', 'could', 'doing', 'during', 'either', 'enough', 'every', 'first',
-  'found', 'further', 'great', 'having', 'however', 'important', 'inside', 'instead', 'itself',
-  'large', 'later', 'little', 'might', 'never', 'often', 'other', 'others', 'outside', 'people',
-  'perhaps', 'place', 'point', 'quite', 'rather', 'really', 'right', 'second', 'should', 'since',
-  'small', 'something', 'sometimes', 'still', 'study', 'system', 'their', 'there', 'these',
-  'thing', 'things', 'think', 'those', 'though', 'three', 'through', 'today', 'together', 'toward',
-  'under', 'until', 'using', 'various', 'water', 'where', 'whether', 'which', 'while', 'within',
-  'without', 'would', 'years', 'yours',
+  'being', 'below', 'between', 'biggest', 'could', 'define', 'doing', 'during', 'either', 'enough',
+  'every', 'explain', 'first', 'found', 'from', 'further', 'give', 'great', 'have', 'having',
+  'here', 'however', 'important', 'inside', 'instead', 'into', 'itself', 'just', 'know', 'largest',
+  'later', 'like', 'little', 'longest', 'make', 'many', 'might', 'more', 'most', 'much', 'need',
+  'never', 'often', 'only', 'other', 'others', 'outside', 'people', 'perhaps', 'place', 'point',
+  'quite', 'rather', 'really', 'right', 'second', 'should', 'show', 'since', 'small', 'smallest',
+  'some', 'something', 'sometimes', 'still', 'study', 'such', 'system', 'tallest', 'tell', 'than',
+  'that', 'their', 'them', 'then', 'there', 'these', 'they', 'thing', 'things', 'think', 'this',
+  'those', 'though', 'three', 'through', 'today', 'together', 'toward', 'under', 'until', 'using',
+  'various', 'very', 'want', 'were', 'what', 'whats', 'when', 'where', 'whether', 'which', 'while',
+  'whose', 'with', 'within', 'without', 'world', 'would', 'years', 'your', 'yours',
 ]);
+
+function escapeRegexTerm(term: string): string {
+  return term.replace(/[.*+?^${}()|[\]\\]/g, (ch) => '\\' + ch);
+}
+
+const OFFLINE_ALMANAC_FACTS: Array<{ test: RegExp; answer: string; source: string }> = [
+  {
+    test: /\b(biggest|largest|deepest)\b.*\bocean\b|\bocean\b.*\b(biggest|largest|deepest)\b/i,
+    answer: "The **Pacific Ocean** is the largest and deepest ocean on Earth, covering about 63.8 million square miles (165.2 million sq km)—roughly one-third of the planet's surface—and reaching ~36,000 feet (10,984 m) at the Mariana Trench.",
+    source: 'Offline Reference Almanac · Oceans & Geography',
+  },
+  {
+    test: /\b(smallest|shallowest)\b.*\bocean\b|\bocean\b.*\b(smallest|shallowest)\b/i,
+    answer: "The **Arctic Ocean** is the smallest and shallowest of the world's five major oceans, covering about 5.4 million square miles (14 million sq km).",
+    source: 'Offline Reference Almanac · Oceans & Geography',
+  },
+  {
+    test: /\b(how many|list|name).*\boceans?\b/i,
+    answer: 'There are **five recognized oceans** (largest to smallest): **Pacific, Atlantic, Indian, Southern (Antarctic), and Arctic**.',
+    source: 'Offline Reference Almanac · Oceans & Geography',
+  },
+  {
+    test: /\b(largest|biggest)\b.*\bcontinent\b|\bcontinent\b.*\b(largest|biggest)\b/i,
+    answer: '**Asia** is the largest continent by both land area (~17.2 million sq miles / 44.6 million sq km) and population.',
+    source: 'Offline Reference Almanac · World Geography',
+  },
+  {
+    test: /\b(longest)\b.*\briver\b|\briver\b.*\b(longest)\b/i,
+    answer: 'The **Nile River** (~4,132 miles / 6,650 km) and the **Amazon River** (~4,000 miles / 6,400 km, largest by water volume) are the two longest rivers on Earth.',
+    source: 'Offline Reference Almanac · Rivers & Streams',
+  },
+  {
+    test: /\b(tallest|highest)\b.*\bmountain\b|\bmountain\b.*\b(tallest|highest)\b/i,
+    answer: '**Mount Everest** in the Himalayas is the highest mountain above sea level at **29,031.7 feet (8,848.86 m)**.',
+    source: 'Offline Reference Almanac · World Geography',
+  },
+  {
+    test: /\b(largest|biggest)\b.*\bdesert\b|\bdesert\b.*\b(largest|biggest)\b/i,
+    answer: 'By total area, **Antarctica** is the largest cold desert (~5.5 million sq miles). The **Sahara** (~3.6 million sq miles) is the largest hot desert.',
+    source: 'Offline Reference Almanac · Deserts & Steppes',
+  },
+  {
+    test: /\b(largest|biggest)\b.*\bplanet\b|\bplanet\b.*\b(largest|biggest)\b/i,
+    answer: '**Jupiter** is the largest planet in our solar system—more than twice as massive as all the other planets combined.',
+    source: 'Offline Reference Almanac · Astronomy',
+  },
+  {
+    test: /\b(closest|nearest)\b.*\bplanet\b.*\bsun\b/i,
+    answer: '**Mercury** is the closest planet to the Sun (orbiting at an average distance of ~36 million miles / 57.9 million km).',
+    source: 'Offline Reference Almanac · Astronomy',
+  },
+  {
+    test: /\bspeed of light\b/i,
+    answer: 'The speed of light in a vacuum is **299,792,458 meters per second** (about **186,282 miles per second**).',
+    source: 'Offline Reference Almanac · Physics Constants',
+  },
+  {
+    test: /\bboiling point\b.*\bwater\b|\bwater\b.*\bboiling\b/i,
+    answer: 'At standard sea-level pressure (1 atm), pure water boils at **212°F (100°C / 373.15 K)** and freezes at **32°F (0°C)**.',
+    source: 'Offline Reference Almanac · Chemistry & Physics',
+  },
+  {
+    test: /\bhow many\b.*\b(books|chapters)\b.*\bbible\b/i,
+    answer: 'The standard Protestant Bible has **66 books** (39 Old Testament, 27 New Testament) and **1,189 chapters** (all indexed offline in your Pocket PDA Bible reader).',
+    source: 'Offline Bible Reference (KJV)',
+  },
+];
+
+function lookupOfflineAlmanac(query: string): { answer: string; source: string } | null {
+  for (const item of OFFLINE_ALMANAC_FACTS) {
+    if (item.test.test(query)) return { answer: item.answer, source: item.source };
+  }
+  return null;
+}
 
 function extractKeyTerms(text: string, limit = 8): string[] {
   const counts = new Map<string, number>();
@@ -926,13 +1003,22 @@ function runLayer3LocalDeskSearch(
   if (keywords.length === 0) return null;
 
   const hits: Array<{ score: number; line: string; source: string }> = [];
+  const stems = Array.from(new Set(keywords.flatMap(kw => {
+    const out = [kw];
+    if (kw.endsWith('s') && kw.length > 4) out.push(kw.slice(0, -1));
+    if (kw === 'ocean') out.push('pacific', 'atlantic', 'oceanography');
+    if (kw === 'river') out.push('nile', 'amazon', 'streams');
+    if (kw === 'desert') out.push('sahara', 'steppes');
+    return out;
+  })));
   const scoreText = (hay: string) => {
     const low = hay.toLowerCase();
     let score = 0;
-    for (const kw of keywords) {
-      if (low.includes(kw)) score += 2;
+    for (const kw of stems) {
+      const re = new RegExp('\\b' + escapeRegexTerm(kw), 'i');
+      if (re.test(low)) score += keywords.includes(kw) ? 4 : 2;
     }
-    if (query.trim().length >= 5 && low.includes(query.trim().toLowerCase())) score += 4;
+    if (query.trim().length >= 5 && low.includes(query.trim().toLowerCase())) score += 5;
     return score;
   };
 
@@ -969,10 +1055,11 @@ function runLayer3LocalDeskSearch(
       let s = 0;
       const titleLow = (chunk.title || '').toLowerCase();
       const excerptLow = (chunk.excerpt || '').toLowerCase();
-      for (const kw of keywords) {
-        if (titleLow.includes(kw)) s += 3;
-        if (chunk.keywords?.includes(kw)) s += 2;
-        if (excerptLow.includes(kw)) s += 2;
+      for (const kw of stems) {
+        const re = new RegExp('\\b' + escapeRegexTerm(kw), 'i');
+        if (re.test(titleLow)) s += keywords.includes(kw) ? 8 : 3;
+        if (chunk.keywords?.includes(kw)) s += 3;
+        if (re.test(excerptLow)) s += keywords.includes(kw) ? 4 : 2;
       }
       if (query.trim().length >= 5 && excerptLow.includes(query.trim().toLowerCase())) s += 5;
       if (s > 0) ragScored.push({ score: s, chunk });
@@ -1271,7 +1358,7 @@ export async function runWednesdayCommand(
   }
 
   const studyPrefs = loadStudyPrefs();
-  const apiKey = loadGeminiApiKey().trim();
+  const apiKey = '';
   const canUseAi = !studyPrefs.localOnly && Boolean(apiKey);
 
   // 0b. Socratic "Test My Grasp" & "Teach It Back" Modes
@@ -2329,21 +2416,7 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 10b. Zero-Key Built-In Browser LanguageModel (when online/browser supports Gemini Nano & not strict localOnly)
-  if (!studyPrefs.localOnly && !apiKey) {
-    try {
-      const nanoOut = await callOnDeviceLanguageModel(hybridBundle.prompt);
-      if (nanoOut) {
-        return finalize({
-          text: nanoOut,
-          spokenText: nanoOut,
-          usedAi: false,
-          modeLabel: 'On-Device · On-Device AI',
-          topic: lastActiveTopic || q.slice(0, 60),
-        });
-      }
-    } catch {}
-  }
+  // 10b. External/browser LLM disabled — strictly offline personal assistant
 
   // 11. Structured Turn-2 Offline Follow-up Context Resolution ("unpack that second part", "stress-test that", "simpler")
   if (isFollowUpRequest(norm) || /\b(simpler|make it simpler|even simpler)\b/.test(norm)) {
@@ -2444,34 +2517,28 @@ export async function runWednesdayCommand(
     }
   }
 
-  // 12. Layer 3 — Automatic Local Desk Search (Memory Bank, Notes, Learning Hub, Bible, Flashcards, Source Notebook, Offline Vault)
+  // 12. Direct Offline Almanac + Local Desk Search (40 Books, Notes, Bible, Memory Bank — zero filler)
+  const almanacHit = lookupOfflineAlmanac(q);
   const localHits = runLayer3LocalDeskSearch(q, store, books);
+  if (almanacHit) {
+    const reply = localHits
+      ? almanacHit.answer + '\n\n**Related Passages in Your Local Library:**\n' + localHits.text
+      : almanacHit.answer + '\n\n*Source: ' + almanacHit.source + '*';
+    return finalize({
+      text: reply,
+      spokenText: almanacHit.answer.replace(/\*\*/g, ''),
+      usedAi: false,
+      modeLabel: 'Offline Personal Assistant · Direct Lookup',
+      topic: q.slice(0, 60),
+      referencedSource: localHits?.topSource || almanacHit.source,
+    });
+  }
   if (localHits) {
-    if (gear === 'volley') {
-      const volley = buildFormationVolleyReplyWithMeta({
-        query: q,
-        deskEvidenceText: localHits.text,
-        deskSources: localHits.topSource ? [localHits.topSource] : undefined,
-        excludeAnalogyIds: recentAnalogyIds,
-      });
-      return finalize({
-        text: volley.text,
-        spokenText: volley.text,
-        usedAi: false,
-        modeLabel: 'On-Device · Formation Volley',
-        topic: q.slice(0, 60),
-        referencedSource: localHits.topSource,
-        turnMeta: {
-          gear: 'volley',
-          activeConcept: q.slice(0, 60),
-          usedAnalogyIds: [volley.analogyId],
-        },
-      });
-    }
     return finalize({
       text: localHits.text,
       spokenText: localHits.text,
       usedAi: false,
+      modeLabel: 'Offline Personal Assistant · Local Library Lookup',
       topic: q.slice(0, 60),
       referencedSource: localHits.topSource,
     });
@@ -2526,52 +2593,6 @@ export async function runWednesdayCommand(
     }
 
     if (vaultLines.length > 0) {
-      if (gear === 'volley' || gear === 'lesson') {
-        if (gear === 'lesson') {
-          const lMeta = buildFormationLessonReplyWithMeta({
-            sourceText: vaultLines.join('\n'),
-            label: q.slice(0, 48),
-            citation: topVaultSource,
-            userQuery: q,
-            simplifyMode: true,
-            excludeAnalogyIds: recentAnalogyIds,
-            educationStage,
-          });
-          return finalize({
-            text: lMeta.text,
-            spokenText: lMeta.text,
-            usedAi: false,
-            modeLabel: 'On-Device · Older-Brother Lesson',
-            topic: q.slice(0, 60),
-            referencedSource: topVaultSource,
-            turnMeta: {
-              gear: 'lesson',
-              activeConcept: q.slice(0, 60),
-              keyPoints: lMeta.keyPoints,
-              usedAnalogyIds: [lMeta.analogyId],
-            },
-          });
-        }
-        const vMeta = buildFormationVolleyReplyWithMeta({
-          query: q,
-          deskEvidenceText: vaultLines.slice(0, 4).join('\n'),
-          deskSources: topVaultSource ? [topVaultSource] : undefined,
-          excludeAnalogyIds: recentAnalogyIds,
-        });
-        return finalize({
-          text: vMeta.text,
-          spokenText: vMeta.text,
-          usedAi: false,
-          modeLabel: 'On-Device · Formation Volley',
-          topic: q.slice(0, 60),
-          referencedSource: topVaultSource,
-          turnMeta: {
-            gear: 'volley',
-            activeConcept: q.slice(0, 60),
-            usedAnalogyIds: [vMeta.analogyId],
-          },
-        });
-      }
       const reply = [
         `Drawing from your offline Knowledge Vault on "${q.trim().slice(0, 48)}", these references connect most directly:`,
         '',
@@ -2617,10 +2638,10 @@ export async function runWednesdayCommand(
   // Honest "nothing saved on the desk covers that yet" reply (zero question-echoing!)
   const honestEmpty =
     lang === 'es'
-      ? 'Busqué en tu Banco de Memoria, Notas, Libros indexados, Tarjetas SM-2 y la Biblia local, y nada guardado en tu escritorio cubre ese tema todavía. Puedes agregar una nota, importar un PDF o conectar Gemini en Ajustes.'
+      ? 'Busqué en tu Banco de Memoria, Notas, Libros indexados, Tarjetas SM-2 y la Biblia local, y nada guardado en tu escritorio cubre ese tema todavía. Puedes agregar una nota, importar un PDF o importar un EPUB/PDF a Pocket Library.'
       : lang === 'fr'
-        ? "J'ai cherché dans ta Mémoire, tes Notes, tes Livres indexés, tes Cartes SM-2 et la Bible locale, et rien d'enregistré sur ton bureau ne couvre encore ce sujet. Tu peux ajouter une note, importer un PDF ou activer Gemini dans Paramètres."
-        : 'I searched your Memory Bank, Notes, Learning Hub guides, Flashcards, Bible cache, and indexed Books, and nothing saved on your desk covers that topic yet. You can save a note, import a PDF into Pocket Library, or connect a Gemini key in Settings.';
+        ? "J'ai cherché dans ta Mémoire, tes Notes, tes Livres indexés, tes Cartes SM-2 et la Bible locale, et rien d'enregistré sur ton bureau ne couvre encore ce sujet. Tu peux ajouter une note, importer un PDF ou importer un EPUB/PDF dans Pocket Library."
+        : 'I searched your Memory Bank, Notes, Learning Hub guides, Flashcards, Bible cache, and indexed Books, and nothing saved on your desk covers that topic yet. You can save a note, import a PDF into Pocket Library, or import a reference EPUB/PDF into Pocket Library.';
 
   return finalize({
     text: honestEmpty,

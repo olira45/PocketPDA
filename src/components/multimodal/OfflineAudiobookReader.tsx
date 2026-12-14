@@ -1034,9 +1034,9 @@ export function OfflineAudiobookReader({
                   </p>
                 </div>
                 <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                  <div className="font-semibold text-slate-900">Local Open-Source AI</div>
+                  <div className="font-semibold text-slate-900">Local Offline TTS Tools</div>
                   <p className="leading-relaxed">
-                    For studio-grade free offline AI narration on your own PC/Mac hardware, feed your exported <strong>Batch Pack (.zip)</strong> into local <strong>Piper TTS</strong> or <strong>Kokoro TTS</strong> models.
+                    For studio-grade free offline narration on your own PC/Mac hardware, feed your exported <strong>Batch Pack (.zip)</strong> into local <strong>Piper TTS</strong> or <strong>Kokoro TTS</strong> models.
                   </p>
                 </div>
               </div>

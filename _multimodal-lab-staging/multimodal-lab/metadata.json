@@ -1,6 +1,0 @@
-{
-  "name": "Multimodal Lab",
-  "description": "Interactive field guide and live workbench exploring how modern AI analyzes text, audio, and vision in real time.",
-  "requestFramePermissions": ["camera", "microphone"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

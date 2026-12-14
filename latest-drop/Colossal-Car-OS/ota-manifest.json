@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "6.2.0",
+  "version": "6.3.0",
   "codename": "Mark VI: Colossal",
-  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.2.0)",
-  "builtAt": "2026-12-14T01:53:25.379Z",
-  "bundleHash": "3413069ff94c0e883e9bd0dd3ad1de8b22487038538d8fdd7508cf58ef7a31ab",
-  "totalShellBytes": 50256783,
+  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.3.0)",
+  "builtAt": "2026-12-14T02:19:35.360Z",
+  "bundleHash": "a1b4d8f00e1971301429971ab748c01c95709fb3ad3fa7d3113afc94231fbc2e",
+  "totalShellBytes": 50261207,
   "totalPackBytes": 13025167,
   "files": [
     {
       "path": "index.html",
-      "sha256": "36e9788344a7d1462c4a261c58bb7693b59eb8c7182c2a0427b6777776441766",
+      "sha256": "fab70cfa9ac20614017f3a946310b392ef389bb5bbc94f4f7bef73df0b501ce3",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "d9df2e0c43d1fe2e77d5d5ea772414ef6c8b86023717b74632e2b9f94babb459",
+      "sha256": "903ec3e1c08356dc9afa7136ab03abec62c041cbb79fe16fa4398965391ca7ae",
       "bytes": 164
     },
     {
@@ -89,14 +89,14 @@
       "bytes": 3078874
     },
     {
-      "path": "assets/index-BuUjetFM.js",
-      "sha256": "11053e75ba9752653412679d9ad36f77b3dd6bdeb1ce93b26255f16aea7cd5f7",
-      "bytes": 2953058
+      "path": "assets/index-BaM6RzF2.js",
+      "sha256": "732fbb24218d079f81fd678dbe9b6145c25c7bd5968942a7a5aeb64fbbc7ef34",
+      "bytes": 2957374
     },
     {
-      "path": "assets/index-DqdTmMCS.css",
-      "sha256": "88029134ad7e713e8b3d8e50a4a21a0a357545484a2ad300552a68b797082aab",
-      "bytes": 164379
+      "path": "assets/index-CuH7rtFY.css",
+      "sha256": "86307cfb9658e07d2bacf8a148406cd681239a2d8a9a0aad1130cab809d77338",
+      "bytes": 164487
     },
     {
       "path": "assets/leaving-BRzSR7EW.jpg",

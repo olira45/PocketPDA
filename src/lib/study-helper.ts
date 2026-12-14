@@ -98,7 +98,7 @@ export function getWednesdayBrainState(
   if (!hasKey) {
     return {
       mode: 'offline-no-key',
-      label: 'ON-DEVICE LOCAL BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)',
+      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
       isLocalOnly: false,
       hasKey: false,
       runtimeStatus,
@@ -108,7 +108,7 @@ export function getWednesdayBrainState(
   if (runtimeStatus === 'quota-rest') {
     return {
       mode: 'strict-local',
-      label: 'QUOTA REST MODE (GEMINI COOLING DOWN — ON-DEVICE ACTIVE)',
+      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
       isLocalOnly: false,
       hasKey: true,
       runtimeStatus,
@@ -118,7 +118,7 @@ export function getWednesdayBrainState(
   if (runtimeStatus === 'error') {
     return {
       mode: 'offline-no-key',
-      label: 'ON-DEVICE LOCAL BRAIN (CLOUD UNREACHABLE — FALLBACK ACTIVE)',
+      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
       isLocalOnly: false,
       hasKey: true,
       runtimeStatus,
@@ -127,8 +127,8 @@ export function getWednesdayBrainState(
   }
   if (runtimeStatus === 'connected') {
     return {
-      mode: 'hybrid-gemini',
-      label: `LIVE GEMINI CONNECTED (${geminiRuntimeModel || GEMINI_MODELS[0]})`,
+      mode: 'strict-local',
+      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
       isLocalOnly: false,
       hasKey: true,
       runtimeStatus,
@@ -136,8 +136,8 @@ export function getWednesdayBrainState(
     };
   }
   return {
-    mode: 'hybrid-gemini',
-    label: 'LIVE GEMINI READY (ON-DEVICE + CLOUD KEY SAVED)',
+    mode: 'strict-local',
+    label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
     isLocalOnly: false,
     hasKey: true,
     runtimeStatus,

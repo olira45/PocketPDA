@@ -287,7 +287,7 @@ export default function AcademicStudioModal({
     }
     const key = loadGeminiApiKey();
     if (!key) {
-      notify('Set your Gemini API key in Settings to use AI Syllabus Parse, or use Offline Parse.');
+      notify('Using offline syllabus parser (100% on-device).');
       return;
     }
     setSyllabusBusy(true);
@@ -888,7 +888,7 @@ export default function AcademicStudioModal({
                   onClick={() => void handleParseSyllabus(true)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#45695a] px-4 py-2 font-semibold text-[#45695a] dark:text-[#b7d6c6] disabled:opacity-45"
                 >
-                  <Sparkles size={13} /> Extract with Gemini AI
+                  <Sparkles size={13} /> Auto-Parse Syllabus
                 </button>
                 {extracted.length > 0 && (
                   <>

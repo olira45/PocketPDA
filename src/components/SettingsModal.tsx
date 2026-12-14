@@ -492,7 +492,7 @@ export default function SettingsModal({
             </div>
           </div>
 
-          {/* Wednesday & AI */}
+          {/* W.E.D.N.E.S.D.A.Y. Personal Assistant */}
           <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 font-bold"><Sparkles size={14} className="text-[#45695a]" /> {t('wednesdayAiTitle')}</p>
@@ -650,12 +650,12 @@ export default function SettingsModal({
             {onShare && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/10 pt-2.5">
                 <span className="text-[11px] font-semibold opacity-80">
-                  2-Tap Export for Gemini / Google Drive (.md, .txt, .csv):
+                  2-Tap Study File Export (.md, .txt, .csv):
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <ExportBridgeButton
                     compact
-                    label="Export Notes for Gemini / Drive"
+                    label="Export Notes (.md / .txt / .csv)"
                     onSelectFormat={format => {
                       const storeData = loadPdaStore();
                       onClose();
@@ -664,7 +664,7 @@ export default function SettingsModal({
                   />
                   <ExportBridgeButton
                     compact
-                    label="Export Study Plan for Gemini / Drive"
+                    label="Export Study Plan (.md / .txt / .csv)"
                     onSelectFormat={format => {
                       onClose();
                       onShare(

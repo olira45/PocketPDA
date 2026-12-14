@@ -3362,33 +3362,33 @@ export default function Pda() {
             onBack={() => stepBackUi(() => setTab('today'))}
           >
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-current/15 p-2">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-col gap-2 rounded-2xl border border-current/15 p-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                 <button
                   type="button"
                   onClick={() => setNotesMode('entries')}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`inline-flex items-center justify-center rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
                 >
                   Notes &amp; Journal
                 </button>
                 <button
                   type="button"
                   onClick={() => setNotesMode('jarvis')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'jarvis' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'jarvis' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-80'}`}
                 >
                   <Sparkles size={13} /> J.A.R.V.I.S. Workbench
                 </button>
                 <button
                   type="button"
                   onClick={() => setNotesMode('audiobook')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
                 >
                   <Volume2 size={13} /> Audiobook Studio
                 </button>
                 <button
                   type="button"
                   onClick={() => setNotesMode('vault20')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'vault20' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'vault20' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
                 >
                   <BookOpen size={13} /> 20-Pillar Vault
                 </button>

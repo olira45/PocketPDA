@@ -141,10 +141,10 @@ export function HowAiThinksLab() {
             <span>Interactive Pipeline Sandbox</span>
           </div>
           <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 mb-4">
-            How AI actually analyzes text, vision, and sound
+            How Digital Systems Index Text, Vision & Sound
           </h2>
           <p className="text-base text-slate-600 leading-relaxed">
-            AI does not think the way humans do—it converts every modality into
+            Digital tools do not think like humans—they convert text, pixels, and audio waveforms into
             numbers, computes mathematical relationships across all pieces at
             once, and predicts the highest-probability continuation. Step
             through all three stages below.
@@ -154,7 +154,7 @@ export function HowAiThinksLab() {
         {/* Stage Selector Segmented Control */}
         <div
           role="tablist"
-          aria-label="AI analysis stages"
+          aria-label="Digital signal processing stages"
           className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl mb-8"
         >
           <button
@@ -832,7 +832,7 @@ export function HowAiThinksLab() {
                     Stage 3: Statistical Next-Token Prediction
                   </h3>
                   <p className="text-sm text-slate-500">
-                    AI scores every candidate token in its vocabulary and
+                    Digital tokenizers score candidate terms in a vocabulary and
                     samples the most probable continuation.
                   </p>
                 </div>

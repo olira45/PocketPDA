@@ -9,7 +9,7 @@ interface ExportBridgeButtonProps {
 }
 
 export const ExportBridgeButton: React.FC<ExportBridgeButtonProps> = ({
-  label = 'Export for Gemini / Drive',
+  label = 'Export Study Files',
   compact = false,
   onSelectFormat,
 }) => {
@@ -38,7 +38,7 @@ export const ExportBridgeButton: React.FC<ExportBridgeButtonProps> = ({
           </p>
           {(
             [
-              ['md', '.md · Markdown (Gemini)'],
+              ['md', '.md · Markdown'],
               ['txt', '.txt · Plain Text'],
               ['csv', '.csv · Spreadsheet'],
             ] as const

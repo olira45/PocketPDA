@@ -42,7 +42,11 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
 export async function openPdf(book: Book) {
   if (book.pdf.type === 'application/vnd.pocket-vault-epub+json') {
     const meta = JSON.parse(await book.pdf.text()) as { vaultFile: string };
-    const resp = await fetch(`/books/${meta.vaultFile}`, { cache: 'force-cache' });
+    let resp = await fetch(`/books/${meta.vaultFile}`, { cache: 'default' }).catch(() => null);
+    if (!resp || !resp.ok || (resp.headers.get('content-type') || '').includes('text/html')) {
+      const relUrl = new URL(`books/${meta.vaultFile}`, document.baseURI).toString();
+      resp = await fetch(relUrl, { cache: 'no-store' });
+    }
     if (!resp.ok || (resp.headers.get('content-type') || '').includes('text/html')) {
       throw new Error(`Vault file ${meta.vaultFile} is unavailable offline. Refresh once while connected.`);
     }

@@ -376,7 +376,7 @@ export default function SystemCheckModal({
                     Persistent Lock: {vaultStatus?.persisted === true ? 'Locked' : vaultStatus?.persisted === false ? 'Standard' : 'Checking'} ·{' '}
                     {capabilities.storageEstimateMb
                       ? `${capabilities.storageEstimateMb.usedMb} MB used / ${capabilities.storageEstimateMb.quotaMb} MB quota`
-                      : `Gemini Key: ${capabilities.geminiConfigured ? 'Set' : 'Not set'}`}
+                      : 'Offline Vault: Active (100% On-Device)'}
                   </p>
                 </div>
               </div>

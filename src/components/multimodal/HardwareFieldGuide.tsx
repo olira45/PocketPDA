@@ -38,7 +38,7 @@ export function HardwareFieldGuide() {
               What is readily available right now
             </h2>
             <p className="text-base text-slate-600 leading-relaxed">
-              Real-time camera and voice AI is already shipping on phones you
+              On-device camera capture and voice tools are already built into everyday hardware you
               own and everyday smart glasses—each trading off battery runtime,
               hands-free ergonomics, and visual overlays.
             </p>

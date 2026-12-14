@@ -17,7 +17,7 @@ export type DiagnosticStatus = 'ready' | 'available' | 'needs-setup';
 
 export interface FeatureDiagnosticItem {
   id: string;
-  category: 'Core PDA' | 'Reading & Study' | 'Voice & AI' | 'Files & Sharing' | 'Native & Sync';
+  category: 'Core PDA' | 'Reading & Study' | 'Voice & Assistant' | 'Files & Sharing' | 'Native & Sync';
   name: string;
   summary: string;
   autoStatus: DiagnosticStatus;
@@ -331,7 +331,7 @@ export function collectSystemCheckSnapshot(input: {
     ),
     mk(
       'reader-tts',
-      'Voice & AI',
+      'Voice & Assistant',
       'Reader Read-Along Speech & Auto Page Turn',
       'Uses native Android TextToSpeech inside the APK and falls back cleanly to browser SpeechSynthesis.',
       ttsStatus !== 'unavailable' ? 'ready' : 'needs-setup',
@@ -344,14 +344,14 @@ export function collectSystemCheckSnapshot(input: {
     mk(
       'scanned-ocr',
       'Reading & Study',
-      'Scanned Page OCR (ML Kit / Gemini Vision)',
+      'Scanned Page OCR (On-Device ML Kit)',
       'Extracts readable text from scanned PDF pages for Read-Along, highlights, search, and translation.',
       pageOcrStatus !== 'unavailable' ? 'ready' : 'needs-setup',
       pageOcrStatus === 'android-mlkit'
         ? 'On-device Android ML Kit Text Recognition ready offline.'
         : pageOcrStatus === 'gemini-vision'
           ? 'Online Gemini Vision OCR ready.'
-          : 'Works offline in Android APK; web needs Gemini API key + internet.'
+          : 'Runs strictly on-device inside the Android APK.'
     ),
     mk(
       'accessibility-bilingual',
@@ -417,15 +417,15 @@ export function collectSystemCheckSnapshot(input: {
     ),
     mk(
       'wednesday-ai',
-      'Voice & AI',
-      'Wednesday AI Companion & Memory Bank',
-      'Local command router, scripture & A Living Faith memory context, voice I/O, and optional Gemini AI mode.',
+      'Voice & Assistant',
+      'W.E.D.N.E.S.D.A.Y. Assistant & Memory Bank',
+      'Offline deterministic command router, structured study tools, Memory Bank, and voice I/O.',
       studyPrefs.localOnly ? 'ready' : geminiKey && online ? 'ready' : 'needs-setup',
       studyPrefs.localOnly
         ? `Local-Only mode active · ${memoryEntries.length} Memory Bank entry(s) ready.`
         : geminiKey && online
           ? `Gemini AI + ${memoryEntries.length} Memory Bank entry(s) ready.`
-          : `Offline command mode ready (${memoryEntries.length} memories); set Gemini key & connect online for full AI.`
+          : `Offline assistant ready (${memoryEntries.length} Memory Bank entries).`
     ),
     mk(
       'dictionary-multilang',
@@ -433,7 +433,7 @@ export function collectSystemCheckSnapshot(input: {
       'Universal EN / ES / FR Dictionary, Thesaurus & Word of the Day',
       'Native-language definitions, synonyms, Word of the Day, and accent-matched speech synthesis.',
       'ready',
-      online ? 'Offline banks + live FreeDictionary/Gemini lookup ready.' : 'Offline vocabulary & spoken pronunciation ready.'
+      online ? 'Offline vocabulary & spoken pronunciation bank ready.' : 'Offline vocabulary & spoken pronunciation ready.'
     ),
     mk(
       'office-vault',

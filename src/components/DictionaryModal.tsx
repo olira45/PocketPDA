@@ -50,7 +50,7 @@ export default function DictionaryModal({
 
   const apiKey = loadGeminiApiKey();
   const studyPrefs = loadStudyPrefs();
-  const canUseGemini = !studyPrefs.localOnly && Boolean(apiKey.trim());
+  const canUseGemini = false;
 
   async function runLookup(word: string, targetLang: AppLang = dictLang) {
     const clean = word.trim();

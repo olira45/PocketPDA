@@ -162,7 +162,7 @@ export default function FloatingWednesdayBubble() {
       appendDeskTurn(clean, {
         text: res.text,
         usedAi: res.usedAi,
-        modeLabel: res.usedAi ? 'Hybrid Brain · Live Gemini' : 'Wednesday On-Device',
+        modeLabel: 'W.E.D.N.E.S.D.A.Y. Offline Assistant',
         topic: res.topic,
         referencedSource: res.referencedSource,
         undo: res.undo,

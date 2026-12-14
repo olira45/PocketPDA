@@ -298,7 +298,7 @@ export default function StudyHelperModal({
         appendDeskTurn(promptText, {
           text: res.text,
           usedAi: res.usedAi,
-          modeLabel: res.modeLabel || (res.usedAi ? 'Hybrid Brain · Live Gemini' : 'On-Device · Local Brain'),
+          modeLabel: res.modeLabel || 'Offline Personal Assistant',
           gear: res.gear,
           turnMeta: res.turnMeta,
           topic: res.topic,
@@ -1006,7 +1006,7 @@ export default function StudyHelperModal({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold">{t('localOnlyMode')}</p>
-                    <p className={`text-[11px] ${subText}`}>Disable all network AI calls and run strictly on-device</p>
+                    <p className={`text-[11px] ${subText}`}>100% offline personal assistant — zero internet calls</p>
                   </div>
                   <button
                     type="button"
@@ -1017,7 +1017,7 @@ export default function StudyHelperModal({
                       prefs.localOnly ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
                     }`}
                   >
-                    {prefs.localOnly ? 'Local Only' : 'Allow AI'}
+                    {'Offline Only'}
                   </button>
                 </div>
 

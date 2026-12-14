@@ -163,22 +163,55 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
       className="select-none rounded-2xl border border-amber-500/40 bg-gradient-to-b from-[#151926] to-[#090c13] px-3 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
       style={{ touchAction: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
     >
-      {/* Clean Arcade Console Strip */}
-      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/55 px-2.5 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-200">
-        <button
-          type="button"
-          onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onSelectGame(); }}
-          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-3 py-1 hover:bg-zinc-700"
-        >
-          NEXT GAME
-        </button>
-        <button
-          type="button"
-          onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onResetGame(); }}
-          className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-3 py-1 hover:bg-zinc-700"
-        >
-          RESET
-        </button>
+      {/* Clean Arcade Console Strip + D-Pad / Analog Toggle */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-black/55 px-2 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-200">
+        <div className="inline-flex rounded-lg border border-zinc-700 bg-zinc-900 p-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              triggerDoorKnockHapticAndSpring('SOFT_TICK');
+              setDeckMode('DPAD_16BIT');
+              setActiveDpadDir(null);
+              emit(sampleControlProfile(0, 0, profile), false);
+            }}
+            className={`rounded-md px-2 py-1 text-[10px] font-black transition ${
+              deckMode === 'DPAD_16BIT' ? 'bg-amber-500 text-slate-950' : 'text-zinc-300 hover:text-white'
+            }`}
+          >
+            D-PAD
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              triggerDoorKnockHapticAndSpring('SOFT_TICK');
+              setDeckMode('DECAGON_STICK');
+              setActiveDpadDir(null);
+              emit(sampleControlProfile(0, 0, profile), false);
+            }}
+            className={`rounded-md px-2 py-1 text-[10px] font-black transition ${
+              deckMode === 'DECAGON_STICK' ? 'bg-amber-500 text-slate-950' : 'text-zinc-300 hover:text-white'
+            }`}
+          >
+            ANALOG
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onSelectGame(); }}
+            className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2.5 py-1 hover:bg-zinc-700"
+          >
+            NEXT GAME
+          </button>
+          <button
+            type="button"
+            onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onResetGame(); }}
+            className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2.5 py-1 hover:bg-zinc-700"
+          >
+            RESET
+          </button>
+        </div>
       </div>
 
       {/* Left Controller (16-Bit Cross D-Pad OR 10-Sided Decagon Analog Stick) + Right Angled B / A Buttons */}
@@ -351,6 +384,39 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
             <span className="text-[8px] font-bold tracking-widest opacity-85">ACTION</span>
           </button>
         </div>
+      </div>
+
+      {/* Classic Handheld SELECT & START Buttons */}
+      <div className="mt-3 flex items-center justify-center gap-5 border-t border-white/10 pt-2.5">
+        <button
+          type="button"
+          aria-label="Select Button"
+          onClick={() => {
+            sharedAudioBus64.unlock();
+            triggerDoorKnockHapticAndSpring('SOFT_TICK');
+            onSelectGame();
+          }}
+          className="flex flex-col items-center gap-1 group"
+        >
+          <span className="h-3.5 w-12 -rotate-6 rounded-full border border-zinc-500 bg-gradient-to-b from-zinc-600 to-zinc-800 shadow-md active:scale-95 group-hover:border-amber-400" />
+          <span className="text-[9px] font-black tracking-[0.2em] text-zinc-300">SELECT</span>
+        </button>
+
+        <button
+          type="button"
+          aria-label="Start Button"
+          onClick={() => {
+            sharedAudioBus64.unlock();
+            triggerDoorKnockHapticAndSpring('SOFT_TICK');
+            onResetGame();
+            emit(sampleRef.current, true);
+            window.setTimeout(() => emit(sampleRef.current, false), 140);
+          }}
+          className="flex flex-col items-center gap-1 group"
+        >
+          <span className="h-3.5 w-12 -rotate-6 rounded-full border border-amber-400/70 bg-gradient-to-b from-amber-500 to-amber-700 shadow-md active:scale-95 group-hover:border-amber-200" />
+          <span className="text-[9px] font-black tracking-[0.2em] text-amber-200">START</span>
+        </button>
       </div>
     </div>
   );

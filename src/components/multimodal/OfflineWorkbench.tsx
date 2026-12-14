@@ -106,6 +106,7 @@ export function OfflineWorkbench({
   const streamRef = useRef<MediaStream | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speakerRef = useRef<OfflineAudiobookSpeaker | null>(null);
 
@@ -471,7 +472,7 @@ export function OfflineWorkbench({
             <div
               role="tablist"
               aria-label="Offline visual source"
-              className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl"
+              className="grid w-full grid-cols-2 gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl sm:inline-flex sm:w-auto sm:items-center"
             >
               <button
                 role="tab"
@@ -481,7 +482,7 @@ export function OfflineWorkbench({
                   setVisionSource('camera');
                   setVisionError(null);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] sm:text-xs font-medium rounded-lg transition-colors cursor-pointer text-center ${
                   visionSource === 'camera'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -498,7 +499,7 @@ export function OfflineWorkbench({
                   setVisionSource('screen');
                   setVisionError(null);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] sm:text-xs font-medium rounded-lg transition-colors cursor-pointer text-center ${
                   visionSource === 'screen'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -509,7 +510,7 @@ export function OfflineWorkbench({
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {visionSource === 'camera' && (
                 <button
                   type="button"
@@ -522,12 +523,28 @@ export function OfflineWorkbench({
               )}
               <button
                 type="button"
+                onClick={() => nativeCameraInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                Take Photo
+              </button>
+              <button
+                type="button"
                 onClick={() => uploadInputRef.current?.click()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-sky-800 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
                 Load Screenshot
               </button>
+              <input
+                ref={nativeCameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleUploadLocalImage}
+                className="hidden"
+              />
               <input
                 ref={uploadInputRef}
                 type="file"

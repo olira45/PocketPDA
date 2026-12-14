@@ -213,7 +213,7 @@ export default function AcademicStudioHelpDrawer({
                 ['planning', 'Syllabus & Pace'],
                 ['citations', 'Citations'],
                 ['notebook', 'Source Notebook'],
-                ['wednesday', 'Wednesday AI'],
+                ['wednesday', 'W.E.D.N.E.S.D.A.Y. Assistant'],
               ] as const
             ).map(([id, label]) => (
               <button
