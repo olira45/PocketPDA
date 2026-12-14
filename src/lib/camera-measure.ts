@@ -1,5 +1,4 @@
 import { callAndroidAsync } from './pda-db';
-import { GEMINI_MODELS } from './study-helper';
 
 export interface Point2D {
   x: number;
@@ -153,78 +152,6 @@ export async function scanPhotoImage(params: {
   localOnly?: boolean;
   online?: boolean;
 }): Promise<PhotoScanResult> {
-  const canUseGemini = Boolean(
-    params.apiKey?.trim() &&
-      !params.localOnly &&
-      (typeof params.online === 'boolean' ? params.online : typeof navigator === 'undefined' || navigator.onLine !== false)
-  );
-  if (canUseGemini && params.base64) {
-    const prompt =
-      params.focus === 'study-notes'
-        ? 'Extract all readable text, headings, formulas, and key numbers from this study photo cleanly in plain text. No filler.'
-        : 'Extract all numbers, measurements, labels, and table rows from this image cleanly as "Label: Value" or tabular lines. Include units if visible. No filler.';
-    let lastErr = 'Gemini vision request failed.';
-    for (const model of GEMINI_MODELS) {
-      const ctrl = new AbortController();
-      const timer = window.setTimeout(() => ctrl.abort(), 18000);
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': params.apiKey!.trim() },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: params.mimeType || 'image/jpeg', data: params.base64 } }] }],
-            }),
-            signal: ctrl.signal,
-          }
-        );
-        const data = (await res.json().catch(() => ({}))) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-          error?: { message?: string };
-        };
-        if (res.ok) {
-          const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-          if (out) {
-            return { ok: true, usedAi: true, modeLabel: `Gemini Vision (${model})`, extractedText: out, parsed: parseNumbersFromScannedText(out) };
-          }
-        }
-        lastErr = data.error?.message || `HTTP ${res.status}`;
-        if (res.status === 401 || res.status === 403) break;
-      } catch (e) {
-        lastErr = (e as Error).message || 'Network error';
-      } finally {
-        window.clearTimeout(timer);
-      }
-    }
-    const bridge = typeof window !== 'undefined' ? window.AndroidBridge : undefined;
-    if (params.base64 && typeof bridge?.recognizePageImage === 'function') {
-      try {
-        const ocr = await callAndroidAsync<{ ok?: boolean; text?: string; error?: string }>(
-          reqId => bridge.recognizePageImage!(reqId, params.base64),
-          25000
-        );
-        const text = (ocr?.text || '').trim();
-        if (ocr?.ok && text) {
-          return {
-            ok: true,
-            usedAi: false,
-            modeLabel: 'On-Device ML Kit OCR (Offline Fallback)',
-            extractedText: text,
-            parsed: parseNumbersFromScannedText(text),
-          };
-        }
-      } catch {}
-    }
-    return {
-      ok: false,
-      usedAi: false,
-      modeLabel: 'Offline Quick Assist',
-      extractedText: '',
-      parsed: parseNumbersFromScannedText(''),
-      error: `Vision fallback (${lastErr}) — use Offline Quick Entry or visual calipers.`,
-    };
-  }
   const bridge = typeof window !== 'undefined' ? window.AndroidBridge : undefined;
   if (params.base64 && typeof bridge?.recognizePageImage === 'function') {
     try {

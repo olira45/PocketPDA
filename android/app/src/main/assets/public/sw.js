@@ -1,4 +1,4 @@
-// Stamped dist/sw.js at 2026-12-14T02:05:49.381Z (23 assets, /packs/ excluded)
+// Stamped dist/sw.js at 2026-12-14T04:38:04.678Z (23 assets, /packs/ excluded)
 const CACHE_NAME = 'pocket-pda-mark6-v6.3.0';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
@@ -9,23 +9,23 @@ const PRECACHE_ASSETS = [
   "/version.json",
   "/icon-192.png",
   "/icon-512.png",
-  "/assets/before-BhsCRun4.jpg",
-  "/assets/cain-abel-BcDl-gAq.jpg",
-  "/assets/day1-xoKSg8Hq.jpg",
-  "/assets/day2-Ba41Citd.jpg",
-  "/assets/day3-Vr_UimC_.jpg",
-  "/assets/day4-37fyby90.jpg",
-  "/assets/day5-esOmK33b.jpg",
-  "/assets/day6-CWnN6pc8.jpg",
-  "/assets/day7-W0OAmil9.jpg",
-  "/assets/eden-Dpcw5Kz_.jpg",
-  "/assets/enoch-noah-Bv41zxua.jpg",
-  "/assets/index-BaM6RzF2.js",
-  "/assets/index-CuH7rtFY.css",
-  "/assets/leaving-BRzSR7EW.jpg",
-  "/assets/mistake-_0Twh8u7.jpg",
+  "/assets/before-C6opQvmM.jpg",
+  "/assets/cain-abel-5e1qwcBi.jpg",
+  "/assets/day1-C-h37h_v.jpg",
+  "/assets/day2-DAk2S7xQ.jpg",
+  "/assets/day3-jQCNBFCr.jpg",
+  "/assets/day4-C4dAN093.jpg",
+  "/assets/day5-VIF91zwt.jpg",
+  "/assets/day6-5pbbmI4o.jpg",
+  "/assets/day7-B48BAp4E.jpg",
+  "/assets/eden-7mmceVW4.jpg",
+  "/assets/enoch-noah-BxJM2J3p.jpg",
+  "/assets/index-B87GCif2.css",
+  "/assets/index-Dv0Kagrh.js",
+  "/assets/leaving-BcfhxGf7.jpg",
+  "/assets/mistake-DpQ5RFHn.jpg",
   "/assets/pdf.worker.min-iDqQPrd3.mjs",
-  "/assets/seth-BzegVB9W.jpg"
+  "/assets/seth-ClVY-Qv1.jpg"
 ];
 
 self.addEventListener('install', event => {
@@ -59,15 +59,31 @@ self.addEventListener('fetch', event => {
   if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
     event.respondWith(
       caches.open('pocket-pda-books-vault-v1').then(async cache => {
-        const cached = await cache.match(request);
-        if (cached && !(cached.headers.get('content-type') || '').includes('text/html')) {
+        const cached =
+          (await cache.match(request)) ||
+          (await cache.match(request, { ignoreSearch: true }));
+        if (cached && cached.ok && !(cached.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
           return cached;
         }
-        const fresh = await fetch(request, { cache: 'no-store' });
-        if (fresh.ok && !(fresh.headers.get('content-type') || '').includes('text/html')) {
-          cache.put(request, fresh.clone());
+        try {
+          const fresh = await fetch(request);
+          const ct = (fresh.headers.get('content-type') || '').toLowerCase();
+          if (fresh.ok && !ct.includes('text/html')) {
+            cache.put(request, fresh.clone());
+            return fresh;
+          }
+          if (cached && cached.ok) return cached;
+          return new Response('Offline vault asset unavailable', {
+            status: 404,
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        } catch {
+          if (cached && cached.ok) return cached;
+          return new Response('Offline vault asset unavailable', {
+            status: 404,
+            headers: { 'Content-Type': 'text/plain' },
+          });
         }
-        return fresh;
       })
     );
     return;

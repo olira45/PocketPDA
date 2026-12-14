@@ -24,13 +24,16 @@ import {
   Home,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
   LocateFixed,
+  Lock,
   Mail,
   MapPin,
   MessageSquare,
   Mic,
   Monitor,
   Moon,
+  Navigation,
   NotebookPen,
   Pencil,
   Phone,
@@ -38,6 +41,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  ScanText,
   Search,
   Settings,
   Share2,
@@ -51,7 +55,9 @@ import {
   UserPlus,
   Users,
   Volume2,
+  Wallet,
   Wind,
+  Wrench,
   X,
 } from 'lucide-react';
 import AcademicStudioModal, { type AcademicTab } from '../components/AcademicStudioModal';
@@ -60,13 +66,15 @@ import { SundaySabbathBanner } from '../components/SundaySabbathBanner';
 import { ModularEmptyFrameWidget } from '../components/ModularEmptyFrameWidget';
 import { FloatingMiniWidget } from '../components/FloatingMiniWidget';
 import { HouseWelcomeBanner, isHouseWelcomeDismissed, setHouseWelcomeDismissed } from '../components/HouseWelcomeBanner';
-import { loadFrameState, loadMiniWidgetPopped, pushFrameToAndroidWidget } from '../lib/modular-frame';
+import { loadFrameState, loadMiniWidgetPopped, pushFrameToAndroidWidget, syncPdaHudWidget } from '../lib/modular-frame';
 import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
 import BibleModal from '../components/BibleModal';
 import CalculatorModal from '../components/CalculatorModal';
 import { CalendarRoom } from '../components/CalendarRoom';
 import { HorizonRoutePicker } from '../components/HorizonRoutePicker';
+import { AlexandriaStudioModal } from '../components/AlexandriaStudioModal';
+import { CarDeskA2UIBanner } from '../components/CarDeskA2UIBanner';
 import FeedbackModal from '../components/FeedbackModal';
 import FieldManualModal from '../components/FieldManualModal';
 import { ExportBridgeButton } from '../components/ExportBridgeButton';
@@ -83,6 +91,7 @@ import { SpatialRoomShell } from '../components/SpatialRoomShell';
 import { OfflineWorkbench } from '../components/multimodal/OfflineWorkbench';
 import { OfflineAudiobookReader } from '../components/multimodal/OfflineAudiobookReader';
 import { OfflineReferenceVault } from '../components/multimodal/OfflineReferenceVault';
+import { OfflineIndicator, PWAInstallButton } from '../components/multimodal/PWAControls';
 import SystemCheckModal from '../components/SystemCheckModal';
 import UniversalSuiteModal from '../components/UniversalSuiteModal';
 import UsageInsightsModal from '../components/UsageInsightsModal';
@@ -133,7 +142,6 @@ import {
   isDueWindowDismissed,
   isRunningInAndroidApp,
   loadDisplayPrefs,
-  loadGeminiApiKey,
   loadPdaStore,
   loadStudyPrefs,
   markDueWindowDismissed,
@@ -278,6 +286,18 @@ export default function Pda() {
   const [wednesdayTab, setWednesdayTab] = useState<'companion' | 'memory' | 'controls' | 'games'>('companion');
   const [wednesdayPrompt, setWednesdayPrompt] = useState('');
   const [showLearningHub, setShowLearningHub] = useState(false);
+  const [showAlexandriaStudio, setShowAlexandriaStudio] = useState(false);
+  const [carDeskModalityActive, setCarDeskModalityActive] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return document.documentElement.getAttribute('data-tinpet-modality') === 'CAR_DESK';
+  });
+  useEffect(() => {
+    const syncModality = () => {
+      setCarDeskModalityActive(document.documentElement.getAttribute('data-tinpet-modality') === 'CAR_DESK');
+    };
+    window.addEventListener('tinpet-modality-change', syncModality);
+    return () => window.removeEventListener('tinpet-modality-change', syncModality);
+  }, []);
   const [learningSubject, setLearningSubject] = useState<SubjectId | undefined>(undefined);
   const [learningView, setLearningView] = useState<'guide' | 'notebook'>('guide');
   const [showAcademicStudio, setShowAcademicStudio] = useState(false);
@@ -370,6 +390,7 @@ export default function Pda() {
   const [mmVaultCount, setMmVaultCount] = useState<number>(0);
   const [mmExternalQuery, setMmExternalQuery] = useState<{ query: string; nonce: number } | null>(null);
   const [mmBookRequest, setMmBookRequest] = useState<{ bookId: string; nonce: number } | null>(null);
+  const mmStudioRef = useRef<HTMLDivElement | null>(null);
   const [noteQuery, setNoteQuery] = useState('');
   const [noteModal, setNoteModal] = useState<Partial<PdaNote> | null>(null);
   const [noteCardDrafts, setNoteCardDrafts] = useState<OfflineFlashcardCandidate[]>([]);
@@ -429,7 +450,21 @@ export default function Pda() {
     if (act === 'wednesday') setShowStudyHelper(true);
     else if (act === 'bible') setShowBible(true);
     else if (act === 'stillness') setShowStillnessStudio(true);
-    else if (act === 'tasks') {
+    else if (act === 'kid-mode') {
+      saveEducationStage('elementary');
+    } else if (act === 'meridian') {
+      setLocation('/meridian');
+    } else if (act === 'meridian-vault') {
+      setLocation('/meridian/vault');
+    } else if (act === 'meridian-ledger') {
+      setLocation('/meridian/ledger');
+    } else if (act === 'meridian-maps') {
+      setLocation('/meridian/maps');
+    } else if (act === 'meridian-toolbox') {
+      setLocation('/meridian/toolbox');
+    } else if (act === 'meridian-scanner') {
+      setLocation('/meridian/scanner');
+    } else if (act === 'tasks') {
       setScheduleSubTab('tasks');
       setTab('calendar');
     } else if (act === 'parlor-arcade') {
@@ -495,6 +530,7 @@ export default function Pda() {
       showStudyHelper ||
       showBible ||
       showLearningHub ||
+      showAlexandriaStudio ||
       showAcademicStudio ||
       showOfficeSuite ||
       showSettings ||
@@ -539,6 +575,7 @@ export default function Pda() {
     if (showStudyHelper) { setShowStudyHelper(false); setWednesdayPrompt(''); return; }
     if (showBible) { setShowBible(false); return; }
     if (showLearningHub) { setShowLearningHub(false); return; }
+    if (showAlexandriaStudio) { setShowAlexandriaStudio(false); return; }
     if (showAcademicStudio) { setShowAcademicStudio(false); return; }
     if (showOfficeSuite) { setShowOfficeSuite(false); setIncomingVaultFile(null); return; }
     if (showSettings) { setShowSettings(false); return; }
@@ -1362,11 +1399,9 @@ export default function Pda() {
     }
     setNoteFormatBusy(true);
     try {
-      const prefs = loadStudyPrefs();
-      const apiKey = loadGeminiApiKey();
       const res = await formatNoteWithHelper(sourceText, mode, {
-        localOnly: prefs.localOnly,
-        apiKey,
+        localOnly: true,
+        apiKey: '',
       });
       setNoteModal(prev =>
         prev
@@ -1378,7 +1413,7 @@ export default function Pda() {
             }
           : prev
       );
-      setToast(res.usedAi ? 'Formatted with Gemini (original preserved).' : 'Formatted locally (original preserved).');
+      setToast('Formatted locally (original preserved).');
     } finally {
       setNoteFormatBusy(false);
     }
@@ -1888,6 +1923,66 @@ export default function Pda() {
     return getRecentDailyVerses(4, today, lang);
   }, [today, bibleProgressTick, lang]);
 
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      try {
+        const pendingTasks = store.tasks.filter(task => !task.completed);
+        const todayEvents = store.events
+          .filter(ev => ev.date === today)
+          .sort((a, b) => (a.startTime || '23:59').localeCompare(b.startTime || '23:59'));
+        const nextEv = todayEvents[0];
+        const nextEventStr = nextEv
+          ? `${nextEv.startTime ? `${nextEv.startTime} ` : ''}${nextEv.title}`
+          : 'No scheduled blocks today';
+        const todayLine =
+          pendingTasks.length > 0
+            ? `${pendingTasks.length} due · ${pendingTasks[0].title}`
+            : nextEv
+              ? `Next: ${nextEventStr}`
+              : `${store.notes.length} notes · All tasks clear`;
+
+        let ledgerLine = 'Meridian Belt: Vault · Maps · Calc';
+        try {
+          const rawFallback = localStorage.getItem('meridian_pda_fallback_v1');
+          if (rawFallback) {
+            const parsed = JSON.parse(rawFallback) as { finance?: Array<{ amount?: number; type?: string }> };
+            const txs = Array.isArray(parsed.finance) ? parsed.finance : [];
+            if (txs.length > 0) {
+              const net = txs.reduce((acc, tx) => {
+                const amt = Number(tx.amount) || 0;
+                return tx.type === 'income' ? acc + amt : acc - amt;
+              }, 0);
+              ledgerLine = `Ledger: ${txs.length} entries (${net >= 0 ? '+' : '-'}$${Math.abs(net).toFixed(2)})`;
+            }
+          }
+        } catch {}
+
+        const stageLabel = getEducationStageMeta(educationStage).shortLabel;
+        const bookCount = books.length > 0 ? books.length : 40;
+        const badge =
+          educationStage === 'elementary'
+            ? `Kid Mode · ${pendingTasks.length} due`
+            : `${pendingTasks.length} due · ${bookCount} books`;
+
+        syncPdaHudWidget({
+          version: '6.3.0',
+          title: 'PocketPDA v6.3.0',
+          badge,
+          body: todayLine,
+          todayLine,
+          nextEvent: nextEventStr,
+          taskCount: pendingTasks.length,
+          bookCount,
+          verseRef: dailyVerse.reference,
+          verseText: dailyVerse.text,
+          ledgerLine,
+          activeStage: stageLabel,
+        });
+      } catch {}
+    }, 280);
+    return () => window.clearTimeout(timerId);
+  }, [store.tasks, store.events, store.notes.length, books.length, dailyVerse.reference, dailyVerse.text, educationStage, today]);
+
   function enableAllPrayerReminders(timesOverride?: Record<PrayerKey, string>) {
     void ensureAndroidNotifOptIn();
     const times = timesOverride ?? prayerTimes;
@@ -2253,6 +2348,20 @@ export default function Pda() {
               </label>
             <button
               type="button"
+              data-testid="button-launch-meridian"
+              onClick={() => setLocation('/meridian')}
+              title="Open Meridian Utility Belt OS (Metro Start, Desktop, Vault, Ledger, Maps, Scanner)"
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold transition sm:h-9 sm:px-3 ${
+                isDark
+                  ? 'border-sky-400/35 bg-sky-950/60 text-sky-200 hover:bg-sky-900/60'
+                  : 'border-sky-600/30 bg-sky-50 text-sky-900 hover:bg-sky-100'
+              }`}
+            >
+              <LayoutGrid size={13} />
+              <span className="hidden xs:inline sm:inline">Meridian OS</span>
+            </button>
+            <button
+              type="button"
               data-testid="button-quiet-focus"
               title="Toggle Sunday Sabbath Rest Mode"
               onClick={() => {
@@ -2413,6 +2522,12 @@ export default function Pda() {
           </div>
         </div>
       </header>
+
+      {carDeskModalityActive && (
+        <div className={`relative z-20 mx-auto mt-3 ${containerWidth} px-3.5 sm:px-8`}>
+          <CarDeskA2UIBanner />
+        </div>
+      )}
 
       {dueAlert && (
         <div className={`relative z-20 mx-auto mt-4 ${containerWidth} px-3.5 sm:px-8`}>
@@ -2894,6 +3009,19 @@ export default function Pda() {
 
                 <button
                   type="button"
+                  data-testid="app-tile-alexandria-studio"
+                  onClick={() => setShowAlexandriaStudio(true)}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#6f5232] text-white shadow-sm">
+                    <Layers size={20} />
+                  </span>
+                  <span className="text-xs font-semibold">Alexandria Studio</span>
+                  <span className={`text-[10px] ${subText}`}>20 Pillars · E-Ink · CAN</span>
+                </button>
+
+                <button
+                  type="button"
                   data-testid="app-tile-office"
                   onClick={() => {
                     setOfficeTab('sheets');
@@ -3041,6 +3169,64 @@ export default function Pda() {
                   <span className="text-xs font-semibold">{t('settingsSyncTitle')}</span>
                   <span className={`line-clamp-1 text-[10px] ${subText}`}>{t('settingsSyncSubtitle')}</span>
                 </button>
+              </div>
+            </div>
+
+            {/* Meridian Utility Belt Launcher & Quick-Jump Modules */}
+            <div data-testid="card-meridian-belt" className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Offline Utility Belt · 16 Modules</p>
+                  <h2 className="font-display text-lg">Meridian OS Shell &amp; Quick Tools</h2>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setLocation('/meridian?mode=phone&view=start')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+                  >
+                    <LayoutGrid size={13} /> Metro Start
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocation('/meridian?mode=web&view=today')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+                  >
+                    <Monitor size={13} /> Web Desktop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocation('/meridian')}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Sparkles size={13} /> Open Meridian
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {([
+                  { label: 'AES-256 Vault', sub: 'Encrypted secrets', path: '/meridian/vault', Icon: Lock, color: 'bg-slate-700' },
+                  { label: 'Finance Ledger', sub: 'Budget & CSV', path: '/meridian/ledger', Icon: Wallet, color: 'bg-emerald-700' },
+                  { label: 'Vector GPS Maps', sub: 'Waypoints & routes', path: '/meridian/maps', Icon: Navigation, color: 'bg-sky-700' },
+                  { label: 'Toolbox', sub: 'Sci calc & units', path: '/meridian/toolbox', Icon: Wrench, color: 'bg-amber-700' },
+                  { label: 'Doc Scanner', sub: 'OCR & .docx', path: '/meridian/scanner', Icon: ScanText, color: 'bg-indigo-700' },
+                  { label: 'Sketchpad', sub: '4-paper stylus', path: '/meridian/sketch', Icon: Pencil, color: 'bg-teal-700' },
+                ] as const).map(({ label, sub, path, Icon, color }) => (
+                  <button
+                    key={path}
+                    type="button"
+                    onClick={() => setLocation(path)}
+                    className={`flex min-w-0 items-center gap-2.5 rounded-xl border p-2.5 text-left transition hover:-translate-y-0.5 ${cardCls}`}
+                  >
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white ${color}`}>
+                      <Icon size={15} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold">{label}</span>
+                      <span className={`block truncate text-[10px] ${subText}`}>{sub}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -3361,43 +3547,52 @@ export default function Pda() {
             subtitle="InkPad · Lecture Audio Sync · Templates · Flashcards"
             onBack={() => stepBackUi(() => setTab('today'))}
           >
-          <div className="space-y-4">
-            <div className="flex flex-col gap-2 rounded-2xl border border-current/15 p-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+          <div className="space-y-4 min-w-0">
+            <div className="flex flex-col gap-2 rounded-2xl border border-current/15 p-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between min-w-0">
+              <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center min-w-0">
                 <button
                   type="button"
                   onClick={() => setNotesMode('entries')}
-                  className={`inline-flex items-center justify-center rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`min-w-0 inline-flex items-center justify-center rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
                 >
                   Notes &amp; Journal
                 </button>
                 <button
                   type="button"
                   onClick={() => setNotesMode('jarvis')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'jarvis' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'jarvis' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-80'}`}
                 >
-                  <Sparkles size={13} /> J.A.R.V.I.S. Workbench
+                  <Sparkles size={13} className="shrink-0" /> <span className="truncate">J.A.R.V.I.S. Workbench</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setNotesMode('audiobook')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
                 >
-                  <Volume2 size={13} /> Audiobook Studio
+                  <Volume2 size={13} className="shrink-0" /> <span className="truncate">Audiobook Studio</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setNotesMode('vault20')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'vault20' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
+                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'vault20' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
                 >
-                  <BookOpen size={13} /> 20-Pillar Vault
+                  <BookOpen size={13} className="shrink-0" /> <span className="truncate">20-Pillar Vault</span>
                 </button>
               </div>
-              <span className="text-[11px] opacity-70">Camera · Screen · Voice · Understand · Mirror · Concordance</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setShowAlexandriaStudio(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1 text-xs font-bold hover:bg-black/5"
+                >
+                  <Layers size={13} className="shrink-0" /> <span>Alexandria Studio (20 Pillars · E-Ink · CAN)</span>
+                </button>
+                <PWAInstallButton />
+              </div>
             </div>
 
             {notesMode !== 'entries' ? (
-              <div className="space-y-4 rounded-2xl border border-current/15 bg-slate-50 p-3 text-slate-900 sm:p-4">
+              <div ref={mmStudioRef} className="space-y-4 rounded-2xl border border-current/15 bg-slate-50 p-3 text-slate-900 sm:p-4 min-w-0">
                 {notesMode === 'jarvis' && (
                   <OfflineWorkbench
                     vaultBookCount={mmVaultCount || books.length}
@@ -3417,10 +3612,12 @@ export default function Pda() {
                     onQueryPillarInWorkbench={(query) => {
                       setMmExternalQuery({ query, nonce: Date.now() });
                       setNotesMode('jarvis');
+                      window.requestAnimationFrame(() => mmStudioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
                     }}
                     onListenBook={(bookId) => {
                       setMmBookRequest({ bookId, nonce: Date.now() });
                       setNotesMode('audiobook');
+                      window.requestAnimationFrame(() => mmStudioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
                     }}
                   />
                 )}
@@ -5045,6 +5242,12 @@ export default function Pda() {
         />
       )}
 
+      {showAlexandriaStudio && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
+          <AlexandriaStudioModal onClose={() => stepBackUi(() => setShowAlexandriaStudio(false))} />
+        </div>
+      )}
+
       {showAcademicStudio && (
         <AcademicStudioModal
           initialTab={academicTab}
@@ -5501,6 +5704,7 @@ export default function Pda() {
           </button>
         </div>
       )}
+      <OfflineIndicator />
     </main>
   );
 }

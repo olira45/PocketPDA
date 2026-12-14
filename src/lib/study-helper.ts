@@ -21,9 +21,6 @@ export type GeminiRuntimeStatus = 'idle' | 'connected' | 'quota-rest' | 'error';
 
 type GeminiStatusListener = (status: GeminiRuntimeStatus) => void;
 let geminiRuntimeStatus: GeminiRuntimeStatus = 'idle';
-let geminiRuntimeModel = '';
-let geminiRuntimeError = '';
-let geminiQuotaRestUntil = 0;
 const geminiStatusListeners = new Set<GeminiStatusListener>();
 
 function emitGeminiStatus() {
@@ -34,10 +31,6 @@ function emitGeminiStatus() {
 }
 
 export function getGeminiRuntimeStatus(): GeminiRuntimeStatus {
-  if (geminiRuntimeStatus === 'quota-rest' && Date.now() > geminiQuotaRestUntil) {
-    geminiRuntimeStatus = 'idle';
-    geminiQuotaRestUntil = 0;
-  }
   return geminiRuntimeStatus;
 }
 
@@ -49,285 +42,50 @@ export function subscribeGeminiRuntimeStatus(fn: GeminiStatusListener): () => vo
 }
 
 export function getGeminiLastError(): string {
-  return geminiRuntimeError;
+  return '';
 }
 
 export function resetGeminiRuntimeStatus(): void {
   geminiRuntimeStatus = 'idle';
-  geminiRuntimeModel = '';
-  geminiRuntimeError = '';
-  geminiQuotaRestUntil = 0;
-  emitGeminiStatus();
-}
-
-function recordGeminiSuccess(model: string): void {
-  geminiRuntimeStatus = 'connected';
-  geminiRuntimeModel = model;
-  geminiRuntimeError = '';
-  geminiQuotaRestUntil = 0;
-  emitGeminiStatus();
-}
-
-function recordGeminiFailure(status: number, message: string): void {
-  geminiRuntimeError = message.trim();
-  if (status === 429 || /quota|resource_exhausted|rate.?limit/i.test(message)) {
-    geminiRuntimeStatus = 'quota-rest';
-    geminiQuotaRestUntil = Date.now() + 5 * 60 * 1000;
-  } else {
-    geminiRuntimeStatus = 'error';
-  }
   emitGeminiStatus();
 }
 
 export function getWednesdayBrainState(
   localOnly: boolean,
-  apiKey: string,
+  _apiKey: string,
   runtimeStatus: GeminiRuntimeStatus = getGeminiRuntimeStatus()
 ): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean; runtimeStatus: GeminiRuntimeStatus; lastError: string } {
-  const hasKey = Boolean(apiKey.trim());
-  if (localOnly) {
-    return {
-      mode: 'strict-local',
-      label: 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)',
-      isLocalOnly: true,
-      hasKey,
-      runtimeStatus,
-      lastError: '',
-    };
-  }
-  if (!hasKey) {
-    return {
-      mode: 'offline-no-key',
-      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
-      isLocalOnly: false,
-      hasKey: false,
-      runtimeStatus,
-      lastError: '',
-    };
-  }
-  if (runtimeStatus === 'quota-rest') {
-    return {
-      mode: 'strict-local',
-      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
-      isLocalOnly: false,
-      hasKey: true,
-      runtimeStatus,
-      lastError: geminiRuntimeError,
-    };
-  }
-  if (runtimeStatus === 'error') {
-    return {
-      mode: 'offline-no-key',
-      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
-      isLocalOnly: false,
-      hasKey: true,
-      runtimeStatus,
-      lastError: geminiRuntimeError,
-    };
-  }
-  if (runtimeStatus === 'connected') {
-    return {
-      mode: 'strict-local',
-      label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
-      isLocalOnly: false,
-      hasKey: true,
-      runtimeStatus,
-      lastError: '',
-    };
-  }
   return {
     mode: 'strict-local',
-    label: 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
-    isLocalOnly: false,
-    hasKey: true,
+    label: localOnly
+      ? 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)'
+      : 'OFFLINE PERSONAL ASSISTANT (100% ON-DEVICE — FULL VAULT ACTIVE)',
+    isLocalOnly: true,
+    hasKey: false,
     runtimeStatus,
     lastError: '',
   };
 }
 
 /**
- * Detects Chrome / Android built-in zero-key LanguageModel (Gemini Nano) when available.
+ * Built-in browser LanguageModel disabled under PocketPDA strict offline/no-AI policy.
  */
 export async function hasOnDeviceLanguageModel(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  const w = window as unknown as {
-    LanguageModel?: { availability?: () => Promise<string> };
-    ai?: { languageModel?: { capabilities?: () => Promise<{ available?: string }> } };
-  };
-  try {
-    if (w.LanguageModel?.availability) {
-      const av = await w.LanguageModel.availability();
-      return av === 'readily' || av === 'available' || av === 'after-download';
-    }
-    if (w.ai?.languageModel?.capabilities) {
-      const cap = await w.ai.languageModel.capabilities();
-      return cap?.available === 'readily' || cap?.available === 'after-download';
-    }
-  } catch {}
   return false;
 }
 
-export async function callOnDeviceLanguageModel(prompt: string): Promise<string | null> {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    LanguageModel?: {
-      availability?: () => Promise<string>;
-      create?: (opts?: { systemPrompt?: string }) => Promise<{
-        prompt: (p: string) => Promise<string>;
-        destroy?: () => void;
-      }>;
-    };
-    ai?: {
-      languageModel?: {
-        capabilities?: () => Promise<{ available?: string }>;
-        create?: (opts?: { systemPrompt?: string }) => Promise<{
-          prompt: (p: string) => Promise<string>;
-          destroy?: () => void;
-        }>;
-      };
-    };
-  };
-  try {
-    if (w.LanguageModel?.create && w.LanguageModel.availability) {
-      const av = await w.LanguageModel.availability();
-      if (av === 'readily' || av === 'available') {
-        const session = await w.LanguageModel.create();
-        try {
-          const out = await session.prompt(prompt);
-          return out?.trim() || null;
-        } finally {
-          session.destroy?.();
-        }
-      }
-    }
-    if (w.ai?.languageModel?.create && w.ai.languageModel.capabilities) {
-      const cap = await w.ai.languageModel.capabilities();
-      if (cap?.available === 'readily') {
-        const session = await w.ai.languageModel.create();
-        try {
-          const out = await session.prompt(prompt);
-          return out?.trim() || null;
-        } finally {
-          session.destroy?.();
-        }
-      }
-    }
-  } catch {}
+export async function callOnDeviceLanguageModel(_prompt: string): Promise<string | null> {
   return null;
 }
 
-function isInvalidKeyError(status: number, message: string): boolean {
-  if (status === 401 || status === 403) return true;
-  return status === 400 && /api[_ ]key|invalid.*key|key.*invalid/i.test(message);
-}
-
 export async function verifyGeminiConnection(
-  apiKey: string
+  _apiKey: string
 ): Promise<{ ok: boolean; model?: string; message: string }> {
-  const cleanKey = apiKey.trim();
-  if (!cleanKey) {
-    return { ok: false, message: 'Enter a Gemini API key (AIza… or AQ.…) first.' };
-  }
-  let firstErr = '';
-  let lastErr = 'Could not reach Gemini.';
-  let lastStatus = 0;
-  for (const model of GEMINI_MODELS) {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 12000);
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-          body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with: OK' }] }] }),
-          signal: ctrl.signal,
-        }
-      );
-      const data = (await res.json().catch(() => ({}))) as {
-        candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
-        promptFeedback?: { blockReason?: string };
-        error?: { message?: string };
-      };
-      lastStatus = res.status;
-      const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
-      if (res.ok && out) {
-        recordGeminiSuccess(model);
-        return {
-          ok: true,
-          model,
-          message: `Connected cleanly to ${model}. Live Gemini is ready.`,
-        };
-      }
-      const emptyReason = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason;
-      lastErr = res.ok
-        ? `[${model}] Empty response${emptyReason ? ` (${emptyReason})` : ''}.`
-        : `[${model}] ${data.error?.message || 'HTTP ' + res.status}`;
-      if (!firstErr) firstErr = lastErr;
-      if (isInvalidKeyError(res.status, lastErr)) break;
-    } catch (e) {
-      lastErr =
-        (e as Error).name === 'AbortError'
-          ? 'Connection test timed out.'
-          : (e as Error).message || 'Network error.';
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-  recordGeminiFailure(lastStatus, firstErr || lastErr);
-  return { ok: false, message: `Verification failed: ${firstErr || lastErr}` };
+  return { ok: false, message: 'Cloud connections are disabled. PocketPDA runs 100% offline.' };
 }
 
-export async function callStudyGemini(apiKey: string, prompt: string): Promise<string> {
-  const cleanKey = apiKey.trim();
-  if (!cleanKey) {
-    throw new Error('Add a Gemini API key in Study Helper Settings or switch to Local-Only Mode.');
-  }
-  let firstErr = '';
-  let lastErr = 'Could not reach Gemini.';
-  let lastStatus = 0;
-  for (const model of GEMINI_MODELS) {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 18000);
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-          signal: ctrl.signal,
-        }
-      );
-      const data = (await res.json().catch(() => ({}))) as {
-        candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
-        promptFeedback?: { blockReason?: string };
-        error?: { message?: string };
-      };
-      lastStatus = res.status;
-      if (res.ok) {
-        const out = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-        if (out) { recordGeminiSuccess(model); return out; }
-        const emptyReason = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason;
-        lastErr = `[${model}] Empty response${emptyReason ? ` (${emptyReason})` : ''}.`;
-        if (firstErr === '') firstErr = lastErr;
-      } else {
-        lastErr = `[${model}] ${data.error?.message || 'HTTP ' + res.status}`;
-        if (firstErr === '') firstErr = lastErr;
-        if (isInvalidKeyError(res.status, lastErr)) break;
-      }
-    } catch (e) {
-      lastErr =
-        (e as Error).name === 'AbortError'
-          ? 'Request timed out. Check your connection or use Local-Only Mode.'
-          : (e as Error).message || 'Network error.';
-      if (firstErr === '') firstErr = `[${model}] ${lastErr}`;
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-  recordGeminiFailure(lastStatus, firstErr || lastErr);
-  throw new Error(firstErr || lastErr);
+export async function callStudyGemini(_apiKey: string, _prompt: string): Promise<string> {
+  throw new Error('Cloud study requests are disabled. PocketPDA runs 100% offline.');
 }
 
 export function buildCrossAppContext(
@@ -450,31 +208,11 @@ export function formatNoteLocally(rawText: string, mode: NoteFormatMode): string
 export async function formatNoteWithHelper(
   rawText: string,
   mode: NoteFormatMode,
-  options: { localOnly: boolean; apiKey: string; educationStage?: EducationStage }
+  _options: { localOnly: boolean; apiKey: string; educationStage?: EducationStage }
 ): Promise<{ text: string; usedAi: boolean }> {
   const clean = rawText.trim();
   if (!clean) return { text: '', usedAi: false };
-
-  if (options.localOnly || !options.apiKey.trim()) {
-    return { text: formatNoteLocally(clean, mode), usedAi: false };
-  }
-
-  const instructions: Record<NoteFormatMode, string> = {
-    summary: 'Write a crisp, clean 2-4 sentence summary preserving all key facts and terms.',
-    bullets: 'Convert this text into clean, concise bullet points starting each line with "• ".',
-    questions: 'Create 3-5 short, helpful study review questions (Q1:, Q2:, ...) based on these notes.',
-    checklist: 'Extract actionable to-do items as a plain checklist starting each line with "[ ] ".',
-  };
-
-  try {
-    const out = await callStudyGemini(
-      options.apiKey,
-      `${instructions[mode]}\nMatch vocabulary and depth to ${getEducationStageMeta(options.educationStage ?? loadEducationStage()).label}. Return ONLY the formatted result without extra preamble.\n\nNotes:\n${clean.slice(0, 6000)}`
-    );
-    return { text: out, usedAi: true };
-  } catch {
-    return { text: formatNoteLocally(clean, mode), usedAi: false };
-  }
+  return { text: formatNoteLocally(clean, mode), usedAi: false };
 }
 
 export function getFormationPromptBlock(

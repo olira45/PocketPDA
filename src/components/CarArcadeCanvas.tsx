@@ -4,7 +4,7 @@
  * Target: src/components/CarArcadeCanvas.tsx
  * - FixedTimestepLoop (1000/60ms, 100ms clamp) -> identical 60/90/120Hz speed
  * - DisplayEngine DPR scaling (1080p/720p/480p) + FPS hysteresis cap
- * - 5 Playable Rotary Classics: River Raid, Breakout, Pong, Space Invaders, Enduro
+ * - 6 Playable Rotary Classics: River Raid, Breakout, Pong, Space Invaders, Enduro, Pitfall!
  * - Strict rAF & canvas memory teardown (canvas.width = 0) on unmount/Park-Lock
  * - High scores strictly isolated to CAR_DESK
  * ============================================================================
@@ -12,7 +12,7 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import { FixedTimestepLoop } from '../lib/perf-monitor';
 
-export type CarArcadeGameId = 'river_raid' | 'breakout' | 'pong' | 'space_invaders' | 'enduro';
+export type CarArcadeGameId = 'river_raid' | 'breakout' | 'pong' | 'space_invaders' | 'enduro' | 'pitfall';
 
 export interface CarArcadeGameMeta {
   readonly id: CarArcadeGameId;
@@ -23,9 +23,10 @@ export interface CarArcadeGameMeta {
 export const CAR_ARCADE_GAMES: readonly CarArcadeGameMeta[] = [
   { id: 'river_raid', title: 'River Raid', subtitle: 'Rotary Steer · Push Fire · Refuel on Fuel Depots' },
   { id: 'breakout', title: 'Breakout', subtitle: 'Rotary Paddle · Push Launch · Clear the Brick Wall' },
-  { id: 'pong', title: 'Pong', subtitle: 'Rotary Paddle · First to 7 vs. AI' },
+  { id: 'pong', title: 'Pong', subtitle: 'Rotary Paddle · First to 7 vs. CPU' },
   { id: 'space_invaders', title: 'Space Invaders', subtitle: 'Rotary Cannon · Push Fire · Defend the Line' },
   { id: 'enduro', title: 'Enduro Q5', subtitle: 'Rotary Weave · Push Turbo · Pass Traffic' },
+  { id: 'pitfall', title: 'Pitfall!', subtitle: 'Rotary Run · Push Jump · Dodge Logs & Crocs · Grab Vines' },
 ];
 
 export interface CarArcadeHandle {
@@ -82,7 +83,12 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
       gameId,
       difficultyB,
       playerX: W / 2,
+      playerY: H - 58,
       playerVx: 0,
+      playerVy: 0,
+      onGround: true,
+      onVine: false,
+      vineHoldTicks: 0,
       score: 0,
       highScore: loadCarArcadeHighScores()[gameId] ?? 0,
       lives: 3,
@@ -121,8 +127,13 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
       const s = simRef.current;
       s.gameId = targetGame;
       s.difficultyB = hard;
-      s.playerX = W / 2;
+      s.playerX = targetGame === 'pitfall' ? 140 : W / 2;
+      s.playerY = H - 58;
       s.playerVx = 0;
+      s.playerVy = 0;
+      s.onGround = true;
+      s.onVine = false;
+      s.vineHoldTicks = 0;
       s.score = 0;
       s.highScore = loadCarArcadeHighScores()[targetGame] ?? 0;
       s.lives = 3;
@@ -195,6 +206,16 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
           }
           if (s.gameId === 'enduro') {
             s.turbo = !s.turbo;
+            return;
+          }
+          if (s.gameId === 'pitfall') {
+            if (s.onVine) {
+              s.onVine = false;
+              s.playerVy = -8.6;
+            } else if (s.onGround) {
+              s.playerVy = -9.8;
+              s.onGround = false;
+            }
             return;
           }
           if (s.gameId === 'river_raid' || s.gameId === 'space_invaders') {
@@ -455,6 +476,75 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
               emitScore(s.score + (s.turbo ? 60 : 35));
             }
           }
+        } else if (s.gameId === 'pitfall') {
+          const groundY = H - 58;
+          const scrollSpd = 3.2 * hardMul;
+          const vineX = W / 2 + Math.sin(s.tick * 0.045) * 95;
+          const vineTipY = 152;
+
+          if (s.onVine) {
+            s.playerX = vineX;
+            s.playerY = vineTipY + 8;
+            s.vineHoldTicks += 1;
+            if (s.vineHoldTicks > 75) {
+              s.onVine = false;
+              s.playerVy = 0;
+            }
+          } else {
+            s.playerVy += 0.48;
+            s.playerY += s.playerVy;
+            if (s.playerY >= groundY) {
+              s.playerY = groundY;
+              s.playerVy = 0;
+              s.onGround = true;
+            } else if (s.playerVy > -2 && Math.abs(s.playerX - vineX) < 22 && Math.abs(s.playerY - vineTipY) < 26) {
+              s.onVine = true;
+              s.vineHoldTicks = 0;
+              s.onGround = false;
+              emitScore(s.score + 100);
+              spawnParticles(vineX, vineTipY, '#8fd0b0', 8);
+            }
+          }
+
+          if (s.tick % Math.round(68 / hardMul) === 0) {
+            const roll = Math.random();
+            const kind = roll < 0.22 ? 'fuel' : roll < 0.6 ? 'ship' : 'heli';
+            s.enemies.push({
+              x: W + 24,
+              y: kind === 'fuel' ? groundY - 42 : groundY + (kind === 'heli' ? 14 : 6),
+              w: kind === 'heli' ? 48 : 24,
+              h: kind === 'heli' ? 16 : 22,
+              vx: -scrollSpd,
+              kind,
+              alive: true,
+            });
+          }
+
+          for (let i = s.enemies.length - 1; i >= 0; i--) {
+            const e = s.enemies[i];
+            if (!e) continue;
+            e.x += e.vx;
+            const hitX = Math.abs(e.x - s.playerX) < e.w * 0.55 + 10;
+            const hitY = Math.abs(e.y - s.playerY) < 22;
+            if (hitX && hitY) {
+              if (e.kind === 'fuel') {
+                s.enemies.splice(i, 1);
+                emitScore(s.score + 150);
+                spawnParticles(e.x, e.y, '#e0a23b', 12);
+                continue;
+              } else if (!s.onVine) {
+                s.enemies.splice(i, 1);
+                s.lives -= 1;
+                spawnParticles(s.playerX, s.playerY, '#d97757', 14);
+                if (s.lives <= 0) s.gameOver = true;
+                continue;
+              }
+            }
+            if (e.x < -40) {
+              s.enemies.splice(i, 1);
+              if (e.kind !== 'fuel') emitScore(s.score + 25);
+            }
+          }
         }
       };
 
@@ -492,6 +582,22 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
           ctx.setLineDash([]);
           ctx.fillStyle = '#8fd0b0';
           ctx.fillRect(s.aiX - 48, 22, 96, 12);
+        } else if (s.gameId === 'pitfall') {
+          ctx.fillStyle = '#142a1e';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#2a3d28';
+          ctx.fillRect(0, 34, W, 34);
+          ctx.fillStyle = '#5c4324';
+          ctx.fillRect(0, H - 44, W, 44);
+          ctx.fillStyle = '#2d5a3b';
+          ctx.fillRect(0, H - 50, W, 8);
+          const vineX = W / 2 + Math.sin(s.tick * 0.045) * 95;
+          ctx.strokeStyle = '#8fd0b0';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(W / 2, 42);
+          ctx.lineTo(vineX, 152);
+          ctx.stroke();
         }
 
         // Bricks (Breakout)
@@ -504,7 +610,23 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
         // Enemies
         for (const e of s.enemies) {
           if (!e.alive) continue;
-          if (e.kind === 'fuel') {
+          if (s.gameId === 'pitfall') {
+            if (e.kind === 'fuel') {
+              ctx.fillStyle = '#fbbf24';
+              ctx.fillRect(e.x - 10, e.y - 10, 20, 14);
+            } else if (e.kind === 'heli') {
+              ctx.fillStyle = '#065f46';
+              ctx.fillRect(e.x - 24, e.y - 6, 48, 12);
+              ctx.fillStyle = '#fef3c7';
+              ctx.fillRect(e.x - 16, e.y - 8, 5, 4);
+              ctx.fillRect(e.x + 8, e.y - 8, 5, 4);
+            } else {
+              ctx.fillStyle = '#92400e';
+              ctx.beginPath();
+              ctx.arc(e.x, e.y, 11, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (e.kind === 'fuel') {
             ctx.fillStyle = '#8fd0b0';
             ctx.fillRect(e.x - 14, e.y - 18, 28, 36);
             ctx.fillStyle = '#070b09';
@@ -550,6 +672,11 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
           ctx.fillRect(s.playerX - 16, H - 64, 32, 46);
           ctx.fillStyle = '#111a16';
           ctx.fillRect(s.playerX - 11, H - 52, 22, 14);
+        } else if (s.gameId === 'pitfall') {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(s.playerX - 8, s.playerY - 26, 16, 20);
+          ctx.fillStyle = '#fde68a';
+          ctx.fillRect(s.playerX - 6, s.playerY - 36, 12, 10);
         } else {
           ctx.fillStyle = '#e0a23b';
           ctx.beginPath();
@@ -576,7 +703,7 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
           ctx.fillText(`FUEL ${Math.round(s.fuel)}%`, W - 180, 22);
           ctx.fillText(`LIVES ${s.lives}`, W - 82, 22);
         } else if (s.gameId === 'pong') {
-          ctx.fillText(`AI ${s.aiScore} / 7`, W - 96, 22);
+          ctx.fillText(`CPU ${s.aiScore} / 7`, W - 96, 22);
         } else {
           ctx.fillText(`LIVES ${s.lives}`, W - 86, 22);
         }

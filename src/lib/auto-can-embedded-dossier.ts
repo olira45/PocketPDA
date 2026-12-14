@@ -160,3 +160,152 @@ export const AUTO_CYBER_DEFENSE_CHECKLIST: ReadonlyArray<AutoCyberDefenseItem> =
     ownerActionableDefense: 'Unplug Bluetooth OBD-II scanners whenever you finish a diagnostic session, or install a keyed metal OBD-II port cap.'
   }
 ];
+
+export interface QnxSdxcAuditInput {
+  readonly totalFiles: number;
+  readonly maxFilesPerFolder: number;
+  readonly maxDepth: number;
+  readonly maxCoverPx: number;
+  readonly filesystem: 'FAT32' | 'exFAT' | 'NTFS';
+}
+
+export interface QnxSdxcAuditResult {
+  readonly compliant: boolean;
+  readonly checks: ReadonlyArray<{
+    readonly rule: string;
+    readonly value: string;
+    readonly limit: string;
+    readonly pass: boolean;
+    readonly fixHint: string;
+  }>;
+}
+
+export function auditQnxFat32SdxcManifest(input: QnxSdxcAuditInput): QnxSdxcAuditResult {
+  const checks = [
+    {
+      rule: 'MMI 3G+ QNX Total Index Ceiling',
+      value: `${input.totalFiles.toLocaleString()} files`,
+      limit: '<= 10,000 files',
+      pass: input.totalFiles <= 10000,
+      fixHint: 'Split large audiobook archives across two SDXC cards so Slot 1 stays under 10,000 items.',
+    },
+    {
+      rule: 'Per-Directory Listing Cap',
+      value: `${input.maxFilesPerFolder.toLocaleString()} / folder`,
+      limit: '<= 1,000 files / folder',
+      pass: input.maxFilesPerFolder <= 1000,
+      fixHint: 'Shard tracks into /Music/A-M and /Music/N-Z subfolders.',
+    },
+    {
+      rule: 'Directory Nesting Depth',
+      value: `${input.maxDepth} levels`,
+      limit: '<= 8 levels',
+      pass: input.maxDepth <= 8,
+      fixHint: 'Flatten deep nested album paths to /Artist/Album/Track.mp3.',
+    },
+    {
+      rule: 'Embedded JPEG Cover Art Cap',
+      value: `${input.maxCoverPx} x ${input.maxCoverPx} px`,
+      limit: '<= 500 x 500 px',
+      pass: input.maxCoverPx <= 500,
+      fixHint: 'Downscale ID3 album art to 500x500 baseline JPEG (progressive JPEG fails QNX decode).',
+    },
+    {
+      rule: 'Partition Filesystem Format',
+      value: input.filesystem,
+      limit: 'FAT32 (32KB clusters)',
+      pass: input.filesystem === 'FAT32',
+      fixHint: 'Factory 2013 MMI 3G+ QNX cannot mount exFAT/NTFS natively—format SDXC as FAT32.',
+    },
+  ];
+  return {
+    compliant: checks.every((c) => c.pass),
+    checks,
+  };
+}
+
+export interface AudiVcfGeoWaypoint {
+  readonly name: string;
+  readonly lat: number;
+  readonly lng: number;
+  readonly category?: string;
+}
+
+export function buildAudiMmiVcfGeoCard(pins: ReadonlyArray<AudiVcfGeoWaypoint>): string {
+  const safePins: ReadonlyArray<AudiVcfGeoWaypoint> =
+    pins.length > 0
+      ? pins
+      : [
+          { name: 'Parkway Village Home Base', lat: 35.0615, lng: -89.9082, category: 'home' },
+          { name: 'Memphis Library Reference Anchor', lat: 35.1292, lng: -89.9617, category: 'saved' },
+        ];
+  return safePins
+    .map((p) => {
+      const cleanName = (p.name || 'Audi Destination').replace(/[\r\n;]+/g, ' ').trim();
+      const cat = (p.category || 'NAV').toUpperCase();
+      return [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        `FN:${cleanName}`,
+        `N:${cleanName};;;;`,
+        `CATEGORIES:${cat},AUDI-MMI-3G`,
+        `GEO:${p.lat.toFixed(6)};${p.lng.toFixed(6)}`,
+        `NOTE:PocketPDA Meridian Offline Pin (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`,
+        'END:VCARD',
+      ].join('\r\n');
+    })
+    .join('\r\n');
+}
+
+export function downloadVcfGeoCards(pins: ReadonlyArray<AudiVcfGeoWaypoint>, filename = 'audi-q5-mmi-destinations.vcf'): void {
+  if (typeof document === 'undefined') return;
+  const content = buildAudiMmiVcfGeoCard(pins);
+  const blob = new Blob([content], { type: 'text/vcard;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
+export interface OfflinePntResult {
+  readonly specialRelUsPerDay: number;
+  readonly generalRelUsPerDay: number;
+  readonly netClockUsPerDay: number;
+  readonly uncorrectedRangeErrorKm: number;
+  readonly zuptDriftUnclampedMeters: number;
+  readonly zuptDriftClampedMeters: number;
+}
+
+export function computeOfflinePntTelemetry(input: {
+  readonly orbitDays: number;
+  readonly tunnelSeconds: number;
+  readonly accelBiasMps2?: number;
+}): OfflinePntResult {
+  const days = Math.max(0, input.orbitDays);
+  const t = Math.max(0, input.tunnelSeconds);
+  const accelBias = Math.max(0.0005, input.accelBiasMps2 ?? 0.015); // MEMS IMU ~1.5 mg bias
+  const sr = -7.2; // Orbital velocity ~14,000 km/h slows clock
+  const gr = 45.8; // Higher gravitational potential speeds clock
+  const net = 38.6; // ~+38 microseconds / day
+  // Speed of light c = 299,792.458 km/s => +38.6e-6 s/day * c ≈ 11.57 km/day
+  const rangeKm = Number(((net * 1e-6 * 299792.458) * days).toFixed(2));
+  // Unclamped IMU dead-reckoning error = 0.5 * a * t^2
+  const unclampedM = Number((0.5 * accelBias * t * t).toFixed(1));
+  // ZUPT resets velocity at ~20s periodic vehicle stops
+  const interval = 20;
+  const segments = Math.max(1, Math.ceil(t / interval));
+  const segDur = t / segments;
+  const clampedM = Number((segments * (0.5 * accelBias * segDur * segDur)).toFixed(1));
+  return {
+    specialRelUsPerDay: sr,
+    generalRelUsPerDay: gr,
+    netClockUsPerDay: net,
+    uncorrectedRangeErrorKm: rangeKm,
+    zuptDriftUnclampedMeters: unclampedM,
+    zuptDriftClampedMeters: clampedM,
+  };
+}

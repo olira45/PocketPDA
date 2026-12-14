@@ -10,12 +10,14 @@ export interface DecagonAtariDeckProps {
   readonly difficultyA: boolean;
   readonly crtEnabled: boolean;
   readonly shaderMode?: ParlorShaderMode;
+  readonly paused?: boolean;
   readonly onInputChange: (sample: StickSample, actionPressed: boolean) => void;
   readonly onSelectGame: () => void;
   readonly onResetGame: () => void;
   readonly onToggleDifficulty: () => void;
   readonly onToggleCrt: () => void;
   readonly onCycleShader?: () => void;
+  readonly onTogglePause?: () => void;
 }
 
 export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
@@ -23,12 +25,14 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
   difficultyA,
   crtEnabled,
   shaderMode,
+  paused,
   onInputChange,
   onSelectGame,
   onResetGame,
   onToggleDifficulty,
   onToggleCrt,
   onCycleShader,
+  onTogglePause,
 }) => {
   const stickRef = useRef<HTMLDivElement | null>(null);
   const stickPtrId = useRef<number | null>(null);
@@ -90,8 +94,13 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       const radius = Math.max(24, rect.width / 2 - 8);
-      const rawX = (clientX - cx) / radius;
-      const rawY = (clientY - cy) / radius;
+      let rawX = (clientX - cx) / radius;
+      let rawY = (clientY - cy) / radius;
+      const dist = Math.hypot(rawX, rawY);
+      if (dist > 1) {
+        rawX /= dist;
+        rawY /= dist;
+      }
       const next = sampleControlProfile(rawX, rawY, profile, sampleRef.current.eightWay);
       emit(next, actionRef.current);
     },
@@ -196,30 +205,52 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              triggerDoorKnockHapticAndSpring('SOFT_TICK');
+              if (onCycleShader) onCycleShader();
+              else onToggleCrt();
+            }}
+            className="rounded-lg border border-sky-500/40 bg-sky-950/60 px-2 py-1 text-sky-200 hover:bg-sky-900/70"
+          >
+            {shaderLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onToggleDifficulty(); }}
+            className={`rounded-lg border px-2 py-1 transition ${
+              difficultyA
+                ? 'border-zinc-700 bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700'
+                : 'border-rose-500/60 bg-rose-950/60 text-rose-200 hover:bg-rose-900/70'
+            }`}
+          >
+            {difficultyA ? 'DIFF A' : 'DIFF B'}
+          </button>
           <button
             type="button"
             onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onSelectGame(); }}
-            className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2.5 py-1 hover:bg-zinc-700"
+            className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2 py-1 hover:bg-zinc-700"
           >
             NEXT GAME
           </button>
           <button
             type="button"
             onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onResetGame(); }}
-            className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2.5 py-1 hover:bg-zinc-700"
+            className="rounded-lg border border-zinc-700 bg-zinc-800/90 px-2 py-1 hover:bg-zinc-700"
           >
             RESET
           </button>
         </div>
       </div>
 
-      {/* Left Controller (16-Bit Cross D-Pad OR 10-Sided Decagon Analog Stick) + Right Angled B / A Buttons */}
-      <div className="flex items-center justify-between px-1.5">
+      {/* Left Controller (D-Pad OR Analog Stick) + Center SELECT/START Bridge + Right B / A Buttons */}
+      <div className="flex items-center justify-between gap-1 px-1">
         {deckMode === 'DPAD_16BIT' ? (
           <div
-            className="grid grid-cols-3 grid-rows-3 gap-1 p-1 rounded-2xl bg-black/40 border border-white/5"
-            style={{ width: '132px', height: '132px' }}
+            className="grid grid-cols-3 grid-rows-3 gap-1 p-1 rounded-2xl bg-black/40 border border-white/5 shrink-0"
+            style={{ width: '120px', height: '120px' }}
             aria-label="16-Bit Handheld Cross D-Pad"
           >
             <div />
@@ -304,8 +335,8 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
             onPointerUp={releaseStick}
             onPointerCancel={releaseStick}
             onLostPointerCapture={releaseStick}
-            className="relative h-32 w-32 cursor-grab touch-none"
-            aria-label="Atari 10-sided decagon analog stick"
+            className="relative h-[120px] w-[120px] shrink-0 cursor-grab touch-none"
+            aria-label="Virtual analog thumbstick"
           >
             <svg viewBox="0 0 128 128" className="h-full w-full">
               <circle cx={64} cy={64} r={46} fill="#0f172a" stroke="#1e293b" strokeWidth={2} />
@@ -334,8 +365,49 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
           </div>
         )}
 
+        {/* Center Bridge: Handheld SELECT & START Pill Buttons */}
+        <div className="flex flex-col items-center justify-center gap-3 px-1">
+          <button
+            type="button"
+            aria-label="Select Button"
+            onClick={() => {
+              sharedAudioBus64.unlock();
+              triggerDoorKnockHapticAndSpring('SOFT_TICK');
+              onSelectGame();
+            }}
+            className="flex flex-col items-center gap-1 group"
+          >
+            <span className="h-3 w-11 -rotate-12 rounded-full border border-zinc-500 bg-gradient-to-b from-zinc-600 to-zinc-800 shadow-md active:scale-95 group-hover:border-amber-400" />
+            <span className="text-[8px] font-black tracking-[0.18em] text-zinc-300">SELECT</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label={paused ? 'Resume Button' : 'Start Pause Button'}
+            onClick={() => {
+              sharedAudioBus64.unlock();
+              triggerDoorKnockHapticAndSpring('SOFT_TICK');
+              if (onTogglePause) {
+                onTogglePause();
+              } else {
+                onResetGame();
+              }
+              emit(sampleRef.current, true);
+              window.setTimeout(() => emit(sampleRef.current, false), 140);
+            }}
+            className="flex flex-col items-center gap-1 group"
+          >
+            <span className={`h-3 w-11 -rotate-12 rounded-full border shadow-md active:scale-95 ${
+              paused
+                ? 'border-emerald-300 bg-gradient-to-b from-emerald-400 to-emerald-600'
+                : 'border-amber-400/70 bg-gradient-to-b from-amber-500 to-amber-700 group-hover:border-amber-200'
+            }`} />
+            <span className="text-[8px] font-black tracking-[0.18em] text-amber-200">{paused ? 'RESUME' : 'START'}</span>
+          </button>
+        </div>
+
         {/* Angled SNES / GBA Tactile B + A Action Cluster */}
-        <div className="flex items-center gap-3.5 pr-1">
+        <div className="flex items-center gap-2.5 pr-0.5 shrink-0">
           <button
             type="button"
             aria-label="B Secondary / Back-Step Button"
@@ -351,7 +423,7 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
             onPointerUp={releaseBButton}
             onPointerCancel={releaseBButton}
             onLostPointerCapture={releaseBButton}
-            className={`flex h-14 w-14 translate-y-3 touch-none items-center justify-center rounded-full border-2 text-base font-black text-amber-50 shadow-lg transition-transform ${
+            className={`flex h-12 w-12 translate-y-3 touch-none items-center justify-center rounded-full border-2 text-sm font-black text-amber-50 shadow-lg transition-transform ${
               bDown
                 ? 'scale-95 border-amber-200 bg-amber-500'
                 : 'border-amber-300/80 bg-gradient-to-br from-amber-500 to-amber-800'
@@ -374,49 +446,16 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
             onPointerUp={releaseAction}
             onPointerCancel={releaseAction}
             onLostPointerCapture={releaseAction}
-            className={`flex h-16 w-16 -translate-y-2 touch-none flex-col items-center justify-center rounded-full border-2 text-white shadow-xl transition-transform ${
+            className={`flex h-14 w-14 -translate-y-2 touch-none flex-col items-center justify-center rounded-full border-2 text-white shadow-xl transition-transform ${
               actionDown
                 ? 'scale-95 border-red-200 bg-red-500'
                 : 'border-red-300/80 bg-gradient-to-br from-red-500 to-red-800'
             }`}
           >
-            <span className="text-base font-black leading-none">A</span>
-            <span className="text-[8px] font-bold tracking-widest opacity-85">ACTION</span>
+            <span className="text-sm font-black leading-none">A</span>
+            <span className="text-[7px] font-bold tracking-widest opacity-85">ACTION</span>
           </button>
         </div>
-      </div>
-
-      {/* Classic Handheld SELECT & START Buttons */}
-      <div className="mt-3 flex items-center justify-center gap-5 border-t border-white/10 pt-2.5">
-        <button
-          type="button"
-          aria-label="Select Button"
-          onClick={() => {
-            sharedAudioBus64.unlock();
-            triggerDoorKnockHapticAndSpring('SOFT_TICK');
-            onSelectGame();
-          }}
-          className="flex flex-col items-center gap-1 group"
-        >
-          <span className="h-3.5 w-12 -rotate-6 rounded-full border border-zinc-500 bg-gradient-to-b from-zinc-600 to-zinc-800 shadow-md active:scale-95 group-hover:border-amber-400" />
-          <span className="text-[9px] font-black tracking-[0.2em] text-zinc-300">SELECT</span>
-        </button>
-
-        <button
-          type="button"
-          aria-label="Start Button"
-          onClick={() => {
-            sharedAudioBus64.unlock();
-            triggerDoorKnockHapticAndSpring('SOFT_TICK');
-            onResetGame();
-            emit(sampleRef.current, true);
-            window.setTimeout(() => emit(sampleRef.current, false), 140);
-          }}
-          className="flex flex-col items-center gap-1 group"
-        >
-          <span className="h-3.5 w-12 -rotate-6 rounded-full border border-amber-400/70 bg-gradient-to-b from-amber-500 to-amber-700 shadow-md active:scale-95 group-hover:border-amber-200" />
-          <span className="text-[9px] font-black tracking-[0.2em] text-amber-200">START</span>
-        </button>
       </div>
     </div>
   );

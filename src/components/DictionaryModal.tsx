@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookMarked, CheckSquare, History, Languages, Plus, Search, Sparkles, Volume2 } from 'lucide-react';
+import { BookMarked, CheckSquare, History, Languages, Plus, Search, Volume2 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import {
-  enrichEntryWithGemini,
   findLanguageEquivalent,
   formatLexicalNoteBody,
   getWordOfTheDay,
@@ -13,7 +12,7 @@ import {
   type WordHistoryItem,
 } from '../lib/dictionary';
 import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
-import { loadGeminiApiKey, loadStudyPrefs, toLocalDateIso } from '../lib/pda-db';
+import { toLocalDateIso } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 
 interface DictionaryModalProps {
@@ -43,14 +42,9 @@ export default function DictionaryModal({
   );
   const [history, setHistory] = useState<WordHistoryItem[]>(() => loadWordHistory());
   const [busy, setBusy] = useState(false);
-  const [enrichBusy, setEnrichBusy] = useState(false);
   const [practiceSentence, setPracticeSentence] = useState('');
   const [error, setError] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
-
-  const apiKey = loadGeminiApiKey();
-  const studyPrefs = loadStudyPrefs();
-  const canUseGemini = false;
 
   async function runLookup(word: string, targetLang: AppLang = dictLang) {
     const clean = word.trim();
@@ -112,20 +106,6 @@ export default function DictionaryModal({
       setError((e as Error).message || 'Could not find equivalent.');
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleEnrich() {
-    if (!entry || !canUseGemini) return;
-    setEnrichBusy(true);
-    setError('');
-    try {
-      const updated = await enrichEntryWithGemini(entry, apiKey);
-      setEntry(updated);
-    } catch (e) {
-      setError((e as Error).message || 'Could not enrich with Gemini.');
-    } finally {
-      setEnrichBusy(false);
     }
   }
 
@@ -359,7 +339,7 @@ export default function DictionaryModal({
               {entry.geminiNote && (
                 <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
                   <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
-                    <Sparkles size={11} /> {t('geminiNuance')}
+                    {t('geminiNuance')}
                   </p>
                   <p className="whitespace-pre-wrap leading-relaxed">{entry.geminiNote}</p>
                 </div>
@@ -429,16 +409,6 @@ export default function DictionaryModal({
                     className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
                   >
                     <CheckSquare size={13} /> {t('addStudyTask')}
-                  </button>
-                )}
-                {canUseGemini && !entry.geminiNote && (
-                  <button
-                    type="button"
-                    disabled={enrichBusy}
-                    onClick={() => void handleEnrich()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#45695a]/40 px-3.5 py-2 text-xs font-semibold text-[#45695a] disabled:opacity-50"
-                  >
-                    <Sparkles size={13} /> {enrichBusy ? '…' : t('geminiNuance')}
                   </button>
                 )}
               </div>

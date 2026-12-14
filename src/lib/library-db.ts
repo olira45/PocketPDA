@@ -137,6 +137,52 @@ function makeCleanCoverBlob(title: string, author: string): Blob {
   return new Blob([svg], { type: 'image/svg+xml' });
 }
 
+const CATALOG_CACHE_KEY = 'pocket-library-books-catalog-v1';
+
+type CatalogBookEntry = {
+  id: string;
+  slugFile: string;
+  title: string;
+  author: string;
+  totalPages: number;
+};
+
+async function loadBooksCatalog(): Promise<CatalogBookEntry[]> {
+  const candidates: string[] = [];
+  if (typeof document !== 'undefined' && document.baseURI) {
+    try {
+      candidates.push(new URL('packs/books-catalog.json', document.baseURI).toString());
+    } catch {}
+  }
+  candidates.push('./packs/books-catalog.json', '/packs/books-catalog.json');
+
+  for (const url of Array.from(new Set(candidates))) {
+    try {
+      const res = await fetch(url);
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || ct.includes('text/html')) continue;
+      const data = (await res.json()) as { books?: CatalogBookEntry[] };
+      if (Array.isArray(data.books) && data.books.length > 0) {
+        try {
+          localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(data.books));
+        } catch {}
+        return data.books;
+      }
+    } catch {
+      // Try next URL or localStorage cache
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(CATALOG_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as CatalogBookEntry[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
 let seedPromise: Promise<void> | null = null;
 
 export async function seedPreloadedBooksIfNeeded(): Promise<void> {
@@ -152,12 +198,11 @@ export async function seedPreloadedBooksIfNeeded(): Promise<void> {
           existingIds.add(b.id);
         }
       }
-      const res = await fetch('/packs/books-catalog.json', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json() as {
-        books?: Array<{ id: string; slugFile: string; title: string; author: string; totalPages: number }>;
-      };
-      const list = Array.isArray(data.books) ? data.books : [];
+      const list = await loadBooksCatalog();
+      if (list.length === 0) {
+        seedPromise = null;
+        return;
+      }
       let idx = 0;
       for (const item of list) {
         if (existingIds.has(item.id)) continue;
@@ -180,7 +225,8 @@ export async function seedPreloadedBooksIfNeeded(): Promise<void> {
         idx += 1;
       }
     } catch {
-      // Offline fallback if catalog not yet cached
+      // Allow re-hydration on next call if seeding failed
+      seedPromise = null;
     }
   })();
   return seedPromise;

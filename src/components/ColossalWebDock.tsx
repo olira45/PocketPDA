@@ -665,7 +665,7 @@ export const ColossalWebDock: React.FC = () => {
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {filteredBooks.slice(0, 40).map((b) => (
+                  {filteredBooks.map((b) => (
                     <a
                       key={b.filename}
                       href={b.path}

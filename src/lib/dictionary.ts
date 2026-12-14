@@ -409,7 +409,8 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
   }
 
   const apiKey = loadGeminiApiKey();
-  const canUseGemini = !studyPrefs.localOnly && Boolean(apiKey.trim());
+  const canUseGemini = false;
+  void canUseGemini;
 
   try {
     const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/${lang}/${encodeURIComponent(curated?.word || clean)}`;
@@ -520,16 +521,6 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
     return offlineVaultEntry;
   }
 
-  if (canUseGemini && (lang === 'es' || lang === 'fr')) {
-    const gemEntry = await lookupWithGeminiNative(clean, lang, apiKey, false);
-    if (gemEntry) {
-      cache[cacheKey] = gemEntry;
-      saveDictCache(cache);
-      recordWordHistory(gemEntry);
-      return gemEntry;
-    }
-  }
-
   const langName = APP_LANG_LABELS[lang].name;
   throw new Error(
     lang === 'en'
@@ -548,20 +539,7 @@ export async function findLanguageEquivalent(rawWord: string, targetLang: AppLan
     return lookupWord(mappedWord, targetLang);
   }
 
-  const studyPrefs = loadStudyPrefs();
-  const apiKey = loadGeminiApiKey();
-  if (!studyPrefs.localOnly && apiKey.trim()) {
-    const gem = await lookupWithGeminiNative(clean, targetLang, apiKey, true);
-    if (gem) {
-      const cache = loadDictCache();
-      cache[`${targetLang}:${gem.word.toLowerCase()}`] = gem;
-      saveDictCache(cache);
-      recordWordHistory(gem);
-      return gem;
-    }
-  }
-
-  // Free MyMemory fallback when online without Gemini key
+  // Offline / local lookup fallback
   if (targetLang !== 'en') {
     try {
       const data = await fetchJsonWithTimeout<{ responseData?: { translatedText?: string } }>(
@@ -597,7 +575,7 @@ export async function findLanguageEquivalent(rawWord: string, targetLang: AppLan
     } catch {}
   }
 
-  throw new Error(`Could not find a ${APP_LANG_LABELS[targetLang].name} equivalent for "${clean}" offline. Connect online or add a Gemini key for full translation.`);
+  throw new Error(`Could not find a ${APP_LANG_LABELS[targetLang].name} equivalent for "${clean}" in the local lexicon.`);
 }
 
 export async function enrichEntryWithGemini(entry: LexicalEntry, apiKey: string): Promise<LexicalEntry> {

@@ -1,5 +1,5 @@
 // src/lib/wednesday-capability-receipt.ts — Mark VI: Colossal v6.1.6
-// Built-In Database Capability Receipt for NotebookLM, AI Studios, Aggie, Alpha & Air
+// Built-In Database Capability Receipt for Offline Reference Modules & Local Desk
 
 export interface WednesdayCapabilityReceipt {
   readonly schemaVersion: '1.0.0';
@@ -33,7 +33,7 @@ export interface WednesdayCapabilityReceipt {
   };
   readonly crossAgentHandshake: {
     readonly coordinator: 'NotebookLM';
-    readonly collaborators: readonly ['AI Studios', 'Anti-Gravity (Aggie)', 'Alpha', 'Air', 'Gemini'];
+    readonly collaborators: readonly ['Local Vault', 'Anti-Gravity (Aggie)', 'Alpha', 'Air', 'Wednesday Offline'];
     readonly databaseKeys: Readonly<Record<string, string>>;
     readonly tinpetTier0Uris: readonly string[];
     readonly canaryTrapRoutes: readonly string[];
@@ -101,7 +101,7 @@ export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
     },
     crossAgentHandshake: {
       coordinator: 'NotebookLM',
-      collaborators: ['AI Studios', 'Anti-Gravity (Aggie)', 'Alpha', 'Air', 'Gemini'],
+      collaborators: ['Local Vault', 'Anti-Gravity (Aggie)', 'Alpha', 'Air', 'Wednesday Offline'],
       databaseKeys: {
         primaryPdaStore: 'pocket-library-pda-v1',
         capabilityReceipt: CAPABILITY_RECEIPT_STORAGE_KEY,

@@ -34,15 +34,31 @@ self.addEventListener('fetch', event => {
   if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
     event.respondWith(
       caches.open('pocket-pda-books-vault-v1').then(async cache => {
-        const cached = await cache.match(request);
-        if (cached && !(cached.headers.get('content-type') || '').includes('text/html')) {
+        const cached =
+          (await cache.match(request)) ||
+          (await cache.match(request, { ignoreSearch: true }));
+        if (cached && cached.ok && !(cached.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
           return cached;
         }
-        const fresh = await fetch(request, { cache: 'no-store' });
-        if (fresh.ok && !(fresh.headers.get('content-type') || '').includes('text/html')) {
-          cache.put(request, fresh.clone());
+        try {
+          const fresh = await fetch(request);
+          const ct = (fresh.headers.get('content-type') || '').toLowerCase();
+          if (fresh.ok && !ct.includes('text/html')) {
+            cache.put(request, fresh.clone());
+            return fresh;
+          }
+          if (cached && cached.ok) return cached;
+          return new Response('Offline vault asset unavailable', {
+            status: 404,
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        } catch {
+          if (cached && cached.ok) return cached;
+          return new Response('Offline vault asset unavailable', {
+            status: 404,
+            headers: { 'Content-Type': 'text/plain' },
+          });
         }
-        return fresh;
       })
     );
     return;

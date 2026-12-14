@@ -55,7 +55,6 @@ import {
   requestPersistentStorageShield,
   type OfflineVaultStatus,
 } from '../lib/offline-packs';
-import { resetGeminiRuntimeStatus, verifyGeminiConnection } from '../lib/study-helper';
 import {
   applyPendingAppUpdate,
   checkForAppUpdate,
@@ -73,14 +72,16 @@ import {
   APP_VERSION,
   isRunningInAndroidApp,
   loadDisplayPrefs,
-  loadGeminiApiKey,
+  loadLockScreenBarEnabled,
   loadStudyPrefs,
   saveDisplayPrefs,
-  saveGeminiApiKey,
+  saveLockScreenBarEnabled,
   saveStudyPrefs,
   type DisplayPrefs,
   type StudyHelperPrefs,
 } from '../lib/pda-db';
+import { getLastHudWidgetPayloadJson } from '../lib/modular-frame';
+import { getNativeBridge } from '../lib/platform-bridge';
 import { useTheme, type ThemeMode } from '../lib/theme';
 import { loadWednesdayPrefs, saveWednesdayPrefs, type WednesdayPrefs } from '../lib/wednesday-memory';
 
@@ -116,12 +117,10 @@ export default function SettingsModal({
   const [studyPrefs, setStudyPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
   const [dispPrefs, setDispPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
-  const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
+  const [lockBarEnabled, setLockBarEnabled] = useState<boolean>(loadLockScreenBarEnabled);
   const calImportRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [testingGemini, setTestingGemini] = useState(false);
-  const [geminiTestMsg, setGeminiTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [vaultStatus, setVaultStatus] = useState<OfflineVaultStatus | null>(null);
   const [recoveryPoints, setRecoveryPoints] = useState<RecoveryPointEntry[]>([]);
   const [reloadingPacks, setReloadingPacks] = useState(false);
@@ -563,6 +562,21 @@ export default function SettingsModal({
                 <span>{t('compactLandscapeLabel')}</span>
                 <span className="text-[#45695a]">{dispPrefs.compactLandscape ? 'On' : 'Off'}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !lockBarEnabled;
+                  setLockBarEnabled(next);
+                  saveLockScreenBarEnabled(next);
+                  try {
+                    getNativeBridge()?.setLockScreenUtilityBar?.(next, getLastHudWidgetPayloadJson());
+                  } catch {}
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-current/15 px-3 py-2 font-semibold"
+              >
+                <span>Lock-Screen PDA Utility Bar {isRunningInAndroidApp() ? '' : '(Android)'}</span>
+                <span className="text-[#2b5845] dark:text-[#9ee0bd]">{lockBarEnabled ? 'On' : 'Off'}</span>
+              </button>
             </div>
 
             <div className="space-y-2">
@@ -621,7 +635,7 @@ export default function SettingsModal({
             </div>
           </div>
 
-          {/* Projector Demo-Safe Switch + 2-Tap Gemini / Drive Export */}
+          {/* Projector Demo-Safe Switch + 2-Tap Study File Export */}
           <div className="space-y-2.5 rounded-2xl border border-current/15 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>

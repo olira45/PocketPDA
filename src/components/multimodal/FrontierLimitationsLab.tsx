@@ -545,7 +545,7 @@ export function FrontierLimitationsLab() {
                 ))}
               </div>
 
-              {/* Active Scene & AI Reaction */}
+              {/* Active Scene & Local Optical Overlay */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
                 <div>
                   <div className="text-xs font-medium text-slate-500 mb-1">

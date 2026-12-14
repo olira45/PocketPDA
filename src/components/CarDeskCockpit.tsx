@@ -363,6 +363,26 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   const activePrayer = DIRECT_TO_GOD_PRAYERS[activePrayerIdx % DIRECT_TO_GOD_PRAYERS.length] ?? DIRECT_TO_GOD_PRAYERS[0];
   const [voiceDucking, setVoiceDucking] = useState(true);
   const [offlineBooks, setOfflineBooks] = useState<readonly OfflineBookItem[]>(FALLBACK_OFFLINE_BOOKS);
+  const [postShiftQuiet, setPostShiftQuiet] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('car_desk_post_shift_quiet_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const togglePostShiftQuiet = () => {
+    const next = !postShiftQuiet;
+    setPostShiftQuiet(next);
+    try {
+      localStorage.setItem('car_desk_post_shift_quiet_v1', next ? '1' : '0');
+    } catch {}
+    if (next) {
+      setCabinNightOverride('on');
+      speakCarVoice('Post-shift quiet decompression active. Take a slow breath; uninvited trivia is silenced.', 0.88);
+    } else {
+      setCabinNightOverride('auto');
+    }
+  };
   const [selectedBookIdx, setSelectedBookIdx] = useState<number>(0);
   const [readerOpen, setReaderOpen] = useState<boolean>(false);
 
@@ -856,7 +876,10 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   return (
     <div
       data-testid="car-desk-cockpit"
-      className="colossal-root colossal-cabin-surface fixed inset-0 z-50 bg-[#0b100e] text-[#f3f1e7] select-none"
+      data-post-shift-quiet={postShiftQuiet ? 'true' : 'false'}
+      className={`colossal-root colossal-cabin-surface fixed inset-0 z-50 select-none ${
+        postShiftQuiet ? 'bg-[#070908] text-[#dfd9c8] brightness-90' : 'bg-[#0b100e] text-[#f3f1e7]'
+      }`}
       onWheel={(e) => engineRef.current?.handleWheel(e.nativeEvent)}
     >
       {/* TOP MMI CHROME HEADER + TL / TR SOFTKEYS */}
@@ -888,6 +911,17 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
               <Moon size={11} /> NIGHT
             </span>
           )}
+          <button
+            type="button"
+            onClick={togglePostShiftQuiet}
+            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold transition ${
+              postShiftQuiet
+                ? 'border border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
+                : 'border border-white/15 bg-[#1a2822] text-[#a8b5ae] hover:text-white'
+            }`}
+          >
+            <Moon size={10} /> {postShiftQuiet ? 'Post-Shift Quiet ON' : 'Post-Shift Quiet'}
+          </button>
         </div>
 
         <button
@@ -898,6 +932,26 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
           [TR: {cornerConfig.TR.label}]
         </button>
       </header>
+
+      {postShiftQuiet && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/50 bg-[#0d1512] px-4 py-1.5 text-[11px] text-emerald-200">
+          <span>
+            <strong>Reading the Room:</strong> Post-Shift Quiet Decompression Active — dimmed cabin contrast, uninvited trivia muted.
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              speakCarVoice(
+                'Be still, and know that I am God. Breathe in slowly for four seconds, hold softly, and exhale.',
+                0.84
+              )
+            }
+            className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-100 hover:bg-emerald-500/25"
+          >
+            Play Calm Stillness
+          </button>
+        </div>
+      )}
 
       {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT */}
       <main className="min-h-0 overflow-hidden p-3">
@@ -1348,7 +1402,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                 </div>
               ) : (
                 <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
-                  {offlineBooks.slice(0, 25).map((book, idx) => (
+                  {offlineBooks.map((book, idx) => (
                     <button
                       key={book.filename}
                       type="button"

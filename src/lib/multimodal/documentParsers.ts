@@ -1,3 +1,4 @@
+import * as pdfjs from 'pdfjs-dist';
 import JSZip from './jszip-shim';
 import { cleanTextForNarration } from './audiobookSpeechEngine';
 
@@ -109,7 +110,6 @@ export async function extractSectionsFromPdfAdvanced(
   };
 
   onProgress?.(8, 'Starting spatial on-device PDF layout analyzer...');
-  const pdfjs = await import('pdfjs-dist');
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
     pdfjs.GlobalWorkerOptions.workerSrc = new URL(
       'pdfjs-dist/build/pdf.worker.min.mjs',

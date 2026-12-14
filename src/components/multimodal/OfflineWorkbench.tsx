@@ -379,10 +379,10 @@ export function OfflineWorkbench({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
+    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-6 min-w-0 overflow-x-hidden">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 mb-1">
             <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -465,10 +465,10 @@ export function OfflineWorkbench({
       </div>
 
       {/* Main Two-Zone Offline Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch min-w-0">
         {/* Left Zone: Dual Visual Mode (Real-World Camera vs Phone / Screen View) */}
-        <div className="lg:col-span-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="lg:col-span-6 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <div
               role="tablist"
               aria-label="Offline visual source"

@@ -3,19 +3,19 @@
   "version": "6.3.0",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.3.0)",
-  "builtAt": "2026-12-14T02:05:33.509Z",
-  "bundleHash": "365db468d5fb5a744a75ed0e4ba34ea4cf3487c2b63b39b3ac2ac09593237ae2",
-  "totalShellBytes": 50261207,
-  "totalPackBytes": 13025167,
+  "builtAt": "2026-12-14T04:37:44.281Z",
+  "bundleHash": "4635601262cb43493229e56968749931bfde4f4f6e59be6403b140ab039842de",
+  "totalShellBytes": 11253349,
+  "totalPackBytes": 13994356,
   "files": [
     {
       "path": "index.html",
-      "sha256": "fab70cfa9ac20614017f3a946310b392ef389bb5bbc94f4f7bef73df0b501ce3",
+      "sha256": "03c63d540d0e505a34bdaf64771e74b8a2325280b84b58d36fac6b9b35ed5a12",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "78fc1fc87fad40a8f4e7265f8ded5150c1259b0ceee4c1853f22c749f1d409e0",
+      "sha256": "d1c192b06420eb4f78950ae7fe8e402c597ea5ae5046723779af327dda3a8137",
       "bytes": 164
     },
     {
@@ -34,79 +34,79 @@
       "bytes": 4349
     },
     {
-      "path": "assets/before-BhsCRun4.jpg",
-      "sha256": "bc81a9b98e0e2732e024f202ba431c66ebb22184b43b3e6c371a45c9d3bf6667",
-      "bytes": 2810533
+      "path": "assets/before-C6opQvmM.jpg",
+      "sha256": "35356ea6760dad61587d8674baab7e6fa664355f4b3d2e423eb31e9b994676b6",
+      "bytes": 285572
     },
     {
-      "path": "assets/cain-abel-BcDl-gAq.jpg",
-      "sha256": "2904985e1e10d3a661f3e1e3215e78e028fb1374fabb41ab5998c208b902e972",
-      "bytes": 3066782
+      "path": "assets/cain-abel-5e1qwcBi.jpg",
+      "sha256": "466cab8ffe64719f3929926c4f7ec0ef11b49a40f669d381cc0ac186933079ae",
+      "bytes": 402612
     },
     {
-      "path": "assets/day1-xoKSg8Hq.jpg",
-      "sha256": "133e0f0d50a70fe21f0fc25c90ee766eec99a1c6d8c25263c4763bc2640e95b2",
-      "bytes": 3134513
+      "path": "assets/day1-C-h37h_v.jpg",
+      "sha256": "a1ad1c895d27b134b82ba2258ab85fe00e77c1c28c96781279191cd815aa574e",
+      "bytes": 365330
     },
     {
-      "path": "assets/day2-Ba41Citd.jpg",
-      "sha256": "616521058fb6b84cab5ac7fcf563ccc10c35af8d836f4ae2f3e93d440a7d8d25",
-      "bytes": 2929844
+      "path": "assets/day2-DAk2S7xQ.jpg",
+      "sha256": "00eb6820b55d0542c96deac228390ccfe731d6e6b3e420ddde08eb14ea381ed4",
+      "bytes": 349851
     },
     {
-      "path": "assets/day3-Vr_UimC_.jpg",
-      "sha256": "d2b6837190e6265bd612f2265e96d7e35e7f8dd413606eaf694d0f193745d647",
-      "bytes": 3393086
+      "path": "assets/day3-jQCNBFCr.jpg",
+      "sha256": "498d751c0325cbec2327c89c3a81cc5972bd57c8f5950fc702c84fafee1bfa67",
+      "bytes": 478125
     },
     {
-      "path": "assets/day4-37fyby90.jpg",
-      "sha256": "597f2faefd1a309aa54210904bba6867ce5562cf0527bcdd875416539138a306",
-      "bytes": 3275420
+      "path": "assets/day4-C4dAN093.jpg",
+      "sha256": "ab2bcc97d33155282ae9c41658e206f353a58ba8c8e6cffa5c0fb39b77429f45",
+      "bytes": 434710
     },
     {
-      "path": "assets/day5-esOmK33b.jpg",
-      "sha256": "c08d4008d861d1c420c5034bd44f47328455eeaae8973cec8a1ad17299495fd7",
-      "bytes": 3366728
+      "path": "assets/day5-VIF91zwt.jpg",
+      "sha256": "31d0ddccb8b67b61d31c104da3a3d837695822e9ca628f831afad77685b9adea",
+      "bytes": 479536
     },
     {
-      "path": "assets/day6-CWnN6pc8.jpg",
-      "sha256": "a5ac2b3d8bdb7fda159feb2836e1720966f838dc4f54b1624088f22a261d71ba",
-      "bytes": 3791291
+      "path": "assets/day6-5pbbmI4o.jpg",
+      "sha256": "44fd821d8bc5f23c5c4170870eea3561cdfc2dd0d601fc0846c9b202ca2206fc",
+      "bytes": 581388
     },
     {
-      "path": "assets/day7-W0OAmil9.jpg",
-      "sha256": "8b05f31b6c151db77eae71147ecd2709f4ff8d136513a850d36a5e9073050279",
-      "bytes": 3466355
+      "path": "assets/day7-B48BAp4E.jpg",
+      "sha256": "84814286cd460bc371faeabda5801b2624935ae4449e1cc9b18cf418db670e72",
+      "bytes": 500102
     },
     {
-      "path": "assets/eden-Dpcw5Kz_.jpg",
-      "sha256": "75dd93d5f05ca642b7bdb7de5f762816a6364a4bca43009af7be37dbaf65393d",
-      "bytes": 3552128
+      "path": "assets/eden-7mmceVW4.jpg",
+      "sha256": "2f1e9330424d7762444ed34aaeb25a2c54b10429b99d8cd120454dea1024481e",
+      "bytes": 542580
     },
     {
-      "path": "assets/enoch-noah-Bv41zxua.jpg",
-      "sha256": "e60a6b64d3abfbedac2061ed7a80ff04aba150d92f46618c144043d4faa68d41",
-      "bytes": 3078874
+      "path": "assets/enoch-noah-BxJM2J3p.jpg",
+      "sha256": "2378f61dcf2b520580fb916d2db533312e66e8677b372a196e052988ecf1e71c",
+      "bytes": 390669
     },
     {
-      "path": "assets/index-BaM6RzF2.js",
-      "sha256": "732fbb24218d079f81fd678dbe9b6145c25c7bd5968942a7a5aeb64fbbc7ef34",
-      "bytes": 2957374
+      "path": "assets/index-B87GCif2.css",
+      "sha256": "c98c5fdd6661168acbc13d7dd19b95fb2a4fe9577be881dd038f397cfa817b2f",
+      "bytes": 211940
     },
     {
-      "path": "assets/index-CuH7rtFY.css",
-      "sha256": "86307cfb9658e07d2bacf8a148406cd681239a2d8a9a0aad1130cab809d77338",
-      "bytes": 164487
+      "path": "assets/index-Dv0Kagrh.js",
+      "sha256": "a5dd6a068daaddca21e6e17d821cc2bdd94088ceb9893cffbc51541069496afa",
+      "bytes": 3568088
     },
     {
-      "path": "assets/leaving-BRzSR7EW.jpg",
-      "sha256": "2b6d50bd0502aeb594fb9cb1af7f531b24d464c76eb6d028e5c129fb5d147beb",
-      "bytes": 3323849
+      "path": "assets/leaving-BcfhxGf7.jpg",
+      "sha256": "71154a7832d98cde1b47e385c18ef019feb429b7b53a31f50dedbb95bb6e2a05",
+      "bytes": 461423
     },
     {
-      "path": "assets/mistake-_0Twh8u7.jpg",
-      "sha256": "3f1b3605af62fe126440ff70c3031aceb9cda7a28826ff5e2dcfec6d05df7434",
-      "bytes": 3455466
+      "path": "assets/mistake-DpQ5RFHn.jpg",
+      "sha256": "51acce4181059dd53cb804001d22c1a6f6c6a8caaf6d4e11cb06109a7e9db0b3",
+      "bytes": 496577
     },
     {
       "path": "assets/pdf.worker.min-iDqQPrd3.mjs",
@@ -114,9 +114,9 @@
       "bytes": 1232303
     },
     {
-      "path": "assets/seth-BzegVB9W.jpg",
-      "sha256": "dbe4472d5ce6de469541fc2678f767d2377726cf9106607cb4389584114d0714",
-      "bytes": 3251587
+      "path": "assets/seth-ClVY-Qv1.jpg",
+      "sha256": "d431aaf80ad5dc3fc471a42e654353ae43342b1881d9b74747a61904cff9ff06",
+      "bytes": 461956
     }
   ],
   "packs": [
@@ -132,8 +132,8 @@
     },
     {
       "path": "packs/books-rag-index.json",
-      "sha256": "7cb2ffcd95dc21e41c4daf9787a09f0ada89132e75644a0019aeef815df32a8d",
-      "bytes": 614997
+      "sha256": "7810de36dab3a49e58b0ca27a6d019c3f4aea895b5e3e2d2894e98bea1148e3b",
+      "bytes": 1084993
     },
     {
       "path": "packs/learning-primers.json",
@@ -147,8 +147,8 @@
     },
     {
       "path": "packs/vertical-slice-sample.json",
-      "sha256": "5b93e3c7e4d3311248ee6714c05f51df687adde8b642ac8aa01245088bd3797e",
-      "bytes": 8642
+      "sha256": "5fb07d3931422e981cb9e44dca984d802bb574559e3578aa2f47103e227a8850",
+      "bytes": 507835
     },
     {
       "path": "packs/wednesday-orb/wednesday-orb-512.webp",

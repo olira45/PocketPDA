@@ -1,8 +1,8 @@
 export const ASSET_PATHS = {
-  heroPrism: '/src/assets/images/hero_multimodal_prism_1797156471688.jpg',
-  sinkPlumbing: '/src/assets/images/sample_sink_plumbing_1797156477078.jpg',
-  motherboardMacro: '/src/assets/images/sample_motherboard_macro_1797156472526.jpg',
-  handWrench: '/src/assets/images/sample_hand_wrench_1797156474125.jpg',
+  heroPrism: './images/multimodal/hero_multimodal_prism_1797156471688.jpg',
+  sinkPlumbing: './images/multimodal/sample_sink_plumbing_1797156477078.jpg',
+  motherboardMacro: './images/multimodal/sample_motherboard_macro_1797156472526.jpg',
+  handWrench: './images/multimodal/sample_hand_wrench_1797156474125.jpg',
 } as const;
 
 export interface EmbeddingNode {
@@ -362,7 +362,7 @@ export interface HardwarePlatform {
 
 export const HARDWARE_PLATFORMS: HardwarePlatform[] = [
   {
-    id: 'gemini-live',
+    id: 'smartphone-live',
     name: 'Smartphone Camera & Voice',
     category: 'Smartphones',
     availability: 'Available today · Android & iOS',
@@ -418,7 +418,7 @@ export const HARDWARE_PLATFORMS: HardwarePlatform[] = [
     category: 'Mixed Reality',
     availability: 'Available today · Spatial headsets',
     summary:
-      'Bulkier mixed-reality headsets with passthrough cameras and 3D spatial displays. Developers pair on-device sensors with spatial anchors so the AI can visually circle or highlight exact objects in front of you.',
+      'Bulkier mixed-reality headsets with passthrough cameras and 3D spatial displays. Developers pair on-device sensors with spatial anchors so local overlays can visually circle or highlight exact objects in front of you.',
     bestUseCases: [
       'Guided hardware repair with glowing visual callouts',
       'Multi-window virtual workbench with local overlays',

@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { pegasusSentinel, type ForensicIntrusionReceipt } from '../lib/cyber-sentinel-64';
+import { isGhostKaibaModeActive, setGhostKaibaModeActive } from '../lib/pacman-64-engine';
 import { sharedGentlemanVoice } from '../lib/voice-service-v61';
 
 export interface WednesdayKaibaTrapModalProps {
@@ -17,6 +18,7 @@ export const WednesdayKaibaTrapModal: React.FC<WednesdayKaibaTrapModalProps> = (
   onDismissOwnerOnly,
 }) => {
   const [copiedReceipt, setCopiedReceipt] = useState(false);
+  const [ghostKaibaOn, setGhostKaibaOn] = useState<boolean>(isGhostKaibaModeActive);
   const dispatch = pegasusSentinel.buildAuthorityDispatch(receipt);
 
   useEffect(() => {
@@ -88,6 +90,35 @@ export const WednesdayKaibaTrapModal: React.FC<WednesdayKaibaTrapModalProps> = (
         <pre className="mb-4 overflow-x-auto rounded-xl border border-zinc-700 bg-[#090d16] p-3 font-mono text-[11px] text-emerald-400">
           {dispatch.formalForensicReportText}
         </pre>
+
+        {/* Ghost Kaiba Mode (2x Permanent Red-Chase Pac-Man) */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-950/35 px-3 py-2.5 text-xs">
+          <div className="min-w-0">
+            <div className="font-bold text-rose-200">
+              {ghostKaibaOn
+                ? "Ghost Kaiba Mode Active: The bug isn't in the game's code—it's in your back door!"
+                : 'Ghost Kaiba Mode (2x Permanent Red-Chase Pac-Man)'}
+            </div>
+            <div className="text-[11px] text-zinc-300">
+              Forces all Pac-Man ghosts into permanent crimson chase at 2x speed with scatter disabled.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !ghostKaibaOn;
+              setGhostKaibaOn(next);
+              setGhostKaibaModeActive(next);
+            }}
+            className={`shrink-0 rounded-lg px-3 py-1.5 font-bold ${
+              ghostKaibaOn
+                ? 'bg-rose-600 text-white hover:bg-rose-500'
+                : 'border border-rose-400/50 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30'
+            }`}
+          >
+            {ghostKaibaOn ? 'Disable Ghost Kaiba' : 'Enable Ghost Kaiba'}
+          </button>
+        </div>
 
         {/* Owner-Only: One-Tap "Alert the Proper Authorities" Dispatch Bar */}
         {isOwnerView && (

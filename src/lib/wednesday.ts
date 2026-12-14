@@ -42,9 +42,7 @@ import {
   cancelNativeReminder,
   isRunningInAndroidApp,
   loadEducationStage,
-  loadGeminiApiKey,
   loadPdaStore,
-  loadStudyPrefs,
   savePdaStore,
   syncNativeReminder,
   toLocalDateIso,
@@ -56,9 +54,17 @@ import {
   type PdaTask,
 } from './pda-db';
 import { loadIndexedBookPages, retrieveGroundedPassages, type IndexedBookSource } from './source-notebook';
-import { buildCrossAppContext, callOnDeviceLanguageModel, callStudyGemini } from './study-helper';
+import { buildCrossAppContext } from './study-helper';
+import { tryRunMeridianCommandForWednesday } from './meridian-bridge';
 import { collectSystemCheckSnapshot } from './system-check';
 import { buildWednesdayPsychologyCoachSnippet, searchPsychologyCards } from './psychology-core';
+import { normalizeEducationStageToTier } from './wednesday-identity';
+import {
+  composeBlueLabelPlate,
+  loadOfflineVerticalSliceNodesAsync,
+  searchBlueLabelNodes,
+  spinGoldenOrb,
+} from './wednesday-veronica';
 import { loadUsageStore } from './usage-tracker';
 import { hasSpeechEngine, hasSpeechRecognition, speakUtterance } from './voice-service';
 import {
@@ -792,6 +798,71 @@ const OFFLINE_ALMANAC_FACTS: Array<{ test: RegExp; answer: string; source: strin
     answer: 'The standard Protestant Bible has **66 books** (39 Old Testament, 27 New Testament) and **1,189 chapters** (all indexed offline in your Pocket PDA Bible reader).',
     source: 'Offline Bible Reference (KJV)',
   },
+  {
+    test: /\b(what|which)\s+oil\b.*\bq5\b|\bvw\s*502\s*00\b|\bea888\b.*\boil\b/i,
+    answer: 'The 2013 Audi Q5 2.0T (EA888 Gen 2) specifies **VW 502 00** (or 504 00) full synthetic **5W-40** (~4.6 L / 4.9 qt capacity, ACEA A3/B4). Add max 0.5–1.0 qt on level ground if the yellow Oil Min alert illuminates.',
+    source: 'Offline 2013 Audi Q5 EA888 Field Dossier',
+  },
+  {
+    test: /\btorsen\b|\b40\s*:\s*60\b|\bquattro\b.*\b(split|ratio|diff)\b/i,
+    answer: 'The 2013 Audi Q5 employs a mechanical **Torsen Type-C center differential** with a default **40:60 front-to-rear torque split**, shifting traction across axles instantaneously with 0 ms electronic delay.',
+    source: 'Offline Reference Almanac · Drivetrain Physics',
+  },
+  {
+    test: /\b150,?000\b.*\brpm\b|\bk03\b.*\bturbo\b/i,
+    answer: 'Under load, the EA888 **BorgWarner K03 turbocharger** spins beyond **150,000 RPM** driven by exhaust gas enthalpy—one reason brief 20–30 second warm-down idling protects its oil-cooled center cartridge.',
+    source: 'Offline Reference Almanac · Forced Induction',
+  },
+  {
+    test: /\b38\s*(?:us|μs|microseconds)\b|\brelativity\b.*\bgps\b|\bgps\b.*\brelativity\b/i,
+    answer: 'GPS atomic clocks gain **+45 μs/day** from weaker gravity (General Relativity) and lose **-7 μs/day** from orbital speed (Special Relativity), netting **+38 microseconds per day**—which equals ~**11.4 km/day** of range error if uncorrected.',
+    source: 'Offline Reference Almanac · Relativistic PNT',
+  },
+  {
+    test: /\bzupt\b|\bzero[- ]velocity update\b/i,
+    answer: '**ZUPT (Zero-Velocity Update)** detects stationary stops (e.g., at red lights or inside tunnels) and resets inertial accelerometer velocity error back to zero before quadratic drift (`0.5·a·t²`) compounds.',
+    source: 'Offline Reference Almanac · Navigation Systems',
+  },
+  {
+    test: /\bqnx\b.*\b(fat32|sd|mmi|10,?000)\b|\bmmi\b.*\b(fat32|limit|sdxc)\b/i,
+    answer: 'The 2013 Audi Q5 **MMI 3G+ QNX** system expects **FAT32** formatting and caps indexing at **10,000 files**, **1,000 files per folder**, **8 directory levels**, and embedded JPEG album art `<= 500x500 px`.',
+    source: 'Offline 2013 Audi Q5 QNX Reference',
+  },
+  {
+    test: /\b(what|when|how)\b.*\bfibonacci\b.*\b(sunflower|golden angle)\b/i,
+    answer: 'Sunflower seed heads pack spirals in adjacent Fibonacci counts (e.g., 34 & 55) separated by the **137.5° Golden Angle**, minimizing leaf/seed self-shading cleanly.',
+    source: 'Offline Reference Almanac · Botanical Geometry',
+  },
+  {
+    test: /\bwhy\b.*\b(honeybee|bee)s?\b.*\bhexagon/i,
+    answer: 'Per Thomas Hales’s **Honeycomb Conjecture (1999)**, regular hexagons enclose maximum honey storage using minimum wax wall perimeter with 120° shared structural joints.',
+    source: 'Offline Reference Almanac · Creation & Geometry',
+  },
+  {
+    test: /\bwhy\b.*\bice\b.*\bfloat/i,
+    answer: 'Hydrogen bonding pushes water molecules into an open hexagonal crystal below **4°C**, making solid ice ~9% less dense than liquid water so lakes freeze on top while aquatic life survives below.',
+    source: 'Offline Reference Almanac · Physical Chemistry',
+  },
+  {
+    test: /\bwhy\b.*\bsky\b.*\bblue\b/i,
+    answer: '**Rayleigh scattering**: atmospheric nitrogen and oxygen molecules scatter short **~450 nm blue light** nearly ten times more intensely than long red wavelengths across the sky.',
+    source: 'Offline Reference Almanac · Atmospheric Optics',
+  },
+  {
+    test: /\bbox breathing\b|\b4-4-4-4\b/i,
+    answer: '**Box Breathing (4s inhale · 4s hold · 4s exhale · 4s hold)** stimulates vagal parasympathetic release within 90 seconds, calmly lowering pulse and post-shift stress.',
+    source: 'Offline Reference Almanac · Physiology & Stillness',
+  },
+  {
+    test: /\bglymphatic\b|\bwhy\b.*\bsleep\b.*\bclean/i,
+    answer: 'During slow-wave deep sleep, brain interstitial space widens ~60%, enabling cerebrospinal fluid (**glymphatic clearance**) to flush daily metabolic byproducts cleanly.',
+    source: 'Offline Reference Almanac · Physiology',
+  },
+  {
+    test: /\ba4\b.*\b440\b|\bequal temperament\b/i,
+    answer: 'Equal temperament multiplies each semitone frequency by the **12th root of 2 (`2^(1/12) ≈ 1.059463`)** above **A4 = 440 Hz**, allowing seamless modulation across all 12 keys.',
+    source: 'Offline Reference Almanac · Musical Acoustics',
+  },
 ];
 
 function lookupOfflineAlmanac(query: string): { answer: string; source: string } | null {
@@ -953,10 +1024,6 @@ function evaluateGraspOffline(
     missed.length > 0
       ? `• **Next Building Block to Fold In:** Connect ${missed.slice(0, 4).map(w => `"${w}"`).join(', ')} directly back to your plain explanation.`
       : `• **Complete Coverage:** You touched every primary anchor term on the desk.`,
-    '',
-    `**Everyday Analogy Check (${analogy.title}):** ${analogy.picture} Hold onto the takeaway: ${analogy.takeaway}`,
-    '',
-    `**Peace Studies Cost Check:** Whenever a person lives by your summary day after day, trace clearly what real-life burden or relief it creates for neighbors around them.`,
   ];
   return { text: lines.join('\n'), analogyId: analogy.id };
 }
@@ -972,28 +1039,76 @@ interface VaultRagChunk {
 }
 
 let cachedVaultRagChunks: VaultRagChunk[] | null = null;
-function primeVaultRagIndex(): void {
-  if (cachedVaultRagChunks !== null) return;
-  cachedVaultRagChunks = [];
-  if (typeof fetch === 'function') {
-    void fetch('/packs/books-rag-index.json')
-      .then(r => (r.ok ? r.json() : null))
-      .then((data: { chunks?: VaultRagChunk[] } | null) => {
-        if (data && Array.isArray(data.chunks)) {
+let ragLoadPromise: Promise<VaultRagChunk[]> | null = null;
+
+async function ensureVaultRagIndex(): Promise<VaultRagChunk[]> {
+  if (cachedVaultRagChunks && cachedVaultRagChunks.length > 0) return cachedVaultRagChunks;
+  if (ragLoadPromise) return ragLoadPromise;
+  if (typeof fetch !== 'function') return [];
+
+  ragLoadPromise = (async () => {
+    const urls: string[] = [];
+    if (typeof document !== 'undefined' && document.baseURI) {
+      try {
+        urls.push(new URL('packs/books-rag-index.json', document.baseURI).toString());
+      } catch {}
+    }
+    urls.push('./packs/books-rag-index.json', '/packs/books-rag-index.json');
+    for (const url of Array.from(new Set(urls))) {
+      try {
+        const res = await fetch(url);
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || ct.includes('text/html')) continue;
+        const data = (await res.json()) as { chunks?: VaultRagChunk[] };
+        if (data && Array.isArray(data.chunks) && data.chunks.length > 0) {
           cachedVaultRagChunks = data.chunks;
+          return cachedVaultRagChunks;
         }
-      })
-      .catch(() => {});
-  }
+      } catch {}
+    }
+    ragLoadPromise = null;
+    return cachedVaultRagChunks ?? [];
+  })();
+
+  return ragLoadPromise;
 }
-primeVaultRagIndex();
+
+function stripQuestionFraming(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^(?:hey|hi|please|can you|could you|tell me|what(?:'s| is| are)|who(?:'s| is| are)|where(?:'s| is| are)|when(?:'s| is| are)|why(?:'s| is| are)|how(?:'s| is| are| much| many| long| big| tall))\b[\s,:-]*/i, '')
+    .replace(/\b(?:in the world|on earth|of all time|right now)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const WEDNESDAY_TERM_EQUIVS: Record<string, string[]> = {
+  biggest: ['largest', 'greatest', 'vast', 'pacific'],
+  largest: ['biggest', 'greatest', 'vast'],
+  tallest: ['highest', 'everest'],
+  highest: ['tallest', 'peak'],
+  smallest: ['tiniest', 'least', 'arctic'],
+  ocean: ['oceans', 'pacific', 'atlantic', 'oceanography', 'marine', 'sea'],
+  oceans: ['ocean', 'pacific', 'atlantic', 'oceanography', 'marine'],
+  river: ['rivers', 'streams', 'nile', 'amazon'],
+  rivers: ['river', 'streams', 'nile', 'amazon'],
+  lake: ['lakes', 'wetlands'],
+  lakes: ['lake', 'wetlands'],
+  desert: ['deserts', 'steppes', 'sahara'],
+  deserts: ['desert', 'steppes', 'sahara'],
+  forest: ['forests', 'grasslands'],
+  forests: ['forest', 'grasslands'],
+  habit: ['habits', 'cue', 'routine'],
+  habits: ['habit', 'cue', 'routine'],
+};
 
 function runLayer3LocalDeskSearch(
   query: string,
   store: PdaStore,
   books: Book[]
 ): { text: string; topSource?: string } | null {
-  const keywords = query
+  const cleanedQuery = stripQuestionFraming(query) || query.trim();
+  const keywords = cleanedQuery
     .toLowerCase()
     .replace(/[^a-z0-9áéíóúüñàâçéèêëîïôûùüÿ\s-]/gi, ' ')
     .split(/\s+/)
@@ -1004,11 +1119,8 @@ function runLayer3LocalDeskSearch(
 
   const hits: Array<{ score: number; line: string; source: string }> = [];
   const stems = Array.from(new Set(keywords.flatMap(kw => {
-    const out = [kw];
+    const out = [kw, ...(WEDNESDAY_TERM_EQUIVS[kw] ?? [])];
     if (kw.endsWith('s') && kw.length > 4) out.push(kw.slice(0, -1));
-    if (kw === 'ocean') out.push('pacific', 'atlantic', 'oceanography');
-    if (kw === 'river') out.push('nile', 'amazon', 'streams');
-    if (kw === 'desert') out.push('sahara', 'steppes');
     return out;
   })));
   const scoreText = (hay: string) => {
@@ -1048,7 +1160,6 @@ function runLayer3LocalDeskSearch(
   }
 
   // 2b. 40-Book Preloaded EPUB Vault Index (with clickable [Title, p. X] jump-links)
-  primeVaultRagIndex();
   if (cachedVaultRagChunks && cachedVaultRagChunks.length > 0) {
     const ragScored: Array<{ score: number; chunk: VaultRagChunk }> = [];
     for (const chunk of cachedVaultRagChunks) {
@@ -1166,10 +1277,10 @@ function runLayer3LocalDeskSearch(
   if (hits.length === 0) return null;
 
   const top = hits.sort((a, b) => b.score - a.score).slice(0, 5);
-  const topNames = Array.from(new Set(top.map(h => h.source))).slice(0, 3);
-  const intro = `I checked across your local Memory Bank, Notes, Learning Hub, Scripture cache, and indexed PDFs. Your most relevant anchors on "${query.trim().slice(0, 48)}" sit in ${topNames.join(', ')}:`;
+  const firstLine = top[0].line.replace(/^•\s*/, '');
+  const restLines = top.slice(1).map(h => h.line);
   return {
-    text: `${intro}\n\n${top.map(h => h.line).join('\n')}`,
+    text: restLines.length > 0 ? `${firstLine}\n\n${restLines.join('\n')}` : firstLine,
     topSource: top[0]?.source,
   };
 }
@@ -1357,9 +1468,7 @@ export async function runWednesdayCommand(
     });
   }
 
-  const studyPrefs = loadStudyPrefs();
-  const apiKey = '';
-  const canUseAi = !studyPrefs.localOnly && Boolean(apiKey);
+  const canUseAi = false;
 
   // 0b. Socratic "Test My Grasp" & "Teach It Back" Modes
   const graspCmdMatch = q.match(/^(?:test my grasp|teach it back|let me explain it back|check my understanding|feynman)(?:\s*[:\-]\s*(.*))?$/i);
@@ -1384,29 +1493,6 @@ export async function runWednesdayCommand(
         topic: isTeachBack ? `Teach It Back${activeSrc.label ? `: ${activeSrc.label}` : ''}` : activeSrc.label || 'Test My Grasp',
         referencedSource: activeSrc.citation || activeSrc.label,
       });
-    }
-    if (canUseAi) {
-      try {
-        const prompt = [
-          `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm older-brother study partner.`,
-          buildFormationSystemInstruction('lesson', educationStage),
-          deskDigest.summaryText,
-          `Teach-It-Back Posture: Affirm what landed clearly FIRST, then point out at most 1–2 specific blind spots labeled clearly as (1) Jargon Swap, (2) Silent Logical Leap, or (3) Borrowed Example.`,
-          activeSrc.text ? `SOURCE CONTEXT (${activeSrc.label}):\n${activeSrc.text.slice(0, 2600)}` : '',
-          `USER EXPLANATION:\n${inlineExplanation}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-        const out = await callStudyGemini(apiKey, prompt);
-        return finalize({
-          text: out,
-          spokenText: out,
-          usedAi: true,
-          testMyGraspPending: false,
-          topic: isTeachBack ? 'Teach It Back' : 'Test My Grasp',
-          referencedSource: activeSrc.citation || activeSrc.label,
-        });
-      } catch {}
     }
     if (isTeachBack) {
       const tb = evaluateTeachItBackOffline(inlineExplanation, activeSrc.label, activeSrc.text, educationStage);
@@ -1617,21 +1703,6 @@ export async function runWednesdayCommand(
         usedAi: false,
       });
     }
-    if (canUseAi) {
-      try {
-        const out = await callStudyGemini(
-          apiKey,
-          `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}). Summarize this active page clearly in 3-5 crisp bullet points and end with the citation ${src.citation || ''}.\n\n${src.text.slice(0, 3500)}`
-        );
-        return finalize({
-          text: out,
-          spokenText: out,
-          usedAi: true,
-          topic: src.label,
-          referencedSource: src.citation || src.label,
-        });
-      } catch {}
-    }
     const lesson = buildFormationLessonReplyWithMeta({
       sourceText: src.text,
       label: src.label,
@@ -1687,30 +1758,6 @@ export async function runWednesdayCommand(
         modeLabel: 'On-Device · Older-Brother Lesson',
         turnMeta: { gear: 'lesson', activeConcept: 'Everyday Explanations', usedAnalogyIds: [guidance.analogyId] },
       });
-    }
-
-    if (canUseAi) {
-      try {
-        const out = await callStudyGemini(
-          apiKey,
-          [
-            `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}).`,
-            buildFormationSystemInstruction('lesson'),
-            `Break down this material in plain everyday words using 2–3 simple-to-complex steps and ONE vivid concrete everyday analogy.${
-              src.citation ? ` End with ${src.citation}.` : ''
-            }`,
-            `TOPIC OR SOURCE (${targetLabel || 'Active Desk'}):\n${targetText.slice(0, 3500)}`,
-          ].join('\n\n')
-        );
-        return finalize({
-          text: out,
-          spokenText: out,
-          usedAi: true,
-          modeLabel: 'Hybrid Brain · Live Gemini',
-          topic: targetLabel || 'Plain-Language Lesson',
-          referencedSource: src.citation || targetLabel,
-        });
-      } catch {}
     }
 
     const offlineLesson = buildFormationLessonReplyWithMeta({
@@ -1819,21 +1866,6 @@ export async function runWednesdayCommand(
       } else if (unknownWords.length < 4) {
         unknownWords.push(w);
       }
-    }
-    if (offlineMatches.length === 0 && canUseAi && unknownWords.length > 0) {
-      try {
-        const out = await callStudyGemini(
-          apiKey,
-          `Define these terms clearly and concisely in context of ${src.label}: ${unknownWords.join(', ')}. Include ${src.citation || ''} at the end.`
-        );
-        return finalize({
-          text: out,
-          spokenText: out,
-          usedAi: true,
-          topic: src.label,
-          referencedSource: src.citation || src.label,
-        });
-      } catch {}
     }
     const reply =
       offlineMatches.length > 0
@@ -2243,28 +2275,6 @@ export async function runWednesdayCommand(
   // 8e. Pending Test My Grasp evaluation if user replied directly to prompt
   if (testMyGraspPending) {
     const activeSrc = buildActiveSourceText(deskSnapshot, recentTurns);
-    if (canUseAi) {
-      try {
-        const prompt = [
-          `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), an open-minded, respectful gentlemanly philosophical peer.`,
-          buildFormationSystemInstruction('lesson'),
-          `Hear the user's explanation out charitably, highlight strengths, clarify any missing building blocks with an everyday analogy, and evaluate real-life moral/human trade-offs.`,
-          activeSrc.text ? `SOURCE CONTEXT (${activeSrc.label}):\n${activeSrc.text.slice(0, 2600)}` : '',
-          `USER EXPLANATION:\n${q}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-        const out = await callStudyGemini(apiKey, prompt);
-        return finalize({
-          text: out,
-          spokenText: out,
-          usedAi: true,
-          testMyGraspPending: false,
-          topic: 'Test My Grasp',
-          referencedSource: activeSrc.citation || activeSrc.label,
-        });
-      } catch {}
-    }
     const prevWedMsg = [...recentTurns].reverse().find(m => m.role === 'wednesday');
     if (/teach it back/i.test(lastActiveTopic) || /teach it back/i.test(prevWedMsg?.text || '')) {
       const tb = evaluateTeachItBackOffline(q, activeSrc.label, activeSrc.text, educationStage);
@@ -2311,7 +2321,7 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 9. Hybrid Brain (Intent-Routed: omits desk dump on math/sports/trivia, concise 3-5 sentences, truth-first)
+  // 9. Deterministic Local Desk Routing (Strictly Offline Personal Assistant — no cloud/LLM calls)
   const adviceMode = isAdviceRequest(q);
   const memFocus = describeActiveMemoryFocus();
   const hybridBundle = buildWednesdayHybridPromptBundle({
@@ -2322,7 +2332,15 @@ export async function runWednesdayCommand(
     adviceMode,
     deskDigestSummary: deskDigest.summaryText,
     deskBlock: buildSystemDeskContextString(deskSnapshot),
-    pdaContext: buildCrossAppContext(store, books, studyPrefs.scopes),
+    pdaContext: buildCrossAppContext(store, books, {
+      notes: true,
+      tasks: true,
+      events: true,
+      reminders: true,
+      books: true,
+      contacts: true,
+      sessions: true,
+    }),
     memFocus,
     memBlock: buildMemoryContextBlock(),
     recentTurns,
@@ -2330,36 +2348,21 @@ export async function runWednesdayCommand(
     lastReferencedSource,
     hasActiveSource: Boolean(deskSnapshot.readerBook || deskSnapshot.activeNote),
   });
+  void canUseAi;
 
-  if (canUseAi) {
-    try {
-      const rawAnswer = await callStudyGemini(apiKey, hybridBundle.prompt);
-      const answer = enforceConciseReplyDiscipline(rawAnswer, {
-        intent: hybridBundle.intent,
-        deepDive: hybridBundle.deepDive,
-      });
-      return finalize({
-        text: answer,
-        spokenText: answer,
-        usedAi: true,
-        modeLabel: hybridBundle.intent === 'personal-desk-or-faith' ? 'Hybrid Brain · Live Gemini' : 'Hybrid Brain · Focused Direct',
-        topic: hybridBundle.includeDeskDump ? lastActiveTopic || q.slice(0, 60) : q.slice(0, 60),
-        referencedSource:
-          hybridBundle.includeDeskDump && deskSnapshot.readerBook
-            ? `[${deskSnapshot.readerBook.title}, p. ${deskSnapshot.readerBook.currentPage}]`
-            : hybridBundle.includeDeskDump
-              ? lastReferencedSource
-              : undefined,
-        actionChips:
-          hybridBundle.intent === 'sports' || hybridBundle.intent === 'standalone-math-prob'
-            ? [{ label: 'Calculator & Sim Lab', actionType: { type: 'open-calculator' } }]
-            : adviceMode
-              ? [{ label: 'Open Bible & WWJD', actionType: { type: 'open-bible' } }]
-              : undefined,
-      });
-    } catch {
-      // Fall through gracefully to local brain
-    }
+  // 9b-meridian. Deterministic Meridian Utility Belt Commands (Unit conversion, Ledger, Habits, Module jumps)
+  const meridianHit = await tryRunMeridianCommandForWednesday(q);
+  if (meridianHit) {
+    return finalize({
+      text: meridianHit.text,
+      spokenText: meridianHit.text,
+      usedAi: false,
+      modeLabel: 'Meridian Offline Utility Belt',
+      topic: meridianHit.title,
+      actionChips: meridianHit.targetView
+        ? [{ label: `Open Meridian (${meridianHit.targetView})`, actionType: { type: 'navigate', target: `/meridian/${meridianHit.targetView}` } }]
+        : undefined,
+    });
   }
 
   // 9b. Offline Standalone Math / Odds / Truth-First Sports Router
@@ -2517,12 +2520,74 @@ export async function runWednesdayCommand(
     }
   }
 
-  // 12. Direct Offline Almanac + Local Desk Search (40 Books, Notes, Bible, Memory Bank — zero filler)
+  // 12. Direct Offline Almanac + 100 House Wonders Golden Orb + Local Desk Search
+  const vsNodes = await loadOfflineVerticalSliceNodesAsync();
+  const activeTier = normalizeEducationStageToTier(educationStage);
+  const orbCtx = {
+    modality: (typeof document !== 'undefined' && document.documentElement.getAttribute('data-tinpet-modality') === 'CAR_DESK'
+      ? 'CAR_DESK'
+      : 'POCKET_PDA') as 'CAR_DESK' | 'POCKET_PDA',
+    gear: 'LESSON' as const,
+    activeTier,
+    guestMode: educationStage === 'elementary',
+    speedMph: 0,
+    now: new Date(),
+  };
+
+  if (/\b(?:spin(?:\s+the)?\s+golden\s+orb|golden\s+orb|house\s+wonder|random\s+(?:wonder|fun\s*fact))\b/i.test(q) && vsNodes.length > 0) {
+    const orbHit = spinGoldenOrb(vsNodes, orbCtx);
+    if (orbHit) {
+      const n = orbHit.node;
+      const plate = n.tierPlates[activeTier] ?? n.tierPlates.UNDERGRAD_TRADE;
+      const reply = [
+        `**House Wonder · ${n.title}**`,
+        plate.directAnswer,
+        `**Principle / Thesis:** ${n.principleOrScripture}`,
+        plate.lewisAnalogy ? `**Everyday Picture:** ${plate.lewisAnalogy}` : '',
+        `**Next Step:** ${plate.stealthProbeStep}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      return finalize({
+        text: reply,
+        spokenText: orbHit.spokenText,
+        usedAi: false,
+        modeLabel: 'Golden Orb · 100 House Wonders',
+        topic: n.title,
+        referencedSource: n.wonderTheme || n.domain,
+        actionChips: [
+          { label: '✦ Spin Golden Orb Again', prompt: 'Spin the Golden Orb' },
+        ],
+      });
+    }
+  }
+
+  await ensureVaultRagIndex();
   const almanacHit = lookupOfflineAlmanac(q);
+  const wonderMatch = vsNodes.length > 0 ? searchBlueLabelNodes(q, vsNodes, orbCtx.guestMode) : null;
   const localHits = runLayer3LocalDeskSearch(q, store, books);
+  if (wonderMatch && wonderMatch.score >= 2.25) {
+    const n = wonderMatch.node;
+    const plate = n.tierPlates[activeTier] ?? n.tierPlates.UNDERGRAD_TRADE;
+    const parts = [
+      `**${n.title}** — ${plate.directAnswer}`,
+      `**Supporting Principle / Thesis:** ${n.principleOrScripture}`,
+      plate.lewisAnalogy ? `**Analogy:** ${plate.lewisAnalogy}` : '',
+      plate.depthNoteOrSpec ? `**Spec:** ${plate.depthNoteOrSpec}` : '',
+      localHits ? `**Local Library Matches:**\n${localHits.text}` : '',
+    ].filter(Boolean);
+    return finalize({
+      text: parts.join('\n\n'),
+      spokenText: composeBlueLabelPlate(n, orbCtx),
+      usedAi: false,
+      modeLabel: 'House Wonder & Technical Dossier',
+      topic: n.title,
+      referencedSource: localHits?.topSource || n.wonderTheme || n.domain,
+    });
+  }
   if (almanacHit) {
     const reply = localHits
-      ? almanacHit.answer + '\n\n**Related Passages in Your Local Library:**\n' + localHits.text
+      ? almanacHit.answer + '\n\n**Local Library Matches:**\n' + localHits.text
       : almanacHit.answer + '\n\n*Source: ' + almanacHit.source + '*';
     return finalize({
       text: reply,
@@ -2610,43 +2675,23 @@ export async function runWednesdayCommand(
     // IndexedDB vault optional fallback
   }
 
-  // 12c. Pure philosophical / ethical / theological reasoning fallback when no stored record was needed
-  if (
-    gear === 'volley' &&
-    /\b(philosoph|ethic|moral|virtue|justice|mercy|purpose|truth|freedom|at what cost|good|evil|reason|argument|wisdom|conscience|meaning|assume|assumption)\b/.test(
-      norm
-    )
-  ) {
-    const vMeta = buildFormationVolleyReplyWithMeta({
-      query: q,
-      excludeAnalogyIds: recentAnalogyIds,
-    });
-    return finalize({
-      text: vMeta.text,
-      spokenText: vMeta.text,
-      usedAi: false,
-      modeLabel: 'On-Device · Formation Volley',
-      topic: q.slice(0, 60),
-      turnMeta: {
-        gear: 'volley',
-        activeConcept: q.slice(0, 60),
-        usedAnalogyIds: [vMeta.analogyId],
-      },
-    });
-  }
-
-  // Honest "nothing saved on the desk covers that yet" reply (zero question-echoing!)
+  // Honest "nothing saved in the local library covers that yet" reply with structured PDA actions
   const honestEmpty =
     lang === 'es'
-      ? 'Busqué en tu Banco de Memoria, Notas, Libros indexados, Tarjetas SM-2 y la Biblia local, y nada guardado en tu escritorio cubre ese tema todavía. Puedes agregar una nota, importar un PDF o importar un EPUB/PDF a Pocket Library.'
+      ? 'No se encontró ningún pasaje coincidente en tu biblioteca local. Puedes guardarlo como nota de estudio, crear una tarjeta o importar un libro de referencia.'
       : lang === 'fr'
-        ? "J'ai cherché dans ta Mémoire, tes Notes, tes Livres indexés, tes Cartes SM-2 et la Bible locale, et rien d'enregistré sur ton bureau ne couvre encore ce sujet. Tu peux ajouter une note, importer un PDF ou importer un EPUB/PDF dans Pocket Library."
-        : 'I searched your Memory Bank, Notes, Learning Hub guides, Flashcards, Bible cache, and indexed Books, and nothing saved on your desk covers that topic yet. You can save a note, import a PDF into Pocket Library, or import a reference EPUB/PDF into Pocket Library.';
+        ? 'Aucun passage correspondant trouvé dans ta bibliothèque locale. Tu peux enregistrer comme note d’étude, créer une carte mémoire ou importer un livre de référence.'
+        : 'No matching passage was found in the local library. You can save this topic as a study note, create a flashcard, or import a reference book.';
 
   return finalize({
     text: honestEmpty,
     spokenText: honestEmpty,
     usedAi: false,
+    actionChips: [
+      { label: 'Save as Study Note', actionType: { type: 'navigate', target: 'notes' } },
+      { label: 'Create Flashcard', actionType: { type: 'open-academic', tab: 'flashcards' } },
+      { label: 'Import Reference Book', actionType: { type: 'navigate', target: '/library' } },
+    ],
   });
 }
 

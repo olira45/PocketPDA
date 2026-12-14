@@ -24,6 +24,43 @@ export interface OfflineAssistantResponse {
   latencyMs: number;
 }
 
+const QUESTION_FRAME_RE =
+  /^(?:hey|hi|please|can you|could you|tell me|what(?:'s| is| are)|who(?:'s| is| are)|where(?:'s| is| are)|when(?:'s| is| are)|why(?:'s| is| are)|how(?:'s| is| are| much| many| long| big| tall))\b[\s,:-]*/i;
+
+const TERM_SYNONYMS: Record<string, string[]> = {
+  biggest: ['largest', 'greatest', 'vast', 'pacific'],
+  largest: ['biggest', 'greatest', 'vast'],
+  smallest: ['tiniest', 'least', 'arctic'],
+  ocean: ['oceans', 'pacific', 'atlantic', 'oceanography', 'marine', 'sea'],
+  oceans: ['ocean', 'pacific', 'atlantic', 'oceanography', 'marine'],
+  river: ['rivers', 'streams', 'nile', 'amazon'],
+  lake: ['lakes', 'wetlands'],
+  desert: ['deserts', 'steppes', 'sahara'],
+  forest: ['forests', 'grasslands'],
+};
+
+function expandSearchQuery(raw: string): { cleanQuery: string; terms: string[] } {
+  const stripped = raw
+    .trim()
+    .replace(QUESTION_FRAME_RE, '')
+    .replace(/\b(?:in the world|on earth|of all time|right now)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const base = stripped || raw.trim();
+  const baseTerms = extractMeaningfulTerms(base);
+  const expanded = new Set<string>(baseTerms);
+  for (const t of baseTerms) {
+    for (const syn of TERM_SYNONYMS[t] ?? []) {
+      expanded.add(syn);
+    }
+  }
+  const expandedTerms = Array.from(expanded);
+  const cleanQuery = Array.from(new Set([...base.split(/\s+/), ...expandedTerms]))
+    .filter(Boolean)
+    .join(' ');
+  return { cleanQuery, terms: expandedTerms.length ? expandedTerms : baseTerms };
+}
+
 function splitSentences(text: string): string[] {
   return text
     .replace(/\s+/g, ' ')
@@ -82,11 +119,11 @@ export async function runOfflineAssistant(
 ): Promise<OfflineAssistantResponse> {
   const t0 = performance.now();
   const cleanInput = input.trim();
-  const terms = extractMeaningfulTerms(cleanInput);
+  const { cleanQuery, terms } = expandSearchQuery(cleanInput);
 
   if (mode === 'concordance') {
     const keyword =
-      terms.length === 1 ? terms[0] : cleanInput.split(/\s+/).slice(0, 3).join(' ');
+      terms.length === 1 ? terms[0] : cleanQuery.split(/\s+/).slice(0, 3).join(' ');
     const concordanceHits = await searchConcordanceKWIC(keyword, 20);
     const latencyMs = Math.round(performance.now() - t0);
 
@@ -94,7 +131,7 @@ export async function runOfflineAssistant(
       return {
         mode,
         headline: `No concordance matches for "${keyword}"`,
-        spokenSummary: `I searched every locally indexed page for "${keyword}" and found zero occurrences. Import your downloaded PDF or EPUB volumes in the 20-Pillar Vault below to expand your offline index.`,
+        spokenSummary: `No matching passage found for "${keyword}" in your local library. You can Save as Study Note, Create Flashcard, or Import Reference Book in the 20-Pillar Vault.`,
         sourceHits: [],
         concordanceHits: [],
         latencyMs,
@@ -107,14 +144,14 @@ export async function runOfflineAssistant(
     return {
       mode,
       headline: `Concordance: ${concordanceHits.length} occurrences of "${keyword}" across ${uniqueBooks.length} source${uniqueBooks.length === 1 ? '' : 's'}`,
-      spokenSummary: `Found ${concordanceHits.length} occurrences of "${keyword}" across ${uniqueBooks.join(', ')}. First occurrence in ${concordanceHits[0].bookTitle}, ${concordanceHits[0].pageOrSection}: ${concordanceHits[0].leftContext}${concordanceHits[0].keyword}${concordanceHits[0].rightContext}`,
+      spokenSummary: `[${concordanceHits[0].bookTitle}, ${concordanceHits[0].pageOrSection}] ${concordanceHits[0].leftContext}${concordanceHits[0].keyword}${concordanceHits[0].rightContext} (${concordanceHits.length} total occurrences across ${uniqueBooks.join(', ')}).`,
       sourceHits: [],
       concordanceHits,
       latencyMs,
     };
   }
 
-  const hits = await searchOfflineLibrary(cleanInput, 6, {
+  const hits = await searchOfflineLibrary(cleanQuery, 6, {
     includeBuiltInGuide: true,
   });
   const latencyMs = Math.round(performance.now() - t0);
@@ -122,9 +159,9 @@ export async function runOfflineAssistant(
   if (hits.length === 0) {
     return {
       mode,
-      headline: 'No matching entries found in your offline books yet',
+      headline: 'No matching passage found in local library',
       spokenSummary:
-        'I searched your entire local device vault without internet, but did not find entries covering those exact terms yet. Drop your downloaded Britannica, Webster’s, or Roget’s PDF/EPUB files into the 20-Pillar Vault below so I can pull directly from them.',
+        'No matching passage was found in the local library for those terms. Suggested PDA actions: Save as Study Note, Create Flashcard, or Import Reference Book.',
       sourceHits: [],
       concordanceHits: [],
       latencyMs,
@@ -184,7 +221,7 @@ export async function runOfflineAssistant(
     };
   }
 
-  // Default: 'understand' mode — Multi-pillar first-principles synthesis purely from device storage
+  // Default: 'understand' mode — Direct passage-first lookup from local storage
   const byPillar = new Map<string, LibrarySearchHit>();
   for (const h of hits) {
     if (!byPillar.has(h.chunk.pillarId)) {
@@ -194,16 +231,16 @@ export async function runOfflineAssistant(
   const diverseTop = Array.from(byPillar.values()).slice(0, 3);
   const summaryParts = diverseTop.map((h) => {
     const excerpt = pickBestSentences(h.chunk.text, terms, 2);
-    return `From ${h.chunk.bookTitle} (${h.chunk.heading}): ${excerpt}`;
+    return `[${h.chunk.bookTitle} — ${h.chunk.heading}, ${h.chunk.pageOrSection}]: ${excerpt}`;
   });
 
   const visualPrefix = attachedVisualLabel
-    ? `Looking at "${attachedVisualLabel}" alongside your question: `
+    ? `[Attached: ${attachedVisualLabel}] `
     : '';
 
   return {
     mode,
-    headline: `Local Synthesis from ${diverseTop.length} Reference Source${diverseTop.length === 1 ? '' : 's'}`,
+    headline: `Top Match: ${diverseTop[0].chunk.bookTitle} (${diverseTop[0].chunk.pageOrSection})`,
     spokenSummary: `${visualPrefix}${summaryParts.join(' ')}`,
     sourceHits: hits,
     concordanceHits: [],

@@ -1,5 +1,58 @@
 import { getNativeBridge } from './platform-bridge';
 
+export interface PdaHudWidgetPayload {
+  version: string;
+  title?: string;
+  badge: string;
+  body?: string;
+  todayLine: string;
+  nextEvent: string;
+  taskCount: number;
+  bookCount: number;
+  verseRef: string;
+  verseText: string;
+  ledgerLine: string;
+  activeStage: string;
+  module?: FrameModuleId;
+  updatedAt: number;
+}
+
+const HUD_WIDGET_STORAGE_KEY = 'pocket-pda-hud-widget-v1';
+let lastHudWidgetPayload: PdaHudWidgetPayload | null = null;
+
+function readStoredHudPayload(): PdaHudWidgetPayload | null {
+  if (lastHudWidgetPayload) return lastHudWidgetPayload;
+  try {
+    const raw = localStorage.getItem(HUD_WIDGET_STORAGE_KEY);
+    if (raw) {
+      lastHudWidgetPayload = JSON.parse(raw) as PdaHudWidgetPayload;
+      return lastHudWidgetPayload;
+    }
+  } catch {}
+  return null;
+}
+
+export function getLastHudWidgetPayloadJson(): string {
+  const cached = readStoredHudPayload();
+  if (cached) return JSON.stringify(cached);
+  return JSON.stringify({
+    version: '6.3.0',
+    title: 'PocketPDA v6.3.0',
+    badge: 'Ready',
+    body: 'Offline Utility Belt & 40-Book Vault',
+    todayLine: 'Tap to open Today Agenda',
+    nextEvent: 'No upcoming event',
+    taskCount: 0,
+    bookCount: 40,
+    verseRef: 'Psalm 119:105',
+    verseText: 'Thy word is a lamp unto my feet, and a light unto my path.',
+    ledgerLine: 'Ledger offline · Tap to open',
+    activeStage: 'adult',
+    module: 'steward_hub',
+    updatedAt: Date.now(),
+  } satisfies PdaHudWidgetPayload);
+}
+
 export type FrameModuleId =
   | 'steward_hub'
   | 'empty'
@@ -165,16 +218,62 @@ export function pushFrameToAndroidWidget(
 ): void {
   try {
     const bridge = getNativeBridge();
-    if (!bridge?.updateHomeWidget) return;
     const summary = computeFrameWidgetSummary(state, extras);
-    bridge.updateHomeWidget(
-      JSON.stringify({
-        title: 'Pocket PDA · 64-Bit',
-        badge: summary.badge,
-        body: summary.body,
-        module: state.module,
-        updatedAt: Date.now(),
-      })
-    );
+    const prev = readStoredHudPayload();
+    const merged: PdaHudWidgetPayload = {
+      version: '6.3.0',
+      title: 'PocketPDA v6.3.0',
+      badge: summary.badge,
+      body: summary.body,
+      todayLine: prev?.todayLine || summary.body,
+      nextEvent: prev?.nextEvent || 'No upcoming event',
+      taskCount: prev?.taskCount ?? 0,
+      bookCount: prev?.bookCount ?? 40,
+      verseRef: prev?.verseRef || 'Psalm 119:105',
+      verseText: prev?.verseText || 'Thy word is a lamp unto my feet, and a light unto my path.',
+      ledgerLine: prev?.ledgerLine || 'Meridian Vault & Ledger Ready',
+      activeStage: prev?.activeStage || 'adult',
+      module: state.module,
+      updatedAt: Date.now(),
+    };
+    lastHudWidgetPayload = merged;
+    const json = JSON.stringify(merged);
+    try {
+      localStorage.setItem(HUD_WIDGET_STORAGE_KEY, json);
+    } catch {}
+    if (bridge?.updateHomeWidget) {
+      bridge.updateHomeWidget(json);
+    }
+  } catch {}
+}
+
+export function syncPdaHudWidget(
+  payload: Omit<PdaHudWidgetPayload, 'version' | 'updatedAt'> & { version?: string; updatedAt?: number }
+): void {
+  try {
+    const prev = readStoredHudPayload();
+    const merged: PdaHudWidgetPayload = {
+      version: payload.version || '6.3.0',
+      title: payload.title || 'PocketPDA v6.3.0',
+      badge: payload.badge,
+      body: payload.body || payload.todayLine,
+      todayLine: payload.todayLine,
+      nextEvent: payload.nextEvent,
+      taskCount: payload.taskCount,
+      bookCount: payload.bookCount,
+      verseRef: payload.verseRef,
+      verseText: payload.verseText,
+      ledgerLine: payload.ledgerLine,
+      activeStage: payload.activeStage,
+      module: payload.module || prev?.module || 'steward_hub',
+      updatedAt: payload.updatedAt || Date.now(),
+    };
+    lastHudWidgetPayload = merged;
+    const json = JSON.stringify(merged);
+    try {
+      localStorage.setItem(HUD_WIDGET_STORAGE_KEY, json);
+    } catch {}
+    const bridge = getNativeBridge();
+    bridge?.updateHomeWidget?.(json);
   } catch {}
 }

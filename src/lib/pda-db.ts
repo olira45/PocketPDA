@@ -249,6 +249,7 @@ export interface AndroidBridgeApi {
   checkAndApplyOtaUpdate?: (reqId: string, remoteBaseUrl: string) => void;
   reloadLiveApp?: () => void;
   updateHomeWidget?: (jsonPayload: string) => void;
+  setLockScreenUtilityBar?: (enabled: boolean, jsonPayload: string) => void;
 }
 
 export interface IncomingDeviceFile {
@@ -278,6 +279,7 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
+export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
 export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VI: Colossal';
 export const APP_VERSION = '6.3.0';
 
@@ -482,16 +484,26 @@ export function getEducationStageMeta(stage: EducationStage): EducationStageMeta
 }
 
 export function loadGeminiApiKey(): string {
+  return '';
+}
+
+export function saveGeminiApiKey(_key: string): void {
+  // No-op: PocketPDA is strictly 100% offline with zero cloud API keys.
+}
+
+export function loadLockScreenBarEnabled(): boolean {
   try {
-    return localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+    const raw = localStorage.getItem(LOCK_SCREEN_BAR_KEY);
+    if (raw === 'false') return false;
+    return true;
   } catch {
-    return '';
+    return true;
   }
 }
 
-export function saveGeminiApiKey(key: string): void {
+export function saveLockScreenBarEnabled(enabled: boolean): void {
   try {
-    localStorage.setItem(GEMINI_KEY_STORAGE, key.trim());
+    localStorage.setItem(LOCK_SCREEN_BAR_KEY, enabled ? 'true' : 'false');
   } catch {}
 }
 

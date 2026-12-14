@@ -46,7 +46,7 @@ export function buildNotesExportPayload(
       return `## ${n.title || 'Untitled Note'}\n- Date: ${n.date} (${n.kind})\n${tags ? `- ${tags}\n` : ''}\n${n.body || '(Empty)'}`;
     });
     return {
-      title: `Pocket PDA Notes for Gemini / Drive`,
+      title: `Pocket PDA Notes (.md)`,
       text: `# Pocket PDA Notes (${dateIso})\n\n${blocks.join('\n\n---\n\n') || '(No notes selected)'}`,
       filename: `pocket-pda-notes-${dateIso}.md`,
       mimeType: mimeForFormat('md'),
@@ -109,7 +109,7 @@ export function buildStudyPlanExportPayload(params: {
       cards.slice(0, 60).forEach((c, idx) => lines.push(`${idx + 1}. **${c.front}** → ${c.back} *(${c.deck})*`));
     }
     return {
-      title: `Pocket PDA Study Plan for Gemini / Drive`,
+      title: `Pocket PDA Study Plan (.md)`,
       text: lines.join('\n'),
       filename: `pocket-pda-study-plan-${dateIso}.md`,
       mimeType: mimeForFormat('md'),

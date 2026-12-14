@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.widget.RemoteViews;
 
 import org.json.JSONObject;
 
@@ -20,6 +21,12 @@ import java.util.List;
 public class ReminderReceiver extends BroadcastReceiver {
     public static final String CHANNEL_ID = "pocket_pda_alerts";
     public static final String CHANNEL_NAME = "Pocket PDA Reminders & Prayer Times";
+    public static final String LOCK_BAR_CHANNEL_ID = "pocket_pda_utility_bar";
+    public static final String LOCK_BAR_CHANNEL_NAME = "PocketPDA Lock-Screen Utility Bar";
+    public static final int LOCK_BAR_NOTIFICATION_ID = 77001;
+    private static final String WIDGET_PREFS = "pocket_pda_widget_v1";
+    private static final String WIDGET_JSON_KEY = "widget_json";
+    private static final String LOCK_BAR_ENABLED_KEY = "lock_bar_enabled";
     private static final String PREFS_NAME = "pocket_pda_reminder_state";
     private static final String ALARMS_PREFS_KEY = "native_alarms_json_v1";
     private static final long OVERDUE_BOOT_GRACE_MS = 15L * 60L * 1000L;
@@ -71,6 +78,114 @@ public class ReminderReceiver extends BroadcastReceiver {
         ch.enableVibration(true);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
+
+        NotificationChannel barExisting = nm.getNotificationChannel(LOCK_BAR_CHANNEL_ID);
+        if (barExisting == null) {
+            NotificationChannel barCh = new NotificationChannel(
+                    LOCK_BAR_CHANNEL_ID,
+                    LOCK_BAR_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            barCh.setDescription("Persistent low-noise quick-launch utility bar on lock screen and shade");
+            barCh.setShowBadge(false);
+            barCh.enableVibration(false);
+            barCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(barCh);
+        }
+    }
+
+    private static PendingIntent buildLockBarRouteIntent(Context context, String route, int requestCode) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra("open_route", route);
+        return PendingIntent.getActivity(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    public static synchronized void refreshLockScreenUtilityBarIfEnabled(Context context) {
+        if (context == null) return;
+        SharedPreferences wp = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
+        boolean enabled = wp.getBoolean(LOCK_BAR_ENABLED_KEY, true);
+        String json = wp.getString(WIDGET_JSON_KEY, "");
+        updateLockScreenUtilityBar(context, enabled, json);
+    }
+
+    public static synchronized void updateLockScreenUtilityBar(Context context, boolean enabled, String jsonPayload) {
+        if (context == null) return;
+        try {
+            SharedPreferences wp = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = wp.edit().putBoolean(LOCK_BAR_ENABLED_KEY, enabled);
+            String storedJson = wp.getString(WIDGET_JSON_KEY, "");
+            String activeJson = (jsonPayload != null && !jsonPayload.trim().isEmpty()) ? jsonPayload : storedJson;
+            if ((storedJson == null || storedJson.isEmpty()) && activeJson != null && !activeJson.isEmpty()) {
+                ed.putString(WIDGET_JSON_KEY, activeJson);
+            }
+            ed.apply();
+
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (!enabled) {
+                nm.cancel(LOCK_BAR_NOTIFICATION_ID);
+                return;
+            }
+            ensureNotificationChannel(context);
+
+            String version = "6.3.0";
+            String badge = "Ready";
+            String todayLine = "";
+            int taskCount = 0;
+            int bookCount = 40;
+            if (activeJson != null && !activeJson.isEmpty()) {
+                try {
+                    JSONObject obj = new JSONObject(activeJson);
+                    version = obj.optString("version", "6.3.0");
+                    badge = obj.optString("badge", "Ready");
+                    todayLine = obj.optString("todayLine", obj.optString("body", ""));
+                    taskCount = obj.optInt("taskCount", 0);
+                    bookCount = obj.optInt("bookCount", 40);
+                } catch (Exception ignored) {}
+            }
+
+            if (todayLine == null || todayLine.isEmpty()) {
+                todayLine = bookCount + " Books · " + taskCount + " Due · Offline Vault Ready";
+            }
+
+            RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.lock_screen_utility_bar);
+            rv.setTextViewText(R.id.lock_bar_title, "PocketPDA v" + version);
+            rv.setTextViewText(R.id.lock_bar_status, todayLine);
+            rv.setOnClickPendingIntent(R.id.lock_btn_today, buildLockBarRouteIntent(context, "/?tab=today", 77101));
+            rv.setOnClickPendingIntent(R.id.lock_btn_library, buildLockBarRouteIntent(context, "/library", 77102));
+            rv.setOnClickPendingIntent(R.id.lock_btn_wednesday, buildLockBarRouteIntent(context, "/?action=wednesday", 77103));
+            rv.setOnClickPendingIntent(R.id.lock_btn_meridian, buildLockBarRouteIntent(context, "/meridian/vault", 77104));
+            rv.setOnClickPendingIntent(R.id.lock_btn_note, buildLockBarRouteIntent(context, "/?action=quick-note", 77105));
+
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(context, LOCK_BAR_CHANNEL_ID)
+                    : new Notification.Builder(context);
+
+            builder.setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle("PocketPDA v" + version + " · " + badge)
+                    .setContentText(todayLine)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setCategory(Notification.CATEGORY_STATUS)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(false)
+                    .setContentIntent(buildLockBarRouteIntent(context, "/?tab=today", 77100));
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setCustomContentView(rv);
+                builder.setCustomBigContentView(rv);
+            } else {
+                builder.setContent(rv);
+            }
+
+            nm.notify(LOCK_BAR_NOTIFICATION_ID, builder.build());
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -318,6 +433,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     public static synchronized void rescheduleStoredAlarmsOnBoot(Context context) {
         if (context == null) return;
         ensureNotificationChannel(context);
+        refreshLockScreenUtilityBarIfEnabled(context);
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             JSONObject root = new JSONObject(prefs.getString(ALARMS_PREFS_KEY, "{}"));

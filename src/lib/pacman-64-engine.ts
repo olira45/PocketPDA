@@ -14,6 +14,24 @@ export interface PacSfx {
   (kind: 'blip' | 'power' | 'hurt' | 'win'): void;
 }
 
+export const GHOST_KAIBA_MODE_KEY = 'pocket_pda_ghost_kaiba_mode_v1';
+
+export function isGhostKaibaModeActive(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    return localStorage.getItem(GHOST_KAIBA_MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setGhostKaibaModeActive(enabled: boolean): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(GHOST_KAIBA_MODE_KEY, enabled ? '1' : '0');
+  } catch {}
+}
+
 const COLS = 19;
 const ROWS = 15;
 const T = 20;
@@ -132,14 +150,16 @@ export function createAuthenticPacManEngine(playSfx: PacSfx) {
       if (canEnter(col + DX[d], row + DY[d], allowGate)) valid.push(d);
     }
     if (valid.length === 0) return OPP[g.dir];
-    if (g.mode === 'FRIGHT') return valid[Math.floor(Math.random() * valid.length)];
+    if (g.mode === 'FRIGHT' && !isGhostKaibaModeActive()) return valid[Math.floor(Math.random() * valid.length)];
 
     let tc = g.scatter.c, tr = g.scatter.r;
     const pc = Math.floor(px / T), pr = Math.floor(py / T);
-    const scatterPhase = (tick % 620) < 120;
+    const scatterPhase = !isGhostKaibaModeActive() && (tick % 620) < 120;
 
     if (g.mode === 'EYES') { tc = 9; tr = 7; }
-    else if (!scatterPhase) {
+    else if (isGhostKaibaModeActive()) {
+      tc = pc; tr = pr;
+    } else if (!scatterPhase) {
       if (g.id === 'BLINKY') { tc = pc; tr = pr; }
       else if (g.id === 'PINKY') { tc = pc + DX[pDir] * 4; tr = pr + DY[pDir] * 4; }
       else if (g.id === 'INKY') {
@@ -285,11 +305,13 @@ export function createAuthenticPacManEngine(playSfx: PacSfx) {
         const gCol = ((Math.floor(g.x / T) % COLS) + COLS) % COLS;
         const gRow = Math.max(0, Math.min(ROWS - 1, Math.floor(g.y / T)));
         const inTunnel = gRow === 7 && (gCol <= 2 || gCol >= COLS - 3);
-        const gSpeed =
+        const baseGhostSpeed =
           g.mode === 'EYES' ? 3.2 :
           g.mode === 'FRIGHT' ? 1.15 :
           inTunnel ? 1.1 :
           Math.min(1.9, 1.48 + (wave - 1) * 0.1);
+        const kaibaMul = isGhostKaibaModeActive() && g.mode !== 'EYES' ? 2.0 : 1.0;
+        const gSpeed = baseGhostSpeed * kaibaMul;
 
         const gcx = (gCol + 0.5) * T, gcy = (gRow + 0.5) * T;
         if (Math.hypot(g.x - gcx, g.y - gcy) <= gSpeed * 0.75) {
@@ -393,8 +415,9 @@ export function createAuthenticPacManEngine(playSfx: PacSfx) {
       for (const g of ghosts) {
         const gx = g.x, gy = g.y, r = 8;
         if (g.mode !== 'EYES') {
-          const flashWhite = g.mode === 'FRIGHT' && frightTimer < 75 && Math.floor(tick / 6) % 2 === 0;
-          ctx.fillStyle = g.mode === 'FRIGHT' ? (flashWhite ? '#f8fafc' : '#1d4ed8') : g.color;
+          const kaibaActive = isGhostKaibaModeActive();
+          const flashWhite = !kaibaActive && g.mode === 'FRIGHT' && frightTimer < 75 && Math.floor(tick / 6) % 2 === 0;
+          ctx.fillStyle = kaibaActive ? '#ef4444' : g.mode === 'FRIGHT' ? (flashWhite ? '#f8fafc' : '#1d4ed8') : g.color;
           ctx.beginPath();
           ctx.arc(gx, gy - 1, r, Math.PI, 0);
           ctx.lineTo(gx + r, gy + r - 1);
@@ -446,6 +469,14 @@ export function createAuthenticPacManEngine(playSfx: PacSfx) {
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('READY!', 9.5 * T, 9.6 * T);
+      }
+      if (isGhostKaibaModeActive()) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.88)';
+        ctx.fillRect(0, 0, COLS * T, 14);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('GHOST KAIBA MODE: 2X PERMANENT RED-CHASE', (COLS * T) / 2, 10);
       }
     },
   };

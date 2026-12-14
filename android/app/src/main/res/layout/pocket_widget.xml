@@ -5,9 +5,9 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="13dp">
+    android:padding="11dp">
 
-    <!-- BAND 1: Live Date/Clock Telemetry Header + v6.1.5 Badge + Quick Ask -->
+    <!-- STRIPE 1: Windows Mobile Today Clock / Version Telemetry + Quick Belt & Ask -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -29,7 +29,7 @@
                 android:singleLine="true"
                 android:text="Sun, Dec 13 · 9:00 AM"
                 android:textColor="#FEF08A"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -37,9 +37,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:text="86 Books · 25 Games · 21 Rooms · Offline HUD"
+                android:text="PocketPDA v6.3.0 · 40 Books · 6 Games · Offline"
                 android:textColor="#34D399"
-                android:textSize="10sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -47,15 +47,30 @@
             android:id="@+id/widget_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="5dp"
             android:background="@drawable/widget_badge_emerald"
-            android:paddingLeft="7dp"
-            android:paddingTop="3dp"
-            android:paddingRight="7dp"
-            android:paddingBottom="3dp"
-            android:text="v6.1.5 · 64-Bit"
+            android:paddingLeft="6dp"
+            android:paddingTop="2dp"
+            android:paddingRight="6dp"
+            android:paddingBottom="2dp"
+            android:text="v6.3.0"
             android:textColor="#6EE7B7"
             android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_btn_meridian"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/widget_outline_pill"
+            android:paddingLeft="7dp"
+            android:paddingTop="4dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="4dp"
+            android:text="🧭 Belt"
+            android:textColor="#93C5FD"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -63,27 +78,98 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_bg"
-            android:paddingLeft="9dp"
-            android:paddingTop="5dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="5dp"
-            android:text="🎙️ Ask"
-            android:textColor="#FFFBEB"
-            android:textSize="10sp"
+            android:paddingLeft="8dp"
+            android:paddingTop="4dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="4dp"
+            android:text="W.E.D."
+            android:textColor="#111827"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- BAND 2: Worship & Scripture Anchor (Matthew 7:7 + Stillness Door) -->
+    <!-- STRIPE 2: Windows Mobile Today Agenda, Due Tasks & Ledger Telemetry -->
+    <LinearLayout
+        android:id="@+id/widget_today_stripe"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:background="@drawable/widget_card_glass"
+        android:orientation="vertical"
+        android:paddingLeft="9dp"
+        android:paddingTop="6dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:singleLine="true"
+                android:text="TODAY AGENDA · TASKS &amp; LEDGER"
+                android:textColor="#FBBF24"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_stage_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_badge_emerald"
+                android:paddingLeft="6dp"
+                android:paddingTop="1dp"
+                android:paddingRight="6dp"
+                android:paddingBottom="1dp"
+                android:text="Adult · 0 Due"
+                android:textColor="#A7F3D0"
+                android:textSize="8.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tap to open Today Agenda, Notes &amp; Schedule"
+            android:textColor="#F8FAFC"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_ledger_line"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Meridian Belt: Vault · Vector Maps · CSV Ledger"
+            android:textColor="#93C5FD"
+            android:textSize="9.5sp" />
+    </LinearLayout>
+
+    <!-- STRIPE 3: Daily Verse Anchor + Stillness Door -->
     <LinearLayout
         android:id="@+id/widget_btn_bible"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="9dp"
-        android:layout_weight="1.05"
+        android:layout_marginTop="6dp"
+        android:layout_weight="0.9"
         android:background="@drawable/widget_card_scripture"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:paddingLeft="9dp"
+        android:paddingTop="5dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="5dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -97,9 +183,9 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:singleLine="true"
-                android:text="✝️ VERSE OF THE DAY · MATTHEW 7:7"
-                android:textColor="#FBBF24"
-                android:textSize="10sp"
+                android:text="DAILY VERSE · PSALM 119:105"
+                android:textColor="#FDE68A"
+                android:textSize="9sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -107,13 +193,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_badge_emerald"
-                android:paddingLeft="8dp"
-                android:paddingTop="2dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="2dp"
-                android:text="🕊️ Stillness"
+                android:paddingLeft="6dp"
+                android:paddingTop="1dp"
+                android:paddingRight="6dp"
+                android:paddingBottom="1dp"
+                android:text="Stillness"
                 android:textColor="#6EE7B7"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -121,25 +207,26 @@
             android:id="@+id/widget_verse_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:text="“Ask and it will be given to you; seek and you will find; knock and the door will be opened to you.”"
+            android:text="Thy word is a lamp unto my feet, and a light unto my path."
             android:textColor="#F4F4F5"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- BAND 3: Live 7-Day Mini Calendar Strip + Today's Focus Agenda -->
+    <!-- STRIPE 4: 7-Day Sunday-Saturday Calendar Strip -->
     <LinearLayout
         android:id="@+id/widget_cal_card"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="9dp"
-        android:layout_weight="1.25"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
         android:background="@drawable/widget_card_glass"
-        android:gravity="center_vertical"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:paddingLeft="8dp"
+        android:paddingTop="5dp"
+        android:paddingRight="8dp"
+        android:paddingBottom="5dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -148,13 +235,15 @@
             android:orientation="horizontal">
 
             <TextView
+                android:id="@+id/widget_next_event"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:ellipsize="end"
                 android:singleLine="true"
-                android:text="📅 WEEK CALENDAR &amp; TODAY&apos;S FOCUS"
+                android:text="WEEK STRIP · TAP FOR SCHEDULE"
                 android:textColor="#38BDF8"
-                android:textSize="10sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -163,321 +252,197 @@
                 android:layout_height="wrap_content"
                 android:text="DECEMBER 2026"
                 android:textColor="#FDE68A"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
             <LinearLayout
                 android:id="@+id/cal_cell_1"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_active"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="S"
-                    android:textColor="#FFFBEB"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_1"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="13"
-                    android:textColor="#FFFBEB"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="S" android:textColor="#FFFBEB" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="13" android:textColor="#FFFBEB" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/cal_cell_2"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_idle"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="M"
-                    android:textColor="#94A3B8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="14"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="M" android:textColor="#94A3B8" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="14" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/cal_cell_3"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_idle"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="T"
-                    android:textColor="#94A3B8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_3"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="15"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T" android:textColor="#94A3B8" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/cal_cell_4"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_idle"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="W"
-                    android:textColor="#94A3B8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_4"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="16"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="W" android:textColor="#94A3B8" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="16" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/cal_cell_5"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_idle"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="T"
-                    android:textColor="#94A3B8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_5"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="17"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T" android:textColor="#94A3B8" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="17" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/cal_cell_6"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_idle"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="F"
-                    android:textColor="#94A3B8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_6"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="18"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="F" android:textColor="#94A3B8" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="18" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/cal_cell_7"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                
                 android:layout_weight="1"
                 android:background="@drawable/widget_cal_day_idle"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="S"
-                    android:textColor="#94A3B8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/cal_num_7"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="19"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="S" android:textColor="#94A3B8" android:textSize="8sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cal_num_7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/widget_body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="Focus: Worship, Study &amp; Organization Ready · Tap here to open Tasks &amp; Schedule"
-            android:textColor="#E4E4E7"
-            android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- BAND 4: 6-Door 4-Wing Quick-Launch Cockpit Dock (2 Rows x 3 Doors) -->
+    <!-- STRIPE 5: BlackBerry Quick-Launch Ribbon & Meridian Utility Cockpit (2x5) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
+        android:layout_marginTop="7dp"
         android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:weightSum="5">
 
             <TextView
-                android:id="@+id/widget_btn_wed"
+                android:id="@+id/widget_btn_today"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_pill_bg"
-                android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:singleLine="true"
-                android:text="✦ Wednesday"
-                android:textColor="#FFFBEB"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_btn_car"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_outline_pill"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:singleLine="true"
-                android:text="🚗 Q5 Desk"
-                android:textColor="#FCA5A5"
-                android:textSize="11sp"
+                android:text="Today"
+                android:textColor="#F8FAFC"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_btn_parlor"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/widget_outline_pill"
-                android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:singleLine="true"
-                android:text="🕹️ 25 Games"
-                android:textColor="#FDE68A"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/widget_btn_library"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_outline_pill"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:singleLine="true"
-                android:text="📚 86 Books"
-                android:textColor="#7DD3FC"
-                android:textSize="11sp"
+                android:text="40 Books"
+                android:textColor="#FDE68A"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_wed"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_pill_bg"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="W.E.D."
+                android:textColor="#111827"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_btn_scan"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_outline_pill"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:singleLine="true"
-                android:text="📷 Scan OCR"
+                android:text="Scan"
                 android:textColor="#FDE68A"
-                android:textSize="11sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -487,12 +452,99 @@
                 android:layout_weight="1"
                 android:background="@drawable/widget_outline_pill"
                 android:gravity="center"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:singleLine="true"
-                android:text="✒️ Quick Note"
+                android:text="+ Note"
                 android:textColor="#6EE7B7"
-                android:textSize="11sp"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:weightSum="5">
+
+            <TextView
+                android:id="@+id/widget_btn_vault"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_outline_pill"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="Vault"
+                android:textColor="#93C5FD"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_ledger"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_outline_pill"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="Ledger"
+                android:textColor="#6EE7B7"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_maps"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_outline_pill"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="Maps"
+                android:textColor="#7DD3FC"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_parlor"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_outline_pill"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="Games"
+                android:textColor="#FDE68A"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_kidmode"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/widget_outline_pill"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="Kid Mode"
+                android:textColor="#FCA5A5"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

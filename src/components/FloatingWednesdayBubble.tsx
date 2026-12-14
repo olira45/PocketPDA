@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type PointerEvent as React
 import { GraduationCap, Maximize2, Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { getBooks, type Book } from '../lib/library-db';
-import { loadGeminiApiKey, loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
+import { loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
 import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import { getWednesdayBrainState } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
@@ -280,7 +280,7 @@ export default function FloatingWednesdayBubble() {
   const latestWed = latestWedIdx >= 0 ? thread.messages[latestWedIdx] : null;
   const latestUser = latestWedIdx > 0 ? thread.messages[latestWedIdx - 1] : null;
   const studyPrefs = loadStudyPrefs();
-  const brain = getWednesdayBrainState(studyPrefs.localOnly, loadGeminiApiKey());
+  const brain = getWednesdayBrainState(studyPrefs.localOnly, '');
   const isNudgeMode = summonContext?.mode === 'nudge';
 
   const panelPositionStyle = dockedInsideRoom
@@ -344,7 +344,17 @@ export default function FloatingWednesdayBubble() {
             </div>
           </div>
 
-          {deskSnap.readerBook && (
+              <div className="mb-2 flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void executePrompt('Spin the Golden Orb')}
+                  className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-bold text-slate-950 hover:bg-amber-400"
+                >
+                  ✦ Spin Golden Orb
+                </button>
+              </div>
+              {deskSnap.readerBook && (
             <div className="mb-2 flex flex-wrap items-center gap-1">
               <button
                 type="button"

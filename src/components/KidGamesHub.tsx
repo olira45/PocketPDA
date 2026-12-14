@@ -1938,6 +1938,9 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
   const [lives, setLives] = useState(3);
   const [wave, setWave] = useState(1);
   const [gameOver, setGameOver] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const [resetTick, setResetTick] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -2086,12 +2089,16 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
       }
 
       inputRef.current.difficultyA = diffRef.current;
-      accum += dt;
-      while (accum >= STEP) {
-        engine.update(inputRef.current, hud);
-        inputRef.current.fireJustPressed = false;
-        surface.particles.step(STEP);
-        accum -= STEP;
+      if (!pausedRef.current) {
+        accum += dt;
+        while (accum >= STEP) {
+          engine.update(inputRef.current, hud);
+          inputRef.current.fireJustPressed = false;
+          surface.particles.step(STEP);
+          accum -= STEP;
+        }
+      } else {
+        accum = 0;
       }
 
       ctx.save();
@@ -2148,6 +2155,10 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
     };
   }, [gameId, resetTick, activeProfile, applyStickSample]);
 
+  useEffect(() => {
+    setPaused(false);
+  }, [gameId, resetTick]);
+
   const cycleNextGame = useCallback(() => {
     const idx = ARCADE_25_CATALOG.findIndex(g => g.id === gameId);
     const next = ARCADE_25_CATALOG[(idx + 1) % ARCADE_25_CATALOG.length];
@@ -2203,6 +2214,19 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
           ref={canvasRef}
           className="mx-auto block aspect-[380/300] w-full max-w-[480px] pointer-events-none select-none"
         />
+        {paused && !gameOver && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 p-4 text-center">
+            <div className="font-display text-xl font-black tracking-wider text-amber-300">PAUSED</div>
+            <p className="mt-1 text-xs font-semibold text-slate-300">Press START to resume</p>
+            <button
+              type="button"
+              onClick={() => setPaused(false)}
+              className="mt-3 rounded-full bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 shadow-lg"
+            >
+              Resume
+            </button>
+          </div>
+        )}
         {gameOver && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/85 p-4 text-center">
             <div className="font-display text-xl font-black text-amber-400">GAME OVER</div>
@@ -2226,11 +2250,13 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
         difficultyA={difficultyA}
         crtEnabled={crtEnabled}
         shaderMode={shaderMode}
+        paused={paused}
         onInputChange={applyStickSample}
         onSelectGame={cycleNextGame}
         onResetGame={() => setResetTick(t => t + 1)}
         onToggleDifficulty={() => setDifficultyA(d => !d)}
         onToggleCrt={() => setCrtEnabled(c => !c)}
+        onTogglePause={() => setPaused(p => !p)}
         onCycleShader={() =>
           setShaderMode((s) => {
             const next = s === 'CRT' ? 'GBA_LCD' : s === 'GBA_LCD' ? 'RAW_16BIT' : 'CRT';

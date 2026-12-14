@@ -1,21 +1,20 @@
 import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
 import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
-import { ArrowLeft, Brain, ChevronLeft, ChevronRight, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
+import { ArrowLeft, Brain, ChevronLeft, ChevronRight, List, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
 import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
 import SourceNotebookPanel from '../components/SourceNotebookPanel';
 import type { Book } from '../lib/library-db';
 import { getBook, saveBook, storageMessage } from '../lib/library-db';
 import { openPdf } from '../lib/pdf-tools';
-import { callAndroidAsync, exportDownloadFile, isRunningInAndroidApp, loadGeminiApiKey, saveGeminiApiKey } from '../lib/pda-db';
+import { callAndroidAsync, exportDownloadFile, isRunningInAndroidApp } from '../lib/pda-db';
 import { CitationStyle, createFlashcard, formatCitation, loadFlashcards, saveFlashcards } from '../lib/academic-db';
-import { GEMINI_MODELS, callStudyGemini } from '../lib/study-helper';
+import { buildOfflineQuizQuestions, extractVocabularyCandidates, summarizeOfflineText } from '../lib/wednesday-offline-nlp';
 import { useTheme } from '../lib/theme';
 import { hasSpeechEngine, speakUtterance, stopSpeaking as stopUnifiedSpeech } from '../lib/voice-service';
 import { addParkedThought } from '../lib/psychology-core';
 import { HorizonRoutePicker } from '../components/HorizonRoutePicker';
 import { localDateIsoFromDate, routeHorizonDirect } from '../lib/schedule-unified';
-import { summarizeOfflineText } from '../lib/wednesday-offline-nlp';
 import { setActiveDeskSnapshot } from '../lib/wednesday';
 
 type FontChoice = 'serif' | 'sans' | 'readable' | 'dyslexic';
@@ -127,10 +126,6 @@ function loadPrefs(): ReaderPrefs {
   } catch { return DEFAULT_PREFS; }
 }
 
-function loadGeminiKey(): string {
-  return loadGeminiApiKey();
-}
-
 function loadAnnotations(bookId: string): BookAnnotations {
   if (!bookId) return EMPTY_NOTES;
   try {
@@ -172,49 +167,6 @@ function loadCachedOcr(bookId: string, pageNum: number): string[] | null {
 function saveCachedOcr(bookId: string, pageNum: number, paras: string[]) {
   if (!bookId || !paras.length) return;
   try { localStorage.setItem(`pocket-library-ocr-${bookId}-${pageNum}`, JSON.stringify(paras)); } catch {}
-}
-
-async function ocrImageWithGemini(apiKey: string, jpegDataUrl: string): Promise<string> {
-  const cleanKey = apiKey.trim();
-  if (!cleanKey) throw new Error('No Gemini API key configured.');
-  const base64 = jpegDataUrl.includes(',') ? jpegDataUrl.split(',')[1] : jpegDataUrl;
-  let lastErr = 'Vision OCR error.';
-  for (const model of GEMINI_MODELS) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: 'Transcribe ALL readable text on this scanned book page verbatim in natural reading order. Separate paragraphs with a blank line. Do not add commentary.' },
-              { inlineData: { mimeType: 'image/jpeg', data: base64 } },
-            ],
-          },
-        ],
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      const text = (data?.candidates?.[0]?.content?.parts || [])
-        .map((p: { text?: string }) => p?.text || '')
-        .join('')
-        .trim();
-      if (text) return text;
-      const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
-      lastErr = `[${model}] Empty OCR response${reason ? ` (${reason})` : ''}.`;
-    } else {
-      lastErr = `[${model}] ${data?.error?.message || `Vision OCR error (${res.status})`}`;
-      if (res.status === 401 || res.status === 403) break;
-    }
-  }
-  throw new Error(lastErr);
-}
-
-async function callGemini(apiKey: string, prompt: string): Promise<string> {
-  return callStudyGemini(apiKey, prompt);
 }
 
 function buildStudyGuide(book: Book, notes: BookAnnotations): string {
@@ -355,6 +307,8 @@ export default function Reader() {
   const [busy, setBusy] = useState(true);
   const [visible, setVisible] = useState(true);
   const [showAa, setShowAa] = useState(false);
+  const [showChapters, setShowChapters] = useState(false);
+  const [chapters, setChapters] = useState<Array<{ title: string; pageNumber: number }>>([]);
   const [showNotes, setShowNotes] = useState(false);
   const [notesPanelMode, setNotesPanelMode] = useState<'notes' | 'brief'>('notes');
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
@@ -367,8 +321,6 @@ export default function Reader() {
   const [newPageNote, setNewPageNote] = useState('');
   const [copiedGuide, setCopiedGuide] = useState(false);
   const [annotations, setAnnotations] = useState<BookAnnotations>(() => loadAnnotations(id));
-  const [geminiKey, setGeminiKey] = useState<string>(loadGeminiKey);
-  const [showKeyInput, setShowKeyInput] = useState(() => !loadGeminiKey());
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiAnswer, setAiAnswer] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
@@ -409,7 +361,6 @@ export default function Reader() {
   const isPausedRef = useRef(false);
   const autoPageTurnRef = useRef(prefs.autoPageTurn ?? true);
   const speechRateRef = useRef(prefs.speechRate);
-  const geminiKeyRef = useRef(geminiKey);
   const activeTransLangRef = useRef('');
   const transCacheRef = useRef<Record<string, string[]>>({});
   const lastSpokenPageRef = useRef<number | null>(null);
@@ -425,12 +376,6 @@ export default function Reader() {
       try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
-  }
-
-  function saveApiKey(nextKey: string) {
-    setGeminiKey(nextKey);
-    geminiKeyRef.current = nextKey;
-    saveGeminiApiKey(nextKey);
   }
 
   function updateAnnotations(updater: (prev: BookAnnotations) => BookAnnotations) {
@@ -550,10 +495,8 @@ export default function Reader() {
         );
         if (!res.ok) throw new Error(res.error || 'Android on-device OCR failed.');
         rawText = res.text?.trim() || '';
-      } else if (geminiKeyRef.current.trim()) {
-        rawText = await ocrImageWithGemini(geminiKeyRef.current, jpegDataUrl);
       } else {
-        throw new Error('On-device OCR runs offline inside the Pixel APK, or set a free Gemini API key in AI Study while online.');
+        throw new Error('On-device OCR runs offline inside the Android APK.');
       }
 
       const paras = rawText
@@ -650,15 +593,7 @@ export default function Reader() {
     }
     const paras = await ensurePageParas(pNum);
     if (paras.length === 0) return [];
-    const joined = paras.join('\n---PARA---\n');
-    const prompt = `Translate the following book page into ${targetLang}. Keep the exact same "---PARA---" separator between paragraphs and return ONLY the translated text without commentary:\n\n${joined}`;
-    const rawOut = await callGemini(geminiKeyRef.current, prompt);
-    let outParas = rawOut.split(/\s*---PARA---\s*/).map(s => s.trim()).filter(Boolean);
-    if (outParas.length === 0) outParas = rawOut.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
-    saveCachedTranslation(id, pNum, targetLang, outParas);
-    transCacheRef.current[cacheKey] = outParas;
-    setTransMap(m => ({ ...m, [cacheKey]: outParas }));
-    return outParas;
+    throw new Error(`Offline translation to ${targetLang} requires a pre-cached translation on this page; original text remains available offline.`);
   }, [ensurePageParas, id]);
 
   async function runAiStudy(taskPrompt: string) {
@@ -668,10 +603,22 @@ export default function Reader() {
       const paras = await ensurePageParas(page);
       const rawText = paras.join('\n\n').trim();
       if (!rawText) throw new Error('This page has no readable text (it may be a scanned image).');
-      const fullPrompt = `Book: "${book.title}" by ${book.author || 'Unknown'} (Page ${page})\n\nPage text:\n${rawText.slice(0, 12000)}\n\nTask: ${taskPrompt}\nKeep the response clear, concise, and helpful for studying.`;
-      setAiAnswer(await callGemini(geminiKey, fullPrompt));
+      const lowerTask = taskPrompt.toLowerCase();
+      const pageCit = `p. ${page}`;
+      if (/quiz|question/.test(lowerTask)) {
+        const quizText = buildOfflineQuizQuestions(rawText, book.title, 3);
+        setAiAnswer(quizText || summarizeOfflineText(rawText, book.title, pageCit, 3));
+      } else if (/term|vocab|takeaway|key/.test(lowerTask)) {
+        const vocab = extractVocabularyCandidates(rawText, 6);
+        const summary = summarizeOfflineText(rawText, book.title, pageCit, 3);
+        setAiAnswer(
+          `${summary}${vocab.length > 0 ? `\n\nKey Terms: ${vocab.join(', ')}` : ''}`
+        );
+      } else {
+        setAiAnswer(summarizeOfflineText(rawText, book.title, pageCit, 4));
+      }
     } catch (e) {
-      setAiError((e as Error).message || 'Could not complete AI request.');
+      setAiError((e as Error).message || 'Could not complete offline page study.');
     } finally {
       setAiBusy(false);
     }
@@ -840,7 +787,7 @@ export default function Reader() {
         paras = activeTransLangRef.current
           ? await translatePageToLang(page, activeTransLangRef.current)
           : await ensurePageParas(page);
-        if (!paras.length && !activeTransLangRef.current && (isRunningInAndroidApp() || geminiKeyRef.current.trim())) {
+        if (!paras.length && !activeTransLangRef.current && isRunningInAndroidApp()) {
           paras = await runScannedPageOcr(page);
         }
         if (!isSpeakingRef.current) return;
@@ -929,7 +876,26 @@ export default function Reader() {
         const pdf = await (pdfRef.current ?? (pdfRef.current = openPdf(openedBook)));
         if (active) {
           setPdfDocState(pdf);
-          if ((pdf as unknown as { isVirtualTextDoc?: boolean }).isVirtualTextDoc) {
+          const vDoc = pdf as unknown as {
+            isVirtualTextDoc?: boolean;
+            chapters?: Array<{ title: string; startPage: number }>;
+            getOutline?: () => Promise<Array<{ title?: string; pageNumber?: number }>>;
+          };
+          if (typeof vDoc.getOutline === 'function') {
+            void vDoc.getOutline().then(outline => {
+              if (!active || !Array.isArray(outline)) return;
+              const mapped = outline
+                .filter(item => item && item.title)
+                .map(item => ({
+                  title: String(item.title),
+                  pageNumber: Math.max(1, Number(item.pageNumber) || 1),
+                }));
+              if (mapped.length > 0) setChapters(mapped);
+            }).catch(() => {});
+          } else if (Array.isArray(vDoc.chapters) && vDoc.chapters.length > 0) {
+            setChapters(vDoc.chapters.map(c => ({ title: c.title, pageNumber: c.startPage })));
+          }
+          if (vDoc.isVirtualTextDoc) {
             setViewMode('text');
             if (pdf.numPages > 0 && openedBook.totalPages !== pdf.numPages) {
               const synced = { ...openedBook, totalPages: pdf.numPages };
@@ -938,7 +904,9 @@ export default function Reader() {
             }
           }
         }
-      } catch {}
+      } catch (e) {
+        if (active) setError(storageMessage(e));
+      }
     }).catch(e => { if (active) { setError(storageMessage(e)); setBusy(false); } });
     return () => { active = false; };
   }, [id]);
@@ -1117,7 +1085,20 @@ export default function Reader() {
         )}
         <button type="button" onClick={() => { setMindPillOpen(v => !v); setMindSummary(''); }} aria-label="Park a Thought or Explain Page Plainly" title="Park a Thought or Explain Page Plainly" className={`grid h-8 w-8 place-items-center rounded-full ${night ? 'bg-white/10 text-[#d8e6dc]' : 'bg-black/5 text-[#263e37]'}`}><Brain size={15} /></button>
         <button type="button" data-testid="button-read-aloud" aria-label={isSpeaking?'Stop read-along':'Start read-along'} aria-pressed={isSpeaking} onClick={()=>void toggleSpeech()} className={`grid h-9 w-9 place-items-center rounded-full transition ${isSpeaking?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>{isSpeaking?<Square size={14} fill="currentColor"/>:<Volume2 size={18}/>}</button>
-        <button type="button" data-testid="button-ai-study" aria-label="Page Study & Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
+        {chapters.length > 0 && (
+          <button
+            type="button"
+            data-testid="button-chapters-toc"
+            aria-label="Chapters and Table of Contents"
+            title="Chapters / TOC"
+            onClick={() => { setShowAa(false); setShowChapters(s => !s); }}
+            className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-bold transition ${showChapters ? 'bg-[#45695a] text-white' : 'hover:bg-black/5'}`}
+          >
+            <List size={16} />
+            <span className="hidden sm:inline">TOC</span>
+          </button>
+        )}
+        <button type="button" data-testid="button-ai-study" aria-label="Page Study & Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowChapters(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
         <button type="button" data-testid="button-aa-menu" aria-label="Reading settings" aria-expanded={showAa} onClick={()=>setShowAa(s=>!s)} className={`h-9 rounded-full px-2.5 text-sm font-bold transition ${showAa?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>Aa</button>
         <button data-testid="button-night-reading" aria-label={night?'Turn off night reading':'Turn on night reading'} aria-pressed={night} onClick={toggleTheme} className="grid h-9 w-9 place-items-center rounded-full hover:bg-black/5">{night?<Sun size={18}/>:<Moon size={18}/>}</button>
         <button data-testid="button-reader-fullscreen" aria-label="Toggle fullscreen" onClick={()=>document.fullscreenElement?void document.exitFullscreen():void document.documentElement.requestFullscreen?.()} className="hidden h-9 w-9 place-items-center rounded-full hover:bg-black/5 sm:grid"><Maximize size={17}/></button>
@@ -1158,6 +1139,38 @@ export default function Reader() {
             </div>
           )}
         {mindSummary && <p className="mt-2 whitespace-pre-line rounded-lg bg-black/5 p-2 leading-relaxed dark:bg-white/5">{mindSummary}</p>}
+      </div>
+    )}
+
+    {showChapters && visible && chapters.length > 0 && (
+      <div data-testid="panel-chapters-toc" className={`fixed left-3 right-3 top-[64px] z-30 mx-auto max-h-[75dvh] max-w-md overflow-y-auto rounded-2xl border p-4 shadow-xl ${night ? 'border-white/15 bg-[#1f2f29] text-[#e6e4d8]' : 'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider opacity-75">Chapters &amp; Contents ({chapters.length})</span>
+          <button type="button" aria-label="Close chapters" onClick={() => setShowChapters(false)} className="rounded-full p-1 hover:bg-black/5"><X size={15} /></button>
+        </div>
+        <div className="space-y-1">
+          {chapters.map((ch, idx) => {
+            const isCurrent = page >= ch.pageNumber && (idx === chapters.length - 1 || page < chapters[idx + 1].pageNumber);
+            return (
+              <button
+                key={`${ch.pageNumber}-${idx}`}
+                type="button"
+                onClick={() => {
+                  movePage(ch.pageNumber);
+                  setShowChapters(false);
+                }}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs transition ${
+                  isCurrent
+                    ? 'bg-[#45695a] font-semibold text-white'
+                    : 'hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <span className="truncate">{ch.title}</span>
+                <span className={`shrink-0 font-mono text-[10px] ${isCurrent ? 'text-white/85' : 'opacity-60'}`}>p. {ch.pageNumber}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     )}
 
@@ -1551,19 +1564,11 @@ export default function Reader() {
       <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={()=>setShowAi(false)}>
         <div onClick={e=>e.stopPropagation()} className={`flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl border p-4 shadow-2xl sm:rounded-3xl ${night?'border-white/15 bg-[#1f2f29] text-[#e6e4d8]':'border-[#dcd7c5] bg-[#fffdf7] text-[#263e37]'}`}>
           <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2"><Sparkles size={17} className="text-[#45695a]"/><h2 className="font-display text-lg">AI Study &amp; Translate</h2><span className="text-[11px] opacity-60">Page {page}</span></div>
+            <div className="flex items-center gap-2"><Sparkles size={17} className="text-[#45695a]"/><h2 className="font-display text-lg">Offline Page Study</h2><span className="text-[11px] opacity-60">Page {page}</span></div>
             <div className="flex items-center gap-1">
-              <button type="button" onClick={()=>setShowKeyInput(s=>!s)} className="rounded-full border border-current/15 px-2.5 py-1 text-[11px] font-semibold">{geminiKey?'Key ✓':'Set Key'}</button>
               <button type="button" aria-label="Close Study Panel" onClick={()=>setShowAi(false)} className="rounded-full p-1.5 hover:bg-black/5"><X size={16}/></button>
             </div>
           </div>
-
-          {showKeyInput && (
-            <div className="mb-3 rounded-2xl border border-current/15 p-3 text-xs">
-              <p className="mb-1.5 opacity-80">Offline Page Study & Local Book Notes (100% on-device):</p>
-              <input type="password" value={geminiKey} onChange={e=>saveApiKey(e.target.value)} placeholder="AQ…" className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${night?'border-white/15 bg-black/20':'border-black/15 bg-white'}`}/>
-            </div>
-          )}
 
           <div className="mb-3">
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider opacity-65">Translate This Page</p>

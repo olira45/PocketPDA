@@ -25,9 +25,7 @@ import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import {
   getEducationStageMeta,
   loadEducationStage,
-  loadGeminiApiKey,
   loadStudyPrefs,
-  saveGeminiApiKey,
   saveStudyPrefs,
   type EducationStage,
   type PdaStore,
@@ -37,15 +35,9 @@ import {
 import { WednesdayVocationalSpine } from './WednesdayVocationalSpine';
 import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import {
-  buildCrossAppContext,
-  callStudyGemini,
   getFormationPromptBlock,
-  getGeminiRuntimeStatus,
   getWednesdayBrainState,
-  resetGeminiRuntimeStatus,
   runLocalStudyAssistant,
-  subscribeGeminiRuntimeStatus,
-  verifyGeminiConnection,
   type StudyActionKind,
 } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
@@ -151,15 +143,12 @@ export default function StudyHelperModal({
   const [favTeams, setFavTeams] = useState<string[]>(loadFavoriteTeams);
   const [newTeamInput, setNewTeamInput] = useState('');
   const [memories, setMemories] = useState<MemoryEntry[]>(loadWednesdayMemory);
-  const [apiKey, setApiKey] = useState<string>(loadGeminiApiKey);
   const [question, setQuestion] = useState(initialPrompt || '');
   const [thread, setThread] = useState<DeskThreadState>(getDeskThreadState);
   const [deskSnap, setDeskSnap] = useState<ActiveDeskSnapshot>(getActiveDeskSnapshot);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [testingConn, setTestingConn] = useState(false);
-  const [connResult, setConnResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [voiceSnap, setVoiceSnap] = useState<VoiceStatusSnapshot>({ state: 'idle', source: '', transcript: '', error: '' });
   const threadEndRef = useRef<HTMLDivElement>(null);
 
@@ -171,7 +160,6 @@ export default function StudyHelperModal({
   const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
   const [cardChecks, setCardChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [savedCardMsgIds, setSavedCardMsgIds] = useState<Record<string, boolean>>({});
-  const [geminiRuntime, setGeminiRuntime] = useState(getGeminiRuntimeStatus);
 
   useEffect(() => { if (propEducationStage) setEducationStage(propEducationStage); }, [propEducationStage]);
   useEffect(() => {
@@ -180,7 +168,6 @@ export default function StudyHelperModal({
     return () => window.removeEventListener('pocket-education-stage-changed', fn);
   }, []);
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
-  useEffect(() => subscribeGeminiRuntimeStatus(setGeminiRuntime), []);
   useEffect(() => () => { stopAllVoice(); }, []);
   useEffect(() => subscribeDeskThread(setThread), []);
   useEffect(() => subscribeActiveDesk(setDeskSnap), []);
@@ -229,24 +216,6 @@ export default function StudyHelperModal({
       ...prefs,
       scopes: { ...prefs.scopes, [key]: !prefs.scopes[key] },
     });
-  }
-
-  function handleKeyChange(val: string) {
-    setApiKey(val);
-    saveGeminiApiKey(val);
-    resetGeminiRuntimeStatus();
-    setConnResult(null);
-  }
-
-  async function handleTestConnection() {
-    setTestingConn(true);
-    setConnResult(null);
-    try {
-      const res = await verifyGeminiConnection(apiKey);
-      setConnResult(res);
-    } finally {
-      setTestingConn(false);
-    }
   }
 
   function isCandidateChecked(msgId: string, cand: OfflineFlashcardCandidate): boolean {
@@ -323,49 +292,22 @@ export default function StudyHelperModal({
             ? t('crossAppSummary')
             : t('quizMe');
 
-      const canUseAi = !prefs.localOnly && Boolean(apiKey.trim());
-      if (!canUseAi) {
-        const localOut = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes, educationStage);
-        appendDeskTurn(labelForTurn, {
-          text: localOut,
-          usedAi: false,
-          modeLabel: 'Wednesday On-Device',
-          topic: labelForTurn,
-        });
-        return;
-      }
-
-      const contextText = buildCrossAppContext(store, books, prefs.scopes);
-      const taskPrompt =
-        kind === 'today-plan'
-          ? 'Create a focused, realistic study plan for today based on my due tasks, calendar, reading progress, and recent study sessions.'
-          : kind === 'cross-summary'
-            ? 'Give me a concise cross-app summary of my current reading, tasks, upcoming schedule, and key notes.'
-            : 'Write 4 short self-test study questions (with brief answers) drawn from my recent notes, journal, and books.';
-
-      const langName = APP_LANG_LABELS[lang].name;
-      const formationSpec = getFormationPromptBlock(taskPrompt, langName, store, books, educationStage);
-      const recentBlock = thread.messages
-        .slice(-6)
-        .map(m => `${m.role === 'user' ? 'USER' : 'W.E.D.N.E.S.D.A.Y.'}: ${m.text}`)
-        .join('\n');
-      const fullPrompt = `You are W.E.D.N.E.S.D.A.Y. (${WEDNESDAY_FULL_NAME}), a calm, observant gentlemanly study partner in Pocket PDA.\n${formationSpec}${recentBlock ? `\n\nRECENT CONVERSATION:\n${recentBlock}` : ''}\n\nSHARED POCKET PDA DATA:\n${contextText}\n\nREQUEST: ${taskPrompt}`;
-      const result = await callStudyGemini(apiKey, fullPrompt);
+      const fallback = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes, educationStage);
       appendDeskTurn(labelForTurn, {
-        text: result,
-        usedAi: true,
-        modeLabel: 'Hybrid Brain · Live Gemini',
+        text: fallback,
+        usedAi: false,
+        modeLabel: 'W.E.D.N.E.S.D.A.Y. On-Device',
         topic: labelForTurn,
       });
-      speakWednesdayReply(result, lang);
+      speakWednesdayReply(fallback, lang);
     } catch (e) {
-      const msg = (e as Error).message || 'Could not reach Gemini; switched to local view.';
+      const msg = (e as Error).message || 'Switched to local desk view.';
       setError(msg);
       const fallback = runLocalStudyAssistant(kind, customText, store, books, prefs.scopes, educationStage);
       appendDeskTurn(kind, {
         text: fallback,
         usedAi: false,
-        modeLabel: 'Wednesday On-Device',
+        modeLabel: 'W.E.D.N.E.S.D.A.Y. On-Device',
       });
     } finally {
       setBusy(false);
@@ -426,7 +368,7 @@ export default function StudyHelperModal({
     stopAllVoice();
     onClose();
   };
-  const brain = getWednesdayBrainState(prefs.localOnly, apiKey, geminiRuntime);
+  const brain = getWednesdayBrainState(prefs.localOnly, '');
   const stageMeta = getEducationStageMeta(educationStage);
 
   return (
@@ -443,14 +385,9 @@ export default function StudyHelperModal({
         }`}
       >
         <div className="flex items-start gap-1.5">
-          <span className="mt-0.5 shrink-0">{brain.mode === 'hybrid-gemini' ? <Wifi size={11} /> : <Lock size={11} />}</span>
+          <span className="mt-0.5 shrink-0"><Lock size={11} /></span>
           <span>{brain.label} · LEVEL: {stageMeta.shortLabel}</span>
         </div>
-        {brain.lastError && (
-          <p className="text-[11px] font-semibold normal-case tracking-normal text-[#b24b3a] dark:text-[#f2a699]">
-            Gemini diagnostic: {brain.lastError}
-          </p>
-        )}
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -519,6 +456,14 @@ export default function StudyHelperModal({
               </div>
 
               <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runAction('custom', 'Spin the Golden Orb')}
+                  className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-bold text-slate-950 shadow-sm hover:bg-amber-400 disabled:opacity-50"
+                >
+                  ✦ Spin the Golden Orb
+                </button>
                 <button
                   type="button"
                   disabled={busy}

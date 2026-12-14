@@ -17,11 +17,15 @@ import {
   whispersyncStore
 } from '../lib/immersion-reader-engine';
 import {
+  auditQnxFat32SdxcManifest,
+  AUTO_CYBER_DEFENSE_CHECKLIST,
+  computeOfflinePntTelemetry,
+  downloadVcfGeoCards,
   inspectLongCodingHexString,
-  toggleLongCodingBit,
   simulateEducationalUds0x27Handshake,
   SOCKETCAN_DIFFERENTIAL_SANDBOX_FRAMES,
-  AUTO_CYBER_DEFENSE_CHECKLIST
+  toggleLongCodingBit,
+  type AudiVcfGeoWaypoint,
 } from '../lib/auto-can-embedded-dossier';
 import { speakUtterance } from '../lib/voice-service';
 import { triggerDoorKnockHapticAndSpring } from '../lib/door-physics-asmr';
@@ -46,6 +50,28 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
   const codingInspection = inspectLongCodingHexString(codingHex);
   const udsHandshake = simulateEducationalUds0x27Handshake();
   const lunarAlmanac = calculateOfflineLunarEphemeris();
+
+  const [qnxTotalFiles, setQnxTotalFiles] = useState(4200);
+  const [qnxFolderFiles, setQnxFolderFiles] = useState(450);
+  const [qnxDepth, setQnxDepth] = useState(4);
+  const [qnxCoverPx, setQnxCoverPx] = useState(500);
+  const [qnxFs, setQnxFs] = useState<'FAT32' | 'exFAT' | 'NTFS'>('FAT32');
+  const qnxAudit = auditQnxFat32SdxcManifest({
+    totalFiles: qnxTotalFiles,
+    maxFilesPerFolder: qnxFolderFiles,
+    maxDepth: qnxDepth,
+    maxCoverPx: qnxCoverPx,
+    filesystem: qnxFs,
+  });
+
+  const [vcfName, setVcfName] = useState('Audi Q5 Home Anchor');
+  const [vcfLat, setVcfLat] = useState('35.061500');
+  const [vcfLng, setVcfLng] = useState('-89.908200');
+  const [vcfNotice, setVcfNotice] = useState('');
+
+  const [pntDays, setPntDays] = useState(1);
+  const [pntTunnelSec, setPntTunnelSec] = useState(120);
+  const pntTelemetry = computeOfflinePntTelemetry({ orbitDays: pntDays, tunnelSeconds: pntTunnelSec });
 
   const currentLexCard = ALEXANDRIA_CORE_LEXICAL_VAULT[selectedHeadword] ?? ALEXANDRIA_CORE_LEXICAL_VAULT.prudence;
   const surfaceStyle = getEInkPaperSurfaceStyles(inkMode);
@@ -530,6 +556,86 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
                 </div>
               </div>
             ))}
+          </div>
+
+          <div style={{ padding: '12px', borderRadius: '12px', border: isEInk ? '2px solid #000000' : '1px solid #A855F7' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, marginBottom: '6px' }}>
+              💾 MODULE 6: 2013 AUDI Q5 QNX FAT32 SDXC COMPLIANCE AUDITOR —{' '}
+              <span style={{ color: qnxAudit.compliant ? '#34D399' : '#F87171' }}>
+                {qnxAudit.compliant ? 'PASS (QNX READY)' : 'NON-COMPLIANT'}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px', marginBottom: '8px', fontSize: '11px' }}>
+              <label>Total Files: <input type="number" value={qnxTotalFiles} onChange={(e) => setQnxTotalFiles(Number(e.target.value) || 0)} style={{ width: '76px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }} /></label>
+              <label>Folder Max: <input type="number" value={qnxFolderFiles} onChange={(e) => setQnxFolderFiles(Number(e.target.value) || 0)} style={{ width: '68px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }} /></label>
+              <label>Folder Depth: <input type="number" value={qnxDepth} onChange={(e) => setQnxDepth(Number(e.target.value) || 0)} style={{ width: '50px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }} /></label>
+              <label>Art px: <input type="number" value={qnxCoverPx} onChange={(e) => setQnxCoverPx(Number(e.target.value) || 0)} style={{ width: '60px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }} /></label>
+              <label>
+                Format:{' '}
+                <select value={qnxFs} onChange={(e) => setQnxFs(e.target.value as 'FAT32' | 'exFAT' | 'NTFS')} style={{ background: '#18181B', color: '#F4F4F5', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }}>
+                  <option value="FAT32">FAT32</option>
+                  <option value="exFAT">exFAT</option>
+                  <option value="NTFS">NTFS</option>
+                </select>
+              </label>
+            </div>
+            <div style={{ fontSize: '11px', lineHeight: 1.5 }}>
+              {qnxAudit.checks.map((c) => (
+                <div key={c.rule}>
+                  <strong>{c.pass ? '✓' : '✗'} {c.rule}:</strong> {c.value} (Cap: {c.limit}){!c.pass ? ` — Fix: ${c.fixHint}` : ''}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ padding: '12px', borderRadius: '12px', border: isEInk ? '2px solid #000000' : '1px solid #EC4899' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, marginBottom: '6px' }}>
+              📍 MODULE 7: AUDI MMI 3G+ .VCF GEO WAYPOINT EXPORTER + OFFLINE PNT RELATIVISTIC / ZUPT LAB
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px', fontSize: '11px' }}>
+              <input value={vcfName} onChange={(e) => setVcfName(e.target.value)} placeholder="Waypoint Name" style={{ flex: '1 1 160px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '4px 6px' }} />
+              <input value={vcfLat} onChange={(e) => setVcfLat(e.target.value)} placeholder="Lat" style={{ width: '95px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '4px 6px' }} />
+              <input value={vcfLng} onChange={(e) => setVcfLng(e.target.value)} placeholder="Lng" style={{ width: '95px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '4px 6px' }} />
+              <button
+                type="button"
+                onClick={() => {
+                  const list: AudiVcfGeoWaypoint[] = [];
+                  try {
+                    const raw = localStorage.getItem('meridian_offline_waypoints_v1');
+                    if (raw) {
+                      const arr = JSON.parse(raw) as Array<{ label?: string; name?: string; lat?: number; lng?: number; category?: string }>;
+                      for (const wp of arr) {
+                        if (typeof wp.lat === 'number' && typeof wp.lng === 'number') {
+                          list.push({ name: wp.label || wp.name || 'Saved Pin', lat: wp.lat, lng: wp.lng, category: wp.category });
+                        }
+                      }
+                    }
+                  } catch {}
+                  const parsedLat = parseFloat(vcfLat);
+                  const parsedLng = parseFloat(vcfLng);
+                  if (Number.isFinite(parsedLat) && Number.isFinite(parsedLng)) {
+                    list.unshift({ name: vcfName || 'Custom Destination', lat: parsedLat, lng: parsedLng, category: 'AUDI-Q5' });
+                  }
+                  downloadVcfGeoCards(list);
+                  setVcfNotice(`Exported ${Math.max(1, list.length)} MMI vCard GEO waypoint(s) (.vcf).`);
+                }}
+                style={{ padding: '4px 10px', borderRadius: '6px', fontWeight: 700, background: '#EC4899', color: '#FFFFFF', border: 'none', cursor: 'pointer' }}
+              >
+                Export .VCF (GEO)
+              </button>
+            </div>
+            {vcfNotice && <div style={{ fontSize: '11px', marginBottom: '6px', color: '#34D399' }}>{vcfNotice}</div>}
+
+            <div style={{ borderTop: '1px solid #27272A', paddingTop: '8px', marginTop: '6px', fontSize: '11px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+                <label>Unadjusted Orbit Days: <input type="number" min={1} max={30} value={pntDays} onChange={(e) => setPntDays(Number(e.target.value) || 1)} style={{ width: '56px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }} /></label>
+                <label>Tunnel Dead-Reckoning (sec): <input type="number" min={10} max={600} value={pntTunnelSec} onChange={(e) => setPntTunnelSec(Number(e.target.value) || 10)} style={{ width: '64px', background: 'transparent', border: '1px solid #52525B', borderRadius: '4px', padding: '2px 5px' }} /></label>
+              </div>
+              <div style={{ fontFamily: 'monospace', lineHeight: 1.5 }}>
+                <div><strong>GPS Relativity:</strong> SR ({pntTelemetry.specialRelUsPerDay} us/d) + GR (+{pntTelemetry.generalRelUsPerDay} us/d) = <strong>+{pntTelemetry.netClockUsPerDay} us/day</strong> ({pntTelemetry.uncorrectedRangeErrorKm} km uncorrected drift over {pntDays}d)</div>
+                <div><strong>ZUPT Drift Suppression:</strong> Unclamped IMU Drift = {pntTelemetry.zuptDriftUnclampedMeters} m → ZUPT Periodic Clamp = <strong>{pntTelemetry.zuptDriftClampedMeters} m</strong></div>
+              </div>
+            </div>
           </div>
         </div>
       )}

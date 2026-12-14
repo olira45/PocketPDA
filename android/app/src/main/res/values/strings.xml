@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pocket PDA</string>
-    <string name="widget_label">Pocket PDA Full-Page Briefing HUD</string>
-    <string name="widget_desc">Auto-sensing dark-glass Heads-Up Display: Live Clock, 7-Day Calendar, Matthew 7:7 Worship, Agenda &amp; 4-Wing Doors (86 Books · 25 Games)</string>
-    <string name="shortcut_scan_short">Scan Note</string>
-    <string name="shortcut_scan_long">Snap &amp; Scan Note</string>
+    <string name="widget_label">PocketPDA 2000s Today &amp; Utility Belt (v6.3.0)</string>
+    <string name="widget_desc">2000s PDA Windows Mobile Today stripes + BlackBerry quick-launch ribbon: Live Clock, Agenda &amp; Due Tasks, Meridian Ledger, Daily Verse, 7-Day Week Strip, 40 Books, W.E.D.N.E.S.D.A.Y., Meridian Belt &amp; Kid Mode</string>
+    <string name="shortcut_scan_short">Scan Doc</string>
+    <string name="shortcut_scan_long">Meridian Document Scanner</string>
     <string name="shortcut_note_short">Quick Note</string>
     <string name="shortcut_note_long">New Quick Note</string>
-    <string name="shortcut_wed_short">Wednesday</string>
-    <string name="shortcut_wed_long">Ask W.E.D.N.E.S.D.A.Y.</string>
+    <string name="shortcut_wed_short">W.E.D.N.E.S.D.A.Y.</string>
+    <string name="shortcut_wed_long">Open W.E.D.N.E.S.D.A.Y. Assistant</string>
     <string name="shortcut_bible_short">Daily Verse</string>
-    <string name="shortcut_bible_long">Open Holy Bible</string>
-    <string name="wednesday_widget_label">W.E.D.N.E.S.D.A.Y. Companion HUD (4x2)</string>
-    <string name="wednesday_widget_desc">Anodized obsidian &amp; gold 4x2 Steward HUD: Live Matthew 7:7 Briefing + Voice, Bible, Quick Note &amp; Audi Q5 Car Desk doors</string>
+    <string name="shortcut_bible_long">Open Scripture &amp; Daily Verse</string>
+    <string name="wednesday_widget_label">W.E.D.N.E.S.D.A.Y. PDA Ribbon (4x2)</string>
+    <string name="wednesday_widget_desc">Deterministic Offline Reference &amp; Study Organizer HUD (v6.3.0): Live Agenda + 40 Books, Scripture, Quick Note &amp; Meridian Vault doors</string>
 </resources>

@@ -26,7 +26,7 @@ const CHAINED_STAGES: StageDef[] = [
   },
   {
     id: 'llm',
-    label: '3. Text LLM Reasoning',
+    label: '3. Local Index & Term Matching',
     startMs: 3700,
     endMs: 6300,
     detail: 'Reading both descriptions & drafting text reply',

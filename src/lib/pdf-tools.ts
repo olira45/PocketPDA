@@ -39,18 +39,132 @@ export async function readPdf(file: File): Promise<Pick<Book, 'title' | 'author'
   };
 }
 
+const EPUB_CACHE_DB = 'pocket-library-epub-cache';
+const EPUB_CACHE_STORE = 'epubs';
+const epubMemoryCache = new Map<string, Blob>();
+
+function openEpubCacheDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(EPUB_CACHE_DB, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(EPUB_CACHE_STORE)) {
+        req.result.createObjectStore(EPUB_CACHE_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Could not open EPUB cache.'));
+  });
+}
+
+async function isValidEpubBlob(blob: Blob): Promise<boolean> {
+  if (!blob || blob.size < 32) return false;
+  if ((blob.type || '').toLowerCase().includes('text/html')) return false;
+  const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+  // ZIP local file header PK\x03\x04 (standard EPUB container)
+  if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
+    return true;
+  }
+  const headText = new TextDecoder('utf-8', { fatal: false }).decode(head).trimStart().toLowerCase();
+  if (headText.startsWith('<!doctype') || headText.startsWith('<html') || headText.startsWith('<')) {
+    return false;
+  }
+  return false;
+}
+
+async function getCachedEpubBlob(key: string): Promise<Blob | null> {
+  const mem = epubMemoryCache.get(key);
+  if (mem) return mem;
+  try {
+    const db = await openEpubCacheDb();
+    const blob = await new Promise<Blob | null>((resolve, reject) => {
+      const req = db.transaction(EPUB_CACHE_STORE, 'readonly').objectStore(EPUB_CACHE_STORE).get(key);
+      req.onsuccess = () => resolve((req.result as Blob | undefined) ?? null);
+      req.onerror = () => reject(req.error);
+    });
+    if (blob && (await isValidEpubBlob(blob))) {
+      epubMemoryCache.set(key, blob);
+      return blob;
+    }
+  } catch {
+    // IndexedDB unavailable; continue to Cache API / asset fetch
+  }
+  return null;
+}
+
+async function putCachedEpubBlob(key: string, blob: Blob): Promise<void> {
+  epubMemoryCache.set(key, blob);
+  try {
+    const db = await openEpubCacheDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(EPUB_CACHE_STORE, 'readwrite');
+      tx.objectStore(EPUB_CACHE_STORE).put(blob, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // Best-effort cache write
+  }
+}
+
+function buildVaultAssetUrls(vaultFile: string): string[] {
+  const clean = vaultFile.replace(/^\/+/, '');
+  const urls: string[] = [];
+  if (typeof document !== 'undefined' && document.baseURI) {
+    try {
+      urls.push(new URL(`books/${clean}`, document.baseURI).toString());
+    } catch {}
+  }
+  urls.push(`./books/${clean}`, `/books/${clean}`);
+  return Array.from(new Set(urls));
+}
+
+async function loadVaultEpubBlob(vaultFile: string): Promise<Blob> {
+  const clean = vaultFile.replace(/^\/+/, '');
+  const cachedIdb = await getCachedEpubBlob(clean);
+  if (cachedIdb) return cachedIdb;
+
+  const candidates = buildVaultAssetUrls(clean);
+
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open('pocket-pda-books-vault-v1');
+      for (const url of candidates) {
+        const hit = await cache.match(url, { ignoreSearch: true });
+        if (hit && !(hit.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+          const blob = await hit.blob();
+          if (await isValidEpubBlob(blob)) {
+            await putCachedEpubBlob(clean, blob);
+            return blob;
+          }
+        }
+      }
+    } catch {
+      // Cache API unavailable
+    }
+  }
+
+  for (const url of candidates) {
+    try {
+      const resp = await fetch(url);
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (!resp.ok || ct.includes('text/html')) continue;
+      const blob = await resp.blob();
+      if (!(await isValidEpubBlob(blob))) continue;
+      await putCachedEpubBlob(clean, blob);
+      return blob;
+    } catch {
+      // Try next candidate URL
+    }
+  }
+
+  throw new Error(`Vault file ${clean} could not be loaded as a valid offline EPUB.`);
+}
+
 export async function openPdf(book: Book) {
   if (book.pdf.type === 'application/vnd.pocket-vault-epub+json') {
     const meta = JSON.parse(await book.pdf.text()) as { vaultFile: string };
-    let resp = await fetch(`/books/${meta.vaultFile}`, { cache: 'default' }).catch(() => null);
-    if (!resp || !resp.ok || (resp.headers.get('content-type') || '').includes('text/html')) {
-      const relUrl = new URL(`books/${meta.vaultFile}`, document.baseURI).toString();
-      resp = await fetch(relUrl, { cache: 'no-store' });
-    }
-    if (!resp.ok || (resp.headers.get('content-type') || '').includes('text/html')) {
-      throw new Error(`Vault file ${meta.vaultFile} is unavailable offline. Refresh once while connected.`);
-    }
-    const epubBlob = await resp.blob();
+    const epubBlob = await loadVaultEpubBlob(meta.vaultFile);
     return (await openVirtualDocument({ ...book, pdf: epubBlob })) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
   }
   const bytes = new Uint8Array(await book.pdf.arrayBuffer());

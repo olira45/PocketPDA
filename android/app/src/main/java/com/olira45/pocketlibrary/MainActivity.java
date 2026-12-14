@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -68,6 +69,7 @@ import org.json.JSONObject;
 
 import android.content.SharedPreferences;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -219,11 +221,22 @@ public class MainActivity extends Activity {
                     } catch (IOException ignored) {}
                 }
 
-                // 2. Fallback to baked-in APK assets/www/ (also serves unchanged packs/)
+                // 2. Fallback to baked-in APK assets/www/ then assets/public/ (also serves unchanged packs/ and books/)
                 try {
-                    InputStream stream = getAssets().open("www/" + path);
+                    InputStream stream = openApkWebAsset(path);
                     return new WebResourceResponse(guessMime(path), "UTF-8", 200, "OK", noCacheHeaders, stream);
                 } catch (IOException e) {
+                    // Never return SPA index.html for missing binary, data, pack, or script assets
+                    if (isNonHtmlAssetPath(path)) {
+                        return new WebResourceResponse(
+                                "text/plain",
+                                "UTF-8",
+                                404,
+                                "Not Found",
+                                noCacheHeaders,
+                                new ByteArrayInputStream(new byte[0])
+                        );
+                    }
                     // 3. SPA route fallback (prefer live_www/index.html if active)
                     File liveIndex = resolveSafeLiveFile("index.html");
                     if (liveIndex != null) {
@@ -232,7 +245,7 @@ public class MainActivity extends Activity {
                         } catch (IOException ignored) {}
                     }
                     try {
-                        InputStream fallback = getAssets().open("www/index.html");
+                        InputStream fallback = openApkWebAsset("index.html");
                         return new WebResourceResponse("text/html", "UTF-8", 200, "OK", noCacheHeaders, fallback);
                     } catch (IOException ignored) {
                         return null;
@@ -361,6 +374,7 @@ public class MainActivity extends Activity {
         initTextToSpeech();
         extractIncomingIntent(getIntent());
         ReminderReceiver.ensureNotificationChannel(getApplicationContext());
+        ReminderReceiver.refreshLockScreenUtilityBarIfEnabled(getApplicationContext());
         requestRuntimeMicAndNotificationPermissionsOnce();
         registerModernBackHandler();
     }
@@ -1189,9 +1203,25 @@ public class MainActivity extends Activity {
             if ("quick_note".equals(feature)) return "/?action=quick-note";
             if ("ask_wednesday".equals(feature)) return "/?action=wednesday";
             if ("daily_bible".equals(feature)) return "/?action=bible";
+            if ("kid_mode".equals(feature)) return "/?action=kid-mode";
+            if ("meridian".equals(feature)) return "/meridian";
+            if ("meridian_vault".equals(feature)) return "/meridian/vault";
+            if ("meridian_ledger".equals(feature)) return "/meridian/ledger";
+            if ("meridian_maps".equals(feature)) return "/meridian/maps";
+            if ("meridian_toolbox".equals(feature)) return "/meridian/toolbox";
+            if ("meridian_scanner".equals(feature)) return "/meridian/scanner";
+            if ("library".equals(feature)) return "/library";
+            if ("parlor_arcade".equals(feature)) return "/?action=parlor-arcade";
+            if ("today".equals(feature)) return "/?tab=today";
         }
         Uri data = intent.getData();
         if (data != null && "pocketpda".equals(data.getScheme())) {
+            String host = data.getHost();
+            String path = data.getPath();
+            if ("meridian".equals(host)) {
+                return (path != null && !path.isEmpty()) ? "/meridian" + path : "/meridian";
+            }
+            if ("library".equals(host)) return "/library";
             String act = data.getQueryParameter("action");
             if (act != null && !act.isEmpty()) return "/?action=" + act;
             String tab = data.getQueryParameter("tab");
@@ -1313,8 +1343,43 @@ public class MainActivity extends Activity {
         return new String(baos.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    private InputStream openApkWebAsset(String relPath) throws IOException {
+        try {
+            return getAssets().open("www/" + relPath);
+        } catch (IOException primary) {
+            try {
+                return getAssets().open("public/" + relPath);
+            } catch (IOException ignored) {
+                throw primary;
+            }
+        }
+    }
+
+    private static boolean isNonHtmlAssetPath(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("books/") || lower.startsWith("packs/") || lower.startsWith("assets/")) {
+            return true;
+        }
+        return lower.endsWith(".epub")
+                || lower.endsWith(".pdf")
+                || lower.endsWith(".json")
+                || lower.endsWith(".wasm")
+                || lower.endsWith(".mjs")
+                || lower.endsWith(".js")
+                || lower.endsWith(".css")
+                || lower.endsWith(".png")
+                || lower.endsWith(".jpg")
+                || lower.endsWith(".jpeg")
+                || lower.endsWith(".webp")
+                || lower.endsWith(".webm")
+                || lower.endsWith(".svg")
+                || lower.endsWith(".woff2")
+                || lower.endsWith(".ico");
+    }
+
     private JSONObject readAssetJson(String assetPath) {
-        try (InputStream is = getAssets().open(assetPath)) {
+        String rel = assetPath.startsWith("www/") ? assetPath.substring(4) : assetPath;
+        try (InputStream is = openApkWebAsset(rel)) {
             return new JSONObject(readStreamToString(is));
         } catch (Exception ignored) {
             return null;
@@ -1383,22 +1448,46 @@ public class MainActivity extends Activity {
     private void reconcileLiveBundleOnStartup() {
         try {
             File liveDir = getLiveWwwDir();
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+
+            long apkVersionCode = 0L;
+            long apkLastUpdateTime = 0L;
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (pi != null) {
+                    apkVersionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                            ? pi.getLongVersionCode()
+                            : (long) pi.versionCode;
+                    apkLastUpdateTime = pi.lastUpdateTime;
+                }
+            } catch (Exception ignored) {}
+
+            long prevVersionCode = prefs.getLong("ota_apk_version_code", -1L);
+            long prevLastUpdateTime = prefs.getLong("ota_apk_last_update_time", -1L);
+            boolean apkWasUpdated = (apkVersionCode > 0L && apkVersionCode != prevVersionCode)
+                    || (apkLastUpdateTime > 0L && apkLastUpdateTime != prevLastUpdateTime);
+
+            if (apkWasUpdated) {
+                prefs.edit()
+                        .putLong("ota_apk_version_code", apkVersionCode)
+                        .putLong("ota_apk_last_update_time", apkLastUpdateTime)
+                        .apply();
+            }
+
             if (!liveDir.isDirectory()) return;
 
             File liveIndex = new File(liveDir, "index.html");
             JSONObject liveVer = readFileJson(new File(liveDir, "version.json"));
             JSONObject apkVer = readAssetJson("www/version.json");
 
-            // Wipe live_www if incomplete or if installed APK is newer or equal
-            if (!liveIndex.isFile() || liveVer == null || isFirstBuildNewerOrEqual(apkVer, liveVer)) {
+            // Wipe live_www if APK binary changed, incomplete, or installed APK version is newer/equal
+            if (apkWasUpdated || !liveIndex.isFile() || liveVer == null || isFirstBuildNewerOrEqual(apkVer, liveVer)) {
                 deleteRecursively(liveDir);
-                SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
                 prefs.edit().putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply();
                 return;
             }
 
             // Self-healing 2-strike boot watchdog for live OTA bundles
-            SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
             boolean pending = prefs.getBoolean("ota_boot_pending", false);
             int fails = prefs.getInt("ota_boot_fails", 0);
             if (pending) {
@@ -1444,7 +1533,8 @@ public class MainActivity extends Activity {
     }
 
     private String sha256OfAsset(String assetPath) {
-        try (InputStream is = getAssets().open(assetPath)) {
+        String rel = assetPath.startsWith("www/") ? assetPath.substring(4) : assetPath;
+        try (InputStream is = openApkWebAsset(rel)) {
             return sha256OfStream(is);
         } catch (Exception ignored) {
             return "";
@@ -1619,7 +1709,7 @@ public class MainActivity extends Activity {
                         continue;
                     }
                     if (expectedSha.equalsIgnoreCase(sha256OfAsset("www/" + relPath))) {
-                        try (InputStream is = getAssets().open("www/" + relPath)) {
+                        try (InputStream is = openApkWebAsset(relPath)) {
                             copyStreamToFile(is, destFile);
                         }
                         continue;
@@ -1751,7 +1841,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void updateHomeWidget(String jsonPayload) {
-            runOnUiThread(() -> PocketWidgetProvider.saveWidgetDataAndRefresh(getApplicationContext(), jsonPayload));
+            runOnUiThread(() -> {
+                Context ctx = getApplicationContext();
+                PocketWidgetProvider.saveWidgetDataAndRefresh(ctx, jsonPayload);
+                ReminderReceiver.refreshLockScreenUtilityBarIfEnabled(ctx);
+            });
+        }
+
+        @JavascriptInterface
+        public void setLockScreenUtilityBar(boolean enabled, String jsonPayload) {
+            runOnUiThread(() -> ReminderReceiver.updateLockScreenUtilityBar(
+                    getApplicationContext(),
+                    enabled,
+                    jsonPayload
+            ));
         }
 
         @JavascriptInterface

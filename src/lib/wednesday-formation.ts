@@ -729,30 +729,22 @@ export function buildFormationLessonReplyWithMeta(params: {
   ];
 
   if (ranked.length > 0) {
-    lines.push('**Plain Building Blocks (Step by Step):**');
+    lines.push('**Key Points From Passage:**');
     ranked.forEach((r, idx) => {
       lines.push(`${idx + 1}. ${r.text}`);
     });
   } else if (cleanText) {
-    lines.push(`**Core Idea in Plain Words:** ${cleanText.slice(0, 280)}`);
+    lines.push(`**Passage Summary:** ${cleanText.slice(0, 280)}`);
   } else {
     lines.push(
-      `**Plain Starting Point:** Think about ${terms[0] || title} one step at a time—identify what problem it solves first, then see how each piece supports the goal.`
+      `**Study Anchor:** Break ${terms[0] || title} down into key definitions and supporting evidence from your active source.`
     );
   }
-
-  lines.push('');
-  lines.push(`**Everyday Analogy (${analogy.title}):** ${analogy.picture} In daily life, ${analogy.takeaway.charAt(0).toLowerCase()}${analogy.takeaway.slice(1)}`);
 
   if (terms.length > 0) {
     lines.push('');
     lines.push(
-      `**Plain-Words Check:** Try putting ${terms.slice(0, 3).map(t => `"${t}"`).join(', ')} into one casual sentence as if explaining it over coffee; tap **Teach It Back** whenever you want me to check your phrasing.`
-    );
-  } else {
-    lines.push('');
-    lines.push(
-      '**Practical Step:** Sum up the one sentence you would keep from this passage in everyday words, then tap **Teach It Back** or **Make flashcards** if you want to lock it into memory.'
+      `**Key Terms:** ${terms.slice(0, 4).map(t => `"${t}"`).join(', ')}. Tap **Teach It Back** to check recall or **Make flashcards** to save.`
     );
   }
 
@@ -782,38 +774,21 @@ export function buildFormationVolleyReplyWithMeta(params: {
   excludeAnalogyIds?: string[];
   educationStage?: EducationStage;
 }): { text: string; analogyId: string } {
-  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds, educationStage } = params;
-  const stageMeta = educationStage ? getEducationStageMeta(educationStage) : null;
+  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds } = params;
   const analogy = selectEverydayAnalogy(`${query} ${deskEvidenceText || ''}`, 'volley', excludeAnalogyIds);
-  const extremes = checkPairedExtremes(`${query} ${deskEvidenceText || ''}`);
 
-  const lines: string[] = [
-    `Let us unpack this thoughtfully from the ground up${stageMeta ? ` (${stageMeta.shortLabel} Lens)` : ''}—setting jargon aside so the main idea stands clearly on the table.`,
-  ];
-
+  const lines: string[] = [];
   if (deskEvidenceText) {
-    lines.push('');
     lines.push(
-      `**Grounded On Your Desk${deskSources?.length ? ` (${deskSources.slice(0, 3).join(', ')})` : ''}:**\n${deskEvidenceText}`
+      `**Grounded Reference${deskSources?.length ? ` (${deskSources.slice(0, 3).join(', ')})` : ''}:** ${deskEvidenceText}`
     );
+  } else {
+    lines.push(`**Study Topic:** ${query.trim()}`);
   }
-
-  lines.push('');
-  lines.push(`**Everyday Picture (${analogy.title}):** ${analogy.picture} That shows why ${analogy.takeaway.charAt(0).toLowerCase()}${analogy.takeaway.slice(1)}`);
-
-  if (extremes) {
+  if (memoryLine) {
     lines.push('');
-    lines.push(
-      `**Steady-Center Check:** Notice two opposite ditches here—${extremes.leftExtreme} on one side, and ${extremes.rightExtreme} on the other. Holding the steady center looks like ${extremes.steadyCenter}.`
-    );
+    lines.push(memoryLine);
   }
-
-  lines.push('');
-  lines.push(
-    `**Peace Studies Lens (Human & Moral Cost):** When any view turns into daily habit, measure what it actually costs the neighbor sitting across from you—truth holds brightest when paired with mercy and constructive restraint.${
-      memoryLine ? ` ${memoryLine}` : ''
-    }`
-  );
 
   return { text: lines.join('\n'), analogyId: analogy.id };
 }

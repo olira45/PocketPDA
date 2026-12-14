@@ -1018,7 +1018,7 @@ export function OfflineAudiobookReader({
                 <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
                   <div className="font-semibold text-slate-900">Apple (iPhone / iPad / Mac)</div>
                   <p className="leading-relaxed">
-                    <strong>Settings → Accessibility → Spoken Content → Voices</strong> — download free <strong>Siri</strong>, <strong>Enhanced</strong>, or <strong>Premium</strong> offline neural voices (Ava, Allison, Evan). Also great with <strong>Voice Dream Reader</strong>.
+                    <strong>Settings → Accessibility → Spoken Content → Voices</strong> — download free <strong>Siri</strong>, <strong>Enhanced</strong>, or <strong>Premium</strong> offline voices (Ava, Allison, Evan). Also great with <strong>Voice Dream Reader</strong>.
                   </p>
                 </div>
                 <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
@@ -1065,7 +1065,7 @@ export function OfflineAudiobookReader({
                     <tr>
                       <td className="py-2 px-3 font-medium text-slate-900">Voice Engine</td>
                       <td className="py-2 px-3">Remote server-farm models</td>
-                      <td className="py-2 px-3">Local 50–500MB neural voice packs on your CPU/NPU</td>
+                      <td className="py-2 px-3">Local 50–500MB offline voice packs on your CPU/NPU</td>
                     </tr>
                   </tbody>
                 </table>

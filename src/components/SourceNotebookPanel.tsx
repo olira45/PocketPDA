@@ -19,7 +19,7 @@ import {
 import { saveVaultFile } from '../lib/files-vault';
 import type { Book } from '../lib/library-db';
 import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
-import { exportBinaryFile, loadGeminiApiKey, loadStudyPrefs, type PdaNote } from '../lib/pda-db';
+import { exportBinaryFile, type PdaNote } from '../lib/pda-db';
 import {
   buildDocumentFromPassages,
   ensureBookPagesIndexed,
@@ -109,14 +109,12 @@ export default function SourceNotebookPanel({
         });
       }
 
-      const studyPrefs = loadStudyPrefs();
-      const apiKey = loadGeminiApiKey();
       const res = await runSourceNotebookQuery({
         query: q,
         sources: indexedSources,
         notes: includeNotes ? notes : [],
-        geminiKey: apiKey,
-        localOnly: studyPrefs.localOnly,
+        geminiKey: '',
+        localOnly: true,
         titleHint,
       });
       setResult(res);
@@ -307,7 +305,7 @@ export default function SourceNotebookPanel({
         <div className="space-y-2.5 rounded-xl border border-[#45695a]/30 bg-[#45695a]/[0.05] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#45695a] dark:text-[#b7d6c6]">
-              {result.usedAi ? 'Source-Grounded Gemini Brief' : 'Offline Passage Synthesis'} · {result.sources.length} Source(s)
+              Offline Passage Synthesis · {result.sources.length} Source(s)
             </span>
             {onSaveToNotes && result.covered && (
               <button

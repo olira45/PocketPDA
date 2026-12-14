@@ -89,7 +89,7 @@ export const LEARNER_POSITIONING: LearnerAudienceSection[] = [
     title: 'College Students & Professors',
     subtitle: 'Full seminar workflow: syllabi, citations, scanned packets & lecture packaging',
     highlights: [
-      'Syllabus-to-Semester Auto-Planner parses PDF/CSV/ICS syllabi into Calendar deadlines and prioritized Tasks offline or via Gemini.',
+      'Syllabus-to-Semester Auto-Planner parses PDF/CSV/ICS syllabi into Calendar deadlines and prioritized Tasks offline.',
       'SM-2 Spaced-Repetition Flashcards + Wednesday Voice Quiz turn highlights and vocabulary into scheduled active recall.',
       'Citation & Bibliography Studio formats MLA, APA, Chicago, and BibTeX with publisher, edition, year, ISBN/DOI, and page numbers.',
       'On-Device ML Kit Page OCR + Bilingual Side-by-Side Reader unlock scanned course packets and parallel language texts.',
@@ -349,9 +349,7 @@ export function collectSystemCheckSnapshot(input: {
       pageOcrStatus !== 'unavailable' ? 'ready' : 'needs-setup',
       pageOcrStatus === 'android-mlkit'
         ? 'On-device Android ML Kit Text Recognition ready offline.'
-        : pageOcrStatus === 'gemini-vision'
-          ? 'Online Gemini Vision OCR ready.'
-          : 'Runs strictly on-device inside the Android APK.'
+        : 'Runs strictly on-device inside the Android APK.'
     ),
     mk(
       'accessibility-bilingual',
@@ -387,9 +385,7 @@ export function collectSystemCheckSnapshot(input: {
       'Academic Studio: Syllabus-to-Semester Auto-Planner',
       'Extracts assignments and exams from uploaded .pdf, .txt, .csv, or .ics syllabi straight into Tasks & Calendar.',
       'ready',
-      geminiKey && !studyPrefs.localOnly && online
-        ? 'Offline parser + online Gemini extraction both ready.'
-        : 'Offline regex syllabus extractor ready.'
+      'Offline regex syllabus extractor ready.'
     ),
     mk(
       'citations-class-pack',
@@ -420,12 +416,8 @@ export function collectSystemCheckSnapshot(input: {
       'Voice & Assistant',
       'W.E.D.N.E.S.D.A.Y. Assistant & Memory Bank',
       'Offline deterministic command router, structured study tools, Memory Bank, and voice I/O.',
-      studyPrefs.localOnly ? 'ready' : geminiKey && online ? 'ready' : 'needs-setup',
-      studyPrefs.localOnly
-        ? `Local-Only mode active · ${memoryEntries.length} Memory Bank entry(s) ready.`
-        : geminiKey && online
-          ? `Gemini AI + ${memoryEntries.length} Memory Bank entry(s) ready.`
-          : `Offline assistant ready (${memoryEntries.length} Memory Bank entries).`
+      'ready',
+      `Offline personal assistant + ${memoryEntries.length} Memory Bank entry(s) ready.`
     ),
     mk(
       'dictionary-multilang',

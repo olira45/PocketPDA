@@ -50,7 +50,7 @@ public class PocketWidgetProvider extends AppWidgetProvider {
 
     private static PendingIntent routePendingIntent(Context context, int requestCode, String openRoute) {
         Intent i = new Intent(context, MainActivity.class);
-        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         i.putExtra("open_route", openRoute);
         return PendingIntent.getActivity(
                 context,
@@ -67,42 +67,74 @@ public class PocketWidgetProvider extends AppWidgetProvider {
 
         SharedPreferences prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(WIDGET_JSON_KEY, "");
-        String title = "86 Books · 25 Games · 21 Rooms · Offline HUD";
-        String badge = "v6.1.5 · 64-Bit";
-        String body = "Focus: Worship, Study & Organization Ready · Tap for Schedule & Tasks";
+
+        String version = "6.3.0";
+        String badge = "v6.3.0 · Offline";
+        String todayLine = "Tap to open Today Agenda, Notes & Schedule";
+        String nextEvent = "WEEK STRIP · TAP FOR SCHEDULE";
+        int taskCount = 0;
+        int bookCount = 40;
+        String verseRef = "Psalm 119:105";
+        String verseText = "Thy word is a lamp unto my feet, and a light unto my path.";
+        String ledgerLine = "Meridian Belt: Vault · Vector Maps · CSV Ledger";
+        String activeStage = "Adult";
 
         if (raw != null && !raw.isEmpty()) {
             try {
                 JSONObject obj = new JSONObject(raw);
+                String v = obj.optString("version", "");
+                if (!v.isEmpty()) version = v;
                 String b = obj.optString("badge", "");
-                String m = obj.optString("body", "");
-                if (!b.isEmpty()) badge = b.replace("6.1.3", "6.1.5");
-                if (!m.isEmpty()) body = m.replace("6 Games", "25 Games");
+                String tl = obj.optString("todayLine", obj.optString("body", ""));
+                String ne = obj.optString("nextEvent", "");
+                if (obj.has("taskCount")) taskCount = obj.optInt("taskCount", 0);
+                if (obj.has("bookCount")) bookCount = Math.max(1, obj.optInt("bookCount", 40));
+                String vr = obj.optString("verseRef", "");
+                String vt = obj.optString("verseText", "");
+                String ll = obj.optString("ledgerLine", "");
+                String st = obj.optString("activeStage", "");
+
+                if (!b.isEmpty()) badge = "v" + version + " · " + b;
+                if (!tl.isEmpty()) todayLine = tl;
+                if (!ne.isEmpty()) nextEvent = "NEXT: " + ne;
+                if (!vr.isEmpty()) verseRef = vr;
+                if (!vt.isEmpty()) verseText = vt;
+                if (!ll.isEmpty()) ledgerLine = ll;
+                if (!st.isEmpty()) activeStage = st;
             } catch (Exception ignored) {
             }
         }
 
+        String headerSubtitle = "PocketPDA v" + version + " · " + bookCount + " Books · 6 Games · Offline";
+
         if (isCompact) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.pocket_widget_compact);
-            views.setTextViewText(R.id.widget_title, "✦ Pocket PDA · 86 Books · 25 Games");
+            views.setTextViewText(R.id.widget_title, headerSubtitle);
             views.setTextViewText(R.id.widget_badge, badge);
-            views.setTextViewText(R.id.widget_body, body);
+            views.setTextViewText(R.id.widget_body, todayLine + " · " + ledgerLine);
 
             views.setOnClickPendingIntent(R.id.widget_root, routePendingIntent(context, 5001, "/?tab=today"));
-            views.setOnClickPendingIntent(R.id.widget_btn_scan, routePendingIntent(context, 5002, "/?action=scan-note"));
-            views.setOnClickPendingIntent(R.id.widget_btn_note, routePendingIntent(context, 5003, "/?action=quick-note"));
-            views.setOnClickPendingIntent(R.id.widget_btn_wed, routePendingIntent(context, 5004, "/?action=wednesday"));
-            views.setOnClickPendingIntent(R.id.widget_btn_bible, routePendingIntent(context, 5005, "/?action=bible"));
+            views.setOnClickPendingIntent(R.id.widget_btn_wed, routePendingIntent(context, 5002, "/?action=wednesday"));
+            views.setOnClickPendingIntent(R.id.widget_btn_library, routePendingIntent(context, 5003, "/library"));
+            views.setOnClickPendingIntent(R.id.widget_btn_meridian, routePendingIntent(context, 5004, "/meridian/vault"));
+            views.setOnClickPendingIntent(R.id.widget_btn_scan, routePendingIntent(context, 5005, "/meridian/scanner"));
+            views.setOnClickPendingIntent(R.id.widget_btn_note, routePendingIntent(context, 5006, "/?action=quick-note"));
             appWidgetManager.updateAppWidget(appWidgetId, views);
             return;
         }
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.pocket_widget);
-        views.setTextViewText(R.id.widget_title, title);
-        views.setTextViewText(R.id.widget_badge, badge);
-        views.setTextViewText(R.id.widget_body, body);
+        views.setTextViewText(R.id.widget_title, headerSubtitle);
+        views.setTextViewText(R.id.widget_badge, "v" + version);
+        views.setTextViewText(R.id.widget_stage_chip, activeStage + " · " + taskCount + " Due");
+        views.setTextViewText(R.id.widget_body, todayLine);
+        views.setTextViewText(R.id.widget_ledger_line, ledgerLine);
+        views.setTextViewText(R.id.widget_verse_ref, "DAILY VERSE · " + verseRef.toUpperCase(Locale.US));
+        views.setTextViewText(R.id.widget_verse_text, verseText);
+        views.setTextViewText(R.id.widget_next_event, nextEvent);
+        views.setTextViewText(R.id.widget_btn_library, bookCount + " Books");
 
-        // Live Offline 7-Day Week Calendar Calculation
+        // Live Offline 7-Day Sunday-Saturday Week Strip
         Calendar now = Calendar.getInstance();
         String monthLabel = new SimpleDateFormat("MMMM yyyy", Locale.US).format(now.getTime()).toUpperCase(Locale.US);
         views.setTextViewText(R.id.widget_cal_month, monthLabel);
@@ -123,18 +155,28 @@ public class PocketWidgetProvider extends AppWidgetProvider {
             cursor.add(Calendar.DAY_OF_MONTH, 1);
         }
 
-        // Direct 0ms Room Doors
+        // Direct Deep-Link Routing Across Today Stripes & BlackBerry Ribbon
         views.setOnClickPendingIntent(R.id.widget_root, routePendingIntent(context, 5010, "/?tab=today"));
-        views.setOnClickPendingIntent(R.id.widget_btn_ask_top, routePendingIntent(context, 5011, "/?action=wednesday"));
-        views.setOnClickPendingIntent(R.id.widget_btn_bible, routePendingIntent(context, 5012, "/?action=bible"));
-        views.setOnClickPendingIntent(R.id.widget_btn_stillness, routePendingIntent(context, 5013, "/?action=stillness"));
-        views.setOnClickPendingIntent(R.id.widget_cal_card, routePendingIntent(context, 5014, "/?action=tasks"));
-        views.setOnClickPendingIntent(R.id.widget_btn_wed, routePendingIntent(context, 5015, "/?action=wednesday"));
-        views.setOnClickPendingIntent(R.id.widget_btn_car, routePendingIntent(context, 5016, "/?action=car-desk"));
-        views.setOnClickPendingIntent(R.id.widget_btn_parlor, routePendingIntent(context, 5017, "/?action=parlor-arcade"));
-        views.setOnClickPendingIntent(R.id.widget_btn_library, routePendingIntent(context, 5018, "/library"));
-        views.setOnClickPendingIntent(R.id.widget_btn_scan, routePendingIntent(context, 5019, "/?action=scan-note"));
-        views.setOnClickPendingIntent(R.id.widget_btn_note, routePendingIntent(context, 5020, "/?action=quick-note"));
+        views.setOnClickPendingIntent(R.id.widget_btn_meridian, routePendingIntent(context, 5011, "/meridian"));
+        views.setOnClickPendingIntent(R.id.widget_btn_ask_top, routePendingIntent(context, 5012, "/?action=wednesday"));
+        views.setOnClickPendingIntent(R.id.widget_today_stripe, routePendingIntent(context, 5013, "/?tab=today"));
+        views.setOnClickPendingIntent(R.id.widget_ledger_line, routePendingIntent(context, 5014, "/meridian/ledger"));
+        views.setOnClickPendingIntent(R.id.widget_stage_chip, routePendingIntent(context, 5015, "/?action=kid-mode"));
+        views.setOnClickPendingIntent(R.id.widget_btn_bible, routePendingIntent(context, 5016, "/?action=bible"));
+        views.setOnClickPendingIntent(R.id.widget_btn_stillness, routePendingIntent(context, 5017, "/?action=stillness"));
+        views.setOnClickPendingIntent(R.id.widget_cal_card, routePendingIntent(context, 5018, "/?action=tasks"));
+
+        // Bottom 2x5 BlackBerry Quick-Launch Ribbon
+        views.setOnClickPendingIntent(R.id.widget_btn_today, routePendingIntent(context, 5020, "/?tab=today"));
+        views.setOnClickPendingIntent(R.id.widget_btn_library, routePendingIntent(context, 5021, "/library"));
+        views.setOnClickPendingIntent(R.id.widget_btn_wed, routePendingIntent(context, 5022, "/?action=wednesday"));
+        views.setOnClickPendingIntent(R.id.widget_btn_scan, routePendingIntent(context, 5023, "/meridian/scanner"));
+        views.setOnClickPendingIntent(R.id.widget_btn_note, routePendingIntent(context, 5024, "/?action=quick-note"));
+        views.setOnClickPendingIntent(R.id.widget_btn_vault, routePendingIntent(context, 5025, "/meridian/vault"));
+        views.setOnClickPendingIntent(R.id.widget_btn_ledger, routePendingIntent(context, 5026, "/meridian/ledger"));
+        views.setOnClickPendingIntent(R.id.widget_btn_maps, routePendingIntent(context, 5027, "/meridian/maps"));
+        views.setOnClickPendingIntent(R.id.widget_btn_parlor, routePendingIntent(context, 5028, "/?action=parlor-arcade"));
+        views.setOnClickPendingIntent(R.id.widget_btn_kidmode, routePendingIntent(context, 5029, "/?action=kid-mode"));
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }

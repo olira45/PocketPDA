@@ -42,7 +42,6 @@ import {
   loadFlashcards,
   generateMondaySaturdayStudyPlan,
   parseSyllabusText,
-  parseSyllabusWithGemini,
   reviewFlashcard,
   saveExamGoals,
   saveFlashcards,
@@ -57,7 +56,7 @@ import type { SheetData, SlideItem } from '../lib/office-suite';
 import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
 import { exportForgeDocument } from '../lib/document-forge';
 import { buildFlashcardsOfflineHtml } from '../lib/offline-html-export';
-import { exportBinaryFile, exportDownloadFile, getEducationStageMeta, loadEducationStage, loadGeminiApiKey, type EducationStage, type PdaEvent, type PdaTask } from '../lib/pda-db';
+import { exportBinaryFile, exportDownloadFile, getEducationStageMeta, loadEducationStage, type EducationStage, type PdaEvent, type PdaTask } from '../lib/pda-db';
 import { parseTextWithCitations } from '../lib/source-notebook';
 import { dispatchWednesdayAction } from '../lib/wednesday';
 import { extractPdfTextFromFile } from '../lib/pdf-tools';
@@ -269,7 +268,7 @@ export default function AcademicStudioModal({
       setSyllabusRaw(text);
       const parsed = parseSyllabusText(text);
       setExtracted(parsed);
-      notify(parsed.length ? `Extracted ${parsed.length} date(s) from ${file.name}.` : 'Loaded file text; tap Extract or try AI.');
+      notify(parsed.length ? `Extracted ${parsed.length} date(s) from ${file.name}.` : 'Loaded file text; tap Extract to parse dates offline.');
     } catch (err) {
       notify((err as Error)?.message || 'Could not read syllabus file.');
     } finally {
@@ -277,30 +276,11 @@ export default function AcademicStudioModal({
     }
   }
 
-  async function handleParseSyllabus(useAi: boolean) {
+  async function handleParseSyllabus(_useAi: boolean) {
     if (!syllabusRaw.trim()) return;
-    if (!useAi) {
-      const items = parseSyllabusText(syllabusRaw);
-      setExtracted(items);
-      notify(items.length ? `Parsed ${items.length} syllabus item(s) offline.` : 'No explicit dates detected. Try AI Parse or include MM/DD dates.');
-      return;
-    }
-    const key = loadGeminiApiKey();
-    if (!key) {
-      notify('Using offline syllabus parser (100% on-device).');
-      return;
-    }
-    setSyllabusBusy(true);
-    try {
-      const items = await parseSyllabusWithGemini(syllabusRaw, key);
-      setExtracted(items);
-      notify(`AI extracted ${items.length} structured item(s).`);
-    } catch (err) {
-      notify((err as Error)?.message || 'AI syllabus extraction failed; using offline parser.');
-      setExtracted(parseSyllabusText(syllabusRaw));
-    } finally {
-      setSyllabusBusy(false);
-    }
+    const items = parseSyllabusText(syllabusRaw);
+    setExtracted(items);
+    notify(items.length ? `Parsed ${items.length} syllabus item(s) offline.` : 'No explicit dates detected. Include MM/DD dates to extract items.');
   }
 
   function handleImportExtracted() {

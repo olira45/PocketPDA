@@ -391,3 +391,40 @@ export async function executeVeronicaProtocol(
     hits: activeHits
   };
 }
+
+let cachedVerticalSliceNodes: BlueLabelNode[] | null = null;
+let verticalSliceLoadPromise: Promise<BlueLabelNode[]> | null = null;
+
+export async function loadOfflineVerticalSliceNodesAsync(): Promise<BlueLabelNode[]> {
+  if (cachedVerticalSliceNodes && cachedVerticalSliceNodes.length > 0) {
+    return cachedVerticalSliceNodes;
+  }
+  if (verticalSliceLoadPromise) return verticalSliceLoadPromise;
+  if (typeof fetch !== 'function') return [];
+
+  verticalSliceLoadPromise = (async () => {
+    const urls: string[] = [];
+    if (typeof document !== 'undefined' && document.baseURI) {
+      try {
+        urls.push(new URL('packs/vertical-slice-sample.json', document.baseURI).toString());
+      } catch {}
+    }
+    urls.push('./packs/vertical-slice-sample.json', '/packs/vertical-slice-sample.json');
+    for (const url of Array.from(new Set(urls))) {
+      try {
+        const res = await fetch(url);
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || ct.includes('text/html')) continue;
+        const data = (await res.json()) as { nodes?: BlueLabelNode[] };
+        if (data && Array.isArray(data.nodes) && data.nodes.length > 0) {
+          cachedVerticalSliceNodes = data.nodes;
+          return cachedVerticalSliceNodes;
+        }
+      } catch {}
+    }
+    verticalSliceLoadPromise = null;
+    return cachedVerticalSliceNodes ?? [];
+  })();
+
+  return verticalSliceLoadPromise;
+}

@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="11dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -20,12 +20,13 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/wed_widget_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:text="✦ W.E.D.N.E.S.D.A.Y. · v6.1.5"
+                android:text="W.E.D.N.E.S.D.A.Y. · v6.3.0"
                 android:textColor="#FBBF24"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -33,9 +34,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:text="86 Books · 25 Games · 21 Rooms Ready"
+                android:text="40 Books · 6 Games · Deterministic PDA · Offline"
                 android:textColor="#34D399"
-                android:textSize="10sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -44,13 +45,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_badge_emerald"
-            android:paddingLeft="8dp"
+            android:paddingLeft="7dp"
             android:paddingTop="3dp"
-            android:paddingRight="8dp"
+            android:paddingRight="7dp"
             android:paddingBottom="3dp"
-            android:text="64-Bit · 0ms"
+            android:text="v6.3.0 · Offline"
             android:textColor="#6EE7B7"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -58,81 +59,102 @@
         android:id="@+id/wed_widget_status"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="7dp"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="6dp"
         android:layout_weight="1"
         android:background="@drawable/widget_card_scripture"
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:maxLines="2"
-        android:paddingLeft="10dp"
-        android:paddingRight="10dp"
-        android:text="“Ask, seek, knock — and the door will be opened to you.” · Matthew 7:7"
+        android:paddingLeft="9dp"
+        android:paddingRight="9dp"
+        android:text="Local Reference Index Ready · Search 40 Books, Notes &amp; Scripture"
         android:textColor="#F4F4F5"
-        android:textSize="11sp" />
+        android:textSize="10.5sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:weightSum="5">
 
         <TextView
             android:id="@+id/wed_btn_talk"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="🎙️ Ask"
-            android:textColor="#FFFBEB"
-            android:textSize="11sp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:singleLine="true"
+            android:text="Search"
+            android:textColor="#111827"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/wed_btn_library"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_outline_pill"
+            android:gravity="center"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:singleLine="true"
+            android:text="40 Books"
+            android:textColor="#FDE68A"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/wed_btn_bible"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_outline_pill"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="✝️ Bible"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:singleLine="true"
+            android:text="Verse"
             android:textColor="#7DD3FC"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/wed_btn_note"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_outline_pill"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="✒️ Note"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:singleLine="true"
+            android:text="+ Note"
             android:textColor="#6EE7B7"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/wed_btn_car"
+            android:id="@+id/wed_btn_meridian"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:background="@drawable/widget_outline_pill"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="🚗 Q5"
-            android:textColor="#FCA5A5"
-            android:textSize="11sp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:singleLine="true"
+            android:text="Vault"
+            android:textColor="#93C5FD"
+            android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

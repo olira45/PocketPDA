@@ -1,21 +1,26 @@
 import { useEffect as useCarEffect, useState as useCarState } from 'react';
 import { CarDeskCockpit } from './components/CarDeskCockpit';
 import { ColossalWebDock } from './components/ColossalWebDock';
+import { DiagnosticsOmnitrixRoom } from './components/DiagnosticsOmnitrixRoom';
+import { SettingsTargetTester } from './components/SettingsTargetTester';
 import {
   ensureTinpetBooted as ensureCarTinpetBooted,
+  getTinpetAuditLog,
   getTinpetRuntimeSnapshot as getCarTinpetSnapshot,
   subscribeTinpetRuntime as subscribeCarTinpetRuntime,
+  switchTinpetModality,
 } from './lib/tinpet-runtime';
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen, RefreshCw } from 'lucide-react';
 import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
 import KidModeDesk from './components/KidModeDesk';
-import { loadPdaStore, savePdaStore, toLocalDateIso, type EducationStage } from './lib/pda-db';
+import { loadPdaStore, saveEducationStage, savePdaStore, toLocalDateIso, type EducationStage } from './lib/pda-db';
 import { type Book } from './lib/library-db';
 import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
+import MeridianShell from './meridian/MeridianShell';
 import { I18nProvider } from './lib/i18n';
 import { startLiveSyncEngine } from './lib/live-sync';
 import { isKioskMode, isRunningOnTv, loadEducationStage } from './lib/pda-db';
@@ -79,8 +84,8 @@ function GlobalCompanionAndTracking() {
     const onAction = (ev: Event) => {
       const action = (ev as CustomEvent<WednesdayActionType>).detail;
       if (!action) return;
-      if (action.type === 'navigate' && action.target === '/library') {
-        setLocation('/library');
+      if (action.type === 'navigate' && (action.target === '/library' || action.target.startsWith('/meridian'))) {
+        setLocation(action.target);
         return;
       }
       if (action.type === 'open-book-page') {
@@ -148,9 +153,23 @@ function NotFound() {
 }
 
 function KidModeGuard({ children }: { children: ReactNode }) {
-  const [stage, setStage] = useState<EducationStage>(() => loadEducationStage());
+  const [location] = useLocation();
+  const [stage, setStage] = useState<EducationStage>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('action') === 'kid-mode') {
+      saveEducationStage('elementary');
+      return 'elementary';
+    }
+    return loadEducationStage();
+  });
   const [books] = useState<Book[]>(() => (loadPdaStore() as { books?: Book[] }).books ?? []);
   const [notes, setNotes] = useState<ReturnType<typeof loadPdaStore>['notes']>(() => loadPdaStore().notes);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('action') === 'kid-mode') {
+      saveEducationStage('elementary');
+      setStage('elementary');
+    }
+  }, [location]);
 
   useEffect(() => {
     const onStage = (ev: Event) => {
@@ -167,7 +186,7 @@ function KidModeGuard({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (stage === 'elementary') {
+  if (stage === 'elementary' && !location.startsWith('/meridian') && !location.startsWith('/library') && !location.startsWith('/read/')) {
     return (
       <KidModeDesk
         books={books}
@@ -200,6 +219,8 @@ export default function App() {
   const [webDockActive, setWebDockActive] = useCarState(
     () => getCarTinpetSnapshot().modality === 'POCKET_STATION_DOCK',
   );
+  const [carDiagnosticsOpen, setCarDiagnosticsOpen] = useCarState(false);
+  const [carAuditEntries, setCarAuditEntries] = useCarState(() => getTinpetAuditLog());
   useCarEffect(() => {
     void ensureCarTinpetBooted().then(() => {
       setCarDeskActive(getCarTinpetSnapshot().modality === 'CAR_DESK');
@@ -208,6 +229,7 @@ export default function App() {
     return subscribeCarTinpetRuntime((snap) => {
       setCarDeskActive(snap.modality === 'CAR_DESK');
       setWebDockActive(snap.modality === 'POCKET_STATION_DOCK');
+      setCarAuditEntries(getTinpetAuditLog());
     });
   }, []);
 
@@ -255,6 +277,8 @@ export default function App() {
           <Switch>
             <Route path="/" component={Pda} />
             <Route path="/pda" component={Pda} />
+            <Route path="/meridian" component={MeridianShell} />
+            <Route path="/meridian/:view" component={MeridianShell} />
             <Route path="/library" component={Library} />
             <Route path="/read/:id" component={Reader} />
             <Route component={NotFound} />
@@ -276,7 +300,29 @@ export default function App() {
         </RoutedErrorBoundary>
       </I18nProvider>
     
-      {carDeskActive && <CarDeskCockpit />}
+      {carDeskActive && (
+        <CarDeskCockpit onOpenDiagnosticsVault={() => setCarDiagnosticsOpen(true)} />
+      )}
+      {carDiagnosticsOpen && (
+        <div className="fixed inset-0 z-[120] overflow-y-auto bg-slate-950/90 p-4 backdrop-blur-md sm:p-6">
+          <div className="mx-auto max-w-3xl">
+            <DiagnosticsOmnitrixRoom
+              auditEntries={carAuditEntries}
+              onModalityChanged={(next) => {
+                void switchTinpetModality(next);
+              }}
+              onClose={() => setCarDiagnosticsOpen(false)}
+            >
+              <SettingsTargetTester
+                panelBg="border-slate-800 bg-slate-900/80 text-slate-100"
+                subText="text-slate-400"
+                inputCls="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
+                onStatusMessage={() => {}}
+              />
+            </DiagnosticsOmnitrixRoom>
+          </div>
+        </div>
+      )}
       {webDockActive && <ColossalWebDock />}
     </ThemeProvider>
   );
