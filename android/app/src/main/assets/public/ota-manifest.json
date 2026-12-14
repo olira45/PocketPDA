@@ -3,19 +3,19 @@
   "version": "6.2.0",
   "codename": "Mark VI: Colossal",
   "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.2.0)",
-  "builtAt": "2026-12-13T23:04:24.590Z",
-  "bundleHash": "a76d218aa108bc2de7ac84e91fbfc43750a93145cd835df27416e8601ff6db67",
-  "totalShellBytes": 50259049,
+  "builtAt": "2026-12-14T01:44:50.621Z",
+  "bundleHash": "37eb82157dca64c0247ef4d185f144f0e9d650764871804afaf56d590b85b576",
+  "totalShellBytes": 50256870,
   "totalPackBytes": 13025167,
   "files": [
     {
       "path": "index.html",
-      "sha256": "6b685786a649600d930dd98077273b3cc16091694fd4543ef23fe34bdd420f39",
+      "sha256": "6ce4fc037fb91128b28749e775788cbd30076fea30dfdf02d5efc1e9f681abeb",
       "bytes": 1611
     },
     {
       "path": "version.json",
-      "sha256": "675466d816a5890850fe42d71342fbdfe7bb38c3cd0472c3548d20f3cea8a925",
+      "sha256": "ba369b86f3bd1d32fef4a8347bfd327e4fe6edda81bcca2a346966cf0844098a",
       "bytes": 164
     },
     {
@@ -89,12 +89,12 @@
       "bytes": 3078874
     },
     {
-      "path": "assets/index-CvZz6Hoc.css",
-      "sha256": "4793fb350e8bd82446f3043048b10c635c28af0a7c30bddbd0238616259ba84d",
-      "bytes": 166645
+      "path": "assets/index-B4DChYQm.css",
+      "sha256": "bce15727de2f37015c436accbcd08f656ec41aee9b00167a45d9fc5c166520e3",
+      "bytes": 164466
     },
     {
-      "path": "assets/index-DKMX2_I7.js",
+      "path": "assets/index-Qe9CbNQ0.js",
       "sha256": "11053e75ba9752653412679d9ad36f77b3dd6bdeb1ce93b26255f16aea7cd5f7",
       "bytes": 2953058
     },
