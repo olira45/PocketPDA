@@ -246,6 +246,10 @@ export const ART_APPRECIATION_CARDS: readonly ArtMovementCard[] = [
 export function getArtsStageGuidance(stage: EducationStage, domain: 'music' | 'art'): string {
   if (domain === 'music') {
     switch (stage) {
+      case 'kids':
+        return 'Clap steady beats, sing simple echo songs, and explore high vs. low sounds on bright piano keys.';
+      case 'elem_lower':
+        return 'Keep a steady 4-beat pulse, match middle C–G with Do–Re–Mi, and tell fast vs. slow tempos.';
       case 'elementary':
         return 'Hear high vs. low notes, clap steady 4-beat rhythms, and match your voice to middle piano keys.';
       case 'middle_school':
@@ -254,11 +258,13 @@ export function getArtsStageGuidance(stage: EducationStage, domain: 'music' | 'a
         return 'Practice breath support across vocal passaggi, build I–IV–V–I triads, and train interval ear recognition.';
       case 'undergraduate':
         return 'Analyze four-part SATB voice leading, harmonic progressions, and healthy resonance without throat tension.';
-      case 'post_graduate':
-        return 'Synthesize vocal pedagogy, modal counterpoint, and acoustic formant tuning for solo or choral leadership.';
     }
   }
   switch (stage) {
+    case 'kids':
+      return 'Name bright colors, spot circles/squares/stars, and share what feels joyful in a picture.';
+    case 'elem_lower':
+      return 'Find mirror symmetry, warm vs. cool colors, and trace big shapes in stories and nature.';
     case 'elementary':
       return 'Spot warm vs. cool colors, big shapes, and tell what story a painting or sculpture shows.';
     case 'middle_school':
@@ -267,8 +273,6 @@ export function getArtsStageGuidance(stage: EducationStage, domain: 'music' | 'a
       return 'Analyze chiaroscuro lighting, linear perspective, and historical context across painting, architecture, and photography.';
     case 'undergraduate':
       return 'Critique formal composition, iconography, and medium constraints across Western, sacred, and folk traditions.';
-    case 'post_graduate':
-      return 'Evaluate aesthetic theory, patronage, material conservation, and cross-cultural visual literacy.';
   }
 }
 

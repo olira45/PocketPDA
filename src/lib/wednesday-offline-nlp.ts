@@ -451,7 +451,12 @@ export function evaluateTeachItBackOffline(
   } else {
     affirmedPoints.push('You stepped back from the page and started building the idea in your own voice.');
   }
-  const minBreathWords = educationStage === 'elementary' ? 8 : educationStage === 'middle_school' ? 10 : 12;
+  const minBreathWords =
+    educationStage === 'kids' || educationStage === 'elem_lower' || educationStage === 'elementary'
+      ? 8
+      : educationStage === 'middle_school'
+        ? 10
+        : 12;
   if (expClean.split(/\s+/).length >= minBreathWords) {
     affirmedPoints.push('Your explanation has enough breathing room to connect the cause and outcome cleanly.');
   }
@@ -480,7 +485,7 @@ export function evaluateTeachItBackOffline(
     blindSpots.push({
       kind: 'Silent Logical Leap',
       detail:
-        educationStage === 'post_graduate'
+        educationStage === 'undergraduate'
           ? 'Trace the explicit hinge premise ("because..." or "since...") so the inference step is fully defensible.'
           : 'Add one clear "because..." or "which leads to..." link showing why the first step produces the outcome.',
     });
@@ -492,7 +497,7 @@ export function evaluateTeachItBackOffline(
     blindSpots.push({
       kind: 'Borrowed Example',
       detail:
-        educationStage === 'elementary' || educationStage === 'middle_school'
+        educationStage === 'kids' || educationStage === 'elem_lower' || educationStage === 'elementary' || educationStage === 'middle_school'
           ? 'Give one quick picture from home, shop, or daily life in your own words.'
           : 'Pair the idea with one ordinary everyday example of your own rather than relying on the textbook phrasing.',
     });

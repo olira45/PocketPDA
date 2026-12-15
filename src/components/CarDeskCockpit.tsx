@@ -927,6 +927,15 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
   const vitals = AUDI_Q5_VEHICLE_PROFILE.roadsideVitals;
   const nextPendingTask = activeTasks.find((t) => !t.completed);
   const effectiveArcadeDpr = Math.min(display.targetCanvasDpr, perf.canvasDprCap);
+  const [liveClock, setLiveClock] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  );
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setLiveClock(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const focusCls = (id: string) =>
     focusedId === id
@@ -943,11 +952,11 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
       onWheel={(e) => engineRef.current?.handleWheel(e.nativeEvent)}
     >
       {/* TOP MMI CHROME HEADER + TL / TR SOFTKEYS */}
-      <header className="flex items-center justify-between gap-2 border-b border-[#27362f] bg-[#101815] px-3 py-2">
+      <header className="flex items-center justify-between gap-2 border-b border-[#27362f] bg-gradient-to-b from-[#17211d] to-[#101815] px-3 py-2">
         <button
           type="button"
           onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'TL' })}
-          className="shrink-0 rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#8fd0b0]"
+          className="shrink-0 rounded-t-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
         >
           [TL: {cornerConfig.TL.label}]
         </button>
@@ -955,7 +964,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 text-[#e0a23b]">
             <Car size={15} />
-            2013 AUDI Q5 · MARK VII NOSTALGIA
+            2013 AUDI Q5 · MARK VII.2 MMI 3G+
           </span>
           <span className="colossal-secondary-detail text-[#a8b5ae]">
             {weather.tempF}°F {weather.locationLabel}
@@ -987,34 +996,53 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         <button
           type="button"
           onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'TR' })}
-          className="shrink-0 rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#8fd0b0]"
+          className="shrink-0 rounded-t-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
         >
           [TR: {cornerConfig.TR.label}]
         </button>
       </header>
 
-      {postShiftQuiet && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/50 bg-[#0d1512] px-4 py-1.5 text-[11px] text-emerald-200">
-          <span>
-            <strong>Reading the Room:</strong> Post-Shift Quiet Decompression Active — dimmed cabin contrast, uninvited trivia muted.
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              speakCarVoice(
-                'Be still, and know that I am God. Breathe in slowly for four seconds, hold softly, and exhale.',
-                0.84
-              )
-            }
-            className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-100 hover:bg-emerald-500/25"
-          >
-            Play Calm Stillness
-          </button>
-        </div>
-      )}
+      {/* MIDDLE VIEWPORT WITH LEFT CURVED AMBER MMI SCROLL-ARC ACCENT */}
+      <div className="relative flex min-h-0 flex-col">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 18 220"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-y-2 left-0.5 z-10 h-[calc(100%-16px)] w-3 opacity-80"
+        >
+          <path
+            d="M 14 6 Q 2 110 14 214"
+            fill="none"
+            stroke="#e0a23b"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeOpacity="0.8"
+          />
+          <circle cx="8" cy="110" r="2.5" fill="#e0a23b" />
+        </svg>
 
-      {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT */}
-      <main className="min-h-0 overflow-y-auto p-3 md:overflow-hidden">
+        {postShiftQuiet && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/50 bg-[#0d1512] px-5 py-1.5 text-[11px] text-emerald-200">
+            <span>
+              <strong>Reading the Room:</strong> Post-Shift Quiet Decompression Active — dimmed cabin contrast, uninvited trivia muted.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                speakCarVoice(
+                  'Be still, and know that I am God. Breathe in slowly for four seconds, hold softly, and exhale.',
+                  0.84
+                )
+              }
+              className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-100 hover:bg-emerald-500/25"
+            >
+              Play Calm Stillness
+            </button>
+          </div>
+        )}
+
+        {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT */}
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 pl-5 md:overflow-hidden">
         {view === 'dashboard' && (
           <div className="grid min-h-0 grid-cols-1 gap-3 md:h-full md:grid-cols-12">
             {/* LEFT 45% (5 cols): Real-Picture OSM Dark / Offline Vector GPS Map */}
@@ -1700,15 +1728,16 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
             </section>
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
-      {/* PERSISTENT B8.5 MMI DECK + BL / BR SOFTKEYS + BACK & MENU */}
-      <footer className="border-t border-[#27362f] bg-[#101815] px-3 py-2">
+      {/* PERSISTENT B8.5 MMI DECK + BL / BR SOFTKEYS + BACK & MENU + OEM STATUS BAR */}
+      <footer className="border-t border-[#27362f] bg-gradient-to-t from-[#0b100e] to-[#101815] px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'BL' })}
-            className="rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold text-[#8fd0b0]"
+            className="rounded-b-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
           >
             [BL: {cornerConfig.BL.label}]
           </button>
@@ -1770,10 +1799,17 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
           <button
             type="button"
             onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'BR' })}
-            className="rounded-lg border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold text-[#8fd0b0]"
+            className="rounded-b-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
           >
             [BR: {cornerConfig.BR.label}]
           </button>
+        </div>
+
+        {/* Bottom Audi MMI 3G+ OEM Status Bar */}
+        <div className="mt-1.5 flex items-center justify-between border-t border-white/10 pt-1 text-[10px] font-bold tracking-widest text-[#a8b5ae]">
+          <span>TMC · OFFLINE NAV READY</span>
+          <span className="text-[#e0a23b]">{liveClock}</span>
+          <span>BT · PIXEL 6 · {obdTelemetry?.connected ? 'ELM327 LIVE' : 'MMI 3G+'}</span>
         </div>
       </footer>
     </div>

@@ -44,6 +44,7 @@ import { SiliconHardwareLab } from './SiliconHardwareLab';
 import { TouchstoneExhibitionView } from './TouchstoneExhibitionView';
 import { UnifiedGpsMap } from './UnifiedGpsMap';
 import WednesdayParlor from './WednesdayParlor';
+import NewHopeLearningHub from './NewHopeLearningHub';
 import { loadPDASnapshot, savePDASnapshot } from '../meridian/lib/db';
 import type { PDADataSnapshot } from '../meridian/types/pda';
 import { VaultModule } from '../meridian/modules/VaultModule';
@@ -61,6 +62,7 @@ import {
   useDisplayProfile,
 } from '../lib/display-engine';
 import {
+  loadEducationStage,
   loadPdaStore,
   savePdaStore,
   toLocalDateIso,
@@ -115,6 +117,7 @@ type WebTabId =
   | 'chapel'
   | 'maps'
   | 'alexandria'
+  | 'pedagogy'
   | 'games'
   | 'vault'
   | 'ledger'
@@ -132,6 +135,7 @@ const WEB_ROOM_META: Readonly<Record<WebTabId, { readonly label: string; readonl
   chapel: { label: 'Chapel & Stillness', Icon: Sparkles },
   maps: { label: 'GPS Maps', Icon: Navigation },
   alexandria: { label: 'Alexandria 20', Icon: Layers },
+  pedagogy: { label: 'New Hope Studio', Icon: Sparkles },
   games: { label: 'Game Parlor', Icon: Gamepad2 },
   vault: { label: 'AES-256 Vault', Icon: Lock },
   ledger: { label: 'Finance Ledger', Icon: Wallet },
@@ -608,6 +612,7 @@ export const ColossalWebDock: React.FC = () => {
                 ['chapel', 'Chapel & Stillness', Sparkles],
                 ['maps', 'GPS & Radar Maps', Navigation],
                 ['alexandria', 'Alexandria 20 Pillars', Layers],
+                ['pedagogy', 'New Hope Studio', Sparkles],
                 ['games', 'Atari & Board Games', Gamepad2],
                 ['vault', 'AES-256 Vault', Lock],
                 ['ledger', 'Finance Ledger', Wallet],
@@ -1013,6 +1018,13 @@ export const ColossalWebDock: React.FC = () => {
             <SiliconHardwareLab
               initialTab="midi"
               onPreviewExhibition={() => setExhibitionOpen(true)}
+            />
+          )}
+
+          {tab === 'pedagogy' && (
+            <NewHopeLearningHub
+              educationStage={loadEducationStage()}
+              onBack={() => openWebRoom('overview')}
             />
           )}
 

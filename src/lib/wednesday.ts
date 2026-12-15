@@ -2423,7 +2423,7 @@ export async function runWednesdayCommand(
       modeLabel: 'Meridian Offline Utility Belt',
       topic: meridianHit.title,
       actionChips: meridianHit.targetView
-        ? [{ label: `Open Meridian (${meridianHit.targetView})`, actionType: { type: 'navigate', target: `/meridian/${meridianHit.targetView}` } }]
+        ? [{ label: `Open Utility Room (${meridianHit.targetView})`, actionType: { type: 'navigate', target: `/meridian/${meridianHit.targetView}` } }]
         : undefined,
     });
   }
@@ -2626,7 +2626,7 @@ export async function runWednesdayCommand(
       : 'POCKET_PDA') as 'CAR_DESK' | 'POCKET_PDA',
     gear: 'LESSON' as const,
     activeTier,
-    guestMode: educationStage === 'elementary',
+    guestMode: educationStage === 'kids' || educationStage === 'elem_lower',
     speedMph: 0,
     now: new Date(),
   };

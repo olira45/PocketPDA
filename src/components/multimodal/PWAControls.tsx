@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Download, WifiOff, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../../lib/multimodal/usePWAInstall';
 import { useOnlineStatus } from '../../lib/multimodal/useOnlineStatus';
+import { isAndroidAppRuntime, isAndroidLocalHost } from '../../lib/platform-bridge';
 
 export function PWAInstallButton() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
-  if (isInstalled) {
+  if (isAndroidAppRuntime() || isAndroidLocalHost() || isInstalled) {
     return null;
   }
 
@@ -46,7 +47,7 @@ export function PWAInstallButton() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-lg font-semibold text-slate-900">
-                  Install Multimodal Lab on Your Device
+                  Install Pocket PDA Offline Library on Your Device
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Keeps the app interface and your imported reference books
@@ -78,7 +79,7 @@ export function PWAInstallButton() {
                   <strong className="text-slate-900">Add to Home Screen</strong>.
                 </li>
                 <li>
-                  Open Multimodal Lab from your Home Screen—your imported books
+                  Open Pocket PDA Offline Library from your Home Screen—your imported books
                   stay stored locally on your phone.
                 </li>
               </ol>

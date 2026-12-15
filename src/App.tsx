@@ -157,8 +157,8 @@ function KidModeGuard({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [stage, setStage] = useState<EducationStage>(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('action') === 'kid-mode') {
-      saveEducationStage('elementary');
-      return 'elementary';
+      saveEducationStage('kids');
+      return 'kids';
     }
     return loadEducationStage();
   });
@@ -167,8 +167,8 @@ function KidModeGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('action') === 'kid-mode') {
-      saveEducationStage('elementary');
-      setStage('elementary');
+      saveEducationStage('kids');
+      setStage('kids');
     }
   }, [location]);
 
@@ -187,7 +187,7 @@ function KidModeGuard({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (stage === 'elementary' && !location.startsWith('/meridian') && !location.startsWith('/library') && !location.startsWith('/read/')) {
+  if (stage === 'kids' && !location.startsWith('/meridian') && !location.startsWith('/library') && !location.startsWith('/read/')) {
     return (
       <KidModeDesk
         books={books}

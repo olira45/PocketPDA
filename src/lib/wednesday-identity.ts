@@ -39,10 +39,10 @@ export type WednesdayGear =
  */
 export function normalizeEducationStageToTier(rawStage: string | undefined | null): LearnerTier {
   const s = (rawStage ?? '').toLowerCase().trim();
-  if (s === 'k_5' || s === 'k-5' || s === 'elementary' || s === 'stage_1') return 'K_5';
-  if (s === 'g6_8' || s === '6-8' || s === 'middle' || s === 'stage_2') return 'G6_8';
-  if (s === 'g9_12' || s === '9-12' || s === 'high' || s === 'highschool' || s === 'stage_3') return 'G9_12';
-  if (s === 'post_grad' || s === 'post-grad' || s === 'postgrad' || s === 'graduate' || s === 'stage_5') {
+  if (s === 'k_5' || s === 'k-5' || s === 'kids' || s === 'elem_lower' || s === 'elementary' || s === 'stage_1') return 'K_5';
+  if (s === 'g6_8' || s === '6-8' || s === 'middle' || s === 'middle_school' || s === 'stage_2') return 'G6_8';
+  if (s === 'g9_12' || s === '9-12' || s === 'high' || s === 'high_school' || s === 'highschool' || s === 'stage_3') return 'G9_12';
+  if (s === 'post_grad' || s === 'post-grad' || s === 'postgrad' || s === 'post_graduate' || s === 'graduate' || s === 'stage_5') {
     return 'POST_GRAD';
   }
   return 'UNDERGRAD_TRADE';

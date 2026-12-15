@@ -85,6 +85,8 @@ import {
 } from '../components/WebOsShell';
 import { UnifiedGpsMap } from '../components/UnifiedGpsMap';
 import { SiliconHardwareLab, type SiliconLabTab } from '../components/SiliconHardwareLab';
+import NewHopeLearningHub from '../components/NewHopeLearningHub';
+import { getDueRetentionReviews } from '../lib/new-hope-pedagogy';
 import { TouchstoneExhibitionView } from '../components/TouchstoneExhibitionView';
 import { switchTinpetModality } from '../lib/tinpet-runtime';
 import { useDisplayProfile } from '../lib/display-engine';
@@ -280,7 +282,7 @@ export default function Pda() {
     const sp = new URLSearchParams(window.location.search);
     const qView = (sp.get('view') || sp.get('room') || sp.get('tab') || '').toLowerCase();
     const candidate = (p[0] === 'meridian' ? (p[1] || qView || 'vault') : qView || null) as UnifiedRoomId | null;
-    const valid = new Set<string>(['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware']);
+    const valid = new Set<string>(['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy']);
     return candidate && valid.has(candidate) ? candidate : null;
   });
   const [hardwareInitialTab, setHardwareInitialTab] = useState<SiliconLabTab>('sensors');
@@ -478,7 +480,7 @@ export default function Pda() {
     else if (act === 'bible') setShowBible(true);
     else if (act === 'stillness') setShowStillnessStudio(true);
     else if (act === 'kid-mode') {
-      saveEducationStage('elementary');
+      saveEducationStage('kids');
     } else if (act === 'meridian') {
       setActiveUtilityRoom('vault');
     } else if (act === 'meridian-vault') {
@@ -1997,7 +1999,7 @@ export default function Pda() {
         const stageLabel = getEducationStageMeta(educationStage).shortLabel;
         const bookCount = books.length > 0 ? books.length : 40;
         const badge =
-          educationStage === 'elementary'
+          educationStage === 'kids'
             ? `Kid Mode · ${pendingTasks.length} due`
             : `${pendingTasks.length} due · ${bookCount} books`;
 
@@ -2377,6 +2379,16 @@ export default function Pda() {
         />
       );
     }
+    if (roomId === 'pedagogy') {
+      return (
+        <NewHopeLearningHub
+          educationStage={educationStage}
+          onOpenVerse={() => setShowBible(true)}
+          onNotify={(msg) => setToast(msg)}
+          onBack={() => setActiveUtilityRoom(null)}
+        />
+      );
+    }
     if (!meridianSnap) {
       return (
         <div className={`rounded-2xl border p-8 text-center text-xs ${cardCls}`}>
@@ -2624,10 +2636,14 @@ export default function Pda() {
       launchUnifiedRoom('vault');
       return;
     }
+    if (target === 'pedagogy') {
+      launchUnifiedRoom('pedagogy');
+      return;
+    }
     if (target === 'kid') {
-      setEducationStage('elementary');
-      saveEducationStage('elementary');
-      setToast('Switched to Kid Study Station (K-5).');
+      setEducationStage('kids');
+      saveEducationStage('kids');
+      setToast('Switched to Kid Mode (Pre-K · JK · SK).');
       return;
     }
     if (target === 'exhibition') {
@@ -2646,6 +2662,8 @@ export default function Pda() {
     if (viewParam === 'hardware') {
       setHardwareInitialTab('sensors');
       setActiveUtilityRoom('hardware');
+    } else if (viewParam === 'pedagogy') {
+      setActiveUtilityRoom('pedagogy');
     }
   }, [search]);
 
@@ -2666,7 +2684,7 @@ export default function Pda() {
 
   const splitSecondaryElement = splitCardId ? (
     <div className="space-y-3">
-      {['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware'].includes(splitCardId) ? (
+      {['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy'].includes(splitCardId) ? (
         renderUtilityRoomBody(splitCardId)
       ) : (
         <div className="rounded-2xl border border-white/15 bg-[#0c1a24] p-4 text-xs text-slate-200">
@@ -2821,7 +2839,7 @@ export default function Pda() {
         </div>
       )}
 
-      <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
+      <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip pb-28 ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
         {activeUtilityRoom && (
           <SpatialRoomShell
             breadcrumbs={['Home', WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt']}
@@ -2834,7 +2852,46 @@ export default function Pda() {
         )}
 
         {tab === 'today' && !activeUtilityRoom && (
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 pb-28">
+            {/* Stage-Tailored Spotlight Strip (6-Stage Developmental Ladder + New Hope Studio) */}
+            {(() => {
+              const stageMeta = getEducationStageMeta(educationStage);
+              const dueRecallCount = getDueRetentionReviews().length;
+              return (
+                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs shadow-sm ${cardCls}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#51326b] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                      {stageMeta.label}
+                    </span>
+                    {dueRecallCount > 0 && (
+                      <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                        Due for Recall: {dueRecallCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => launchUnifiedRoom('pedagogy')}
+                      className="rounded-full bg-[#51326b] px-3 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                    >
+                      New Hope Studio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveParlorGame('classics');
+                        setWednesdayTab('games');
+                        setShowStudyHelper(true);
+                      }}
+                      className="rounded-full border border-current/25 px-3 py-1 text-[11px] font-bold hover:bg-black/5"
+                    >
+                      Classic Board Games
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             
             {showHouseWelcome && (
               <>

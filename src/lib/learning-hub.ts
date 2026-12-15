@@ -69,6 +69,96 @@ export const SUBJECT_ORDER: ReadonlyArray<SubjectId> = [
 ];
 
 export const STAGE_SUBJECT_BLUEPRINTS: Record<EducationStage, Partial<Record<SubjectId, SubjectStageProfile>>> = {
+  kids: {
+    math: {
+      title: 'Counting, Shapes & Patterns',
+      shortTitle: 'Math',
+      tagline: 'Counting 1–20, Big & Small Shapes, Matching Patterns & Sharing Equally',
+      topics: ['Counting 1 to 20', 'Circles, Squares, Triangles & Stars', 'Same & Different Sorting', 'Pattern Trains (ABAB)', 'Sharing Snacks Equally'],
+      starterGuide: 'Count out loud with fingers or blocks, spot shapes around the room, and clap steady patterns together.',
+      prompts: ['Count 10 stars together and find what comes next.', 'Spot 3 circles and 3 squares around our room.', 'Help me share 6 berries fairly between 2 friends.'],
+      resources: [
+        { title: 'PBS LearningMedia Early Math', provider: 'PBS LearningMedia', url: 'https://www.pbslearningmedia.org/subjects/mathematics/', summary: 'Playful counting, sorting, and shape explorations for Pre-K & Kindergarten.' },
+      ],
+      offlineCards: [
+        { term: 'Counting One-by-One', summary: 'Touch each toy once as you say each number out loud.', example: '1, 2, 3, 4, 5 blocks' },
+        { term: 'Pattern Train', summary: 'A pattern repeats the same rule over and over.', example: 'Red, Blue, Red, Blue' },
+      ],
+    },
+    english: {
+      title: 'ABCs, Phonics & Story Time',
+      shortTitle: 'Reading',
+      tagline: 'Letter Sounds, Rhyming Words, Aesop Picture Tales & Naming Feelings',
+      topics: ['Letter Names & Sounds', 'Rhyming Pairs', 'Story Beginning & End', 'Kind Words & Listening', 'Drawing My Story'],
+      starterGuide: 'Read short picture stories slowly, point to each word, and guess what rhymes!',
+      prompts: ['Give me 3 fun rhyming words with "sun".', 'Read a short Aesop fable and ask 1 gentle question.', 'Help me trace the first letter of my name.'],
+      resources: [
+        { title: 'Storyline Online Read-Alouds', provider: 'Storyline Online', url: 'https://storylineonline.net/', summary: 'Gentle illustrated storybooks read aloud.' },
+      ],
+      offlineCards: [
+        { term: 'Rhyming Words', summary: 'Words that sound the same at the end.', example: 'Cat, Hat, Mat' },
+      ],
+    },
+    religion: {
+      title: 'God Made Me & Loves Me',
+      shortTitle: 'Bible Stories',
+      tagline: 'Creation, Noah’s Rainbow, Baby Jesus & Thank-You Prayers',
+      topics: ['God Made the World', 'Noah & the Rainbow', 'Daniel & the Lions', 'Jesus Loves Children', 'Simple Thank-You Prayer'],
+      starterGuide: 'God made the sunshine, animals, and you! Talk to God in plain, thankful words.',
+      prompts: ['Tell the story of Noah’s rainbow in 4 short sentences.', 'Share a 2-sentence thank-you prayer directly to God.'],
+      resources: [
+        { title: 'BibleProject Kids & Visuals', provider: 'BibleProject', url: 'https://bibleproject.com/', summary: 'Bright visual stories from Genesis to Jesus.' },
+      ],
+      offlineCards: [
+        { term: 'John 1:14 (For Kids)', summary: 'Jesus came to live right beside us and show God’s love.', example: 'Hands together, heart open!' },
+      ],
+    },
+  },
+  elem_lower: {
+    math: {
+      title: 'Number Sense & Counting Games',
+      shortTitle: 'Math',
+      tagline: 'Place Value Tens & Ones, Addition/Subtraction to 100, Halves & Counting Board Games',
+      topics: ['Tens & Ones Place Value', 'Skip Counting by 2s, 5s & 10s', 'Addition & Subtraction Fluency', 'Halves & Quarters', 'Telling Time & Coins'],
+      starterGuide: 'Use tens-and-ones bundles, number lines, and counting board games to make math touchable and fun.',
+      prompts: ['Practice skip counting by 5s and 10s with a riddle.', 'Explain halves and quarters using an apple.', 'Give me 3 two-digit addition warm-ups.'],
+      resources: [
+        { title: 'Khan Academy Early Math (Grades 1–2)', provider: 'Khan Academy', url: 'https://www.khanacademy.org/math/early-math', summary: 'Place value, addition, subtraction, and shapes for Grades 1–2.' },
+      ],
+      offlineCards: [
+        { term: 'Tens and Ones', summary: 'The left digit counts bundles of 10; the right digit counts single ones.', example: '34 = 3 tens + 4 ones' },
+        { term: 'Half (1/2)', summary: 'Splitting one whole into 2 equal fair shares.', example: 'Cutting a sandwich down the middle' },
+      ],
+    },
+    english: {
+      title: 'Phonics Fluency & Short Stories',
+      shortTitle: 'Reading',
+      tagline: 'Long/Short Vowels, Blends, Complete Sentences & Retelling Stories',
+      topics: ['Short & Long Vowel Teams', 'Consonant Blends & Digraphs', 'Capital Letters & End Marks', 'Who, What, Where Retelling', 'Aesop Fables & Moral Lessons'],
+      starterGuide: 'Sound out new words chunk by chunk, then tell the story back in your own voice.',
+      prompts: ['Help me spot the main idea in a 4-sentence story.', 'Quiz me on silent-e words like "cake" and "time".'],
+      resources: [
+        { title: 'ReadWorks Grades 1–2', provider: 'ReadWorks', url: 'https://www.readworks.org/', summary: 'Short leveled reading passages with comprehension questions.' },
+      ],
+      offlineCards: [
+        { term: 'Silent E Rule', summary: 'An e at the end often makes the vowel say its own name.', example: 'cap -> cape, kit -> kite' },
+      ],
+    },
+    religion: {
+      title: 'Chronological Bible Stories',
+      shortTitle: 'Bible Stories',
+      tagline: 'Creation to Jesus, The Good Samaritan, Kindness & Direct Prayer',
+      topics: ['Creation to Abraham', 'Moses & Joshua', 'David the Shepherd', 'John 1:14 — Word Became Flesh', 'Loving Our Neighbor'],
+      starterGuide: 'Follow God’s rescue story step by step from Genesis to Jesus, and practice one kind action today.',
+      prompts: ['Walk through the 10 Bible timeline eras in short steps.', 'What does John 1:14 mean in plain Grade 1–2 words?'],
+      resources: [
+        { title: 'BibleProject Visual Overviews', provider: 'BibleProject', url: 'https://bibleproject.com/', summary: 'Kid-friendly visual story timelines.' },
+      ],
+      offlineCards: [
+        { term: 'The Golden Rule (Luke 6:31)', summary: 'Treat others the kind way you want them to treat you.', example: 'Sharing classroom crayons gladly' },
+      ],
+    },
+  },
   elementary: {
     math: {
       title: 'Math Adventures',
@@ -794,165 +884,6 @@ export const STAGE_SUBJECT_BLUEPRINTS: Record<EducationStage, Partial<Record<Sub
       useCollegePrimer: true,
     },
   },
-
-  post_graduate: {
-    math: {
-      title: 'Advanced Mathematics & Quantitative Methods',
-      shortTitle: 'Math',
-      tagline: 'Proof Verification, Real/Linear Analysis, Stochastic Modeling & Research Statistics',
-      topics: [
-        'Real Analysis & Rigorous Proof Audits',
-        'Linear Operators, Spectral Decomposition & Optimization',
-        'Bayesian Inference & Stochastic Processes',
-        'Quantitative Research Design & Modeling',
-        'Axiomatic Foundations & Counterexamples',
-      ],
-      starterGuide:
-        'Audit every lemma for quantifier order, boundary assumptions, and domain regularity; construct explicit counterexamples whenever a hypothesis is relaxed.',
-      prompts: [
-        'Audit a proof strategy using contradiction, induction, and boundary counterexamples.',
-        'Compare frequentist hypothesis testing with Bayesian posterior updating in research design.',
-        'Explain spectral decomposition or optimization constraints with clear structural intuition.',
-      ],
-      resources: [
-        { title: 'MIT OpenCourseWare Graduate Math', provider: 'MIT OCW', url: 'https://ocw.mit.edu/search/?d=Mathematics&l=Graduate', summary: 'Graduate lecture notes, exams, and seminar readings.' },
-        { title: 'Mathematics LibreTexts Advanced Shelf', provider: 'LibreTexts', url: 'https://math.libretexts.org/Bookshelves/Analysis', summary: 'Open-access analysis, abstract algebra, and probability texts.' },
-        { title: 'OpenStax Calculus & Statistics Reference', provider: 'OpenStax', url: 'https://openstax.org/subjects/math', summary: 'Clean foundational reference modules.' },
-        { title: 'OER Commons Advanced STEM', provider: 'OER Commons', url: 'https://oercommons.org/curated-collections/402', summary: 'Peer-reviewed advanced modeling modules.' },
-      ],
-      useCollegePrimer: true,
-    },
-    english: {
-      title: 'Literature, Rhetoric & Scholarly Writing',
-      shortTitle: 'English',
-      tagline: 'Literary Criticism, Historiographical Rhetoric, Monograph Editing & Seminar Synthesis',
-      topics: [
-        'Textual Criticism & Hermeneutic Method',
-        'Rhetorical Theory & Public Discourse',
-        'Literature Review & Historiographical Framing',
-        'Monograph Structure & Precision Editing',
-        'Primary Edition Comparison & Citation Rigor',
-      ],
-      starterGuide:
-        'Anchor every theoretical lens in primary textual evidence; prune opaque academic jargon so rigorous argument reads with Lasallian clarity.',
-      prompts: [
-        'Stress-test my seminar thesis against the strongest primary-text counter-reading.',
-        'Help me tighten a dense scholarly paragraph without losing analytical nuance.',
-        'Compare hermeneutic, formalist, and historical-contextual reading frameworks.',
-      ],
-      resources: [
-        { title: 'Purdue OWL Graduate Writing & Citations', provider: 'Purdue OWL', url: 'https://owl.purdue.edu/owl/purdue_owl.html', summary: 'Chicago, MLA, APA, and graduate manuscript standards.' },
-        { title: 'Humanities LibreTexts Criticism', provider: 'LibreTexts', url: 'https://human.libretexts.org/', summary: 'Open literary theory and rhetorical handbooks.' },
-        { title: 'Project Gutenberg Primary Editions', provider: 'Project Gutenberg', url: 'https://www.gutenberg.org/', summary: 'Full primary literary and philosophical texts.' },
-        { title: 'MIT OpenCourseWare Literature Seminars', provider: 'MIT OCW', url: 'https://ocw.mit.edu/search/?d=Literature', summary: 'Graduate and upper-level seminar syllabi and reading lists.' },
-      ],
-      useCollegePrimer: true,
-    },
-    history: {
-      title: 'Historiography, Law & Peace Studies',
-      shortTitle: 'History & PoliSci',
-      tagline: 'Archival Historiography, Constitutional Theory, Diplomatic Strategy & Positive Peace',
-      topics: [
-        'Historiographical Debates & Archival Silences',
-        'Constitutionalism, Subsidiarity & Sovereignty',
-        'Grand Strategy vs. Positive Peace Frameworks',
-        'Restorative Justice & Post-Conflict Reconciliation',
-        'Primary Treaty & Diplomatic Corpus Analysis',
-      ],
-      starterGuide:
-        'Read archival texts both along and against the grain, weighing realist power dynamics alongside the Peace Studies question: durable justice, or delayed grievance?',
-      prompts: [
-        'Evaluate a geopolitical strategy through both classical realism and Positive Peace / Entry #63.',
-        'Help me frame a historiographical literature review comparing competing primary-source interpretations.',
-        'Analyze subsidiarity, natural law, and constitutional restraint in governance.',
-      ],
-      resources: [
-        { title: 'Yale Avalon Project Legal & Diplomatic Archive', provider: 'Yale Avalon', url: 'https://avalon.law.yale.edu/', summary: 'Primary treaties, charters, and constitutional documents.' },
-        { title: 'Fordham Internet History Sourcebooks', provider: 'Fordham Archive', url: 'https://sourcebooks.fordham.edu/', summary: 'Extensive ancient, medieval, and modern archival corpus.' },
-        { title: 'Social Sciences LibreTexts Political Theory', provider: 'LibreTexts', url: 'https://socialsci.libretexts.org/', summary: 'Comparative governance and international relations texts.' },
-        { title: 'MIT OpenCourseWare Political Science', provider: 'MIT OCW', url: 'https://ocw.mit.edu/search/?d=Political+Science', summary: 'Graduate seminars in international relations and political economy.' },
-      ],
-      useCollegePrimer: true,
-    },
-    science: {
-      title: 'Research Sciences & Experimental Methodology',
-      shortTitle: 'Science',
-      tagline: 'Empirical Methodology, Thermodynamics, Systems Biology, Replication & Peer Review',
-      topics: [
-        'Philosophy of Science, Falsifiability & Replication',
-        'Thermodynamic & Conservation Modeling',
-        'Molecular Systems & Bioenergetics',
-        'Error Propagation & Statistical Power',
-        'Transparent Peer-Review Critique',
-      ],
-      starterGuide:
-        'Interrogate model assumptions, boundary conditions, effect sizes, and confounding mechanisms before extrapolating experimental findings.',
-      prompts: [
-        'Audit an experimental design for confounding variables, sample bias, and falsifiability.',
-        'Connect thermodynamic entropy and conservation principles across physical and biological systems.',
-        'Help me structure a clear methods and limitations section for a research paper.',
-      ],
-      resources: [
-        { title: 'MIT OpenCourseWare Graduate Sciences', provider: 'MIT OCW', url: 'https://ocw.mit.edu/', summary: 'Graduate physics, biology, chemistry, and Earth sciences courses.' },
-        { title: 'LibreTexts Advanced Science Libraries', provider: 'LibreTexts', url: 'https://chem.libretexts.org/', summary: 'Comprehensive open-access research and reference shelves.' },
-        { title: 'OpenStax Science Reference', provider: 'OpenStax', url: 'https://openstax.org/subjects/science', summary: 'Peer-reviewed foundational science manuals.' },
-        { title: 'PhET Modeling Visualizations', provider: 'CU Boulder', url: 'https://phet.colorado.edu/', summary: 'Interactive visual verification of physical models.' },
-      ],
-      useCollegePrimer: true,
-    },
-    philosophy: {
-      title: 'Graduate Philosophy & Ethics',
-      shortTitle: 'Philosophy',
-      tagline: 'Epistemology, Hermeneutics, Aquinas & Kierkegaard, Metaphysics & Moral Cost',
-      topics: [
-        'Epistemology, Realism & Warrant',
-        'Hermeneutics & Primary-Text Exegesis',
-        'Aristotelian-Thomistic Virtue & Natural Law',
-        'Kierkegaardian Earnestness & Neighbor-Love',
-        'Cosmic Asymmetry, Theodicy & Peace Ethics',
-      ],
-      starterGuide:
-        'Reconstruct every interlocutor in steelman form, expose unstated ontological or normative premises, and test coherence against lived human flourishing.',
-      prompts: [
-        'Stress-test Aquinas’s doctrine of second causes against fatalism and the problem of evil.',
-        'Engage Kierkegaard’s Works of Love on how self-deception hides inside high-minded theories.',
-        'Audit a philosophical thesis for equivocation, hidden is-ought jumps, and paired opposite extremes.',
-      ],
-      resources: [
-        { title: 'Stanford Encyclopedia of Philosophy', provider: 'SEP (Open Archive)', url: 'https://plato.stanford.edu/', summary: 'Graduate-level peer-reviewed scholarship across all subfields.' },
-        { title: 'Internet Encyclopedia of Philosophy', provider: 'IEP', url: 'https://iep.utm.edu/', summary: 'Peer-reviewed conceptual overviews and bibliographies.' },
-        { title: 'Christian Classics Ethereal Library', provider: 'CCEL Archive', url: 'https://www.ccel.org/', summary: 'Primary philosophical-theological works (Augustine, Aquinas, Pascal).' },
-        { title: 'Humanities LibreTexts Philosophy', provider: 'LibreTexts', url: 'https://human.libretexts.org/Bookshelves/Philosophy', summary: 'Open seminar readings in ethics, logic, and metaphysics.' },
-      ],
-      useCollegePrimer: true,
-    },
-    religion: {
-      title: 'Seminary, Exegesis & Applied Theology',
-      shortTitle: 'Seminary & Faith',
-      tagline: 'Biblical Hermeneutics, Christology, Providence, Comparative Interfaith Dialogue & Orthopraxy',
-      topics: [
-        'Biblical Hermeneutics & Canonical Exegesis',
-        'Christology, Covenant & Redemptive Fulfillment',
-        'Divine Providence, Second Causes & Theodicy',
-        'Comparative Theology & Respectful Dialogue',
-        'Orthopraxy, Entry #63 & Spiritual Formation',
-      ],
-      starterGuide:
-        'Unite rigorous historical-grammatical exegesis with humble orthopraxy: anchor theology in Jesus Christ, keep prayer strictly direct to God, and translate depth into plain service.',
-      prompts: [
-        'Walk through a grammatical-historical exegesis connecting Old Testament covenant promises to Christ.',
-        'Examine Augustine, Aquinas, and A Living Faith on Cosmic Asymmetry and Providence without fatalism.',
-        'Frame a respectful comparative seminar dialogue between Christian neighbor-love and another world tradition.',
-      ],
-      resources: [
-        { title: 'Christian Classics Ethereal Library', provider: 'CCEL Archive', url: 'https://www.ccel.org/', summary: 'Primary patristic, medieval, Reformation, and devotional classics.' },
-        { title: 'Sefaria Open Text & Commentary Library', provider: 'Sefaria', url: 'https://www.sefaria.org/', summary: 'Hebrew Scripture corpus and classical historical commentary.' },
-        { title: 'BibleHub Interlinear & Lexicon', provider: 'BibleHub', url: 'https://biblehub.com/', summary: 'Greek/Hebrew interlinear analysis, concordances, and parallels.' },
-        { title: 'Stanford Encyclopedia: Philosophy of Religion', provider: 'SEP', url: 'https://plato.stanford.edu/entries/philosophy-religion/', summary: 'Scholarly debates on theodicy, providence, and epistemology of faith.' },
-      ],
-      useCollegePrimer: true,
-    },
-  },
 };
 
 export function getSubjectForStage(subjectId: SubjectId, stage: EducationStage): ResolvedSubjectCenter {
@@ -1011,6 +942,28 @@ export function getSubjectForStage(subjectId: SubjectId, stage: EducationStage):
   ];
   const ARTS_BLUEPRINTS: Partial<Record<SubjectId, Record<EducationStage, SubjectStageProfile>>> = {
     music: {
+      kids: {
+        title: 'Echo Songs & Rhythm',
+        shortTitle: 'Music & Voice',
+        tagline: 'Steady Clapping, High vs. Low Sounds & Piano Exploration',
+        topics: ['Steady Beat Clapping', 'High vs. Low Sounds', 'Echo Singing', 'Piano Key Exploration'],
+        starterGuide: 'Clap along to a gentle beat and listen for high bird notes vs. low bear notes.',
+        prompts: ['Clap 4 steady beats with me', 'Play C and G on the piano keys'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: false,
+      },
+      elem_lower: {
+        title: 'Beat, Solfege & Piano Keys',
+        shortTitle: 'Music & Voice',
+        tagline: '4-Beat Pulse, Do–Re–Mi Singing & Matching Middle C–G',
+        topics: ['4-Beat Pulse', 'Do–Re–Mi–Fa–Sol Singing', 'Fast vs. Slow Tempo', 'White Keys C–G'],
+        starterGuide: 'Sing Do-Re-Mi slowly and keep a steady 4-beat pulse on the offline keyboard.',
+        prompts: ['Match middle C on the piano with your voice', 'Clap a steady 4-beat pattern'],
+        resources: MUSIC_OER,
+        offlineCards: MUSIC_CARDS,
+        useCollegePrimer: false,
+      },
       elementary: {
         title: 'Music & Rhythm Play',
         shortTitle: 'Music & Voice',
@@ -1050,24 +1003,35 @@ export function getSubjectForStage(subjectId: SubjectId, stage: EducationStage):
         tagline: 'SATB Voice Leading, Diatonic Harmony & Vocal Acoustics',
         topics: ['Four-Part SATB Voice Leading', 'Diatonic & Secondary Harmony', 'Vocal Health & Acoustics', 'Form & Cadential Analysis', 'Aural Dictation & Modulation'],
         starterGuide: 'Analyze SATB vocal ranges, harmonic function, and resonance mechanics using the Conservatory Lab.',
-        prompts: ['Analyze four-part SATB spacing and tessitura limits', 'Explain harmonic resolution in a I–IV–V–I cadence', 'How do tránh parallel fifths preserve independent choral lines?'],
-        resources: MUSIC_OER,
-        offlineCards: MUSIC_CARDS,
-        useCollegePrimer: true,
-      },
-      post_graduate: {
-        title: 'Advanced Vocal Pedagogy & Theory',
-        shortTitle: 'Music & Voice',
-        tagline: 'Formant Tuning, Counterpoint & Choral Leadership',
-        topics: ['Advanced Vocal Pedagogy', 'Modal & Tonal Counterpoint', 'Choral Conducting & Score Prep', 'Acoustic Formant Analysis', 'Historical Performance Practice'],
-        starterGuide: 'Synthesize vocal pedagogy, acoustic formants, and contrapuntal voice independence.',
-        prompts: ['Compare vowel modification strategies across tenor and soprano passaggi', 'Analyze formant tuning above the staff', 'Design a 15-minute SATB choral rehearsal warmup'],
+        prompts: ['Analyze four-part SATB spacing and tessitura limits', 'Explain harmonic resolution in a I–IV–V–I cadence', 'How does avoiding parallel fifths preserve independent choral lines?'],
         resources: MUSIC_OER,
         offlineCards: MUSIC_CARDS,
         useCollegePrimer: true,
       },
     },
     art: {
+      kids: {
+        title: 'Colors & Happy Shapes',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Bright Colors, Big Shapes & Picture Stories',
+        topics: ['Primary Colors', 'Circles, Triangles & Squares', 'Drawing What Makes Us Smile'],
+        starterGuide: 'Spot bright primary colors and big shapes in pictures around you.',
+        prompts: ['Name 3 bright colors in this painting', 'Find a circle and a triangle in a building'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: false,
+      },
+      elem_lower: {
+        title: 'Symmetry, Color & Shape Stories',
+        shortTitle: 'Art Appreciation',
+        tagline: 'Mirror Patterns, Warm vs. Cool Colors & Picture Clues',
+        topics: ['Mirror Symmetry in Nature', 'Warm vs. Cool Colors', 'Foreground Shapes', 'Storytelling Pictures'],
+        starterGuide: 'Look for mirror lines in leaves and butterflies and see how warm vs. cool colors set a mood.',
+        prompts: ['Spot a mirror line in an artwork or leaf', 'Compare warm sunset colors with cool ocean colors'],
+        resources: ART_OER,
+        offlineCards: ART_CARDS,
+        useCollegePrimer: false,
+      },
       elementary: {
         title: 'Color, Shapes & Art Stories',
         shortTitle: 'Art Appreciation',
@@ -1108,17 +1072,6 @@ export function getSubjectForStage(subjectId: SubjectId, stage: EducationStage):
         topics: ['Formal Visual Analysis', 'Sacred Iconography & Manuscripts', 'Architectural Engineering & Space', 'Modernism, Photography & Print', 'Patronage & Social Context'],
         starterGuide: 'Conduct formal visual analyses across painting, architecture, illuminated manuscripts, photography, and folk craft.',
         prompts: ['Analyze how illuminated manuscripts unite calligraphy and visual composition', 'Contrast Classical column orders with Gothic verticality', 'Write a formal visual critique of composition, palette, and light'],
-        resources: ART_OER,
-        offlineCards: ART_CARDS,
-        useCollegePrimer: true,
-      },
-      post_graduate: {
-        title: 'Aesthetics & Material Culture',
-        shortTitle: 'Art Appreciation',
-        tagline: 'Aesthetic Philosophy, Conservation & Comparative Visual Culture',
-        topics: ['Aesthetic Philosophy & Reception', 'Pigment & Material Conservation', 'Comparative Global Visual Culture', 'Vernacular & Folk Design Theory', 'Curatorial Historiography'],
-        starterGuide: 'Evaluate aesthetic theory, medium constraints, and cultural preservation across global traditions.',
-        prompts: ['Evaluate how material constraints shape sacred architecture vs. printmaking', 'Compare fine-art canon historiography with vernacular quilt and ceramic traditions', 'Assess conservation ethics for illuminated manuscripts'],
         resources: ART_OER,
         offlineCards: ART_CARDS,
         useCollegePrimer: true,

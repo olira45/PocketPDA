@@ -176,7 +176,7 @@ export default function LearningHubModal({
   const subText = isDark ? 'text-[#a4b2a9]' : 'text-[#71817a]';
 
   const oerHeading =
-    educationStage === 'elementary' || educationStage === 'middle_school'
+    educationStage === 'kids' || educationStage === 'elem_lower' || educationStage === 'elementary' || educationStage === 'middle_school'
       ? `Free Kid-Safe Learning Platforms (${stageMeta.shortLabel})`
       : educationStage === 'high_school'
         ? 'Free High School Learning Platforms (Khan Academy, OpenStax, CK-12, CommonLit)'

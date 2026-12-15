@@ -30,7 +30,7 @@ export const TORAH_613: ReadonlyArray<TorahMitzvah> = [{"id":1,"polarity":"posit
 export function getTorahMitzvahExplanation(item: TorahMitzvah, stage: EducationStage): string {
   const act = item.polarity === 'positive' ? 'a call to act' : 'a boundary against harm';
   const moral = item.contextKind === 'timeless';
-  if (stage === 'elementary') {
+  if (stage === 'kids' || stage === 'elem_lower' || stage === 'elementary') {
     return moral
       ? `Simple Guide: ${act} in ${item.category.toLowerCase()} to care for people and honor God (${item.reference}).`
       : `History Note: ${act} from ancient Israel's temple and town rules (${item.reference}).`;
@@ -45,12 +45,7 @@ export function getTorahMitzvahExplanation(item: TorahMitzvah, stage: EducationS
       ? `High School: Under ${item.category} (${item.section}), this ${item.polarity} rule sets an enduring ethical standard (${item.reference}).`
       : `High School Context: Historical ${item.section.toLowerCase()} code (${item.reference}); distinguish ancient civic/ritual law from timeless ethics.`;
   }
-  if (stage === 'undergraduate') {
-    return moral
-      ? `Undergrad: In ${item.section}, this ${item.polarity} mitzvah (${item.reference}) anchors covenant ethics under ${item.category}, echoing Matt 22:37-40.`
-      : `Undergrad Context: Situational ${item.section.toLowerCase()} statute (${item.reference}) tied to Levitical/civic polity.`;
-  }
   return moral
-    ? `Post-Grad: Mitzvah #${item.id} (${item.polarity}, ${item.reference}) serves as a trans-historical norm in ${item.section}, bridging Mosaic law and Red-Letter ethics.`
-    : `Post-Grad: Mitzvah #${item.id} (${item.polarity}, ${item.reference}) reflects ANE cultic/civic ordering (${item.section}); read canonically rather than as modern civil law.`;
+    ? `College & Mentor: In ${item.section}, this ${item.polarity} mitzvah (${item.reference}) anchors covenant ethics under ${item.category}, echoing Matt 22:37-40.`
+    : `College & Mentor Context: Situational ${item.section.toLowerCase()} statute (${item.reference}) tied to Levitical/civic polity.`;
 }

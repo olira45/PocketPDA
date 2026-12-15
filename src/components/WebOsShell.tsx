@@ -62,6 +62,7 @@ export type UnifiedRoomId =
   | 'games'
   | 'calculator'
   | 'learning'
+  | 'pedagogy'
   | 'alexandria'
   | 'academic'
   | 'office'
@@ -102,6 +103,7 @@ export const WEBOS_APP_CATALOG: readonly WebOsAppLauncherItem[] = [
   { id: 'bible', label: 'Holy Bible', sub: '66 Books · KJV', category: 'study', accent: 'bg-[#36594d]', Icon: BookMarked },
   { id: 'dictionary', label: 'Dictionary', sub: 'EN / ES / FR', category: 'study', accent: 'bg-[#284c63]', Icon: Compass },
   { id: 'learning', label: 'Learning Hub', sub: '6 Centers + RAG', category: 'study', accent: 'bg-[#3a5575]', Icon: GraduationCap },
+  { id: 'pedagogy', label: 'New Hope Studio', sub: 'Timeline · Mirrors · Mentor', category: 'study', accent: 'bg-[#51326b]', Icon: Sparkles },
   { id: 'alexandria', label: 'Alexandria 20', sub: '20 Pillars · CAN', category: 'study', accent: 'bg-[#6b4f2b]', Icon: Layers },
   { id: 'academic', label: 'Academic Studio', sub: 'SM-2 & Syllabus', category: 'study', accent: 'bg-[#2e5f53]', Icon: GraduationCap },
   { id: 'office', label: 'Office Suite', sub: 'Sheets · Slides', category: 'study', accent: 'bg-[#23594a]', Icon: FileSpreadsheet },

@@ -264,7 +264,7 @@ export function runLocalStudyAssistant(
       return `${buildOfflineQuizQuestions(combinedNotes, 'Recent Notes & Desk', 4)}\n\n${buildFormationLessonReply({
         sourceText: combinedNotes,
         label: 'Your Desk Review',
-        simplifyMode: (educationStage ?? loadEducationStage()) === 'elementary' || (educationStage ?? loadEducationStage()) === 'middle_school', educationStage: educationStage ?? loadEducationStage(),
+        simplifyMode: ['kids', 'elem_lower', 'elementary', 'middle_school'].includes(educationStage ?? loadEducationStage()), educationStage: educationStage ?? loadEducationStage(),
       })
         .split('\n')
         .filter(l => l.startsWith('**Everyday Analogy'))

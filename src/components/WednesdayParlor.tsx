@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PalmFolioTrilogy } from './PalmFolioTrilogy';
 import MemoryPulse64 from './MemoryPulse64';
 import BattleshipGame from './BattleshipGame';
+import ClassicBoardGamesSuite from './ClassicBoardGamesSuite';
 import { StauntonVectorPiece64 } from './StauntonVectorPieces64';
 
 const SESSION_POEMS_READ = new Set<string>();
@@ -75,7 +76,21 @@ import {
   WordRackEmblem,
 } from './WednesdayGameEmblems';
 
-export type ParlorGameId = 'launcher' | 'chess' | 'battleship' | 'words' | 'poetry' | 'palm' | 'memory' | 'arcade';
+export type ParlorGameId =
+  | 'launcher'
+  | 'chess'
+  | 'battleship'
+  | 'words'
+  | 'poetry'
+  | 'palm'
+  | 'memory'
+  | 'arcade'
+  | 'classics'
+  | 'mancala'
+  | 'connect4'
+  | 'checkers'
+  | 'reversi'
+  | 'tictactoe';
 
 interface WednesdayParlorProps {
   activeGame?: ParlorGameId;
@@ -732,9 +747,50 @@ export function WednesdayParlor({
           </p>
         </div>
 
-        <Native64BitEngineStrip subsystem={kidMode ? 'KID PARLOR · 7 GAMES ACTIVE' : '7 BOARD & PARLOR GAMES'} lookupMs={12} ramMb={42.4} compact />
+        <Native64BitEngineStrip subsystem={kidMode ? 'KID PARLOR · 12 GAMES ACTIVE' : '12 BOARD & PARLOR GAMES'} lookupMs={12} ramMb={42.4} compact />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Classic Board Games Suite (5) + 1-Tap Direct Launchers */}
+          <div className="rounded-2xl border border-amber-500/35 bg-gradient-to-br from-[#23190f] via-[#2d2114] to-[#1a130b] p-4 text-amber-100 shadow-md sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-black tracking-wide text-amber-300">
+                  Classic Board Games Suite (5)
+                </div>
+                <p className="mt-0.5 text-xs text-amber-100/80">
+                  Authentic rules, deterministic CPU (Easy / Medium / Hard) &amp; 2-Player Pass &amp; Play. Jump into any board in 1 tap:
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchParlorView('classics')}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
+              >
+                Open Full Suite <ChevronRight size={13} />
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {(
+                [
+                  { id: 'mancala', title: 'Mancala', sub: 'Kalah Seeds' },
+                  { id: 'connect4', title: 'Connect Four', sub: '7×6 Drop' },
+                  { id: 'checkers', title: 'Checkers', sub: '8×8 Draughts' },
+                  { id: 'reversi', title: 'Reversi', sub: 'Othello 8×8' },
+                  { id: 'tictactoe', title: 'Tic-Tac-Toe', sub: '3×3 & 4×4' },
+                ] as const
+              ).map(g => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => switchParlorView(g.id)}
+                  className="flex flex-col items-start justify-between rounded-xl border border-amber-400/30 bg-black/25 p-2.5 text-left transition hover:border-amber-300 hover:bg-amber-900/40"
+                >
+                  <span className="text-xs font-bold text-amber-200">{g.title}</span>
+                  <span className="mt-1 text-[10px] text-amber-100/75">{g.sub} →</span>
+                </button>
+              ))}
+            </div>
+          </div>
           {/* Card 1: Battleship 10x10 Naval Strategy */}
           <button
             type="button"
@@ -1752,6 +1808,24 @@ export function WednesdayParlor({
           </div>
         </SlideOutCloset>
       </SpatialRoomShell>
+    );
+  }
+
+  if (
+    activeGame === 'classics' ||
+    activeGame === 'mancala' ||
+    activeGame === 'connect4' ||
+    activeGame === 'checkers' ||
+    activeGame === 'reversi' ||
+    activeGame === 'tictactoe'
+  ) {
+    return (
+      <ClassicBoardGamesSuite
+        key={activeGame}
+        initialGame={activeGame === 'classics' ? 'mancala' : activeGame}
+        kindergartenFriendly={kidMode}
+        onBack={() => switchParlorView('launcher')}
+      />
     );
   }
 

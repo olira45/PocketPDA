@@ -146,21 +146,21 @@ export function getLocalizedWwjdTeaching(item: WwjdTeaching, lang: AppLang = 'en
 
 export function getWwjdStudyNote(item: WwjdTeaching, stage: EducationStage, lang: AppLang = 'en'): string {
   const loc = getLocalizedWwjdTeaching(item, lang);
+  const isEarly = stage === 'kids' || stage === 'elem_lower' || stage === 'elementary';
   if (lang === 'es') {
-    if (stage === 'elementary') return `Idea Sencilla: ${loc.coreIdea} Practícalo: ${loc.practicalStep}`;
+    if (isEarly) return `Idea Sencilla: ${loc.coreIdea} Practícalo: ${loc.practicalStep}`;
     if (stage === 'middle_school') return `Secundaria: ${loc.contextNote} Enseñanza: ${loc.coreIdea} Paso: ${loc.practicalStep}`;
     if (stage === 'high_school') return `Preparatoria: En ${loc.reference} (${loc.situationLabel}), ${loc.contextNote} Centro: ${loc.coreIdea} Práctica: ${loc.practicalStep}`;
     return `Estudio (${loc.reference}): ${loc.contextNote} Centro: ${loc.coreIdea} Práctica: ${loc.practicalStep}`;
   }
   if (lang === 'fr') {
-    if (stage === 'elementary') return `Image Simple : ${loc.coreIdea} À faire : ${loc.practicalStep}`;
+    if (isEarly) return `Image Simple : ${loc.coreIdea} À faire : ${loc.practicalStep}`;
     if (stage === 'middle_school') return `Collège : ${loc.contextNote} Leçon : ${loc.coreIdea} Pas : ${loc.practicalStep}`;
     if (stage === 'high_school') return `Lycée : Dans ${loc.reference} (${loc.situationLabel}), ${loc.contextNote} Essentiel : ${loc.coreIdea} Pratique : ${loc.practicalStep}`;
     return `Étude (${loc.reference}) : ${loc.contextNote} Essentiel : ${loc.coreIdea} Pratique : ${loc.practicalStep}`;
   }
-  if (stage === 'elementary') return `Simple Picture: ${item.coreIdea} Try this: ${item.practicalStep}`;
+  if (isEarly) return `Simple Picture: ${item.coreIdea} Try this: ${item.practicalStep}`;
   if (stage === 'middle_school') return `Middle School: ${item.contextNote} Main lesson: ${item.coreIdea} Step: ${item.practicalStep}`;
   if (stage === 'high_school') return `High School: In ${item.reference} (${item.situation}), ${item.contextNote} Takeaway: ${item.coreIdea} Practice: ${item.practicalStep}`;
-  if (stage === 'undergraduate') return `Undergrad: ${item.gospel} (${item.reference}) — ${item.contextNote} Core teaching: ${item.coreIdea}${item.collection === 'Greatest Commandments' ? ' Notice how Jesus sums up the 613 Torah commands into love of God and neighbor.' : ''} Practice: ${item.practicalStep}`;
-  return `Post-Grad: Red-Letter pericope (${item.reference}, ${item.situation}) — occasion: ${item.contextNote} Ethical synthesis: ${item.coreIdea} Application: ${item.practicalStep}`;
+  return `College & Mentor: ${item.gospel} (${item.reference}) — ${item.contextNote} Core teaching: ${item.coreIdea}${item.collection === 'Greatest Commandments' ? ' Notice how Jesus sums up the 613 Torah commands into love of God and neighbor.' : ''} Practice: ${item.practicalStep}`;
 }

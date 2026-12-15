@@ -5,7 +5,9 @@ import {
   Compass,
   Download,
   Eraser,
+  FlipHorizontal2,
   Gamepad2,
+  Hand,
   Lock,
   Palette,
   RotateCcw,
@@ -13,6 +15,7 @@ import {
   Sparkles,
   Stamp,
   Trash2,
+  Trophy,
   Volume2,
 } from 'lucide-react';
 import { saveEducationStage, type PdaNote } from '../lib/pda-db';
@@ -24,6 +27,9 @@ import KidStorybook3D from './KidStorybook3D';
 import KidShapeTracer from './KidShapeTracer';
 import KidAesopFables from './KidAesopFables';
 import WednesdayParlor from './WednesdayParlor';
+import SymmetryMirrorStudio from './SymmetryMirrorStudio';
+import BiblicalTimelineStudio from './BiblicalTimelineStudio';
+import ClassicBoardGamesSuite from './ClassicBoardGamesSuite';
 
 export interface KidModeDeskProps {
   isDark?: boolean;
@@ -34,7 +40,19 @@ export interface KidModeDeskProps {
   onAskWednesday?: (prompt: string) => void;
 }
 
-type KidActivity = 'home' | 'chalkboard' | 'shapes' | 'storybook' | 'aesop' | 'parlor' | 'games';
+type KidActivity =
+  | 'home'
+  | 'chalkboard'
+  | 'shapes'
+  | 'storybook'
+  | 'aesop'
+  | 'timeline'
+  | 'symmetry'
+  | 'boardgames'
+  | 'parlor'
+  | 'games';
+type KindergartenBand = 'Pre-K' | 'JK (Junior K)' | 'SK (Senior K)';
+const KINDERGARTEN_BAND_KEY = 'pocket-pda-kindergarten-band-v1';
 type BrushKind = 'marker' | 'glow' | 'glitter' | 'eraser';
 type StickerCategory = 'royalty' | 'space' | 'sports' | 'animals' | 'bible';
 type CanvasBgKind = 'white' | 'chalkboard' | 'starry' | 'royal' | 'meadow' | 'coloring-ark' | 'coloring-crown';
@@ -100,6 +118,20 @@ export default function KidModeDesk({
 }: KidModeDeskProps) {
   // Restore clean Kid Mode Front Page on entry; 96% full-screen lives strictly inside Chalkboard
   const [activity, setActivity] = useState<KidActivity>('home');
+  const [kindergartenBand, setKindergartenBand] = useState<KindergartenBand>(() => {
+    try {
+      const raw = localStorage.getItem(KINDERGARTEN_BAND_KEY);
+      if (raw === 'Pre-K' || raw === 'JK (Junior K)' || raw === 'SK (Senior K)') return raw;
+    } catch {}
+    return 'JK (Junior K)';
+  });
+  const selectKindergartenBand = (band: KindergartenBand) => {
+    setKindergartenBand(band);
+    try {
+      localStorage.setItem(KINDERGARTEN_BAND_KEY, band);
+    } catch {}
+    playAppSound('tap', { kidMode: true });
+  };
   const [brushKind, setBrushKind] = useState<BrushKind>('marker');
   const [color, setColor] = useState('#f472b6');
   const [brushSize, setBrushSize] = useState(8);
@@ -982,7 +1014,7 @@ export default function KidModeDesk({
   return (
     <div
       style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
-      className={`min-h-[100dvh] px-3 pb-8 sm:px-6 ${
+      className={`min-h-[100dvh] px-3 pb-28 sm:px-6 ${
         isDark ? 'bg-[#121e1a] text-[#eef2ee]' : 'bg-[#f8f5ec] text-[#223830]'
       }`}
     >
@@ -1015,45 +1047,86 @@ export default function KidModeDesk({
                 <Lock size={13} /> Grown-Up Desk
               </button>
             )}
-            <span onClick={handleHeaderTap} className="cursor-pointer font-display text-lg font-extrabold">
-              Pocket PDA Kids
-            </span>
+            <div>
+              <span onClick={handleHeaderTap} className="cursor-pointer font-display text-lg font-extrabold">
+                Pocket PDA Kids
+              </span>
+              <p className="text-[11px] font-bold opacity-70">
+                Pocket PDA · Pre-K / JK / SK Sanctuary ({kindergartenBand})
+              </p>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              speakUtterance({
-                text: `${(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}. ${verse.text}`,
-                rate: 0.92,
-                source: 'kid-verse',
-              })
-            }
-            className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-slate-950"
-          >
-            <Volume2 size={13} /> Daily Verse
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['Pre-K', 'JK (Junior K)', 'SK (Senior K)'] as const).map(band => (
+              <button
+                key={band}
+                type="button"
+                onClick={() => selectKindergartenBand(band)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  kindergartenBand === band
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'border border-current/20 opacity-80 hover:opacity-100'
+                }`}
+              >
+                {band}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                speakUtterance({
+                  text: `${(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}. ${verse.text}`,
+                  rate: 0.92,
+                  source: 'kid-verse',
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-slate-950"
+            >
+              <Volume2 size={13} /> Daily Verse
+            </button>
+          </div>
         </div>
 
         {/* CLEAN FRONT PAGE OF KID MODE */}
         {activity === 'home' && (
           <div className="space-y-4">
-            <div className="rounded-3xl border border-amber-500/30 bg-amber-500/10 p-4">
+            {/* 1. Today's Scripture + John 1:14 Interactive Hands-Motion Spark */}
+            <div className="space-y-2.5 rounded-3xl border border-amber-500/30 bg-amber-500/10 p-4">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                 Today’s Scripture • {(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}
               </p>
               <p className="mt-1 font-serif text-base font-semibold leading-relaxed">“{verse.text}”</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-500/35 bg-orange-500/15 px-3 py-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-orange-900 dark:text-orange-200">
+                  <Hand size={14} className="shrink-0" />
+                  John 1:14 Hands Spark: Open palms (&quot;The Word&quot;) → touch arm (&quot;made flesh&quot;) → roof hands (&quot;dwelt among us&quot;)!
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakUtterance({
+                      text: 'John chapter 1 verse 14. And the Word was made flesh, and dwelt among us, full of grace and truth!',
+                      rate: 0.9,
+                      source: 'kid-john114',
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-extrabold text-white"
+                >
+                  <Volume2 size={12} /> Hear John 1:14
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Card 1: Genesis 1 Creation Story */}
+              {/* 2. Genesis 1 Creation Story */}
               <button
                 type="button"
                 onClick={() => {
                   playAppSound('tap', { kidMode: true });
                   setActivity('storybook');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-emerald-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className="flex flex-col justify-between rounded-3xl border-2 border-emerald-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5 sm:col-span-2"
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white">
@@ -1064,81 +1137,104 @@ export default function KidModeDesk({
                     Walk slowly through the 7 Days of Creation with Wednesday reading every word aloud.
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white self-start">
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white">
                   Open Story
                 </span>
               </button>
 
-              {/* Card 2 (Directly below Genesis Chapter 1): Aesop's Fables (12 Stories) */}
+              {/* 3. Directly underneath Genesis Chapter 1: 12 Aesop's Fables */}
               <button
                 type="button"
                 onClick={() => {
                   playAppSound('tap', { kidMode: true });
                   setActivity('aesop');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5 sm:col-span-2"
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500 text-2xl text-slate-950">
                     🦊
                   </span>
-                  <h2 className="mt-3 font-display text-xl font-extrabold">Aesop’s Fables (12 Stories)</h2>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">12 Aesop’s Fables</h2>
                   <p className="mt-1 text-xs leading-relaxed opacity-80">
                     Read Aloud classic fables with a Moral of the Story card and gentle family reflection questions.
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950 self-start">
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950">
                   Read Fables
                 </span>
               </button>
 
-              {/* Card 3: Board & Parlor Games Shelf (Battleship, Chess, Word Rack, Poetry, Palm Folio) */}
+              {/* 4. Visual Biblical Timeline */}
               <button
                 type="button"
                 onClick={() => {
                   playAppSound('tap', { kidMode: true });
-                  setActivity('parlor');
+                  setActivity('timeline');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-sky-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className="flex flex-col justify-between rounded-3xl border-2 border-orange-500/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
               >
                 <div>
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white">
-                    <Compass size={24} />
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-600 text-white">
+                    <BookOpen size={24} />
                   </span>
-                  <h2 className="mt-3 font-display text-xl font-extrabold">Board &amp; Parlor Games</h2>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Visual Biblical Timeline</h2>
                   <p className="mt-1 text-xs leading-relaxed opacity-80">
-                    Battleship 10×10, Chess, 7-Letter Word Rack, Poetry Parlor, Palm Folio Ciphers, &amp; Memory Pulse 64.
+                    10 bright Bible eras from Creation to John 1:14 with hand-motion cues and read-aloud!
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-sky-600 px-4 py-2 text-xs font-extrabold text-white self-start">
-                  Open Board Shelf
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-orange-600 px-4 py-2 text-xs font-extrabold text-white">
+                  Explore Timeline
                 </span>
               </button>
 
-              {/* Card 4: 64-Bit Arcade */}
+              {/* 5. Mirror & Symmetry Fun */}
               <button
                 type="button"
                 onClick={() => {
                   playAppSound('tap', { kidMode: true });
-                  setActivity('games');
+                  setActivity('symmetry');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className="flex flex-col justify-between rounded-3xl border-2 border-cyan-500/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
               >
                 <div>
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-600 text-white">
-                    <Gamepad2 size={24} />
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-600 text-white">
+                    <FlipHorizontal2 size={24} />
                   </span>
-                  <h2 className="mt-3 font-display text-xl font-extrabold">64-Bit Arcade</h2>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Mirror &amp; Symmetry Fun</h2>
                   <p className="mt-1 text-xs leading-relaxed opacity-80">
-                    64-Bit Star Galaga, Jungle Pitfall Runner, and Neon Pac-Maze!
+                    Tap bright squares to draw butterfly &amp; kaleidoscope mirror patterns!
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-600 px-4 py-2 text-xs font-extrabold text-white self-start">
-                  Play Games
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-cyan-600 px-4 py-2 text-xs font-extrabold text-white">
+                  Open Mirror Lab
                 </span>
               </button>
 
-              {/* Card 3: Full-Screen Chalkboard & Sticker Studio */}
+              {/* 6. Kindergarten Board Games */}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap', { kidMode: true });
+                  setActivity('boardgames');
+                }}
+                className="flex flex-col justify-between rounded-3xl border-2 border-violet-500/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+              >
+                <div>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600 text-white">
+                    <Trophy size={24} />
+                  </span>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Kindergarten Board Games</h2>
+                  <p className="mt-1 text-xs leading-relaxed opacity-80">
+                    Tic-Tac-Toe, Mancala Seeds &amp; Connect Four with gentle CPU or 2-Player pass &amp; play!
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-violet-600 px-4 py-2 text-xs font-extrabold text-white">
+                  Play Board Games
+                </span>
+              </button>
+
+              {/* 7a. Chalkboard Studio */}
               <button
                 type="button"
                 onClick={() => {
@@ -1156,11 +1252,12 @@ export default function KidModeDesk({
                     Full-screen chalkboard &amp; drawing canvas with neon chalk, glitter, stickers, and coloring pages.
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-pink-600 px-4 py-2 text-xs font-extrabold text-white self-start">
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-pink-600 px-4 py-2 text-xs font-extrabold text-white">
                   Open Chalkboard
                 </span>
               </button>
-              {/* Card 4: Full-Screen Shape Tracing Studio */}
+
+              {/* 7b. Shape Tracer */}
               <button
                 type="button"
                 onClick={() => {
@@ -1178,8 +1275,54 @@ export default function KidModeDesk({
                     Full-screen dotted shapes you can trace at your own pace—lift your finger anytime and earn steady-hand stars!
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-sky-600 px-4 py-2 text-xs font-extrabold text-white self-start">
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-sky-600 px-4 py-2 text-xs font-extrabold text-white">
                   Trace Shapes
+                </span>
+              </button>
+
+              {/* 7c. 64-Bit Arcade */}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap', { kidMode: true });
+                  setActivity('games');
+                }}
+                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+              >
+                <div>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-600 text-white">
+                    <Gamepad2 size={24} />
+                  </span>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">64-Bit Arcade</h2>
+                  <p className="mt-1 text-xs leading-relaxed opacity-80">
+                    64-Bit Star Galaga, Jungle Pitfall Runner, and Neon Pac-Maze!
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-amber-600 px-4 py-2 text-xs font-extrabold text-white">
+                  Play Games
+                </span>
+              </button>
+
+              {/* 7d. Board & Parlor Games Shelf */}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap', { kidMode: true });
+                  setActivity('parlor');
+                }}
+                className="flex flex-col justify-between rounded-3xl border-2 border-sky-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5 sm:col-span-2"
+              >
+                <div>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white">
+                    <Compass size={24} />
+                  </span>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Board &amp; Parlor Games</h2>
+                  <p className="mt-1 text-xs leading-relaxed opacity-80">
+                    Battleship 10×10, Chess, 7-Letter Word Rack, Poetry Parlor, Palm Folio Ciphers, &amp; Memory Pulse 64.
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 self-start rounded-full bg-sky-600 px-4 py-2 text-xs font-extrabold text-white">
+                  Open Board Shelf
                 </span>
               </button>
             </div>
@@ -1196,6 +1339,24 @@ export default function KidModeDesk({
           </div>
         )}
         {activity === 'aesop' && <KidAesopFables onBack={() => setActivity('home')} />}
+        {activity === 'timeline' && (
+          <BiblicalTimelineStudio educationStage="kids" onBack={() => setActivity('home')} />
+        )}
+        {activity === 'symmetry' && (
+          <SymmetryMirrorStudio
+            compactKindergarten={true}
+            onNotify={showToast}
+            onBack={() => setActivity('home')}
+          />
+        )}
+        {activity === 'boardgames' && (
+          <ClassicBoardGamesSuite
+            initialGame="tictactoe"
+            allowedGames={['tictactoe', 'mancala', 'connect4']}
+            kindergartenFriendly={true}
+            onBack={() => setActivity('home')}
+          />
+        )}
         {activity === 'parlor' && (
           <WednesdayParlor
             kidMode

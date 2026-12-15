@@ -717,7 +717,12 @@ export function buildFormationLessonReplyWithMeta(params: {
   const stageMeta = getEducationStageMeta(educationStage);
   const cleanText = sourceText.trim();
   const title = label ? label : userQuery ? userQuery.slice(0, 60) : 'Current Desk Topic';
-  const sentenceLimit = educationStage === 'elementary' ? 2 : educationStage === 'post_graduate' ? 4 : 3;
+  const sentenceLimit =
+    educationStage === 'kids' || educationStage === 'elem_lower' || educationStage === 'elementary'
+      ? 2
+      : educationStage === 'undergraduate'
+        ? 4
+        : 3;
   const ranked = extractRankedSentences(cleanText, sentenceLimit);
   const terms = extractKeyTermsNlp(cleanText, 4);
   const analogy = selectEverydayAnalogy(`${userQuery || ''} ${cleanText.slice(0, 600)}`, 'lesson', excludeAnalogyIds);

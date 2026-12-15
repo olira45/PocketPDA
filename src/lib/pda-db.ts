@@ -12,11 +12,12 @@ export type EventCategory = 'reading' | 'study' | 'personal' | 'work';
 export type ReminderRepeat = 'none' | 'daily' | 'weekly';
 export type ReminderKind = 'reading' | 'task' | 'event' | 'custom' | 'prayer';
 export type EducationStage =
+  | 'kids'
+  | 'elem_lower'
   | 'elementary'
   | 'middle_school'
   | 'high_school'
-  | 'undergraduate'
-  | 'post_graduate';
+  | 'undergraduate';
 
 export interface EducationStageMeta {
   id: EducationStage;
@@ -28,39 +29,46 @@ export interface EducationStageMeta {
 
 export const EDUCATION_STAGES: ReadonlyArray<EducationStageMeta> = [
   {
+    id: 'kids',
+    label: 'Kid Mode (Pre-K · JK · SK)',
+    shortLabel: 'Pre-K · JK · SK',
+    description: 'Ages 3–6 · Strictly Early Childhood & Kindergarten (Junior K & Senior K) sanctuary.',
+    jargonMaxLetters: 6,
+  },
+  {
+    id: 'elem_lower',
+    label: 'Lower Elementary (1–2)',
+    shortLabel: 'Grades 1–2',
+    description: 'Ages 6–8 · Early readers, phonics fluency, number sense, Bible stories & counting board games.',
+    jargonMaxLetters: 7,
+  },
+  {
     id: 'elementary',
-    label: 'Elementary (K–5)',
-    shortLabel: 'K-5',
-    description: 'Concrete everyday pictures, short plain words, gentle step-by-step scaffolding',
+    label: 'Upper Elementary (3–5)',
+    shortLabel: 'Grades 3–5',
+    description: 'Ages 8–11 · STEM Symmetry & Mirror puzzles + "Did It Stick?" Retention Checks, fractions/multiplication & strategy games.',
     jargonMaxLetters: 7,
   },
   {
     id: 'middle_school',
     label: 'Middle School (6–8)',
-    shortLabel: 'Grades 6-8',
-    description: 'Clear cause-and-effect bridges and familiar analogies',
+    shortLabel: 'Grades 6–8',
+    description: 'Ages 11–14 · Pre-Teaching confidence warm-ups, Pre-Algebra/Algebra orthopraxy, RTI scaffolding, Diverse Spines reading & deep strategy.',
     jargonMaxLetters: 8,
   },
   {
     id: 'high_school',
     label: 'High School (9–12)',
-    shortLabel: 'Grades 9-12',
-    description: 'Structured reasoning with plain-word translations for technical terms',
+    shortLabel: 'Grades 9–12',
+    description: 'Ages 14–18 · 20 Pillars, SM-2 syllabus studio, Socratic primary-source reasoning.',
     jargonMaxLetters: 9,
   },
   {
     id: 'undergraduate',
-    label: 'Undergraduate / Trade',
-    shortLabel: 'Undergrad',
-    description: 'College and skilled-trade precision anchored in working examples',
-    jargonMaxLetters: 10,
-  },
-  {
-    id: 'post_graduate',
-    label: 'Post-Graduate / Seminary',
-    shortLabel: 'Post-Grad',
-    description: 'Primary-source nuance, subtle distinctions & seminar synthesis',
-    jargonMaxLetters: 12,
+    label: 'College, Mentor & Adult',
+    shortLabel: 'College / Mentor',
+    description: 'Full unrestricted Desk + New Hope Teacher/Mentor Classroom Toolkit.',
+    jargonMaxLetters: 11,
   },
 ];
 
@@ -300,8 +308,8 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.1: Silicon Lab';
-export const APP_VERSION = '7.1.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.2: New Hope & Parlor';
+export const APP_VERSION = '7.2.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -478,14 +486,18 @@ export function loadEducationStage(): EducationStage {
   try {
     const raw = localStorage.getItem(EDUCATION_STAGE_KEY);
     if (
+      raw === 'kids' ||
+      raw === 'elem_lower' ||
       raw === 'elementary' ||
       raw === 'middle_school' ||
       raw === 'high_school' ||
-      raw === 'undergraduate' ||
-      raw === 'post_graduate'
+      raw === 'undergraduate'
     ) {
       return raw;
     }
+    if (raw === 'middle') return 'middle_school';
+    if (raw === 'high') return 'high_school';
+    if (raw === 'college' || raw === 'post_graduate') return 'undergraduate';
   } catch {}
   return 'undergraduate';
 }
@@ -500,7 +512,7 @@ export function saveEducationStage(stage: EducationStage): void {
 }
 
 export function getEducationStageMeta(stage: EducationStage): EducationStageMeta {
-  return EDUCATION_STAGES.find(s => s.id === stage) ?? EDUCATION_STAGES[3];
+  return EDUCATION_STAGES.find(s => s.id === stage) ?? EDUCATION_STAGES[5];
 }
 
 export function loadLockScreenBarEnabled(): boolean {
