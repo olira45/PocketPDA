@@ -26,6 +26,7 @@ import android.provider.CalendarContract;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -107,6 +108,7 @@ public class MainActivity extends Activity {
     private static final int REQ_WEB_AUDIO_PERM = 1011;
     private static final int REQ_WEB_GEO_PERM = 1012;
     private static final int REQ_STARTUP_PERMS = 1013;
+    private static final int REQ_USB_OTG_TREE = 1014;
 
     private FrameLayout rootContainer;
     private WebView webView;
@@ -123,10 +125,15 @@ public class MainActivity extends Activity {
     private String pendingVoiceReqId;
     private String pendingVoiceLang = "en-US";
     private String pendingIncomingFileJson;
+    private String pendingUsbTreeReqId;
     private PermissionRequest pendingWebAudioRequest;
     private String pendingWebGeoOrigin;
     private GeolocationPermissions.Callback pendingWebGeoCallback;
     private Object backInvokedCallback;
+
+    private PixelSensorHub pixelSensorHub;
+    private NfcAndUsbHub nfcAndUsbHub;
+    private volatile boolean sensorsRequestedActive = false;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -359,6 +366,8 @@ public class MainActivity extends Activity {
         });
 
         reconcileLiveBundleOnStartup();
+        pixelSensorHub = new PixelSensorHub(this);
+        nfcAndUsbHub = new NfcAndUsbHub();
 
         String startRoute = resolveRouteFromIntent(getIntent());
         String openedRemId = getIntent() != null ? getIntent().getStringExtra("reminder_id") : null;
@@ -418,9 +427,44 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (nfcAndUsbHub != null) {
+            nfcAndUsbHub.enableForegroundDispatch(this);
+        }
+        if (sensorsRequestedActive && pixelSensorHub != null) {
+            pixelSensorHub.start(this::dispatchNativeSensorFrame);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (nfcAndUsbHub != null) {
+            nfcAndUsbHub.disableForegroundDispatch(this);
+        }
+        if (pixelSensorHub != null) {
+            pixelSensorHub.stop();
+        }
+        super.onPause();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (nfcAndUsbHub != null && nfcAndUsbHub.handleNfcIntent(intent, new NfcAndUsbHub.NfcEventCallback() {
+            @Override
+            public void onTagWritten(String reqId, String jsonResult) {
+                resolveJs(reqId, jsonResult);
+            }
+
+            @Override
+            public void onTagRead(String jsonResult) {
+                dispatchNativeNfcTransform(jsonResult);
+            }
+        })) {
+            return;
+        }
         String route = resolveRouteFromIntent(intent);
         String openedRemId = intent.getStringExtra("reminder_id");
         if (openedRemId != null && !openedRemId.isEmpty()) {
@@ -434,6 +478,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        sensorsRequestedActive = false;
+        if (pixelSensorHub != null) {
+            pixelSensorHub.stop();
+        }
         if (Build.VERSION.SDK_INT >= 33 && backInvokedCallback instanceof android.window.OnBackInvokedCallback) {
             try {
                 getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backInvokedCallback);
@@ -628,6 +676,15 @@ public class MainActivity extends Activity {
                 }
             }
             resolveJs(reqId, jsonError("Photo capture cancelled."));
+        } else if (requestCode == REQ_USB_OTG_TREE) {
+            String reqId = pendingUsbTreeReqId;
+            pendingUsbTreeReqId = null;
+            if (reqId == null) return;
+            if (resultCode == RESULT_OK && data != null) {
+                resolveJs(reqId, NfcAndUsbHub.handleTreePicked(MainActivity.this, data));
+            } else {
+                resolveJs(reqId, jsonError("USB-C OTG Ark folder selection cancelled."));
+            }
         }
     }
 
@@ -1157,6 +1214,26 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void dispatchNativeSensorFrame(String jsonFrame) {
+        runOnUiThread(() -> {
+            if (webView == null || !sensorsRequestedActive) return;
+            webView.evaluateJavascript(
+                    "window.__pocketSensorFrame && window.__pocketSensorFrame(" + jsonFrame + ")",
+                    null
+            );
+        });
+    }
+
+    private void dispatchNativeNfcTransform(String jsonPayload) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            webView.evaluateJavascript(
+                    "window.__pocketNfcTransform && window.__pocketNfcTransform(" + jsonPayload + ")",
+                    null
+            );
+        });
+    }
+
     private static String jsonError(String msg) {
         try {
             return new JSONObject().put("ok", false).put("error", msg).toString();
@@ -1195,6 +1272,10 @@ public class MainActivity extends Activity {
 
     private String resolveRouteFromIntent(Intent intent) {
         if (intent == null) return null;
+        String transformTarget = NfcAndUsbHub.extractTransformTargetFromIntent(intent);
+        if (transformTarget != null && !transformTarget.isEmpty()) {
+            return "/?transform=" + transformTarget;
+        }
         String direct = intent.getStringExtra("open_route");
         if (direct != null && direct.startsWith("/")) return direct;
         String feature = intent.getStringExtra("featureParam");
@@ -2172,6 +2253,138 @@ public class MainActivity extends Activity {
             String out = pendingIncomingFileJson;
             pendingIncomingFileJson = null;
             return out != null ? out : "";
+        }
+
+        // =====================================================================
+        // WAVE B HARDWARE BRIDGE: Pixel 6 Sensors, Titan M2 Vault, NFC & USB OTG
+        // =====================================================================
+
+        @JavascriptInterface
+        public String getHardwareCapabilitiesJson() {
+            try {
+                JSONObject out = new JSONObject();
+                out.put("sensors", new JSONObject(pixelSensorHub != null ? pixelSensorHub.getCapabilitiesJson() : "{}"));
+                out.put("biometric", new JSONObject(TitanBiometricVault.getStatusJson(MainActivity.this)));
+                out.put("nfc", new JSONObject(NfcAndUsbHub.getNfcStatusJson(MainActivity.this)));
+                out.put("usbOtg", new JSONObject(NfcAndUsbHub.getUsbDevicesJson(MainActivity.this)));
+                out.put("dreamServiceSupported", true);
+                return out.toString();
+            } catch (Exception e) {
+                return "{\"dreamServiceSupported\":true}";
+            }
+        }
+
+        @JavascriptInterface
+        public void startNativeSensors() {
+            sensorsRequestedActive = true;
+            runOnUiThread(() -> {
+                if (pixelSensorHub != null) {
+                    pixelSensorHub.start(MainActivity.this::dispatchNativeSensorFrame);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopNativeSensors() {
+            sensorsRequestedActive = false;
+            runOnUiThread(() -> {
+                if (pixelSensorHub != null) {
+                    pixelSensorHub.stop();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getBiometricVaultStatusJson() {
+            return TitanBiometricVault.getStatusJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void enrollBiometricVaultKey(String reqId, String passphrase) {
+            runOnUiThread(() -> TitanBiometricVault.enrollPassphrase(
+                    MainActivity.this,
+                    passphrase,
+                    jsonResult -> resolveJs(reqId, jsonResult)
+            ));
+        }
+
+        @JavascriptInterface
+        public void unlockBiometricVaultKey(String reqId) {
+            runOnUiThread(() -> TitanBiometricVault.unlockPassphrase(
+                    MainActivity.this,
+                    jsonResult -> resolveJs(reqId, jsonResult)
+            ));
+        }
+
+        @JavascriptInterface
+        public void clearBiometricVaultKey() {
+            TitanBiometricVault.clearWrappedKey(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void armNfcWrite(String reqId, String uriPayload) {
+            if (nfcAndUsbHub != null) {
+                nfcAndUsbHub.armWrite(reqId, uriPayload);
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelNfcWrite() {
+            if (nfcAndUsbHub != null) {
+                nfcAndUsbHub.cancelWrite();
+            }
+        }
+
+        @JavascriptInterface
+        public String getUsbOtgDevicesJson() {
+            return NfcAndUsbHub.getUsbDevicesJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void pickUsbOtgArkFolder(String reqId) {
+            runOnUiThread(() -> {
+                pendingUsbTreeReqId = reqId;
+                try {
+                    startActivityForResult(NfcAndUsbHub.createOpenTreeIntent(), REQ_USB_OTG_TREE);
+                } catch (Exception e) {
+                    pendingUsbTreeReqId = null;
+                    resolveJs(reqId, jsonError("Unable to open USB-C OTG folder picker."));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void writeUsbOtgArkFile(String reqId, String filename, String mimeType, String content) {
+            new Thread(() -> {
+                String res = NfcAndUsbHub.writeFileToSavedTree(MainActivity.this, filename, mimeType, content);
+                resolveJs(reqId, res);
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void openExhibitionDreamSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS));
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openNfcSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_NFC_SETTINGS));
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_SETTINGS));
+                    } catch (Exception ignored) {}
+                }
+            });
         }
     }
 }

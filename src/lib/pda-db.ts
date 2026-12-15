@@ -250,6 +250,20 @@ export interface AndroidBridgeApi {
   reloadLiveApp?: () => void;
   updateHomeWidget?: (jsonPayload: string) => void;
   setLockScreenUtilityBar?: (enabled: boolean, jsonPayload: string) => void;
+  getHardwareCapabilitiesJson?: () => string;
+  startNativeSensors?: () => void;
+  stopNativeSensors?: () => void;
+  getBiometricVaultStatusJson?: () => string;
+  enrollBiometricVaultKey?: (reqId: string, passphrase: string) => void;
+  unlockBiometricVaultKey?: (reqId: string) => void;
+  clearBiometricVaultKey?: () => void;
+  armNfcWrite?: (reqId: string, uriPayload: string) => void;
+  cancelNfcWrite?: () => void;
+  getUsbOtgDevicesJson?: () => string;
+  pickUsbOtgArkFolder?: (reqId: string) => void;
+  writeUsbOtgArkFile?: (reqId: string, filename: string, mimeType: string, content: string) => void;
+  openExhibitionDreamSettings?: () => void;
+  openNfcSettings?: () => void;
 }
 
 export interface IncomingDeviceFile {
@@ -271,6 +285,13 @@ declare global {
     __pocketAndroidResolve?: (reqId: string, payloadJson: string) => void;
     __pocketTtsEvent?: (utteranceId: string, status: 'start' | 'done' | 'error') => void;
     __pocketIncomingFile?: (payloadJson: string) => void;
+    __pocketSensorFrame?: (payloadJson: string | Record<string, unknown>) => void;
+    __pocketNfcTransform?: (payloadJson: string | Record<string, unknown>) => void;
+    ExhibitionBridge?: {
+      isAndroidApp?: () => boolean;
+      exitExhibition?: () => void;
+      openMainPocketPda?: () => void;
+    };
   }
 }
 
@@ -279,8 +300,8 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII: Nostalgia';
-export const APP_VERSION = '7.0.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.1: Silicon Lab';
+export const APP_VERSION = '7.1.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,

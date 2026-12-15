@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "7.0.0",
-  "codename": "Mark VII: Nostalgia",
-  "releaseLabel": "Pocket PDA — Mark VII: Nostalgia (v7.0.0)",
-  "builtAt": "2026-12-15T07:33:03.220Z",
-  "bundleHash": "dc7aca265ce3fa83dfeeec63c1ceb4c1128face985d89a09219b9fc3df340c1d",
-  "totalShellBytes": 11068199,
+  "version": "7.1.0",
+  "codename": "Mark VII.1: Silicon Lab",
+  "releaseLabel": "Pocket PDA — Mark VII.1: Silicon Lab (v7.1.0)",
+  "builtAt": "2026-12-15T14:01:09.923Z",
+  "bundleHash": "838c6440ca180b41e67211882cf335444668ec02d3b6bde46e1c2bfcd287bf9b",
+  "totalShellBytes": 11150225,
   "totalPackBytes": 14214060,
   "files": [
     {
       "path": "index.html",
-      "sha256": "48ce3a04deade03a838cdc039cfe061dce341649d150d5bafd3b05b3860181b3",
+      "sha256": "5093e2e0ae46d3210fd2ea4bdb2d0525c91d8d6d5c2a359d1b1ee4b4fba8dc52",
       "bytes": 1613
     },
     {
       "path": "version.json",
-      "sha256": "17a56a8eea5e006c573eda8bfaeafb0a9661faab474e1dffd5a596fe3938181d",
-      "bytes": 168
+      "sha256": "739e5c767ed6ed1333b0791193a4a516120a14a0d574ad7c59e7d045da120336",
+      "bytes": 176
     },
     {
       "path": "manifest.json",
@@ -89,14 +89,14 @@
       "bytes": 390669
     },
     {
-      "path": "assets/index-7T1xvj25.js",
-      "sha256": "9e69ffd545b39f57c5e9a382c00727572d803f014b9310b6592df3501807cdc1",
-      "bytes": 3361050
+      "path": "assets/index-DBnCJZyY.js",
+      "sha256": "bc52ad78526139cb5dd4c2b11e0809674ee3ea4263012b357a04d5c17f7a4178",
+      "bytes": 3440271
     },
     {
-      "path": "assets/index-BL1Cq7X7.css",
-      "sha256": "5981b395e4b07d64a2911d11c8406f17a3a72a1b0e0c7db6561e120b62890dc0",
-      "bytes": 233822
+      "path": "assets/index-Xc5041cf.css",
+      "sha256": "f174761a3aa7f6d1f4bdd9c0338851a421ad80a671c8e10644ef8e2245213728",
+      "bytes": 236619
     },
     {
       "path": "assets/leaving-BcfhxGf7.jpg",

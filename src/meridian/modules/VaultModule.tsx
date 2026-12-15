@@ -1,9 +1,10 @@
-import React, {useState} from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
   Eye,
   EyeOff,
+  Fingerprint,
   KeyRound,
   Lock,
   Plus,
@@ -14,6 +15,13 @@ import {
 } from 'lucide-react';
 import type {EncryptedVaultBundle, VaultCategory, VaultEntry} from '../types/pda';
 import {decryptVaultEntries, encryptVaultEntries, generateSecurePassword} from '../lib/crypto';
+import {
+  clearTitanBiometricVault,
+  enrollTitanBiometricVault,
+  getTitanBiometricStatus,
+  unlockTitanBiometricVault,
+  type TitanBiometricStatus,
+} from '../../lib/platform-bridge';
 
 interface VaultModuleProps {
   vaultBundle: EncryptedVaultBundle | null;
@@ -39,7 +47,68 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bioStatus, setBioStatus] = useState<TitanBiometricStatus | null>(() => getTitanBiometricStatus());
+  const [bioMsg, setBioMsg] = useState<string | null>(null);
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setBioStatus(getTitanBiometricStatus());
+  }, []);
+
+  const refreshBioStatus = () => setBioStatus(getTitanBiometricStatus());
+
+  const handleBiometricUnlock = async () => {
+    if (!vaultBundle) return;
+    setError(null);
+    setBioMsg(null);
+    setBusy(true);
+    try {
+      const res = await unlockTitanBiometricVault();
+      if (!res.ok || !res.passphrase) {
+        setError(res.error || 'Hardware fingerprint unlock cancelled or unavailable.');
+        refreshBioStatus();
+        return;
+      }
+      const decrypted = await decryptVaultEntries(vaultBundle, res.passphrase);
+      setEntries(decrypted);
+      setActivePassphrase(res.passphrase);
+      setUnlocked(true);
+      setPassphrase('');
+      refreshBioStatus();
+    } catch {
+      setError('Hardware key decrypted passphrase did not match current vault bundle.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEnrollBiometric = async () => {
+    if (!activePassphrase) return;
+    setBioMsg(null);
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await enrollTitanBiometricVault(activePassphrase);
+      refreshBioStatus();
+      if (res.ok) {
+        setBioMsg(
+          res.strongBoxBacked
+            ? 'Vault key sealed in Pixel 6 Titan M2 StrongBox chip.'
+            : 'Vault key sealed in hardware-backed Android KeyStore TEE.',
+        );
+      } else {
+        setError(res.error || 'Could not enroll hardware fingerprint unlock.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClearBiometric = () => {
+    clearTitanBiometricVault();
+    refreshBioStatus();
+    setBioMsg('Hardware fingerprint key cleared from KeyStore.');
+  };
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Add Entry form
@@ -199,6 +268,20 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
               : 'Create a Master Passphrase to protect PINs, recovery keys, and passwords. Because Meridian is 100% offline, this passphrase cannot be recovered if forgotten.'}
           </p>
 
+          {vaultBundle && bioStatus?.supported && bioStatus?.hasWrappedKey && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleBiometricUnlock()}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+            >
+              <Fingerprint className="h-4 w-4" />
+              {bioStatus.strongBoxBacked
+                ? 'Unlock with Titan M2 Fingerprint'
+                : 'Unlock with Hardware Fingerprint'}
+            </button>
+          )}
+
           <form
             onSubmit={vaultBundle ? handleUnlock : handleInitializeVault}
             className="space-y-3.5"
@@ -272,6 +355,45 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
           Lock Vault
         </button>
       </div>
+
+      {bioStatus?.supported && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 px-5 py-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Fingerprint className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <p className="font-semibold text-slate-900 dark:text-white">
+                {bioStatus.strongBoxBacked ? 'Titan M2 StrongBox Hardware Key' : 'Hardware TEE Fingerprint Key'}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {bioStatus.hasWrappedKey
+                  ? 'Fingerprint unlock is armed. Plaintext is never stored on disk.'
+                  : 'Wrap your passphrase inside Android KeyStore hardware security.'}
+              </p>
+              {bioMsg && <p className="mt-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">{bioMsg}</p>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleEnrollBiometric()}
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+            >
+              {bioStatus.hasWrappedKey ? 'Re-Seal Fingerprint Key' : 'Enable Fingerprint Unlock'}
+            </button>
+            {bioStatus.hasWrappedKey && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleClearBiometric}
+                className="rounded-lg border border-rose-500/40 px-3 py-1.5 font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+              >
+                Disable Hardware Key
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Add Entry + Password Generator */}

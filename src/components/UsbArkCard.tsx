@@ -6,14 +6,27 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  FolderSearch,
   HardDrive,
   Lock,
   ShieldCheck,
   Upload,
+  Usb,
 } from 'lucide-react';
 import { buildFullSnapshot, restoreFullSnapshot } from '../lib/cloud-sync';
 import type { Book } from '../lib/library-db';
 import { useI18n } from '../lib/i18n';
+import {
+  auditDirectoryForAudiMmiAndArk,
+  isFileSystemAccessSupported,
+  type DirectoryAuditReport,
+  type DirectoryHandleLike,
+} from '../lib/pixelbook-hardware';
+import {
+  isAndroidAppRuntime,
+  pickUsbOtgArkFolder,
+  writeUsbOtgArkFile,
+} from '../lib/platform-bridge';
 import { useTheme } from '../lib/theme';
 
 interface UsbArkEnvelope {
@@ -81,7 +94,64 @@ export const UsbArkCard: React.FC<UsbArkCardProps> = ({ books, onSuccess }) => {
   const [status, setStatus] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [mmiAudit, setMmiAudit] = useState<DirectoryAuditReport | null>(null);
   const restoreRef = useRef<HTMLInputElement>(null);
+
+  const handleLinkPixelOtgFolder = async () => {
+    setErr('');
+    setStatus('');
+    setBusy(true);
+    try {
+      const res = await pickUsbOtgArkFolder();
+      if (res.ok) {
+        const msg = `✓ Linked Pixel 6 USB-C OTG Ark folder (${res.fileCount ?? 0} top-level files).`;
+        setStatus(msg);
+        onSuccess(msg);
+      } else {
+        setErr(res.error || 'Could not link USB-C OTG folder.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWritePixelOtgArk = async () => {
+    setErr('');
+    setStatus('');
+    setBusy(true);
+    try {
+      const { filename, content, sha256 } = await buildArkPackage();
+      const res = await writeUsbOtgArkFile(filename, 'application/json', content);
+      if (!res.ok) {
+        setErr(res.error || 'Link a USB-C OTG Ark folder first.');
+        return;
+      }
+      await writeUsbOtgArkFile(`${filename}.sha256`, 'text/plain', `${sha256}  ${filename}\n`);
+      const msg = `✓ Wrote ${filename} + .sha256 directly to Pixel 6 USB-C OTG.`;
+      setStatus(msg);
+      onSuccess(msg);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'USB-C OTG Ark export failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAuditAudiMmiFolder = async () => {
+    setErr('');
+    setMmiAudit(null);
+    try {
+      const picker = (window as Window & { showDirectoryPicker?: (o?: { mode?: string }) => Promise<DirectoryHandleLike> }).showDirectoryPicker;
+      if (!picker) return;
+      const dir = await picker({ mode: 'read' });
+      const report = await auditDirectoryForAudiMmiAndArk(dir);
+      setMmiAudit(report);
+    } catch (e) {
+      if ((e as { name?: string })?.name !== 'AbortError') {
+        setErr(e instanceof Error ? e.message : 'Directory audit failed.');
+      }
+    }
+  };
 
   const copy = (en: string, es: string, fr: string) =>
     lang === 'es' ? es : lang === 'fr' ? fr : en;
@@ -295,6 +365,58 @@ export const UsbArkCard: React.FC<UsbArkCardProps> = ({ books, onSuccess }) => {
           <Upload size={14} /> {copy('Verify & Restore Ark', 'Verificar y Restaurar', 'Vérifier & Restaurer')}
         </button>
       </div>
+
+      {(isAndroidAppRuntime() || isFileSystemAccessSupported()) && (
+        <div className="space-y-2 rounded-xl border border-current/15 bg-black/[0.03] p-3 dark:bg-white/[0.03]">
+          <div className="flex flex-wrap gap-2">
+            {isAndroidAppRuntime() && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleLinkPixelOtgFolder()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-current/25 px-2.5 py-1.5 text-[11px] font-bold hover:bg-black/5 disabled:opacity-50"
+                >
+                  <Usb size={13} /> Link Pixel 6 USB-C OTG Ark
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleWritePixelOtgArk()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#36594d] px-2.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  <Download size={13} /> Write Ark to USB-C OTG
+                </button>
+              </>
+            )}
+            {isFileSystemAccessSupported() && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleAuditAudiMmiFolder()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+              >
+                <FolderSearch size={13} /> Audit Audi MMI 3G+ &amp; Ark Folder
+              </button>
+            )}
+          </div>
+          {mmiAudit && (
+            <div className="space-y-1 text-[11px]">
+              <p className="font-bold">
+                {mmiAudit.rootName}: {mmiAudit.totalFiles} / 10,000 files · depth {mmiAudit.maxDepth} / 8 ·{' '}
+                <span className={mmiAudit.audiMmiCompliant ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+                  {mmiAudit.audiMmiCompliant ? 'MMI 3G+ COMPLIANT' : 'MMI 3G+ WARNING'}
+                </span>
+              </p>
+              {mmiAudit.warnings.map((w, idx) => (
+                <p key={idx} className="text-amber-600 dark:text-amber-400">
+                  • {w}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-1.5 rounded-xl border border-current/15 bg-black/[0.03] p-3 text-[11px] dark:bg-white/[0.03]">
         <p className="font-bold">

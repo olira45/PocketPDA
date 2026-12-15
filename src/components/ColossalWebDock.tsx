@@ -17,6 +17,7 @@ import {
   Car,
   CheckCircle2,
   CloudSun,
+  Cpu,
   FolderOpen,
   Gamepad2,
   HardDrive,
@@ -39,6 +40,8 @@ import {
 } from 'lucide-react';
 import { AlexandriaStudioModal } from './AlexandriaStudioModal';
 import CalculatorModal from './CalculatorModal';
+import { SiliconHardwareLab } from './SiliconHardwareLab';
+import { TouchstoneExhibitionView } from './TouchstoneExhibitionView';
 import { UnifiedGpsMap } from './UnifiedGpsMap';
 import WednesdayParlor from './WednesdayParlor';
 import { loadPDASnapshot, savePDASnapshot } from '../meridian/lib/db';
@@ -118,6 +121,7 @@ type WebTabId =
   | 'sketch'
   | 'files'
   | 'toolbox'
+  | 'hardware'
   | 'calculator';
 
 const WEB_ROOM_META: Readonly<Record<WebTabId, { readonly label: string; readonly Icon: typeof Monitor }>> = {
@@ -134,6 +138,7 @@ const WEB_ROOM_META: Readonly<Record<WebTabId, { readonly label: string; readonl
   sketch: { label: '4-Paper Ink', Icon: Pencil },
   files: { label: 'File Cabinet', Icon: FolderOpen },
   toolbox: { label: 'Toolbox', Icon: Wrench },
+  hardware: { label: 'Silicon Lab', Icon: Cpu },
   calculator: { label: 'Calculator', Icon: Calculator },
 };
 
@@ -150,6 +155,7 @@ export const ColossalWebDock: React.FC = () => {
   const perf = usePerfSnapshot();
   const [snap, setSnap] = useState<TinpetRuntimeSnapshot>(() => getTinpetRuntimeSnapshot());
   const [tab, setTab] = useState<WebTabId>('overview');
+  const [exhibitionOpen, setExhibitionOpen] = useState(false);
   const [openTabs, setOpenTabs] = useState<WebTabId[]>(['overview']);
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [nowTime, setNowTime] = useState(() =>
@@ -605,6 +611,7 @@ export const ColossalWebDock: React.FC = () => {
                 ['games', 'Atari & Board Games', Gamepad2],
                 ['vault', 'AES-256 Vault', Lock],
                 ['ledger', 'Finance Ledger', Wallet],
+                ['hardware', 'Silicon Lab', Cpu],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -1002,6 +1009,13 @@ export const ColossalWebDock: React.FC = () => {
 
           {tab === 'toolbox' && <ToolboxModule commandTrigger={null} />}
 
+          {tab === 'hardware' && (
+            <SiliconHardwareLab
+              initialTab="midi"
+              onPreviewExhibition={() => setExhibitionOpen(true)}
+            />
+          )}
+
           {tab === 'calculator' && (
             <CalculatorModal
               onClose={() => openWebRoom('overview')}
@@ -1035,6 +1049,10 @@ export const ColossalWebDock: React.FC = () => {
             />
           )}
         </main>
+
+        {exhibitionOpen && (
+          <TouchstoneExhibitionView onExit={() => setExhibitionOpen(false)} />
+        )}
 
         {/* RIGHT CONTEXT DRAWER (320px, collapsible) */}
         {drawerOpen && (

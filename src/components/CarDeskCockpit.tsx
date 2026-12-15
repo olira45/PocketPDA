@@ -40,6 +40,11 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AUDI_Q5_VEHICLE_PROFILE, type MmiSoftkeyCorner } from '../lib/audi-q5-profile';
+import {
+  Elm327BluetoothClient,
+  isWebBluetoothSupported,
+  type ObdLiveTelemetry,
+} from '../lib/pixelbook-hardware';
 import { DIRECT_TO_GOD_PRAYERS, getCanonTotalVerses, loadBibleProgress } from '../lib/bible-prayer';
 import {
   setCabinNightOverride,
@@ -318,9 +323,13 @@ const SOFTKEY_MAP: Readonly<Record<CarViewId, Record<MmiSoftkeyCorner, { label: 
 
 export interface CarDeskCockpitProps {
   readonly onOpenDiagnosticsVault?: () => void;
+  readonly onOpenObdLab?: () => void;
 }
 
-export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnosticsVault }) => {
+export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
+  onOpenDiagnosticsVault,
+  onOpenObdLab,
+}) => {
   const display = useDisplayProfile();
   const perf = usePerfSnapshot();
   const [snap, setSnap] = useState<TinpetRuntimeSnapshot>(() => getTinpetRuntimeSnapshot());
@@ -362,6 +371,32 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
   const canonTotalVerses = useMemo(() => getCanonTotalVerses(bibleProgress), [bibleProgress]);
   const activePrayer = DIRECT_TO_GOD_PRAYERS[activePrayerIdx % DIRECT_TO_GOD_PRAYERS.length] ?? DIRECT_TO_GOD_PRAYERS[0];
   const [voiceDucking, setVoiceDucking] = useState(true);
+  const [obdTelemetry, setObdTelemetry] = useState<ObdLiveTelemetry | null>(null);
+  const [obdErr, setObdErr] = useState('');
+  const obdClientRef = useRef<Elm327BluetoothClient | null>(null);
+
+  useEffect(() => {
+    return () => {
+      void obdClientRef.current?.disconnect();
+    };
+  }, []);
+
+  const toggleCarObd = async () => {
+    if (obdTelemetry?.connected && obdClientRef.current) {
+      obdClientRef.current.disconnect();
+      setObdTelemetry((prev) => (prev ? { ...prev, connected: false } : null));
+      return;
+    }
+    setObdErr('');
+    try {
+      if (!obdClientRef.current) {
+        obdClientRef.current = new Elm327BluetoothClient();
+      }
+      await obdClientRef.current.connect((t) => setObdTelemetry(t));
+    } catch (err) {
+      setObdErr(err instanceof Error ? err.message : 'BLE ELM327 connect cancelled or unavailable.');
+    }
+  };
   const [offlineBooks, setOfflineBooks] = useState<readonly OfflineBookItem[]>(FALLBACK_OFFLINE_BOOKS);
   const [postShiftQuiet, setPostShiftQuiet] = useState<boolean>(() => {
     try {
@@ -1596,11 +1631,41 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
                     <p className="font-bold text-[#8fd0b0]">Cross-Device AES-256-GCM Sync</p>
                     <p className="mt-1">Linked to Pixel Phone &amp; Pixelbook · VIN {AUDI_Q5_VEHICLE_PROFILE.vin}</p>
                   </div>
-                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">
-                    <p className="font-bold text-[#e0a23b]">Audio Safety &amp; OBD-II Hook</p>
-                    <p className="mt-1">
-                      Bluetooth HFP/A2DP · Voice Ducking: {voiceDucking ? 'ON' : 'OFF'} · OBD-II PID 0x0D Ready
+                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-[#e0a23b]">Audio Safety &amp; OBD-II Hook</p>
+                      <span className="text-[10px] font-bold text-[#8fd0b0]">
+                        {obdTelemetry?.connected ? `BLE: ${obdTelemetry.deviceName || 'ELM327'}` : 'PID 0x0D Ready'}
+                      </span>
+                    </div>
+                    <p>
+                      Bluetooth HFP/A2DP · Voice Ducking: {voiceDucking ? 'ON' : 'OFF'} ·{' '}
+                      {obdTelemetry?.connected
+                        ? `RPM ${obdTelemetry.rpm ?? '--'} · ${obdTelemetry.speedMph != null ? `${obdTelemetry.speedMph.toFixed(0)} mph` : '--'} · Coolant ${obdTelemetry.coolantF != null ? `${obdTelemetry.coolantF.toFixed(0)}°F` : '--'} · ${obdTelemetry.batteryVolts != null ? `${obdTelemetry.batteryVolts.toFixed(2)}V` : '--'}`
+                        : 'Live BLE ELM327 EA888 Monitor'}
                     </p>
+                    {obdErr && <p className="text-[11px] text-rose-400">{obdErr}</p>}
+                    <div className="flex flex-wrap gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={!isWebBluetoothSupported()}
+                        onClick={() => void toggleCarObd()}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40 ${
+                          obdTelemetry?.connected ? 'bg-rose-600' : 'bg-[#2f6652] hover:bg-[#3a7b63]'
+                        }`}
+                      >
+                        {obdTelemetry?.connected ? 'Disconnect BLE ELM327' : 'Connect BLE ELM327'}
+                      </button>
+                      {onOpenObdLab && (
+                        <button
+                          type="button"
+                          onClick={onOpenObdLab}
+                          className="rounded-lg border border-[#e0a23b]/50 px-2.5 py-1 text-[11px] font-bold text-[#e0a23b] hover:bg-[#e0a23b]/10"
+                        >
+                          Open Full Q5 OBD-II Lab
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

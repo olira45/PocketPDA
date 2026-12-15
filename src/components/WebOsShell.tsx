@@ -12,6 +12,7 @@ import {
   CloudSun,
   Columns2,
   Compass,
+  Cpu,
   Download,
   FileSpreadsheet,
   FolderOpen,
@@ -76,6 +77,7 @@ export type UnifiedRoomId =
   | 'files'
   | 'maps'
   | 'toolbox'
+  | 'hardware'
   | 'settings';
 
 export interface WebOsCard {
@@ -114,6 +116,7 @@ export const WEBOS_APP_CATALOG: readonly WebOsAppLauncherItem[] = [
   { id: 'voice', label: 'Voice Memos', sub: 'Local Audio', category: 'utility', accent: 'bg-[#5c3a4d]', Icon: Mic },
   { id: 'files', label: 'File Cabinet', sub: 'IndexedDB Store', category: 'utility', accent: 'bg-[#46515e]', Icon: FolderOpen },
   { id: 'maps', label: 'GPS Maps', sub: 'OSM + Offline', category: 'utility', accent: 'bg-[#194b6b]', Icon: Navigation },
+  { id: 'hardware', label: 'Silicon Lab', sub: 'Sensors · NFC · MIDI · OBD', category: 'utility', accent: 'bg-[#1d4e56]', Icon: Cpu },
 
   // Column 3 / Core Desk & Parlor
   { id: 'schedule', label: 'Schedule', sub: 'Calendar & Tasks', category: 'system', accent: 'bg-[#2a5766]', Icon: Calendar },
@@ -773,7 +776,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
                 <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
                   Mark VII Unified App Launcher
                 </p>
-                <h2 className="text-sm font-extrabold">All 24 PocketPDA &amp; Utility Belt Rooms</h2>
+                <h2 className="text-sm font-extrabold">All {WEBOS_APP_CATALOG.length} PocketPDA &amp; Utility Belt Rooms</h2>
               </div>
               <button
                 type="button"

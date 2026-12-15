@@ -21,6 +21,7 @@ import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { TvOsCockpit } from './components/TvOsCockpit';
+import { TouchstoneExhibitionView } from './components/TouchstoneExhibitionView';
 import { I18nProvider } from './lib/i18n';
 import { startLiveSyncEngine } from './lib/live-sync';
 import { isKioskMode, isRunningOnTv, loadEducationStage } from './lib/pda-db';
@@ -263,6 +264,17 @@ export default function App() {
     };
   }, []);
 
+  const isExhibitionMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('mode') === 'exhibition';
+  if (isExhibitionMode) {
+    return (
+      <ThemeProvider>
+        <TouchstoneExhibitionView />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider>
       <I18nProvider>
@@ -306,7 +318,19 @@ export default function App() {
       </I18nProvider>
     
       {carDeskActive && (
-        <CarDeskCockpit onOpenDiagnosticsVault={() => setCarDiagnosticsOpen(true)} />
+        <CarDeskCockpit
+          onOpenDiagnosticsVault={() => setCarDiagnosticsOpen(true)}
+          onOpenObdLab={() => {
+            void switchTinpetModality('POCKET_PDA');
+            if (typeof window !== 'undefined') {
+              const url = new URL(window.location.href);
+              url.pathname = '/';
+              url.search = '?transform=obd';
+              window.history.pushState({}, '', url.toString());
+              window.dispatchEvent(new CustomEvent('pocket-nfc-transform-route', { detail: 'obd' }));
+            }
+          }}
+        />
       )}
       {carDiagnosticsOpen && (
         <div className="fixed inset-0 z-[120] overflow-y-auto bg-slate-950/90 p-4 backdrop-blur-md sm:p-6">

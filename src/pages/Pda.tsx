@@ -84,6 +84,9 @@ import {
   type WebOsCard,
 } from '../components/WebOsShell';
 import { UnifiedGpsMap } from '../components/UnifiedGpsMap';
+import { SiliconHardwareLab, type SiliconLabTab } from '../components/SiliconHardwareLab';
+import { TouchstoneExhibitionView } from '../components/TouchstoneExhibitionView';
+import { switchTinpetModality } from '../lib/tinpet-runtime';
 import { useDisplayProfile } from '../lib/display-engine';
 import { loadPDASnapshot, savePDASnapshot } from '../meridian/lib/db';
 import type { PDADataSnapshot } from '../meridian/types/pda';
@@ -169,7 +172,7 @@ import { saveNoteMediaBlob, useResolvedMediaUrl } from '../lib/media-vault';
 import { readPdf } from '../lib/pdf-tools';
 import { loadIndexedBookPagesAsync, parseTextWithCitations } from '../lib/source-notebook';
 import { formatNoteWithHelper, type NoteFormatMode } from '../lib/study-helper';
-import { getDeviceViewportClass } from '../lib/platform-bridge';
+import { getDeviceViewportClass, subscribeNfcTransform } from '../lib/platform-bridge';
 import { useTheme } from '../lib/theme';
 import { recordFeatureSeconds, type TrackedFeature } from '../lib/usage-tracker';
 import { speakUtterance } from '../lib/voice-service';
@@ -274,11 +277,14 @@ export default function Pda() {
   const [activeUtilityRoom, setActiveUtilityRoom] = useState<UnifiedRoomId | null>(() => {
     if (typeof window === 'undefined') return null;
     const p = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/');
-    const qView = new URLSearchParams(window.location.search).get('view')?.toLowerCase();
-    const candidate = (p[0] === 'meridian' ? (p[1] || qView || 'vault') : null) as UnifiedRoomId | null;
-    const valid = new Set<string>(['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox']);
+    const sp = new URLSearchParams(window.location.search);
+    const qView = (sp.get('view') || sp.get('room') || sp.get('tab') || '').toLowerCase();
+    const candidate = (p[0] === 'meridian' ? (p[1] || qView || 'vault') : qView || null) as UnifiedRoomId | null;
+    const valid = new Set<string>(['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware']);
     return candidate && valid.has(candidate) ? candidate : null;
   });
+  const [hardwareInitialTab, setHardwareInitialTab] = useState<SiliconLabTab>('sensors');
+  const [exhibitionPreviewOpen, setExhibitionPreviewOpen] = useState(false);
   const [openCards, setOpenCards] = useState<WebOsCard[]>([]);
   const [splitCardId, setSplitCardId] = useState<UnifiedRoomId | null>(null);
 
@@ -2360,6 +2366,17 @@ export default function Pda() {
     if (roomId === 'maps') {
       return <UnifiedGpsMap />;
     }
+    if (roomId === 'hardware') {
+      return (
+        <SiliconHardwareLab
+          initialTab={hardwareInitialTab}
+          onPreviewExhibition={() => setExhibitionPreviewOpen(true)}
+          onTriggerTransform={(target) => handleNfcTransformTarget(target)}
+          books={books}
+          onNotify={(msg) => setToast(msg)}
+        />
+      );
+    }
     if (!meridianSnap) {
       return (
         <div className={`rounded-2xl border p-8 text-center text-xs ${cardCls}`}>
@@ -2574,9 +2591,82 @@ export default function Pda() {
     return null;
   };
 
+  const handleNfcTransformTarget = (rawTarget: string) => {
+    const target = rawTarget.trim().toLowerCase();
+    if (!target) return;
+    if (target === 'car') {
+      void switchTinpetModality('CAR_DESK');
+      return;
+    }
+    if (target === 'study' || target === 'library') {
+      launchUnifiedRoom('library');
+      return;
+    }
+    if (target === 'bible') {
+      launchUnifiedRoom('bible');
+      return;
+    }
+    if (target === 'wednesday') {
+      launchUnifiedRoom('wednesday');
+      return;
+    }
+    if (target === 'sensors' || target === 'hardware') {
+      setHardwareInitialTab('sensors');
+      launchUnifiedRoom('hardware');
+      return;
+    }
+    if (target === 'obd' || target === 'midi' || target === 'nfc' || target === 'usb' || target === 'acoustic') {
+      setHardwareInitialTab(target);
+      launchUnifiedRoom('hardware');
+      return;
+    }
+    if (target === 'vault') {
+      launchUnifiedRoom('vault');
+      return;
+    }
+    if (target === 'kid') {
+      setEducationStage('elementary');
+      saveEducationStage('elementary');
+      setToast('Switched to Kid Study Station (K-5).');
+      return;
+    }
+    if (target === 'exhibition') {
+      setExhibitionPreviewOpen(true);
+    }
+  };
+
+  const nfcTransformRef = useRef(handleNfcTransformTarget);
+  nfcTransformRef.current = handleNfcTransformTarget;
+
+  useEffect(() => {
+    const sp = new URLSearchParams(search);
+    const t = sp.get('transform');
+    if (t) nfcTransformRef.current(t);
+    const viewParam = (sp.get('view') || sp.get('room') || sp.get('tab') || '').toLowerCase();
+    if (viewParam === 'hardware') {
+      setHardwareInitialTab('sensors');
+      setActiveUtilityRoom('hardware');
+    }
+  }, [search]);
+
+  useEffect(() => {
+    const unsubNfc = subscribeNfcTransform((ev) => {
+      if (ev.target) nfcTransformRef.current(ev.target);
+    });
+    const onCustomRoute = (e: Event) => {
+      const target = (e as CustomEvent<string>).detail;
+      if (typeof target === 'string' && target) nfcTransformRef.current(target);
+    };
+    window.addEventListener('pocket-nfc-transform-route', onCustomRoute);
+    return () => {
+      unsubNfc();
+      window.removeEventListener('pocket-nfc-transform-route', onCustomRoute);
+    };
+  }, []);
+
   const splitSecondaryElement = splitCardId ? (
     <div className="space-y-3">
-      {['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox'].includes(splitCardId) ? (
+      {['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware'].includes(splitCardId) ? (
         renderUtilityRoomBody(splitCardId)
       ) : (
         <div className="rounded-2xl border border-white/15 bg-[#0c1a24] p-4 text-xs text-slate-200">
@@ -5683,6 +5773,9 @@ export default function Pda() {
             <X size={13} />
           </button>
         </div>
+      )}
+      {exhibitionPreviewOpen && (
+        <TouchstoneExhibitionView onExit={() => setExhibitionPreviewOpen(false)} />
       )}
       <OfflineIndicator />
     </main>

@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * CANONICAL VEHICLE HARDWARE PROFILE — 2013 AUDI Q5 2.0T PREMIUM PLUS
- * Release: Mark VI — Colossal (v6.1.3)
+ * Release: Mark VII.1 — Silicon Lab (v7.1.0)
  * Target: src/lib/audi-q5-profile.ts
  * VIN: WA1LFAFP6DA093851 (B8.5 MMI 3G+ Rotary Console)
  * ============================================================================
@@ -23,7 +23,7 @@ export interface Obd2TelemetryHook {
 }
 
 export const AUDI_Q5_VEHICLE_PROFILE = {
-  releaseTag: 'Mark VI — Colossal (v6.1.3)',
+  releaseTag: 'Mark VII.1 — Silicon Lab (v7.1.0)',
   vin: 'WA1LFAFP6DA093851',
   descriptor: 'WA1LFAFP*DA',
   year: 2013,
@@ -54,7 +54,7 @@ export const AUDI_Q5_VEHICLE_PROFILE = {
     requirePttLatchInCabin: true,
   },
   obd2Bridge: {
-    enabled: false,
+    enabled: true,
     protocol: 'WEB_BLUETOOTH_ELM327',
     pidVehicleSpeed: '0x0D',
     pidCoolantTemp: '0x05',

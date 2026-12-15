@@ -10,8 +10,8 @@ android {
         applicationId "com.olira45.pocketlibrary"
         minSdk 24
         targetSdk 36
-        versionCode 34
-        versionName "6.1.7"
+        versionCode 35
+        versionName "7.1.0"
     }
 
     buildTypes {
