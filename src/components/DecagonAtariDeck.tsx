@@ -11,6 +11,7 @@ export interface DecagonAtariDeckProps {
   readonly crtEnabled: boolean;
   readonly shaderMode?: ParlorShaderMode;
   readonly paused?: boolean;
+  readonly coachEnabled?: boolean;
   readonly onInputChange: (sample: StickSample, actionPressed: boolean) => void;
   readonly onSelectGame: () => void;
   readonly onResetGame: () => void;
@@ -18,6 +19,7 @@ export interface DecagonAtariDeckProps {
   readonly onToggleCrt: () => void;
   readonly onCycleShader?: () => void;
   readonly onTogglePause?: () => void;
+  readonly onToggleCoach?: () => void;
 }
 
 export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
@@ -26,6 +28,7 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
   crtEnabled,
   shaderMode,
   paused,
+  coachEnabled = false,
   onInputChange,
   onSelectGame,
   onResetGame,
@@ -33,6 +36,7 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
   onToggleCrt,
   onCycleShader,
   onTogglePause,
+  onToggleCoach,
 }) => {
   const stickRef = useRef<HTMLDivElement | null>(null);
   const stickPtrId = useRef<number | null>(null);
@@ -242,6 +246,19 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
           >
             RESET
           </button>
+          {onToggleCoach && (
+            <button
+              type="button"
+              onClick={() => { triggerDoorKnockHapticAndSpring('SOFT_TICK'); onToggleCoach(); }}
+              className={`rounded-lg border px-2 py-1 transition ${
+                coachEnabled
+                  ? 'border-emerald-400/70 bg-emerald-950/70 text-emerald-200'
+                  : 'border-zinc-700 bg-zinc-800/90 text-zinc-300 hover:bg-zinc-700'
+              }`}
+            >
+              🎓 Coach: {coachEnabled ? 'ON' : 'OFF'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -365,25 +382,11 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
           </div>
         )}
 
-        {/* Center Bridge: Handheld SELECT & START Pill Buttons */}
-        <div className="flex flex-col items-center justify-center gap-3 px-1">
+        {/* Center Bridge: Single Tactile PAUSE / RESUME Pill Button */}
+        <div className="flex flex-col items-center justify-center px-1">
           <button
             type="button"
-            aria-label="Select Button"
-            onClick={() => {
-              sharedAudioBus64.unlock();
-              triggerDoorKnockHapticAndSpring('SOFT_TICK');
-              onSelectGame();
-            }}
-            className="flex flex-col items-center gap-1 group"
-          >
-            <span className="h-3 w-11 -rotate-12 rounded-full border border-zinc-500 bg-gradient-to-b from-zinc-600 to-zinc-800 shadow-md active:scale-95 group-hover:border-amber-400" />
-            <span className="text-[8px] font-black tracking-[0.18em] text-zinc-300">SELECT</span>
-          </button>
-
-          <button
-            type="button"
-            aria-label={paused ? 'Resume Button' : 'Start Pause Button'}
+            aria-label={paused ? 'Resume Game' : 'Pause Game'}
             onClick={() => {
               sharedAudioBus64.unlock();
               triggerDoorKnockHapticAndSpring('SOFT_TICK');
@@ -392,17 +395,15 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
               } else {
                 onResetGame();
               }
-              emit(sampleRef.current, true);
-              window.setTimeout(() => emit(sampleRef.current, false), 140);
             }}
-            className="flex flex-col items-center gap-1 group"
-          >
-            <span className={`h-3 w-11 -rotate-12 rounded-full border shadow-md active:scale-95 ${
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[10px] font-black tracking-wider shadow-md active:scale-95 transition ${
               paused
-                ? 'border-emerald-300 bg-gradient-to-b from-emerald-400 to-emerald-600'
-                : 'border-amber-400/70 bg-gradient-to-b from-amber-500 to-amber-700 group-hover:border-amber-200'
-            }`} />
-            <span className="text-[8px] font-black tracking-[0.18em] text-amber-200">{paused ? 'RESUME' : 'START'}</span>
+                ? 'border-emerald-300 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950'
+                : 'border-amber-400/70 bg-gradient-to-b from-amber-500 to-amber-700 text-slate-950 hover:border-amber-200'
+            }`}
+          >
+            <span>⏯</span>
+            <span>{paused ? 'RESUME' : 'PAUSE'}</span>
           </button>
         </div>
 

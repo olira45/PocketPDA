@@ -241,7 +241,7 @@ export type VoiceEngineProfile =
   | { readonly id: 'LOCAL_STT_WHISPER'; readonly direction: 'IN'; readonly sampleRate: 16000 }
   | { readonly id: 'LOCAL_TTS_PIPER'; readonly direction: 'OUT'; readonly sampleRate: 22050 }
   | { readonly id: 'ANDROID_TTS'; readonly direction: 'OUT'; readonly sampleRate: 24000 }
-  | { readonly id: 'CLOUD_GEMINI_LIVE'; readonly direction: 'DUPLEX'; readonly sampleRate: 24000 };
+  | { readonly id: 'OFFLINE_VOICE_DUPLEX'; readonly direction: 'DUPLEX'; readonly sampleRate: 24000 };
 
 export interface AudioHalConfig {
   readonly modality: OSModality;

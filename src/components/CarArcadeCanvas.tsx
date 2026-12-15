@@ -385,7 +385,7 @@ export const CarArcadeCanvas = React.forwardRef<CarArcadeHandle, CarArcadeCanvas
           s.ball.y += s.ball.vy;
           if (s.ball.x < 14 || s.ball.x > W - 14) s.ball.vx *= -1;
 
-          // AI top paddle
+          // CPU opponent top paddle
           const aiSpeed = s.difficultyB ? 4.4 : 3.2;
           if (s.aiX < s.ball.x - 8) s.aiX += aiSpeed;
           else if (s.aiX > s.ball.x + 8) s.aiX -= aiSpeed;

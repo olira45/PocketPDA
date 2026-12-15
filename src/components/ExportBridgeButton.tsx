@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Share2 } from 'lucide-react';
-import type { GeminiDriveFormat } from '../lib/export-bridge';
+import type { ExportDriveFormat } from '../lib/export-bridge';
 
 interface ExportBridgeButtonProps {
   label?: string;
   compact?: boolean;
-  onSelectFormat: (format: GeminiDriveFormat) => void;
+  onSelectFormat: (format: ExportDriveFormat) => void;
 }
 
 export const ExportBridgeButton: React.FC<ExportBridgeButtonProps> = ({
@@ -19,7 +19,7 @@ export const ExportBridgeButton: React.FC<ExportBridgeButtonProps> = ({
     <div className="relative inline-block">
       <button
         type="button"
-        data-testid="button-export-gemini-drive"
+        data-testid="button-export-study-files"
         onClick={() => setOpen(v => !v)}
         className={`inline-flex items-center gap-1.5 rounded-full border border-[#45695a]/45 bg-[#45695a]/10 font-semibold text-[#2d4d40] transition hover:bg-[#45695a]/20 dark:text-[#b7d6c6] ${
           compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'

@@ -113,7 +113,6 @@ export default function SourceNotebookPanel({
         query: q,
         sources: indexedSources,
         notes: includeNotes ? notes : [],
-        geminiKey: '',
         localOnly: true,
         titleHint,
       });

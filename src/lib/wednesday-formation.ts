@@ -508,7 +508,7 @@ export function selectEverydayAnalogy(
 /**
  * Lightweight post-processor enforcing the Conversational Closing Rule:
  * strips or reframes unsolicited trailing questions in the final paragraph of
- * both Offline and Gemini replies (while leaving explicit quizzes untouched).
+ * offline assistant replies (while leaving explicit quizzes untouched).
  */
 export function stripTrailingUnsolicitedQuestion(text: string, allowQuestions = false): string {
   if (allowQuestions || !text.trim()) return text;

@@ -1,12 +1,13 @@
 /**
  * ============================================================================
- * UNIVERSAL DISPLAY & CAPABILITY ENGINE — MARK VI ("COLOSSAL" v6.1.0)
+ * UNIVERSAL DISPLAY & CAPABILITY ENGINE — MARK VII ("NOSTALGIA" v7.0.0)
  * Target: src/lib/display-engine.ts
- * Decouples ergonomic formFactor from pixel-budget renderTier (1080p/720p/480p)
- * and manages Safari-safe container tokens + Sunset-Aware Cabin Night Dimmer.
+ * Decouples ergonomic formFactor from pixel-budget renderTier (1080p/720p/480p),
+ * handles 100% automatic 4-face hardware self-detection, and manages Cabin Night.
  * ============================================================================
  */
 import { useEffect, useState } from 'react';
+import type { OSModality } from './tinpet-os';
 
 export type RenderTier = '1080p' | '720p' | '480p';
 export type RenderTierOverride = 'auto' | RenderTier;
@@ -83,6 +84,82 @@ function detectCoarsePointer(): boolean {
   return window.matchMedia('(pointer: coarse)').matches;
 }
 
+function detectFinePointer(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(pointer: fine)').matches;
+}
+
+export function isCarDashHardware(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode')?.toLowerCase() === 'car') return true;
+  } catch {}
+  // SD card localhost boot (127.0.0.1:4173 or ?car=1)
+  if (
+    (window.location.hostname === '127.0.0.1' && window.location.port === '4173') ||
+    (window.location.hostname === 'localhost' && window.location.port === '4173')
+  ) {
+    return true;
+  }
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  // Exact wide car dash dimensions (800x480 / 1920x720)
+  if ((w === 800 && h === 480) || (w === 1920 && h === 720)) {
+    return true;
+  }
+  return false;
+}
+
+export function isTvLeanbackHardware(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const m = params.get('mode')?.toLowerCase();
+    if (m === 'tv' || params.get('tv') === '1') return true;
+    const w = window as unknown as { AndroidBridge?: { isTvDevice?: () => boolean } };
+    if (w.AndroidBridge?.isTvDevice?.()) return true;
+  } catch {}
+  if (
+    typeof navigator !== 'undefined' &&
+    /Android.*(TV|BRAVIA|SHIELD|ADT-|AFT|Leanback)|GoogleTV|Leanback/i.test(navigator.userAgent)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 100% Automatic Hardware Self-Detection for Mark VII — Nostalgia:
+ * - CAR_DESK: SD card localhost (127.0.0.1:4173) or wide car dash (800x480 / 1920x720) or ?mode=car
+ * - SHIELD_TV_10FT: Android TV / Leanback UA or ?mode=tv
+ * - POCKET_PDA: Coarse touchscreen (Phone <600px min dim, Tablet >=600px min dim) or ?mode=phone / ?mode=tablet
+ * - POCKET_STATION_DOCK: Fine mouse/trackpad (Pixelbook Go / Desktop) or ?mode=web
+ */
+export function detectAutomaticHardwareModality(): OSModality {
+  if (typeof window === 'undefined') return 'POCKET_PDA';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode')?.toLowerCase();
+    if (mode === 'car') return 'CAR_DESK';
+    if (mode === 'tv') return 'SHIELD_TV_10FT';
+    if (mode === 'phone' || mode === 'tablet' || mode === 'pda') return 'POCKET_PDA';
+    if (mode === 'web' || mode === 'desktop') return 'POCKET_STATION_DOCK';
+  } catch {}
+
+  if (isCarDashHardware()) return 'CAR_DESK';
+  if (isTvLeanbackHardware()) return 'SHIELD_TV_10FT';
+
+  const coarse = detectCoarsePointer();
+  const fine = detectFinePointer();
+  if (coarse) return 'POCKET_PDA';
+  if (fine) return 'POCKET_STATION_DOCK';
+
+  return window.innerWidth >= 1024 ? 'POCKET_STATION_DOCK' : 'POCKET_PDA';
+}
+
 export function detectDisplayProfile(modality = activeModality): DisplayProfile {
   const width = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const height = typeof window !== 'undefined' ? window.innerHeight : 720;
@@ -96,10 +173,20 @@ export function detectDisplayProfile(modality = activeModality): DisplayProfile 
 
   // 1. Ergonomic Form Factor (logical CSS pixels + pointer + modality)
   let formFactor: FormFactor;
+  let urlTabletOverride = false;
+  if (typeof window !== 'undefined') {
+    try {
+      urlTabletOverride = new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'tablet';
+    } catch {}
+  }
   if (modality === 'SHIELD_TV_10FT') {
     formFactor = 'TV_10FT';
   } else if (modality === 'CAR_DESK') {
     formFactor = height <= 540 || width <= 840 ? 'CAR_COMPACT' : 'CAR_HD';
+  } else if (modality === 'POCKET_STATION_DOCK') {
+    formFactor = 'DESKTOP_WEB';
+  } else if (urlTabletOverride) {
+    formFactor = 'TABLET';
   } else if (isCoarsePointer && shortCss < 600) {
     formFactor = 'PHONE';
   } else if (isCoarsePointer && shortCss >= 600) {

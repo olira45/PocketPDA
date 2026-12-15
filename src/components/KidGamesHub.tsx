@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import type { EducationStage } from '../lib/pda-db';
 import { CARTRIDGE_MANIFESTS, type ControlProfile } from '../lib/app-registry';
 import { loadWingScore, saveWingScore, type ArcadeWing } from '../lib/arcade-scores';
@@ -171,6 +171,163 @@ function drawBackdrop(
     }
   }
 }
+
+function drawPixelSprite(
+  ctx: CanvasRenderingContext2D,
+  rows: readonly string[],
+  cx: number,
+  cy: number,
+  px: number,
+  palette: Record<string, string>,
+  flipX = false
+) {
+  const h = rows.length;
+  const w = rows[0]?.length ?? 0;
+  const startX = Math.round(cx - (w * px) / 2);
+  const startY = Math.round(cy - (h * px) / 2);
+  for (let r = 0; r < h; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[flipX ? row.length - 1 - c : c];
+      if (ch === '.' || ch === ' ') continue;
+      const color = palette[ch];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(startX + c * px, startY + r * px, px, px);
+    }
+  }
+}
+
+const ATARI_SPRITES = {
+  knight: [
+    '..2222..',
+    '.221122.',
+    '.222222.',
+    '..1111..',
+    '.333333.',
+    '3.3333.3',
+    '..3..3..',
+    '.44..44.',
+  ],
+  dragon: [
+    '..11....11.',
+    '.1111..111.',
+    '112111111..',
+    '1111111111.',
+    '.1111111111',
+    '..111111..1',
+    '..11..11...',
+    '.11....11..',
+  ],
+  sword: [
+    '......11',
+    '.....11.',
+    '....11..',
+    '..211...',
+    '.222....',
+    '22.2....',
+  ],
+  chalice: [
+    '11111111',
+    '11222211',
+    '.111111.',
+    '..1111..',
+    '...11...',
+    '..1111..',
+    '.111111.',
+  ],
+  harry: [
+    '..1111..',
+    '.111111.',
+    '..2222..',
+    '.333333.',
+    '2.3333.2',
+    '..3333..',
+    '..4..4..',
+    '.44..44.',
+  ],
+  croc: [
+    '...11..11.....',
+    '.11111111111..',
+    '11211111111111',
+    '.11111111111..',
+  ],
+  chopper: [
+    '22222222222222',
+    '......22......',
+    '11...111111...',
+    '.11111333111..',
+    '...111111111..',
+    '....44..44....',
+  ],
+  jet: [
+    '....11....',
+    '..1111....',
+    '11221111..',
+    '..1111....',
+    '....11....',
+  ],
+  ape: [
+    '..111111..',
+    '.11222211.',
+    '1121221211',
+    '1111111111',
+    '.11111111.',
+    '11.1111.11',
+    '1..1..1..1',
+  ],
+  pauline: [
+    '..111..',
+    '.12221.',
+    '..222..',
+    '.33333.',
+    '.33333.',
+    '..2.2..',
+  ],
+  ostrich: [
+    '....22.',
+    '...221.',
+    '...22..',
+    '.33333.',
+    '333333.',
+    '..1..1.',
+    '.1....1',
+  ],
+  invader: [
+    '..1...1..',
+    '...1.1...',
+    '..11111..',
+    '.11.1.11.',
+    '111111111',
+    '1.11111.1',
+    '1.1...1.1',
+    '...1.1...',
+  ],
+  digdug: [
+    '..1111..',
+    '.122221.',
+    '11333311',
+    '.111111.',
+    '4112211.',
+    '..1..1..',
+  ],
+  pooka: [
+    '..1111..',
+    '.111111.',
+    '12211221',
+    '12311231',
+    '11111111',
+    '.11..11.',
+  ],
+  f1car: [
+    '..1111..',
+    '22.11.22',
+    '22133122',
+    '..1111..',
+    '22111122',
+    '22144122',
+  ],
+} as const;
 
 export interface GameEngine {
   init(hud: ArcadeHudCallbacks): void;
@@ -447,57 +604,198 @@ function createAsteroidsEngine(): GameEngine {
 }
 
 function createAdventureEngine(): GameEngine {
-  let px = 60, py = 240, hasKey = false, gateOpen = false;
-  let dx = 280, dy = 130, dvx = 1.6, dvy = 1.3;
-  let score = 0, lives = 3, wave = 1;
+  // Multi-room 1980 Adventure Tribute:
+  // Room 0: Gold Castle Exterior (Gold Gate, Eastern Secret Barrier Wall)
+  // Room 1: White/Silver Castle & Dragon Hall (Sword + Gold Key)
+  // Room 2: Black Castle Catacomb (Hidden 1-Pixel Grey Dot Easter Egg!)
+  // Room 3: Secret Warren Robinett Shrine Room
+  type AdvRoom = 'GOLD_CASTLE' | 'WHITE_HALL' | 'BLACK_CATACOMB' | 'SECRET_SHRINE';
+  let room: AdvRoom = 'GOLD_CASTLE';
+  let px = 68, py = 225, hasKey = false, hasSword = false, hasGreyDot = false, gateOpen = false;
+  let secretOpen = false, dragonAlive = true, dx = 270, dy = 155, dvx = 1.65, dvy = 1.3;
+  let score = 0, lives = 3, wave = 1, tick = 0;
+
   return {
     init(hud) {
-      px = 60; py = 240; hasKey = false; gateOpen = false;
-      dx = 280; dy = 130; score = 0; lives = 3; wave = 1;
+      room = 'GOLD_CASTLE';
+      px = 68; py = 225; hasKey = false; hasSword = false; hasGreyDot = false;
+      gateOpen = false; secretOpen = false; dragonAlive = true;
+      dx = 270; dy = 155; dvx = 1.65; dvy = 1.3;
+      score = 0; lives = 3; wave = 1; tick = 0;
       hud.setScore(0); hud.setLives(3); hud.setWave(1); hud.setGameOver(false);
     },
     update(inp, hud) {
-      if (inp.left) px = Math.max(14, px - 3.2);
-      if (inp.right) px = Math.min(W - 14, px + 3.2);
-      if (inp.up) py = Math.max(14, py - 3.2);
-      if (inp.down) py = Math.min(H - 14, py + 3.2);
-      dx += dvx; dy += dvy;
-      if (dx < 30 || dx > W - 30) dvx *= -1;
-      if (dy < 30 || dy > H - 30) dvy *= -1;
-      if (!hasKey && Math.hypot(px - 60, py - 60) < 20) {
-        hasKey = true; score += 100; playArcadeSfx('power'); hud.setScore(score);
+      tick++;
+      const spd = 3.2;
+      if (inp.left) px -= spd;
+      if (inp.right) px += spd;
+      if (inp.up) py -= spd;
+      if (inp.down) py += spd;
+
+      // Room transitions (Left <-> White Hall, Bottom <-> Black Catacomb, Right Barrier -> Secret Shrine)
+      if (room === 'GOLD_CASTLE') {
+        if (px < 10) { room = 'WHITE_HALL'; px = W - 22; }
+        else if (py > H - 10) { room = 'BLACK_CATACOMB'; py = 22; }
+        else if (px > W - 18 && py > 130 && py < 240 && (hasGreyDot || secretOpen)) {
+          if (!secretOpen) {
+            secretOpen = true; score += 1000; playArcadeSfx('win'); hud.setScore(score);
+          }
+          room = 'SECRET_SHRINE'; px = 34;
+        } else {
+          px = Math.max(8, Math.min(W - 14, px));
+          py = Math.max(16, Math.min(H - 8, py));
+        }
+
+        // Gold Key (also reachable directly in White Hall or Gold courtyard edge on wave 1)
+        if (!hasKey && Math.hypot(px - 62, py - 68) < 20) {
+          hasKey = true; score += 100; playArcadeSfx('power'); hud.setScore(score);
+        }
+        // Unlock Gold Castle Gate
+        if (hasKey && !gateOpen && Math.hypot(px - 225, py - 102) < 26) {
+          gateOpen = true; score += 150; playArcadeSfx('blip'); hud.setScore(score);
+        }
+        // Grab Enchanted Chalice inside Gold Castle
+        if (gateOpen && Math.hypot(px - 225, py - 48) < 22) {
+          score += 500; wave++; hasKey = false; gateOpen = false; dragonAlive = true;
+          px = 68; py = 225; dvx *= 1.08; dvy *= 1.08; playArcadeSfx('win');
+          hud.setScore(score); hud.setWave(wave);
+        }
+      } else if (room === 'WHITE_HALL') {
+        if (px > W - 10) { room = 'GOLD_CASTLE'; px = 22; }
+        else {
+          px = Math.max(16, Math.min(W - 8, px));
+          py = Math.max(20, Math.min(H - 18, py));
+        }
+        if (!hasSword && Math.hypot(px - 105, py - 150) < 22) {
+          hasSword = true; score += 125; playArcadeSfx('power'); hud.setScore(score);
+        }
+        if (!hasKey && Math.hypot(px - 265, py - 88) < 22) {
+          hasKey = true; score += 100; playArcadeSfx('power'); hud.setScore(score);
+        }
+      } else if (room === 'BLACK_CATACOMB') {
+        if (py < 12) { room = 'GOLD_CASTLE'; py = H - 22; }
+        else {
+          px = Math.max(16, Math.min(W - 16, px));
+          py = Math.max(10, Math.min(H - 18, py));
+        }
+        // Warren Robinett's 1980 1-Pixel Grey Dot at (318, 242) inside Black Castle Catacomb!
+        if (!hasGreyDot && Math.hypot(px - 318, py - 242) < 16) {
+          hasGreyDot = true; score += 250; playArcadeSfx('power'); hud.setScore(score);
+        }
+      } else if (room === 'SECRET_SHRINE') {
+        if (px < 14) { room = 'GOLD_CASTLE'; px = W - 30; }
+        else {
+          px = Math.max(12, Math.min(W - 16, px));
+          py = Math.max(20, Math.min(H - 18, py));
+        }
       }
-      if (hasKey && !gateOpen && Math.hypot(px - 310, py - 95) < 28) {
-        gateOpen = true; score += 150; playArcadeSfx('blip'); hud.setScore(score);
-      }
-      if (gateOpen && Math.hypot(px - 310, py - 45) < 22) {
-        score += 500; wave++; hasKey = false; gateOpen = false; px = 60; py = 240;
-        dvx *= 1.1; dvy *= 1.1; playArcadeSfx('win');
-        hud.setScore(score); hud.setWave(wave);
-      }
-      if (Math.hypot(px - dx, py - dy) < 18) {
-        lives--; px = 60; py = 240; playArcadeSfx('hurt'); hud.setLives(lives);
-        if (lives <= 0) hud.setGameOver(true);
+
+      // Red Dragon patrol across castles (unless slain by Sword!)
+      if (dragonAlive && (room === 'GOLD_CASTLE' || room === 'WHITE_HALL')) {
+        dx += dvx; dy += dvy;
+        if (dx < 34 || dx > W - 34) dvx *= -1;
+        if (dy < 36 || dy > H - 34) dvy *= -1;
+        if (Math.hypot(px - dx, py - dy) < 22) {
+          if (hasSword) {
+            dragonAlive = false; score += 300; playArcadeSfx('boom'); hud.setScore(score);
+          } else {
+            lives--; px = 68; py = 225; room = 'GOLD_CASTLE';
+            playArcadeSfx('hurt'); hud.setLives(lives);
+            if (lives <= 0) hud.setGameOver(true);
+          }
+        }
       }
     },
     draw(ctx) {
-      drawBackdrop(ctx, '#1e293b', '#0f172a');
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(255, 16, 110, 74);
-      ctx.fillStyle = gateOpen ? '#0f172a' : '#eab308';
-      ctx.fillRect(295, 72, 30, 22);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(304, 38, 12, 14);
-      if (!hasKey) {
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath(); ctx.arc(60, 60, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillRect(60, 58, 16, 4);
+      if (room === 'GOLD_CASTLE') {
+        drawBackdrop(ctx, '#1e293b', '#0f172a');
+        // Gold Castle battlements
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(160, 18, 130, 82);
+        for (let b = 0; b < 5; b++) ctx.fillRect(160 + b * 28, 10, 18, 10);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(184, 34, 82, 54);
+        // Gate portcullis
+        ctx.fillStyle = gateOpen ? '#0f172a' : '#fef08a';
+        ctx.fillRect(208, 76, 34, 24);
+        if (!gateOpen) {
+          ctx.fillStyle = '#78350f';
+          for (let gx = 212; gx <= 236; gx += 6) ctx.fillRect(gx, 76, 2, 24);
+        }
+        drawPixelSprite(ctx, ATARI_SPRITES.chalice, 225, 52, 2.5, { '1': '#facc15', '2': '#fef9c3' });
+        if (!hasKey) {
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(62, 68, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(62, 66, 16, 4); ctx.fillRect(72, 70, 3, 4);
+        }
+        // Eastern Golden Barrier Wall (opens when holding the 1px Grey Dot!)
+        ctx.fillStyle = hasGreyDot || secretOpen ? 'rgba(148,163,184,0.4)' : '#eab308';
+        ctx.fillRect(W - 8, 125, 8, 118);
+        ctx.fillStyle = 'rgba(226,232,240,0.65)';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText('◀ WHITE HALL', 8, 152);
+        ctx.fillText('▼ CATACOMB', 148, H - 6);
+        if (hasGreyDot) ctx.fillText('SHRINE ▶', W - 58, 185);
+      } else if (room === 'WHITE_HALL') {
+        drawBackdrop(ctx, '#334155', '#1e293b');
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(42, 24, 150, 62);
+        for (let b = 0; b < 5; b++) ctx.fillRect(42 + b * 32, 16, 18, 10);
+        if (!hasSword) {
+          drawPixelSprite(ctx, ATARI_SPRITES.sword, 105, 150, 3, { '1': '#e2e8f0', '2': '#f59e0b' });
+        }
+        if (!hasKey) {
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(265, 88, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(265, 86, 16, 4);
+        }
+        ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 9px monospace';
+        ctx.fillText('SILVER CASTLE · SWORD & KEY', 18, 22);
+        ctx.fillText('GOLD CASTLE ▶', W - 86, 152);
+      } else if (room === 'BLACK_CATACOMB') {
+        drawBackdrop(ctx, '#020617', '#090d16');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(24, 52, W - 48, 14);
+        ctx.fillRect(24, 52, 14, H - 80);
+        ctx.fillRect(W - 38, 52, 14, H - 80);
+        ctx.fillRect(110, 120, 160, 14);
+        ctx.fillRect(110, 195, 145, 14);
+        // The iconic 1-pixel Grey Dot Easter Egg!
+        if (!hasGreyDot) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(318, 242, 2, 2);
+        }
+        ctx.fillStyle = '#64748b'; ctx.font = 'bold 9px monospace';
+        ctx.fillText('▲ GOLD CASTLE', 148, 20);
+        ctx.fillText('BLACK CASTLE CATACOMB', 20, H - 10);
+      } else {
+        drawBackdrop(ctx, '#020617', '#1e1b4b');
+        const colors = ['#f43f5e', '#f59e0b', '#facc15', '#22c55e', '#38bdf8', '#a855f7'];
+        const c = colors[Math.floor(tick / 6) % colors.length];
+        ctx.strokeStyle = c; ctx.lineWidth = 3;
+        ctx.strokeRect(18, 22, W - 36, H - 44);
+        ctx.fillStyle = c; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('CREATED BY WARREN ROBINETT', W / 2, 118);
+        ctx.fillStyle = colors[(Math.floor(tick / 6) + 2) % colors.length];
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText('HOMAGE BY O. LIRA · 1980 DOT FOUND', W / 2, 148);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9px monospace';
+        ctx.fillText('◀ BACK TO GOLD CASTLE', 24, H - 30);
       }
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(dx, dy, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fef08a'; ctx.fillRect(dx - 5, dy - 5, 4, 4); ctx.fillRect(dx + 2, dy - 5, 4, 4);
-      ctx.fillStyle = hasKey ? '#38bdf8' : '#22c55e';
-      ctx.fillRect(px - 9, py - 9, 18, 18);
+
+      if (dragonAlive && (room === 'GOLD_CASTLE' || room === 'WHITE_HALL')) {
+        drawPixelSprite(ctx, ATARI_SPRITES.dragon, dx, dy, 2.4, { '1': '#ef4444', '2': '#fef08a' }, dvx < 0);
+      }
+      // Hero Knight pixel sprite (carries golden aura when holding Key/Sword)
+      drawPixelSprite(ctx, ATARI_SPRITES.knight, px, py, 2.2, {
+        '1': hasKey ? '#fde047' : '#e2e8f0',
+        '2': '#94a3b8',
+        '3': hasSword ? '#38bdf8' : '#22c55e',
+        '4': '#f59e0b',
+      });
+      if (hasSword) {
+        drawPixelSprite(ctx, ATARI_SPRITES.sword, px + 14, py - 4, 2, { '1': '#f8fafc', '2': '#facc15' });
+      }
     },
   };
 }
@@ -607,17 +905,49 @@ function createBattlezoneEngine(): GameEngine {
     },
     draw(ctx) {
       drawBackdrop(ctx, '#020617', '#052e16');
-      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(0, 140); ctx.lineTo(W, 140); ctx.stroke();
+      // Wireframe Horizon & Distant Volcanoes
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 140);
+      for (let mx = 0; mx <= W; mx += 38) {
+        const peak = 140 - Math.abs(Math.sin((mx + yaw * 140) * 0.028)) * 32;
+        ctx.lineTo(mx, peak);
+      }
+      ctx.lineTo(W, 140);
+      ctx.stroke();
+      // Ground Grid Perspective
+      ctx.strokeStyle = 'rgba(34,197,94,0.32)';
+      for (let gx = -4; gx <= 4; gx++) {
+        ctx.beginPath();
+        ctx.moveTo(W / 2 + gx * 18 - (yaw * 40) % 24, 140);
+        ctx.lineTo(W / 2 + gx * 85 - (yaw * 160) % 85, H);
+        ctx.stroke();
+      }
+      // 3D Wireframe Enemy Tank
       const sx = W / 2 + (ex - yaw) * 260;
-      const scale = Math.max(0.2, 70 / Math.max(20, ez));
-      const tw = 34 * scale, th = 22 * scale;
-      ctx.strokeStyle = '#4ade80';
-      ctx.strokeRect(sx - tw / 2, 140 - th, tw, th);
-      ctx.strokeRect(sx - tw * 0.25, 140 - th * 1.4, tw * 0.5, th * 0.4);
-      ctx.strokeStyle = '#facc15';
-      ctx.beginPath(); ctx.moveTo(W / 2 - 14, 130); ctx.lineTo(W / 2 + 14, 130);
-      ctx.moveTo(W / 2, 116); ctx.lineTo(W / 2, 144); ctx.stroke();
+      const scale = Math.max(0.24, 72 / Math.max(20, ez));
+      const tw = 42 * scale, th = 22 * scale;
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.8;
+      ctx.strokeRect(sx - tw / 2, 140 - th * 0.45, tw, th * 0.45); // treads
+      ctx.strokeRect(sx - tw * 0.4, 140 - th, tw * 0.8, th * 0.55); // hull
+      ctx.strokeRect(sx - tw * 0.24, 140 - th * 1.45, tw * 0.48, th * 0.45); // turret
+      ctx.beginPath();
+      ctx.moveTo(sx, 140 - th * 1.25);
+      ctx.lineTo(sx + tw * 0.05, 140 - th * 1.35);
+      ctx.stroke();
+      // Overhead Radar Scope
+      ctx.strokeStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(W / 2, 34, 24, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(W / 2, 34); ctx.lineTo(W / 2 - 14, 15); ctx.moveTo(W / 2, 34); ctx.lineTo(W / 2 + 14, 15); ctx.stroke();
+      const blipX = W / 2 + Math.max(-18, Math.min(18, (ex - yaw) * 24));
+      const blipY = 34 - Math.max(2, Math.min(20, (1 - ez / 240) * 20));
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(blipX - 2, blipY - 2, 4, 4);
+      // Gunsight Reticle
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(W / 2 - 16, 130); ctx.lineTo(W / 2 - 5, 130);
+      ctx.moveTo(W / 2 + 5, 130); ctx.lineTo(W / 2 + 16, 130);
+      ctx.moveTo(W / 2, 114); ctx.lineTo(W / 2, 125);
+      ctx.moveTo(W / 2, 135); ctx.lineTo(W / 2, 146); ctx.stroke();
     },
   };
 }
@@ -916,19 +1246,28 @@ function createPitfallEngine(): GameEngine {
       for (const it of items) {
         if (it.x < -40) continue;
         if (it.kind === 'gold') {
-          ctx.fillStyle = '#facc15'; ctx.fillRect(it.x - 10, 194, 20, 14);
+          ctx.fillStyle = '#ca8a04'; ctx.fillRect(it.x - 12, 195, 24, 13);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(it.x - 10, 196, 20, 9);
+          ctx.fillStyle = '#fef9c3'; ctx.fillRect(it.x - 6, 198, 8, 2);
         } else if (it.kind === 'log') {
-          ctx.fillStyle = '#92400e';
+          ctx.fillStyle = '#78350f';
           ctx.beginPath(); ctx.arc(it.x, 204, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(it.x, 204, 6, 0, Math.PI * 2); ctx.stroke();
         } else {
-          ctx.fillStyle = '#22c55e'; ctx.fillRect(it.x - 16, 206, 32, 10);
+          drawPixelSprite(ctx, ATARI_SPRITES.croc, it.x, 208, 2.2, { '1': '#16a34a', '2': '#fef08a' });
           if (crocOpen) {
-            ctx.fillStyle = '#ef4444'; ctx.fillRect(it.x - 8, 199, 16, 7);
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(it.x - 6, 199, 12, 5);
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(it.x - 4, 200, 2, 3); ctx.fillRect(it.x + 2, 200, 2, 3);
           }
         }
       }
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 9, py - 24, 18, 24);
-      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(px + facing * 2, py - 30, 8, 0, Math.PI * 2); ctx.fill();
+      drawPixelSprite(ctx, ATARI_SPRITES.harry, px, py - 14, 3, {
+        '1': '#fde68a',
+        '2': '#fed7aa',
+        '3': '#22c55e',
+        '4': '#1e40af',
+      }, facing < 0);
     },
   };
 }
@@ -1095,10 +1434,27 @@ function createChopperCommandEngine(): GameEngine {
     },
     draw(ctx) {
       drawBackdrop(ctx, '#7c2d12', '#c2410c');
+      // Distant mesas & desert floor + rolling convoy trucks
+      ctx.fillStyle = '#9a3412';
+      ctx.beginPath(); ctx.moveTo(0, H - 36); ctx.lineTo(50, H - 62); ctx.lineTo(130, H - 36);
+      ctx.lineTo(220, H - 56); ctx.lineTo(310, H - 36); ctx.fill();
       ctx.fillStyle = '#ca8a04'; ctx.fillRect(0, H - 36, W, 36);
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 14, py - 7, 28, 14);
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(px - 18, py - 12, 36, 3);
-      for (const j of jets) { ctx.fillStyle = '#ef4444'; ctx.fillRect(j.x - 10, j.y - 6, 20, 12); }
+      for (let c = 0; c < 3; c++) {
+        const cx = ((c * 125 + Math.floor(px * 0.2)) % (W - 40)) + 20;
+        ctx.fillStyle = '#334155'; ctx.fillRect(cx - 10, H - 46, 20, 9);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(cx + 6, H - 43, 5, 6);
+      }
+      // Gunship Chopper pixel sprite with animated rotor blur
+      const rotorW = Math.floor(Date.now() / 65) % 2 === 0 ? '#f8fafc' : '#cbd5e1';
+      drawPixelSprite(ctx, ATARI_SPRITES.chopper, px, py, 2.5, {
+        '1': '#38bdf8',
+        '2': rotorW,
+        '3': '#fef08a',
+        '4': '#94a3b8',
+      });
+      for (const j of jets) {
+        drawPixelSprite(ctx, ATARI_SPRITES.jet, j.x, j.y, 2.3, { '1': '#ef4444', '2': '#fef08a' });
+      }
       ctx.fillStyle = '#fef08a';
       for (const s of shots) ctx.fillRect(s.x, s.y - 1.5, 10, 3);
       // Authentic Atari bottom radar scanner
@@ -1149,6 +1505,13 @@ function createEnduroEngine(): GameEngine {
       ctx.fillStyle = isNight ? '#1e293b' : '#334155';
       ctx.beginPath(); ctx.moveTo(W / 2 - 28, 120); ctx.lineTo(W / 2 + 28, 120);
       ctx.lineTo(W - 35, H); ctx.lineTo(35, H); ctx.closePath(); ctx.fill();
+      // Dashed lane centerlines & shoulder rumble bars
+      for (let seg = 0; seg < 6; seg++) {
+        const z0 = ((seg / 6) + ((tick * 0.025) % (1 / 6))) % 1;
+        const ry = 120 + z0 * (H - 120);
+        ctx.fillStyle = isNight ? '#475569' : '#f8fafc';
+        ctx.fillRect(W / 2 - 2, ry, 4, 6 + z0 * 10);
+      }
       for (const c of cars) {
         const y = 120 + c.z * (H - 120);
         const cx = W / 2 + c.lane * 55 * c.z;
@@ -1158,14 +1521,24 @@ function createEnduroEngine(): GameEngine {
           ctx.fillRect(cx - w * 0.35, y - h * 0.5, 4, 4);
           ctx.fillRect(cx + w * 0.2, y - h * 0.5, 4, 4);
         } else {
-          ctx.fillStyle = c.color; ctx.fillRect(cx - w / 2, y - h, w, h);
+          drawPixelSprite(ctx, ATARI_SPRITES.f1car, cx, y - h * 0.5, Math.max(1.6, 1.5 + c.z * 2.4), {
+            '1': c.color,
+            '2': '#0f172a',
+            '3': '#e2e8f0',
+            '4': '#f8fafc',
+          });
         }
       }
       if (isNight) {
         ctx.fillStyle = 'rgba(254,240,138,0.16)';
         ctx.beginPath(); ctx.moveTo(px - 14, H - 34); ctx.lineTo(px - 52, 130); ctx.lineTo(px + 52, 130); ctx.lineTo(px + 14, H - 34); ctx.closePath(); ctx.fill();
       }
-      ctx.fillStyle = '#facc15'; ctx.fillRect(px - 18, H - 34, 36, 20);
+      drawPixelSprite(ctx, ATARI_SPRITES.f1car, px, H - 22, 3.6, {
+        '1': '#facc15',
+        '2': '#0f172a',
+        '3': '#e2e8f0',
+        '4': '#ef4444',
+      });
       if (isFog) {
         ctx.fillStyle = 'rgba(148,163,184,0.34)'; ctx.fillRect(0, 118, W, 92);
       }
@@ -1285,12 +1658,17 @@ function createSpaceInvadersEngine(): GameEngine {
       drawBackdrop(ctx, '#020617', '#0f172a', true, tick);
       for (const inv of invaders) {
         if (!inv.alive) continue;
-        ctx.fillStyle = '#4ade80'; ctx.fillRect(inv.x - 9, inv.y - 7, 18, 13);
-        ctx.fillStyle = '#020617'; ctx.fillRect(inv.x - 5, inv.y - 3, 3, 3); ctx.fillRect(inv.x + 2, inv.y - 3, 3, 3);
+        drawPixelSprite(ctx, ATARI_SPRITES.invader, inv.x, inv.y, 2, { '1': '#4ade80' });
       }
       ctx.fillStyle = '#22c55e';
-      for (let b = 0; b < 4; b++) ctx.fillRect(46 + b * 86, H - 56, 34, 12);
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 14, H - 26, 28, 12);
+      for (let b = 0; b < 4; b++) {
+        const bx = 46 + b * 86;
+        ctx.fillRect(bx, H - 56, 34, 10);
+        ctx.fillRect(bx, H - 46, 10, 6);
+        ctx.fillRect(bx + 24, H - 46, 10, 6);
+      }
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 14, H - 24, 28, 10);
+      ctx.fillRect(px - 4, H - 31, 8, 7);
       for (const s of shots) { ctx.fillStyle = s.vy < 0 ? '#facc15' : '#ef4444'; ctx.fillRect(s.x - 1.5, s.y - 4, 3, 8); }
     },
   };
@@ -1694,14 +2072,37 @@ function createDonkeyKongEngine(): GameEngine {
     },
     draw(ctx) {
       drawBackdrop(ctx, '#090d16', '#1e1b4b');
-      ctx.fillStyle = '#dc2626';
-      floorY.forEach(y => ctx.fillRect(14, y + 10, W - 28, 7));
+      // Girders + Rivets
+      floorY.forEach(y => {
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(14, y + 10, W - 28, 8);
+        ctx.fillStyle = '#fca5a5';
+        for (let rx = 20; rx < W - 24; rx += 16) ctx.fillRect(rx, y + 12, 4, 3);
+      });
+      // Ladders with crisp cyan rungs
       ctx.fillStyle = '#38bdf8';
-      ladders.forEach((lx, i) => ctx.fillRect(lx - 6, floorY[i + 1] + 10, 12, 64));
-      ctx.fillStyle = '#92400e'; ctx.fillRect(46, 34, 28, 36);
-      ctx.fillStyle = '#f472b6'; ctx.fillRect(182, 46, 16, 24);
-      for (const b of barrels) { ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(px - 7, py - 14, 14, 24);
+      ladders.forEach((lx, i) => {
+        const topY = floorY[i + 1] + 10;
+        ctx.fillRect(lx - 7, topY, 2, 64);
+        ctx.fillRect(lx + 5, topY, 2, 64);
+        for (let ry = topY + 6; ry < topY + 62; ry += 9) {
+          ctx.fillRect(lx - 7, ry, 14, 2);
+        }
+      });
+      // Stacked oil barrel + Donkey Kong + Pauline
+      ctx.fillStyle = '#b45309'; ctx.fillRect(20, 42, 16, 26);
+      drawPixelSprite(ctx, ATARI_SPRITES.ape, 64, 52, 3.2, { '1': '#92400e', '2': '#fed7aa' });
+      drawPixelSprite(ctx, ATARI_SPRITES.pauline, 190, 56, 3, { '1': '#78350f', '2': '#fed7aa', '3': '#f472b6' });
+      for (const b of barrels) {
+        ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(b.x, b.y, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.fillRect(b.x - 5, b.y - 2, 10, 4);
+      }
+      drawPixelSprite(ctx, ATARI_SPRITES.harry, px, py - 2, 2.6, {
+        '1': '#ef4444',
+        '2': '#fed7aa',
+        '3': '#2563eb',
+        '4': '#ef4444',
+      });
     },
   };
 }
@@ -1743,11 +2144,21 @@ function createDigDugEngine(): GameEngine {
     },
     draw(ctx) {
       drawBackdrop(ctx, '#38bdf8', '#0284c7');
-      ctx.fillStyle = '#92400e'; ctx.fillRect(0, 42, W, H - 42);
+      // Layered Dig Dug Earth Strata
+      ctx.fillStyle = '#ca8a04'; ctx.fillRect(0, 42, W, 78);
+      ctx.fillStyle = '#a16207'; ctx.fillRect(0, 120, W, 88);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(0, 208, W, H - 208);
       ctx.fillStyle = '#090d16';
       for (const t of tunnels) { ctx.beginPath(); ctx.arc(t.x, t.y, 13, 0, Math.PI * 2); ctx.fill(); }
-      for (const f of foes) { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(f.x, f.y, 10, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+      for (const f of foes) {
+        drawPixelSprite(ctx, ATARI_SPRITES.pooka, f.x, f.y, 2.3, { '1': '#ef4444', '2': '#fef08a', '3': '#0f172a' });
+      }
+      drawPixelSprite(ctx, ATARI_SPRITES.digdug, px, py, 2.4, {
+        '1': '#f8fafc',
+        '2': '#38bdf8',
+        '3': '#fed7aa',
+        '4': '#ef4444',
+      });
     },
   };
 }
@@ -1787,10 +2198,20 @@ function createJoustEngine(): GameEngine {
     },
     draw(ctx) {
       drawBackdrop(ctx, '#020617', '#312e81', true);
-      ctx.fillStyle = '#b45309';
-      for (const pl of plats) ctx.fillRect(pl.x, pl.y, pl.w, 10);
-      for (const f of foes) { ctx.fillStyle = '#ef4444'; ctx.fillRect(f.x - 10, f.y - 8, 20, 16); }
-      ctx.fillStyle = '#facc15'; ctx.fillRect(px - 10, py - 8, 20, 16);
+      // Lava Pit glow & Stone Bridges
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(0, H - 10, W, 10);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, H - 12, W, 3);
+      for (const pl of plats) {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(pl.x, pl.y, pl.w, 10);
+        ctx.fillStyle = '#d97706'; ctx.fillRect(pl.x + 2, pl.y, pl.w - 4, 3);
+      }
+      for (const f of foes) {
+        drawPixelSprite(ctx, ATARI_SPRITES.ostrich, f.x, f.y, 2.5, { '1': '#22c55e', '2': '#64748b', '3': '#ef4444' }, f.vx < 0);
+      }
+      drawPixelSprite(ctx, ATARI_SPRITES.ostrich, px, py, 2.7, { '1': '#facc15', '2': '#f8fafc', '3': '#38bdf8' }, pvx < 0);
+      // Knight's extended lance
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(pvx < 0 ? px - 18 : px + 8, py - 2, 11, 2);
     },
   };
 }
@@ -1941,6 +2362,7 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
+  const [coachEnabled, setCoachEnabled] = useState(false);
   const [resetTick, setResetTick] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -2217,7 +2639,7 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
         {paused && !gameOver && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 p-4 text-center">
             <div className="font-display text-xl font-black tracking-wider text-amber-300">PAUSED</div>
-            <p className="mt-1 text-xs font-semibold text-slate-300">Press START to resume</p>
+            <p className="mt-1 text-xs font-semibold text-slate-300">Press ⏯ RESUME to continue</p>
             <button
               type="button"
               onClick={() => setPaused(false)}
@@ -2244,6 +2666,18 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
         )}
       </div>
 
+      {/* Optional Arcade Coach Hint (Off by Default) */}
+      {coachEnabled && (
+        <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/75 px-3 py-2 text-[11px] text-emerald-100">
+          <span className="font-bold text-emerald-300">🎓 Arcade Coach · {activeMeta.title}:</span>{' '}
+          <span>
+            {gameId === 'adventure'
+              ? 'Grab the Gold Key to unlock the Gold Gate for the Chalice—or visit the Black Castle Catacomb (bottom) to hunt the 1-pixel Grey Dot Easter Egg for the eastern Gold Castle wall!'
+              : activeMeta.hint + '. Anticipate enemy timing patterns and hold your line rather than mashing fire.'}
+          </span>
+        </div>
+      )}
+
       {/* 10-Sided Decagon Atari Analog Stick + Console Switches */}
       <DecagonAtariDeck
         profile={activeProfile}
@@ -2251,12 +2685,14 @@ export default function KidGamesHub({ isDark = false, wing = 'KID' }: KidGamesHu
         crtEnabled={crtEnabled}
         shaderMode={shaderMode}
         paused={paused}
+        coachEnabled={coachEnabled}
         onInputChange={applyStickSample}
         onSelectGame={cycleNextGame}
         onResetGame={() => setResetTick(t => t + 1)}
         onToggleDifficulty={() => setDifficultyA(d => !d)}
         onToggleCrt={() => setCrtEnabled(c => !c)}
         onTogglePause={() => setPaused(p => !p)}
+        onToggleCoach={() => setCoachEnabled(c => !c)}
         onCycleShader={() =>
           setShaderMode((s) => {
             const next = s === 'CRT' ? 'GBA_LCD' : s === 'GBA_LCD' ? 'RAW_16BIT' : 'CRT';

@@ -379,23 +379,6 @@ export const HARDWARE_PLATFORMS: HardwarePlatform[] = [
     formFactorWeight: '~185 – 225 g',
   },
   {
-    id: 'chatgpt-voice-vision',
-    name: 'ChatGPT Advanced Voice with Vision',
-    category: 'Smartphones',
-    availability: 'Available today · iOS & Android',
-    summary:
-      'Built on natively multimodal omni processing. Streams live camera frames and microphone audio simultaneously for near-zero-latency back-and-forth dialogue with mid-sentence interruption.',
-    bestUseCases: [
-      'Live coffee-brewing or cooking walkthroughs',
-      'Instant reading of labels, manuals, and diagrams',
-      'Interactive tutoring over handwritten notes',
-    ],
-    handsFree: 'Handheld (requires holding phone)',
-    arOverlay: 'Voice & live viewfinder only',
-    typicalLiveBattery: '2.5 – 4 hours continuous',
-    formFactorWeight: '~185 – 225 g',
-  },
-  {
     id: 'rayban-meta',
     name: 'Ray-Ban Meta Smart Glasses',
     category: 'Smart Glasses',

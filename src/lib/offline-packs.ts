@@ -1,7 +1,7 @@
 import type { AppLang } from './i18n';
 import type { SubjectId } from './learning-hub';
 
-export const OFFLINE_VAULT_VERSION = '2.4.0';
+export const OFFLINE_VAULT_VERSION = '2.5.0';
 const VAULT_DB_NAME = 'pocket-offline-vault-v2';
 const VAULT_DB_VERSION = 2;
 const STORE_META = 'meta';
@@ -74,8 +74,12 @@ let unpackingPromise: Promise<OfflineVaultStatus> | null = null;
 let cachedPersisted: boolean | null = null;
 let lastError = '';
 
+function foldLexiconAccents(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export function lexiconShardKey(rawWord: string): string {
-  const clean = rawWord.trim().toLowerCase();
+  const clean = foldLexiconAccents(rawWord.trim());
   const p2 = clean.slice(0, 2);
   return /^[a-z]{2}$/.test(p2) ? p2 : 'other';
 }
@@ -542,9 +546,42 @@ export async function lookupOfflineLexiconPack(
   const langKey = `${lang}:${clean}`;
   const exact = shard.entries.find(e => e.key === langKey);
   if (exact) return exact;
-  if (lang !== 'en') {
-    const enKey = `en:${clean}`;
-    return shard.entries.find(e => e.key === enKey) ?? null;
+
+  const foldedClean = foldLexiconAccents(clean);
+  const foldedMatch = shard.entries.find(
+    e => e.l === lang && foldLexiconAccents(e.w) === foldedClean
+  );
+  return foldedMatch ?? null;
+}
+
+export async function lookupOfflineCrossEquivalent(
+  rawEnglishWord: string,
+  targetLang: AppLang
+): Promise<OfflineLexiconEntry | null> {
+  if (targetLang === 'en') return null;
+  const db = await openVaultDb();
+  if (!db) return null;
+  const clean = foldLexiconAccents(rawEnglishWord.trim());
+  if (!clean) return null;
+
+  const allShards = await idbGetAll<LexiconShardRecord>(db, STORE_LEXICON_SHARDS);
+  const needleA = `en: ${clean}`;
+  const needleB = `en : ${clean}`;
+  for (const shard of allShards) {
+    for (const item of shard.entries) {
+      if (item.l !== targetLang || !item.g) continue;
+      const gLow = foldLexiconAccents(item.g);
+      if (
+        gLow.includes(`${needleA} `) ||
+        gLow.endsWith(needleA) ||
+        gLow.includes(`${needleB} `) ||
+        gLow.endsWith(needleB) ||
+        gLow.includes(`${needleA} ·`) ||
+        gLow.includes(`${needleB} ·`)
+      ) {
+        return item;
+      }
+    }
   }
   return null;
 }

@@ -9,6 +9,7 @@ import { PocketMedalState } from './medal-state';
 import { PocketTinpetKernel } from './tinpet-kernel';
 import { mountPocketRooms } from './tinpet-rooms';
 import { applyModalityCssTokens } from './omnitrix-modality';
+import { detectAutomaticHardwareModality } from './display-engine';
 import { sharedAudioBus64 } from './engine-64bit';
 import { setSoundFxModality } from './sound-fx';
 import type {
@@ -19,6 +20,7 @@ import type {
 } from './tinpet-os';
 
 export const TINPET_MODALITY_STORAGE = 'tinpet-os-active-modality-v1';
+const TINPET_MANUAL_SESSION_KEY = 'tinpet-manual-modality-session-v1';
 
 export const ALL_OS_MODALITIES: readonly {
   readonly id: OSModality;
@@ -77,23 +79,41 @@ const VALID_MODALITIES = new Set<OSModality>([
 ]);
 
 export function loadSavedOSModality(): OSModality {
-  if (typeof localStorage === 'undefined') return 'POCKET_PDA';
-  try {
-    const raw = localStorage.getItem(TINPET_MODALITY_STORAGE) as OSModality | null;
-    if (raw && VALID_MODALITIES.has(raw)) return raw;
-  } catch {
-    // Ignore storage read errors
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('mode') || params.get('tv') === '1') {
+        return detectAutomaticHardwareModality();
+      }
+    } catch {}
+    try {
+      const manual = sessionStorage.getItem(TINPET_MANUAL_SESSION_KEY) as OSModality | null;
+      if (manual && VALID_MODALITIES.has(manual)) return manual;
+    } catch {}
   }
-  return 'POCKET_PDA';
+  return detectAutomaticHardwareModality();
 }
 
 export function saveOSModality(modality: OSModality): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(TINPET_MODALITY_STORAGE, modality);
-  } catch {
-    // Ignore storage write errors
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(TINPET_MODALITY_STORAGE, modality);
+    } catch {}
   }
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.setItem(TINPET_MANUAL_SESSION_KEY, modality);
+    } catch {}
+  }
+}
+
+export function resetOSModalityToAuto(): OSModality {
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.removeItem(TINPET_MANUAL_SESSION_KEY);
+    } catch {}
+  }
+  return detectAutomaticHardwareModality();
 }
 
 let singletonKernel: PocketTinpetKernel | null = null;
@@ -134,12 +154,34 @@ export async function ensureTinpetBooted(): Promise<PocketTinpetKernel> {
   if (!bootPromise) {
     bootPromise = kernel
       .boot(loadSavedOSModality())
-      .then(() => {
+      .then(async () => {
         mountPocketRooms(kernel);
         applyModalityCssTokens(kernel.getModality());
         sharedAudioBus64.setModality(kernel.getModality());
         setSoundFxModality(kernel.getModality());
         emitSnapshot();
+        // Secondary SD card vehicle boot check: if books-manifest.json signals vehicle boot on local SD
+        if (
+          typeof window !== 'undefined' &&
+          kernel.getModality() !== 'CAR_DESK' &&
+          !sessionStorage.getItem(TINPET_MANUAL_SESSION_KEY) &&
+          (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
+          window.location.port === '4173'
+        ) {
+          try {
+            const res = await fetch('./books/books-manifest.json', { cache: 'no-store' });
+            if (res.ok) {
+              const data = (await res.json()) as { vehicleBoot?: boolean; items?: Array<{ category?: string }> };
+              if (data.vehicleBoot || data.items?.some((it) => it.category === 'vehicle-manual')) {
+                await kernel.setModality('CAR_DESK');
+                applyModalityCssTokens('CAR_DESK');
+                sharedAudioBus64.setModality('CAR_DESK');
+                setSoundFxModality('CAR_DESK');
+                emitSnapshot();
+              }
+            }
+          } catch {}
+        }
         return kernel;
       })
       .finally(() => {

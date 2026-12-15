@@ -1,7 +1,6 @@
 import type { Book } from './library-db';
 import { buildPptxBytes, buildXlsxBytes, parseDelimitedText, serializeDelimited, type SheetData, type SlideItem } from './office-suite';
 import { toLocalDateIso, type PdaEvent, type PdaNote, type PdaTask } from './pda-db';
-import { callStudyGemini } from './study-helper';
 import { addDaysToIso, localIsoFromDate, parseLocalIsoDate, shiftDateOffSunday } from './sabbath';
 import { createZipArchive, readZipArchive } from './zip-suite';
 
@@ -275,25 +274,6 @@ export function parseSyllabusText(rawText: string, refDate = new Date()): Syllab
     });
   }
   return items;
-}
-
-export async function parseSyllabusWithGemini(rawText: string, apiKey: string): Promise<SyllabusExtractedItem[]> {
-  const prompt = `Extract all exams, assignments, deadlines, readings, and class/office hour dates from this syllabus. Return ONLY a JSON array (no markdown fences) of objects: [{"kind":"event"|"task","title":"...","date":"YYYY-MM-DD","time":"HH:MM","notes":"..."}].\n\nSYLLABUS:\n${rawText.slice(0, 12000)}`;
-  const raw = await callStudyGemini(apiKey, prompt);
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  const parsed = JSON.parse(cleaned) as Array<Partial<SyllabusExtractedItem>>;
-  if (!Array.isArray(parsed)) return [];
-  return parsed
-    .filter(p => p.title && p.date)
-    .map((p, i) => ({
-      id: `syl-ai-${i + 1}`,
-      kind: p.kind === 'event' ? 'event' : 'task',
-      title: String(p.title).trim(),
-      date: String(p.date).trim(),
-      time: String(p.time || '09:00').trim(),
-      notes: String(p.notes || 'Extracted from syllabus').trim(),
-      selected: true,
-    }));
 }
 
 export function buildIcsFromEvents(events: PdaEvent[], calName = 'Pocket PDA Class Schedule'): string {

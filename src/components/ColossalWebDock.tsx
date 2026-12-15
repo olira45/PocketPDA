@@ -1,32 +1,53 @@
 /**
  * ============================================================================
- * DEDICATED 1080P 3-ZONE WEB WORKSPACE — MARK VI ("COLOSSAL" v6.1.3)
+ * DEDICATED 1080P DESKTOP WORKSPACE — MARK VII ("NOSTALGIA" v7.0.0)
  * Target: src/components/ColossalWebDock.tsx
  * Active when OSModality === 'POCKET_STATION_DOCK'
- * - Left Navigation Rail (220px): Four-Faces Switcher + Ctrl/Cmd+K Quick Search
- * - Center Main Stage (1fr): Study/Scripture, Tasks/Calendar, Weather & 85-File Vault
- * - Right Context Drawer (320px, collapsible): Wednesday Golden Orb, 5-Tier Steward & Veronica
+ * - Windows-98-meets-webOS Bottom Taskbar ([❖ Start] + Open Room Tabs + Tray)
+ * - Left Navigation Rail (220px): Unified Rooms + Four-Faces Switcher
+ * - Center Main Stage (1fr): All PocketPDA & Meridian Utility Belt Rooms
+ * - Right Context Drawer (320px, collapsible): Wednesday Golden Orb & Veronica
  * ============================================================================
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Calculator,
   Calendar,
   Car,
   CheckCircle2,
   CloudSun,
+  FolderOpen,
+  Gamepad2,
   HardDrive,
+  Layers,
+  Lock,
   Monitor,
+  Navigation,
   PanelRightClose,
   PanelRightOpen,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Smartphone,
   Sparkles,
   Tv,
+  Wallet,
   Wrench,
+  X,
 } from 'lucide-react';
+import { AlexandriaStudioModal } from './AlexandriaStudioModal';
+import CalculatorModal from './CalculatorModal';
+import { UnifiedGpsMap } from './UnifiedGpsMap';
+import WednesdayParlor from './WednesdayParlor';
+import { loadPDASnapshot, savePDASnapshot } from '../meridian/lib/db';
+import type { PDADataSnapshot } from '../meridian/types/pda';
+import { VaultModule } from '../meridian/modules/VaultModule';
+import { LedgerModule } from '../meridian/modules/LedgerModule';
+import { SketchpadModule } from '../meridian/modules/SketchpadModule';
+import { FilesModule } from '../meridian/modules/FilesModule';
+import { ToolboxModule } from '../meridian/modules/ToolboxModule';
 import { AUDI_Q5_VEHICLE_PROFILE } from '../lib/audi-q5-profile';
 import {
   DIRECT_TO_GOD_PRAYERS,
@@ -83,7 +104,38 @@ import {
   type WeatherSnapshot,
 } from '../lib/weather-service';
 
-type WebTabId = 'overview' | 'study' | 'tasks' | 'library' | 'chapel';
+type WebTabId =
+  | 'overview'
+  | 'study'
+  | 'tasks'
+  | 'library'
+  | 'chapel'
+  | 'maps'
+  | 'alexandria'
+  | 'games'
+  | 'vault'
+  | 'ledger'
+  | 'sketch'
+  | 'files'
+  | 'toolbox'
+  | 'calculator';
+
+const WEB_ROOM_META: Readonly<Record<WebTabId, { readonly label: string; readonly Icon: typeof Monitor }>> = {
+  overview: { label: 'Overview', Icon: Monitor },
+  study: { label: 'Scripture & Study', Icon: BookOpen },
+  tasks: { label: 'Schedule & Tasks', Icon: Calendar },
+  library: { label: '40-Book Vault', Icon: HardDrive },
+  chapel: { label: 'Chapel & Stillness', Icon: Sparkles },
+  maps: { label: 'GPS Maps', Icon: Navigation },
+  alexandria: { label: 'Alexandria 20', Icon: Layers },
+  games: { label: 'Game Parlor', Icon: Gamepad2 },
+  vault: { label: 'AES-256 Vault', Icon: Lock },
+  ledger: { label: 'Finance Ledger', Icon: Wallet },
+  sketch: { label: '4-Paper Ink', Icon: Pencil },
+  files: { label: 'File Cabinet', Icon: FolderOpen },
+  toolbox: { label: 'Toolbox', Icon: Wrench },
+  calculator: { label: 'Calculator', Icon: Calculator },
+};
 
 interface OfflineBookItem {
   readonly filename: string;
@@ -98,6 +150,12 @@ export const ColossalWebDock: React.FC = () => {
   const perf = usePerfSnapshot();
   const [snap, setSnap] = useState<TinpetRuntimeSnapshot>(() => getTinpetRuntimeSnapshot());
   const [tab, setTab] = useState<WebTabId>('overview');
+  const [openTabs, setOpenTabs] = useState<WebTabId[]>(['overview']);
+  const [startMenuOpen, setStartMenuOpen] = useState(false);
+  const [nowTime, setNowTime] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  );
+  const [meridianSnap, setMeridianSnap] = useState<PDADataSnapshot | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [query, setQuery] = useState('');
   const [newTaskTitle, setNewTaskTitle] = useState('');
@@ -149,20 +207,81 @@ export const ColossalWebDock: React.FC = () => {
     window.addEventListener('keydown', onKey);
 
     let cancelled = false;
-    void fetch('./books/books-manifest.json', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { items?: OfflineBookItem[] } | null) => {
-        if (!cancelled && data?.items?.length) setBooks(data.items);
-      })
-      .catch(() => {});
+    void (async () => {
+      try {
+        const res = await fetch('./books/books-manifest.json', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as { items?: OfflineBookItem[] };
+          if (!cancelled && data?.items?.length) {
+            setBooks(data.items);
+            return;
+          }
+        }
+      } catch {}
+      try {
+        const catRes = await fetch('./packs/books-catalog.json', { cache: 'no-store' });
+        if (catRes.ok) {
+          const catData = (await catRes.json()) as {
+            books?: Array<{ slugFile: string; title: string; author: string }>;
+          };
+          if (!cancelled && catData?.books?.length) {
+            setBooks(
+              catData.books.map((b) => ({
+                filename: b.slugFile,
+                title: `${b.title}${b.author ? ` — ${b.author}` : ''}`,
+                format: 'epub',
+                category: 'library-book' as const,
+                path: `./books/${b.slugFile}`,
+              })),
+            );
+          }
+        }
+      } catch {}
+    })();
+
+    void loadPDASnapshot().then((s) => {
+      if (!cancelled) setMeridianSnap(s);
+    }).catch(() => {});
+
+    const clockId = window.setInterval(() => {
+      setNowTime(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    }, 30_000);
 
     return () => {
       cancelled = true;
+      window.clearInterval(clockId);
       unsub();
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('keydown', onKey);
     };
   }, []);
+
+  const openWebRoom = (nextTab: WebTabId) => {
+    setStartMenuOpen(false);
+    setTab(nextTab);
+    setOpenTabs((prev) => (prev.includes(nextTab) ? prev : [...prev, nextTab]));
+  };
+
+  const closeWebRoomTab = (targetTab: WebTabId) => {
+    setOpenTabs((prev) => {
+      const next = prev.filter((t) => t !== targetTab);
+      if (next.length === 0) {
+        setTab('overview');
+        return ['overview'];
+      }
+      if (tab === targetTab) setTab(next[next.length - 1]);
+      return next;
+    });
+  };
+
+  const updateMeridianSnap = (updater: (prev: PDADataSnapshot) => PDADataSnapshot) => {
+    setMeridianSnap((prev) => {
+      if (!prev) return prev;
+      const next = updater(prev);
+      void savePDASnapshot(next);
+      return next;
+    });
+  };
 
   const toggleTask = (id: string) => {
     setPdaStore((prev) => {
@@ -437,10 +556,10 @@ export const ColossalWebDock: React.FC = () => {
       <header className="flex items-center justify-between gap-3 border-b border-[#26352e] bg-[#111a16] px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span className="rounded-lg border border-[#e0a23b]/50 bg-[#1e2923] px-2.5 py-1 text-xs font-black tracking-wider text-[#e0a23b]">
-            COLOSSAL WEB OS · v6.1.3
+            MARK VII DESKTOP OS · v7.0.0
           </span>
           <span className="hidden text-xs text-[#8fd0b0] sm:inline">
-            One Mountain, Four Faces · {display.formFactor} · {display.renderTier.toUpperCase()} · {perf.hzTier}Hz · {perf.currentFps}FPS
+            Nostalgia · {display.formFactor} · {display.renderTier.toUpperCase()} · {perf.hzTier}Hz · {perf.currentFps}FPS
           </span>
         </div>
 
@@ -479,22 +598,27 @@ export const ColossalWebDock: React.FC = () => {
                 ['overview', 'Command Overview', Monitor],
                 ['study', 'Scripture & Prayer', BookOpen],
                 ['tasks', 'Tasks & Schedule', Calendar],
-                ['library', `Offline Vault (${books.length})`, HardDrive],
+                ['library', `Offline Vault (${books.length || 40})`, HardDrive],
                 ['chapel', 'Chapel & Stillness', Sparkles],
+                ['maps', 'GPS & Radar Maps', Navigation],
+                ['alexandria', 'Alexandria 20 Pillars', Layers],
+                ['games', 'Atari & Board Games', Gamepad2],
+                ['vault', 'AES-256 Vault', Lock],
+                ['ledger', 'Finance Ledger', Wallet],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
                 key={id}
                 type="button"
-                onClick={() => setTab(id)}
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold ${
+                onClick={() => openWebRoom(id)}
+                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-1.5 text-left text-xs font-bold ${
                   tab === id
                     ? 'border-[#e0a23b] bg-[#1d2b25] text-[#e0a23b]'
                     : 'border-transparent text-[#d6d3c4] hover:bg-[#16221d]'
                 }`}
               >
-                <Icon size={15} />
-                <span>{label}</span>
+                <Icon size={14} />
+                <span className="truncate">{label}</span>
               </button>
             ))}
           </div>
@@ -657,11 +781,11 @@ export const ColossalWebDock: React.FC = () => {
           {tab === 'library' && (
             <div className="space-y-3">
               <h2 className="text-xl font-black text-[#e0a23b]">
-                Offline SD Library Vault ({filteredBooks.length} Files)
+                40-Book Offline Library Vault ({filteredBooks.length} Books)
               </h2>
               {filteredBooks.length === 0 ? (
                 <p className="rounded-xl border border-[#27362f] bg-[#111a16] p-4 text-sm text-[#a8b5ae]">
-                  No local `/books/books-manifest.json` mounted on this cloud session. Run `boot-car-os.sh` off your SD card drop to stream all 85 local books at 0ms.
+                  Loading local offline library catalog…
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -730,6 +854,185 @@ export const ColossalWebDock: React.FC = () => {
                 </button>
               </div>
             </div>
+          )}
+          {tab === 'maps' && (
+            <div className="h-[72vh] min-h-[420px]">
+              <UnifiedGpsMap className="h-full" />
+            </div>
+          )}
+
+          {tab === 'alexandria' && (
+            <AlexandriaStudioModal
+              onLaunchTool={(t) => {
+                if (t === 'dictionary' || t === 'bible' || t === 'learning') openWebRoom('study');
+                else if (t === 'office') openWebRoom('files');
+              }}
+            />
+          )}
+
+          {tab === 'games' && (
+            <WednesdayParlor
+              activeGame="launcher"
+              onSaveToNotes={(title, body) => {
+                const now = Date.now();
+                setPdaStore((prev) => {
+                  const next = {
+                    ...prev,
+                    notes: [
+                      {
+                        id: `web-parlor-${now}`,
+                        title,
+                        body,
+                        kind: 'note' as const,
+                        date: todayIso,
+                        pinned: false,
+                        tags: ['parlor'],
+                        createdAt: now,
+                        updatedAt: now,
+                      },
+                      ...prev.notes,
+                    ],
+                  };
+                  savePdaStore(next);
+                  return next;
+                });
+              }}
+            />
+          )}
+
+          {tab === 'vault' && meridianSnap && (
+            <VaultModule
+              vaultBundle={meridianSnap.vaultBundle}
+              onSaveVaultBundle={(bundle) => updateMeridianSnap((s) => ({ ...s, vaultBundle: bundle }))}
+            />
+          )}
+
+          {tab === 'ledger' && meridianSnap && (
+            <LedgerModule
+              expenses={meridianSnap.expenses}
+              currencySymbol={meridianSnap.preferences.currencySymbol}
+              monthlyBudget={meridianSnap.preferences.monthlyBudget}
+              onSaveExpense={(ex) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  expenses: [ex, ...s.expenses.filter((x) => x.id !== ex.id)],
+                }))
+              }
+              onDeleteExpense={(id) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  expenses: s.expenses.filter((x) => x.id !== id),
+                }))
+              }
+            />
+          )}
+
+          {tab === 'sketch' && meridianSnap && (
+            <SketchpadModule
+              sketches={meridianSnap.sketches}
+              onSaveSketch={(sk) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  sketches: [sk, ...s.sketches.filter((x) => x.id !== sk.id)],
+                }))
+              }
+              onDeleteSketch={(id) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  sketches: s.sketches.filter((x) => x.id !== id),
+                }))
+              }
+            />
+          )}
+
+          {tab === 'files' && meridianSnap && (
+            <FilesModule
+              folders={meridianSnap.folders}
+              files={meridianSnap.files}
+              onSaveFolder={(fld) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  folders: [fld, ...s.folders.filter((x) => x.id !== fld.id)],
+                }))
+              }
+              onDeleteFolder={(id) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  folders: s.folders.filter((x) => x.id !== id),
+                }))
+              }
+              onSaveFile={(fil) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  files: [fil, ...s.files.filter((x) => x.id !== fil.id)],
+                }))
+              }
+              onDeleteFile={(id) =>
+                updateMeridianSnap((s) => ({
+                  ...s,
+                  files: s.files.filter((x) => x.id !== id),
+                }))
+              }
+              onSaveToNotes={(title, content) => {
+                const now = Date.now();
+                setPdaStore((prev) => {
+                  const next = {
+                    ...prev,
+                    notes: [
+                      {
+                        id: `web-file-${now}`,
+                        title,
+                        body: content,
+                        kind: 'note' as const,
+                        date: todayIso,
+                        pinned: false,
+                        tags: ['files'],
+                        createdAt: now,
+                        updatedAt: now,
+                      },
+                      ...prev.notes,
+                    ],
+                  };
+                  savePdaStore(next);
+                  return next;
+                });
+              }}
+            />
+          )}
+
+          {tab === 'toolbox' && <ToolboxModule commandTrigger={null} />}
+
+          {tab === 'calculator' && (
+            <CalculatorModal
+              onClose={() => openWebRoom('overview')}
+              onAskWednesday={(prompt) => {
+                window.dispatchEvent(new CustomEvent('pocket-wednesday-action', { detail: { type: 'ask', prompt } }));
+              }}
+              onPostToNotes={(title, body) => {
+                const now = Date.now();
+                setPdaStore((prev) => {
+                  const next = {
+                    ...prev,
+                    notes: [
+                      {
+                        id: `web-calc-${now}`,
+                        title,
+                        body,
+                        kind: 'note' as const,
+                        date: todayIso,
+                        pinned: false,
+                        tags: ['calculator'],
+                        createdAt: now,
+                        updatedAt: now,
+                      },
+                      ...prev.notes,
+                    ],
+                  };
+                  savePdaStore(next);
+                  return next;
+                });
+              }}
+            />
           )}
         </main>
 
@@ -844,16 +1147,113 @@ export const ColossalWebDock: React.FC = () => {
         )}
       </div>
 
-      {/* COMPACT MOBILE/TABLET FOOTER BAR FOR WEB DOCK */}
-      <footer className="flex items-center justify-between border-t border-[#26352e] bg-[#111a16] px-4 py-1.5 text-[11px] text-[#a8b5ae]">
-        <span>AES-256-GCM Zero-Knowledge Sync Ready · Local 0ms</span>
-        <div className="flex items-center gap-2 md:hidden">
-          <button type="button" onClick={() => void switchTinpetModality('POCKET_PDA')} className="rounded border border-[#45695a] px-2 py-0.5 text-[#8fd0b0]">
+      {/* WINDOWS-98 MEETS webOS BOTTOM START MENU + TASKBAR */}
+      {startMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/35"
+          onClick={() => setStartMenuOpen(false)}
+        >
+          <div
+            data-testid="webos-start-menu"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-11 left-2 w-[min(92vw,340px)] rounded-xl border-2 border-[#3a5248] bg-[#0b1318] p-2.5 text-xs text-slate-100 shadow-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1.5">
+              <span className="font-black tracking-wider text-[#e0a23b]">❖ MARK VII START</span>
+              <span className="text-[10px] text-[#8fd0b0]">v7.0.0 Offline OS</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(Object.keys(WEB_ROOM_META) as WebTabId[]).map((roomId) => {
+                const meta = WEB_ROOM_META[roomId];
+                return (
+                  <button
+                    key={roomId}
+                    type="button"
+                    onClick={() => openWebRoom(roomId)}
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[11px] font-bold ${
+                      tab === roomId
+                        ? 'border-[#e0a23b] bg-[#1b2b24] text-[#e0a23b]'
+                        : 'border-white/10 bg-white/5 hover:bg-white/10'
+                    }`}
+                  >
+                    <meta.Icon size={13} className="shrink-0 text-[#8fd0b0]" />
+                    <span className="truncate">{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <footer className="relative z-40 flex h-10 items-center justify-between gap-2 border-t-2 border-[#2a3f36] bg-[#0a1216] px-2 text-xs text-slate-100">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+          <button
+            type="button"
+            data-testid="webos-start-button"
+            onClick={() => setStartMenuOpen((o) => !o)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 px-3 py-1 text-xs font-black tracking-wide transition ${
+              startMenuOpen
+                ? 'border-[#e0a23b] bg-[#e0a23b] text-slate-950'
+                : 'border-[#45695a] bg-[#162721] text-[#e0a23b] hover:bg-[#1e352d]'
+            }`}
+          >
+            <span>❖ Start</span>
+          </button>
+
+          {openTabs.map((tId) => {
+            const meta = WEB_ROOM_META[tId];
+            const active = tab === tId;
+            return (
+              <div
+                key={tId}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                  active
+                    ? 'border-[#e0a23b] bg-[#1d2d26] text-white'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setTab(tId)}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <meta.Icon size={12} />
+                  <span>{meta.label}</span>
+                </button>
+                {openTabs.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`Close ${meta.label}`}
+                    onClick={() => closeWebRoomTab(tId)}
+                    className="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-white/15 hover:text-white"
+                  >
+                    <X size={10} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* System Tray */}
+        <div className="flex shrink-0 items-center gap-2 border-l border-white/15 pl-2.5 text-[11px]">
+          <span className="hidden text-[#8fd0b0] sm:inline">40-Book Vault</span>
+          <button
+            type="button"
+            onClick={() => void switchTinpetModality('POCKET_PDA')}
+            className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-[#8fd0b0] hover:bg-white/15"
+          >
             PDA
           </button>
-          <button type="button" onClick={() => void switchTinpetModality('CAR_DESK')} className="rounded border border-[#e0a23b] px-2 py-0.5 text-[#e0a23b]">
-            Car OS
+          <button
+            type="button"
+            onClick={() => void switchTinpetModality('CAR_DESK')}
+            className="rounded border border-[#e0a23b]/40 bg-[#241c10] px-2 py-0.5 text-[10px] font-bold text-[#e0a23b] hover:bg-[#332714]"
+          >
+            Audi
           </button>
+          <span className="font-mono font-bold text-slate-200">{nowTime}</span>
         </div>
       </footer>
     </div>

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  Brain,
+  BookOpen,
+  Calculator,
   CheckCircle2,
   FilePlus2,
+  Flame,
   Gamepad2,
   Lock,
   Mic,
@@ -15,7 +17,6 @@ import {
   Trash2,
   Undo2,
   Volume2,
-  Wifi,
 } from 'lucide-react';
 import { SpatialRoomShell } from './SpatialRoomShell';
 import { loadFavoriteTeams, resetFavoriteTeams, saveFavoriteTeams } from '../lib/favorite-teams';
@@ -35,8 +36,7 @@ import {
 import { WednesdayVocationalSpine } from './WednesdayVocationalSpine';
 import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
 import {
-  getFormationPromptBlock,
-  getWednesdayBrainState,
+  getWednesdayAssistantState,
   runLocalStudyAssistant,
   type StudyActionKind,
 } from '../lib/study-helper';
@@ -53,7 +53,6 @@ import {
   formatFullThreadForNote,
   getActiveDeskSnapshot,
   getDeskThreadState,
-  getDeviceCapabilitiesSummary,
   markDeskTurnUndone,
   runWednesdayCommand,
   speakWednesdayReply,
@@ -66,12 +65,16 @@ import {
 import {
   MEMORY_TEMPLATES,
   addMemoryEntry,
+  addOrthopraxyQuoteOrVocab,
   applyMemoryTemplate,
   deleteMemoryEntry,
   describeActiveMemoryFocus,
+  loadOrthopraxyLedger,
   loadQuietFocusMode,
   loadWednesdayMemory,
   loadWednesdayPrefs,
+  practiceOrthopraxyItem,
+  recordOrthopraxyPractice,
   resetLivingFaithDefaults,
   saveQuietFocusMode,
   saveWednesdayPrefs,
@@ -79,6 +82,7 @@ import {
   type MemoryCategory,
   type MemoryEntry,
   type MemoryTemplateId,
+  type OrthopraxyLedger,
   type WednesdayPrefs,
 } from '../lib/wednesday-memory';
 import {
@@ -158,6 +162,14 @@ export default function StudyHelperModal({
   const [memContent, setMemContent] = useState('');
   const [editingMemId, setEditingMemId] = useState<string | null>(null);
   const [quietFocus, setQuietFocus] = useState<boolean>(loadQuietFocusMode);
+  const [ledger, setLedger] = useState<OrthopraxyLedger>(loadOrthopraxyLedger);
+  const [qvTerm, setQvTerm] = useState('');
+  const [qvNote, setQvNote] = useState('');
+  const [qvSource, setQvSource] = useState('');
+  const [mathCoachOpen, setMathCoachOpen] = useState(false);
+  const [mathProblem, setMathProblem] = useState('');
+  const [mathWork, setMathWork] = useState('');
+  const [mathFeedback, setMathFeedback] = useState('');
   const [cardChecks, setCardChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [savedCardMsgIds, setSavedCardMsgIds] = useState<Record<string, boolean>>({});
 
@@ -166,6 +178,25 @@ export default function StudyHelperModal({
     const fn = (e: Event) => { const v = (e as CustomEvent<EducationStage>).detail; if (v) setEducationStage(v); };
     window.addEventListener('pocket-education-stage-changed', fn);
     return () => window.removeEventListener('pocket-education-stage-changed', fn);
+  }, []);
+  useEffect(() => {
+    const onLedger = (e: Event) => {
+      const next = (e as CustomEvent<OrthopraxyLedger>).detail;
+      setLedger(next || loadOrthopraxyLedger());
+    };
+    const onMathAction = (e: Event) => {
+      const act = (e as CustomEvent<{ type?: string }>).detail;
+      if (act?.type === 'open-math-coach') {
+        setModalTab('companion');
+        setMathCoachOpen(true);
+      }
+    };
+    window.addEventListener('pocket-orthopraxy-ledger-changed', onLedger);
+    window.addEventListener('pocket-wednesday-action', onMathAction);
+    return () => {
+      window.removeEventListener('pocket-orthopraxy-ledger-changed', onLedger);
+      window.removeEventListener('pocket-wednesday-action', onMathAction);
+    };
   }, []);
   useEffect(() => subscribeVoiceState(setVoiceSnap), []);
   useEffect(() => () => { stopAllVoice(); }, []);
@@ -335,6 +366,39 @@ export default function StudyHelperModal({
     void runAction('custom', question);
   }
 
+  function handleCheckMathWork(e: FormEvent) {
+    e.preventDefault();
+    const prob = mathProblem.trim();
+    const steps = mathWork
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (!prob || steps.length === 0) {
+      setMathFeedback('Enter both the target problem and at least one line of your own work so we can review your reasoning.');
+      return;
+    }
+    const eqCount = steps.filter(s => s.includes('=')).length;
+    const hasVar = /[a-z]/i.test(prob);
+    const checks: string[] = [];
+    if (eqCount > 0) {
+      checks.push(`Good discipline showing ${eqCount} balanced "=" step${eqCount === 1 ? '' : 's'}.`);
+    } else {
+      checks.push('Keep each transformation explicit with "=" so both sides stay balanced.');
+    }
+    if (steps.length >= 2) {
+      checks.push('Nice multi-step progression—check any negative sign distribution when moving terms across "=".');
+    } else {
+      checks.push('Break that jump into two smaller written steps so arithmetic slips are easy to spot.');
+    }
+    if (hasVar) {
+      checks.push('Final Orthopraxy check: plug your candidate value back into the original equation and see if left side = right side.');
+    } else {
+      checks.push('Final Orthopraxy check: estimate the order of magnitude first, then verify your exact arithmetic step.');
+    }
+    setLedger(recordOrthopraxyPractice());
+    setMathFeedback(checks.join(' '));
+  }
+
   function handleSaveMemory(e: FormEvent) {
     e.preventDefault();
     if (!memTitle.trim() || !memContent.trim()) return;
@@ -368,7 +432,7 @@ export default function StudyHelperModal({
     stopAllVoice();
     onClose();
   };
-  const brain = getWednesdayBrainState(prefs.localOnly, '');
+  const assistantState = getWednesdayAssistantState(prefs.localOnly);
   const stageMeta = getEducationStageMeta(educationStage);
 
   return (
@@ -379,14 +443,12 @@ export default function StudyHelperModal({
       contentClassName="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >
       <div
-        data-testid="wednesday-brain-banner"
-        className={`flex flex-col gap-1 rounded-xl border border-current/12 px-3 py-2 text-[10px] font-bold uppercase leading-snug tracking-wider ${
-          brain.mode === 'hybrid-gemini' ? 'text-[#45695a]' : 'opacity-85'
-        }`}
+        data-testid="wednesday-assistant-banner"
+        className="flex flex-col gap-1 rounded-xl border border-current/12 px-3 py-2 text-[10px] font-bold uppercase leading-snug tracking-wider opacity-85"
       >
         <div className="flex items-start gap-1.5">
           <span className="mt-0.5 shrink-0"><Lock size={11} /></span>
-          <span>{brain.label} · LEVEL: {stageMeta.shortLabel}</span>
+          <span>{assistantState.label} · LEVEL: {stageMeta.shortLabel}</span>
         </div>
       </div>
 
@@ -407,7 +469,7 @@ export default function StudyHelperModal({
               modalTab === 'memory' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Brain size={12} /> Memory Bank ({memories.filter(m => m.enabled).length})
+            <BookOpen size={12} /> Orthopraxy Ledger ({ledger.trails.length + memories.filter(m => m.enabled).length})
           </button>
           <button
             type="button"
@@ -434,109 +496,86 @@ export default function StudyHelperModal({
               modalTab === 'games' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
             }`}
           >
-            <Gamepad2 size={12} /> Games (6)
+            <Gamepad2 size={12} /> Games (7)
           </button>
         </div>
 
         <div className="space-y-3 text-xs">
           {modalTab === 'companion' && (
             <>
-              <WednesdayCommandDeck onSaveNote={onSaveAsNote} onDeployVeronica={(p) => void runAction('custom', p)} />
-              <div className="rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3">
-                <p className="font-semibold text-[#45695a]">At your service! I am Wednesday.</p>
-                <p className="mt-0.5 text-[11px] font-medium leading-relaxed">{WEDNESDAY_IDENTITY_LINE}</p>
-                <p className={`mt-1 text-[10px] leading-relaxed ${subText}`}>
-                  Study level: {stageMeta.label} ({stageMeta.description}). Guided by {describeActiveMemoryFocus(memories)}. Device: {getDeviceCapabilitiesSummary()}.
-                  {deskSnap.readerBook
-                    ? ` · Active Reader: ${deskSnap.readerBook.title} (p. ${deskSnap.readerBook.currentPage})`
+              <WednesdayCommandDeck
+                identityLine={WEDNESDAY_IDENTITY_LINE}
+                stageLabel={stageMeta.label}
+                focusLabel={describeActiveMemoryFocus(memories)}
+                streakDays={ledger.currentStreak}
+                activeContextLabel={
+                  deskSnap.readerBook
+                    ? `Active Reader: ${deskSnap.readerBook.title} (p. ${deskSnap.readerBook.currentPage})`
                     : deskSnap.activeNote
-                      ? ` · Active Note: ${deskSnap.activeNote.title}`
-                      : ''}
-                </p>
-              </div>
+                      ? `Active Note: ${deskSnap.activeNote.title}`
+                      : undefined
+                }
+                busy={busy}
+                mathCoachOpen={mathCoachOpen}
+                onToggleMathCoach={() => setMathCoachOpen(v => !v)}
+                onSaveNote={onSaveAsNote}
+                onDeployVeronica={(p) => void runAction('custom', p)}
+                onRunStudyAction={(k) => void runAction(k)}
+              />
 
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Spin the Golden Orb')}
-                  className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-bold text-slate-950 shadow-sm hover:bg-amber-400 disabled:opacity-50"
-                >
-                  ✦ Spin the Golden Orb
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Brief me for today')}
-                  className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
-                >
-                  Brief me for today
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Summarize this page')}
-                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  Summarize this page
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Explain simply using an everyday analogy')}
-                  className="rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
-                >
-                  Explain Simply (Everyday Analogy)
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Make flashcards from this page')}
-                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  Make flashcards
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Define tough words here')}
-                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  Define tough words
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Teach It Back')}
-                  className="rounded-full border border-[#45695a]/40 bg-[#45695a]/10 px-3 py-1 text-[11px] font-semibold text-[#36594d] hover:bg-[#45695a]/15 disabled:opacity-50 dark:text-[#b7d6c6]"
-                >
-                  {t('teachItBackBtn')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('custom', 'Test My Grasp')}
-                  className="rounded-full border border-[#a66854]/40 bg-[#a66854]/10 px-3 py-1 text-[11px] font-semibold text-[#8c4b37] hover:bg-[#a66854]/15 disabled:opacity-50 dark:text-[#e3b2a3]"
-                >
-                  {t('testMyGraspBtn')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('today-plan')}
-                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  {t('todaysStudyPlan')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction('quiz')}
-                  className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold hover:bg-black/5 disabled:opacity-50"
-                >
-                  {t('quizMe')}
-                </button>
-              </div>
+              {mathCoachOpen && (
+                <form onSubmit={handleCheckMathWork} className="space-y-2 rounded-2xl border border-[#45695a]/35 bg-[#45695a]/8 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#36594d] dark:text-[#b7d6c6]">
+                      <Calculator size={13} /> Step-by-Step Math Orthopraxy Coach (No Spoilers)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMathCoachOpen(false)}
+                      className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={mathProblem}
+                    onChange={e => setMathProblem(e.target.value)}
+                    placeholder="Problem (e.g., 2x + 5 = 15 or Pythagorean leg b=4, c=5)…"
+                    className={`w-full rounded-xl border px-3 py-1.5 text-xs outline-none ${inputCls}`}
+                  />
+                  <textarea
+                    rows={3}
+                    value={mathWork}
+                    onChange={e => setMathWork(e.target.value)}
+                    placeholder={'Show your own steps line-by-line (e.g.\n2x + 5 - 5 = 15 - 5\n2x = 10)'}
+                    className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="submit"
+                      className="rounded-full bg-[#45695a] px-3.5 py-1 text-[11px] font-semibold text-white hover:opacity-90"
+                    >
+                      Review My Reasoning
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!mathProblem.trim()) return;
+                        void runAction('custom', `Explain structure clue for: ${mathProblem.trim()}`);
+                      }}
+                      className="rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
+                    >
+                      Ask Curated Clue
+                    </button>
+                  </div>
+                  {mathFeedback && (
+                    <p className="rounded-xl border border-[#45695a]/25 bg-white/70 p-2.5 text-[11px] leading-relaxed dark:bg-black/25">
+                      {mathFeedback}
+                    </p>
+                  )}
+                </form>
+              )}
 
               <form onSubmit={handleSubmit} className="flex gap-1.5">
                 <button
@@ -759,6 +798,121 @@ export default function StudyHelperModal({
 
           {modalTab === 'memory' && (
             <div className="space-y-3">
+              {/* Living Orthopraxy Ledger */}
+              <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/8 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#36594d] dark:text-[#b7d6c6]">
+                      Living Orthopraxy Ledger
+                    </p>
+                    <p className={`text-[10px] ${subText}`}>
+                      Active study trails, quotes/vocabulary mastery, and daily 1% practice streaks.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                      <Flame size={12} /> Streak: {ledger.currentStreak}d (Best {ledger.bestStreak}d)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLedger(recordOrthopraxyPractice())}
+                      className="rounded-full bg-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-white"
+                    >
+                      Log Practice Today
+                    </button>
+                  </div>
+                </div>
+
+                {ledger.trails.length > 0 && (
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                      Recent Study Trails ({ledger.trails.length})
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ledger.trails.slice(0, 8).map(tr => (
+                        <button
+                          key={tr.id}
+                          type="button"
+                          onClick={() => {
+                            if (tr.bookId && tr.page) {
+                              dispatchWednesdayAction({ type: 'open-book-page', bookId: tr.bookId, page: tr.page });
+                            } else {
+                              setModalTab('companion');
+                              void runAction('custom', tr.title);
+                            }
+                          }}
+                          className="rounded-xl border border-current/15 bg-white/60 px-2.5 py-1 text-left text-[10px] hover:border-[#45695a] dark:bg-black/25"
+                        >
+                          <span className="font-semibold">{tr.title}</span>
+                          <span className="ml-1 opacity-65">· {tr.sourceRef}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5 border-t border-current/10 pt-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+                    Curated Quotes &amp; Vocabulary Practice ({ledger.quotesVocab.length})
+                  </p>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {ledger.quotesVocab.slice(0, 6).map(qv => (
+                      <div key={qv.id} className="flex items-start justify-between gap-2 rounded-xl border border-current/12 bg-white/50 p-2 text-[11px] dark:bg-black/20">
+                        <div className="min-w-0">
+                          <p className="font-semibold">{qv.termOrQuote}</p>
+                          <p className={`text-[10px] ${subText}`}>{qv.note} · <em>{qv.source}</em></p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setLedger(practiceOrthopraxyItem(qv.id, true))}
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                            qv.mastered ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'
+                          }`}
+                        >
+                          {qv.mastered ? 'Mastered ✓' : `Practice (${qv.practicedCount})`}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <input
+                      type="text"
+                      value={qvTerm}
+                      onChange={e => setQvTerm(e.target.value)}
+                      placeholder="Quote or term…"
+                      className={`min-w-0 flex-1 rounded-lg border px-2 py-1 text-[11px] outline-none ${inputCls}`}
+                    />
+                    <input
+                      type="text"
+                      value={qvNote}
+                      onChange={e => setQvNote(e.target.value)}
+                      placeholder="Own takeaway…"
+                      className={`min-w-0 flex-1 rounded-lg border px-2 py-1 text-[11px] outline-none ${inputCls}`}
+                    />
+                    <input
+                      type="text"
+                      value={qvSource}
+                      onChange={e => setQvSource(e.target.value)}
+                      placeholder="Book / Page…"
+                      className={`w-28 rounded-lg border px-2 py-1 text-[11px] outline-none ${inputCls}`}
+                    />
+                    <button
+                      type="button"
+                      disabled={!qvTerm.trim()}
+                      onClick={() => {
+                        setLedger(addOrthopraxyQuoteOrVocab({ termOrQuote: qvTerm, note: qvNote || 'Review note', source: qvSource || 'Shelf' }));
+                        setQvTerm('');
+                        setQvNote('');
+                        setQvSource('');
+                      }}
+                      className="rounded-lg bg-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-45"
+                    >
+                      + Log Term
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-current/15 p-3">
                 <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider opacity-70">
                   Starter Focus Templates

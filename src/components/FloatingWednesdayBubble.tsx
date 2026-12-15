@@ -4,7 +4,7 @@ import { useI18n } from '../lib/i18n';
 import { getBooks, type Book } from '../lib/library-db';
 import { loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
 import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
-import { getWednesdayBrainState } from '../lib/study-helper';
+import { getWednesdayAssistantState } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import {
   startListening,
@@ -280,7 +280,7 @@ export default function FloatingWednesdayBubble() {
   const latestWed = latestWedIdx >= 0 ? thread.messages[latestWedIdx] : null;
   const latestUser = latestWedIdx > 0 ? thread.messages[latestWedIdx - 1] : null;
   const studyPrefs = loadStudyPrefs();
-  const brain = getWednesdayBrainState(studyPrefs.localOnly, '');
+  const assistantState = getWednesdayAssistantState(studyPrefs.localOnly);
   const isNudgeMode = summonContext?.mode === 'nudge';
 
   const panelPositionStyle = dockedInsideRoom
@@ -309,7 +309,7 @@ export default function FloatingWednesdayBubble() {
                 <Sparkles size={12} />
                 Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : dockedInsideRoom ? (summonContext?.roomTitle || deskSnap.activeRoomTitle || 'Docked') : 'Standby'}
               </span>
-              <p className="whitespace-normal break-words text-[9px] font-semibold uppercase tracking-wide opacity-65">{brain.label}</p>
+              <p className="whitespace-normal break-words text-[9px] font-semibold uppercase tracking-wide opacity-65">{assistantState.label}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {isActive && (

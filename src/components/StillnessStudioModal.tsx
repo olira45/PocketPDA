@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   Activity,
   ArrowRight,
-  Brain,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -1402,7 +1401,7 @@ export default function StillnessStudioModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="inline-flex items-center gap-2 text-sm font-bold">
-                    <Brain size={16} /> Psychology, Habits &amp; Practical Wisdom
+                    <Compass size={16} /> Psychology, Habits &amp; Practical Wisdom
                   </h2>
                   <p className="text-[11px] opacity-70">Organized by 4 everyday moments—tap Expand on any card to study the brain science.</p>
                 </div>

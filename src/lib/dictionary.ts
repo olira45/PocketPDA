@@ -1,7 +1,6 @@
 import { APP_LANG_LABELS, type AppLang } from './i18n';
-import { lookupOfflineLexiconPack } from './offline-packs';
-import { loadGeminiApiKey, loadStudyPrefs, toLocalDateIso } from './pda-db';
-import { callStudyGemini } from './study-helper';
+import { lookupOfflineCrossEquivalent, lookupOfflineLexiconPack } from './offline-packs';
+import { loadStudyPrefs, toLocalDateIso } from './pda-db';
 import { speakWord } from './voice-service';
 import { lemmatizeWord } from './wednesday-offline-nlp';
 
@@ -24,7 +23,7 @@ export interface LexicalEntry {
   meanings: LexicalMeaning[];
   relatedWords: string[];
   source: 'curated' | 'cache' | 'live';
-  geminiNote?: string;
+  studyNote?: string;
   fetchedAt: number;
 }
 
@@ -227,6 +226,69 @@ const CROSS_EQUIVALENTS: Record<string, { es?: string; fr?: string }> = {
   verisimilitude: { es: 'verosímil', fr: 'vraisemblable' },
   prolific: { es: 'prolífico', fr: 'prolifique' },
   elucidate: { es: 'dilucidar', fr: 'élucider' },
+  epistemology: { es: 'epistemología', fr: 'épistémologie' },
+  analysis: { es: 'análisis', fr: 'analyse' },
+  hypothesis: { es: 'hipótesis', fr: 'hypothèse' },
+  methodology: { es: 'metodología', fr: 'méthodologie' },
+  thesis: { es: 'tesis', fr: 'thèse' },
+  essay: { es: 'ensayo', fr: 'essai' },
+  bibliography: { es: 'bibliografía', fr: 'bibliographie' },
+  citation: { es: 'cita', fr: 'citation' },
+  source: { es: 'fuente', fr: 'source' },
+  evidence: { es: 'evidencia', fr: 'preuve' },
+  argument: { es: 'argumento', fr: 'argument' },
+  premise: { es: 'premisa', fr: 'prémisse' },
+  conclusion: { es: 'conclusión', fr: 'conclusion' },
+  logic: { es: 'lógica', fr: 'logique' },
+  wisdom: { es: 'sabiduría', fr: 'sagesse' },
+  knowledge: { es: 'conocimiento', fr: 'connaissance' },
+  truth: { es: 'verdad', fr: 'vérité' },
+  faith: { es: 'fe', fr: 'foi' },
+  hope: { es: 'esperanza', fr: 'espérance' },
+  charity: { es: 'caridad', fr: 'charité' },
+  grace: { es: 'gracia', fr: 'grâce' },
+  mercy: { es: 'misericordia', fr: 'miséricorde' },
+  justice: { es: 'justicia', fr: 'justice' },
+  prudence: { es: 'prudencia', fr: 'prudence' },
+  temperance: { es: 'templanza', fr: 'tempérance' },
+  fortitude: { es: 'fortaleza', fr: 'courage' },
+  prayer: { es: 'oración', fr: 'prière' },
+  psalm: { es: 'salmo', fr: 'psaume' },
+  gospel: { es: 'evangelio', fr: 'évangile' },
+  covenant: { es: 'pacto', fr: 'alliance' },
+  scripture: { es: 'escritura', fr: 'Écriture' },
+  peace: { es: 'paz', fr: 'paix' },
+  humility: { es: 'humildad', fr: 'humilité' },
+  patience: { es: 'paciencia', fr: 'patience' },
+  gratitude: { es: 'gratitud', fr: 'gratitude' },
+  stewardship: { es: 'mayordomía', fr: 'intendance' },
+  sabbath: { es: 'sábado', fr: 'sabbat' },
+  equation: { es: 'ecuación', fr: 'équation' },
+  algebra: { es: 'álgebra', fr: 'algèbre' },
+  geometry: { es: 'geometría', fr: 'géométrie' },
+  calculus: { es: 'cálculo', fr: 'calcul' },
+  theorem: { es: 'teorema', fr: 'théorème' },
+  proof: { es: 'demostración', fr: 'démonstration' },
+  probability: { es: 'probabilidad', fr: 'probabilité' },
+  statistics: { es: 'estadística', fr: 'statistique' },
+  atom: { es: 'átomo', fr: 'atome' },
+  molecule: { es: 'molécula', fr: 'molécule' },
+  cell: { es: 'célula', fr: 'cellule' },
+  energy: { es: 'energía', fr: 'énergie' },
+  force: { es: 'fuerza', fr: 'force' },
+  gravity: { es: 'gravedad', fr: 'gravité' },
+  algorithm: { es: 'algoritmo', fr: 'algorithme' },
+  encryption: { es: 'cifrado', fr: 'chiffrement' },
+  home: { es: 'hogar', fr: 'foyer' },
+  family: { es: 'familia', fr: 'famille' },
+  friend: { es: 'amigo', fr: 'ami' },
+  water: { es: 'agua', fr: 'eau' },
+  bread: { es: 'pan', fr: 'pain' },
+  book: { es: 'libro', fr: 'livre' },
+  time: { es: 'tiempo', fr: 'temps' },
+  light: { es: 'luz', fr: 'lumière' },
+  silence: { es: 'silencio', fr: 'silence' },
+  torque: { es: 'par motor', fr: 'couple' },
 };
 
 async function fetchJsonWithTimeout<T>(url: string, ms = 8000): Promise<T> {
@@ -284,53 +346,6 @@ async function lookupWiktionaryNative(clean: string, lang: 'es' | 'fr'): Promise
   }
 }
 
-async function lookupWithGeminiNative(word: string, lang: AppLang, apiKey: string, isTranslateMode = false): Promise<LexicalEntry | null> {
-  const langName = APP_LANG_LABELS[lang].name;
-  const prompt = isTranslateMode
-    ? `Translate or find the exact ${langName} equivalent for "${word}". Return ONLY valid JSON (no markdown fences) in this shape:
-{"word":"<equivalent word in ${langName}>","phonetic":"<IPA or brief guide>","partOfSpeech":"<part of speech in ${langName}>","definition":"<clear definition in ${langName} plus English gloss if helpful>","example":"<natural practice sentence in ${langName}>","synonyms":["<syn1>","<syn2>","<syn3>","<syn4>"],"antonyms":["<ant1>","<ant2>"],"note":"<1-sentence usage or translation note>"}`
-    : `Provide a native ${langName} dictionary & thesaurus entry for "${word}" ONLY if it is a valid word in ${langName} (or if it is an English word, return {"notNative":true,"equivalent":"<${langName} equivalent>"}). Return ONLY valid JSON (no markdown fences) in this shape:
-{"word":"<headword in ${langName}>","phonetic":"<IPA>","partOfSpeech":"<in ${langName}>","definition":"<definition in ${langName}>","example":"<example sentence in ${langName}>","synonyms":["<syn1>","<syn2>","<syn3>","<syn4>"],"antonyms":["<ant1>","<ant2>"]}`;
-
-  try {
-    const raw = await callStudyGemini(apiKey, prompt);
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned) as {
-      notNative?: boolean;
-      equivalent?: string;
-      word?: string;
-      phonetic?: string;
-      partOfSpeech?: string;
-      definition?: string;
-      example?: string;
-      synonyms?: string[];
-      antonyms?: string[];
-      note?: string;
-    };
-    if (parsed.notNative) return null;
-    if (!parsed.word || !parsed.definition) return null;
-    return {
-      word: parsed.word,
-      lang,
-      phonetic: parsed.phonetic,
-      meanings: [
-        {
-          partOfSpeech: parsed.partOfSpeech || 'word',
-          definitions: [{ definition: parsed.definition, example: parsed.example }],
-          synonyms: Array.isArray(parsed.synonyms) ? parsed.synonyms.slice(0, 8) : [],
-          antonyms: Array.isArray(parsed.antonyms) ? parsed.antonyms.slice(0, 6) : [],
-        },
-      ],
-      relatedWords: Array.isArray(parsed.synonyms) ? parsed.synonyms.slice(0, 12) : [],
-      source: 'live',
-      geminiNote: parsed.note,
-      fetchedAt: Date.now(),
-    };
-  } catch {
-    return null;
-  }
-}
-
 export function lookupWordOffline(rawWord: string, lang: AppLang = 'en'): LexicalEntry | null {
   const clean = rawWord.trim().toLowerCase().replace(/[^\p{L}'-]/gu, '');
   if (!clean) return null;
@@ -373,7 +388,7 @@ export async function lookupWordOfflineAsync(rawWord: string, lang: AppLang = 'e
         ],
         relatedWords: vaultHit.s || [],
         source: 'curated',
-        geminiNote: vaultHit.g,
+        studyNote: vaultHit.g,
         fetchedAt: Date.now(),
       };
     }
@@ -408,17 +423,30 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
     throw new Error(`No offline lexicon entry found for "${clean}" in Strict Local-Only Mode.`);
   }
 
-  const apiKey = loadGeminiApiKey();
-  const canUseGemini = false;
-  void canUseGemini;
+  // Prefer curated or packed local ES/FR entries immediately so switching languages is instant & localized
+  if (curated) {
+    const entry = toCuratedEntry(curated, lang, 'curated');
+    cache[cacheKey] = entry;
+    saveDictCache(cache);
+    recordWordHistory(entry);
+    return entry;
+  }
+
+  const offlineFirst = await lookupWordOfflineAsync(clean, lang);
+  if (offlineFirst && offlineFirst.lang === lang) {
+    cache[cacheKey] = offlineFirst;
+    saveDictCache(cache);
+    recordWordHistory(offlineFirst);
+    return offlineFirst;
+  }
 
   try {
-    const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/${lang}/${encodeURIComponent(curated?.word || clean)}`;
+    const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/${lang}/${encodeURIComponent(clean)}`;
     const synUrl =
       lang === 'en'
         ? `https://api.datamuse.com/words?rel_syn=${encodeURIComponent(clean)}&max=14`
         : lang === 'es'
-          ? `https://api.datamuse.com/words?v=es&ml=${encodeURIComponent(curated?.word || clean)}&max=12`
+          ? `https://api.datamuse.com/words?v=es&ml=${encodeURIComponent(clean)}&max=12`
           : '';
 
     const [dictRes, synRes] = await Promise.allSettled([
@@ -446,7 +474,7 @@ export async function lookupWord(rawWord: string, lang: AppLang = 'en'): Promise
     if (dictRes.status === 'fulfilled' && Array.isArray(dictRes.value) && dictRes.value.length > 0) {
       const first = dictRes.value[0];
       const phonetic =
-        first.phonetic || first.phonetics?.find(p => p.text)?.text || curated?.phonetic;
+        first.phonetic || first.phonetics?.find(p => p.text)?.text;
       const meanings: LexicalMeaning[] = (first.meanings || []).map(m => {
         const defs = (m.definitions || [])
           .filter(d => d.definition)
@@ -539,8 +567,33 @@ export async function findLanguageEquivalent(rawWord: string, targetLang: AppLan
     return lookupWord(mappedWord, targetLang);
   }
 
-  // Offline / local lookup fallback
+  // Offline / local cross-equivalent lookup via expanded bilingual lexicon pack
   if (targetLang !== 'en') {
+    const crossHit = await lookupOfflineCrossEquivalent(clean, targetLang);
+    if (crossHit) {
+      const entry: LexicalEntry = {
+        word: crossHit.w,
+        lang: crossHit.l,
+        meanings: [
+          {
+            partOfSpeech: crossHit.p || (targetLang === 'es' ? 'término' : 'mot'),
+            definitions: [{ definition: crossHit.d }],
+            synonyms: crossHit.s || [],
+            antonyms: [],
+          },
+        ],
+        relatedWords: crossHit.s || [],
+        source: 'curated',
+        studyNote: crossHit.g,
+        fetchedAt: Date.now(),
+      };
+      recordWordHistory(entry);
+      return entry;
+    }
+  }
+
+  // Optional online fallback when allowed
+  if (targetLang !== 'en' && !loadStudyPrefs().localOnly) {
     try {
       const data = await fetchJsonWithTimeout<{ responseData?: { translatedText?: string } }>(
         `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=en|${targetLang}`,
@@ -552,7 +605,7 @@ export async function findLanguageEquivalent(rawWord: string, targetLang: AppLan
           const native = await lookupWord(translated.split(/\s+/)[0], targetLang);
           return {
             ...native,
-            geminiNote: `Equivalent for "${clean}" in ${APP_LANG_LABELS[targetLang].name}: ${translated}`,
+            studyNote: `Equivalent for "${clean}" in ${APP_LANG_LABELS[targetLang].name}: ${translated}`,
           };
         } catch {
           return {
@@ -578,21 +631,6 @@ export async function findLanguageEquivalent(rawWord: string, targetLang: AppLan
   throw new Error(`Could not find a ${APP_LANG_LABELS[targetLang].name} equivalent for "${clean}" in the local lexicon.`);
 }
 
-export async function enrichEntryWithGemini(entry: LexicalEntry, apiKey: string): Promise<LexicalEntry> {
-  const langName = APP_LANG_LABELS[entry.lang].name;
-  const prompt = `Provide concise ${langName} college-desk dictionary & thesaurus enrichment for the ${langName} word "${entry.word}" (respond in ${langName}):
-1. 4–6 exact synonyms (${entry.lang === 'es' ? 'sinónimos' : entry.lang === 'fr' ? 'synonymes' : 'synonyms'}) and subtle tone nuance
-2. Quick etymology or memory hook
-3. One memorable practice sentence in ${langName}
-Keep it under 100 words.`;
-  const geminiNote = await callStudyGemini(apiKey, prompt);
-  const updated: LexicalEntry = { ...entry, geminiNote, fetchedAt: Date.now() };
-  const cache = loadDictCache();
-  cache[`${entry.lang}:${entry.word.toLowerCase()}`] = updated;
-  saveDictCache(cache);
-  return updated;
-}
-
 export function formatLexicalNoteBody(entry: LexicalEntry): string {
   const lines: string[] = [];
   lines.push(`${entry.word} (${APP_LANG_LABELS[entry.lang].code})${entry.phonetic ? ` ${entry.phonetic}` : ''}`);
@@ -608,8 +646,8 @@ export function formatLexicalNoteBody(entry: LexicalEntry): string {
   if (entry.relatedWords.length > 0) {
     lines.push(`\nThesaurus / Related: ${entry.relatedWords.join(', ')}`);
   }
-  if (entry.geminiNote) {
-    lines.push(`\nStudy Nuance:\n${entry.geminiNote}`);
+  if (entry.studyNote) {
+    lines.push(`\nStudy Note:\n${entry.studyNote}`);
   }
   return lines.join('\n').trim();
 }

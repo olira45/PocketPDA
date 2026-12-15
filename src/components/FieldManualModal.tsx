@@ -28,9 +28,9 @@ const CHAPTERS: ManualChapter[] = [
       fr: '1. Qu’est-ce que Pocket PDA & Promesse de Confidentialité',
     },
     summary: {
-      en: `Pocket PDA Mark V (v${APP_VERSION}) is a private, offline-first study, life, and faith organizer for your Pixel phone, Pixelbook, and desktop browsers.`,
-      es: `Pocket PDA Mark V (v${APP_VERSION}) es tu organizador privado y sin conexión para estudio, vida diaria y fe en Pixel, Pixelbook y navegador.`,
-      fr: `Pocket PDA Mark V (v${APP_VERSION}) est votre compagnon privé et hors-ligne d’étude, d’organisation et de foi sur Pixel, Pixelbook et ordinateur.`,
+      en: `Pocket PDA Mark VII — Nostalgia (v${APP_VERSION}) is a private, offline-first study, life, and faith organizer for your Pixel phone, Pixelbook, and desktop browsers.`,
+      es: `Pocket PDA Mark VII — Nostalgia (v${APP_VERSION}) es tu organizador privado y sin conexión para estudio, vida diaria y fe en Pixel, Pixelbook y navegador.`,
+      fr: `Pocket PDA Mark VII — Nostalgia (v${APP_VERSION}) est votre compagnon privé et hors-ligne d’étude, d’organisation et de foi sur Pixel, Pixelbook et ordinateur.`,
     },
     bullets: {
       en: [
@@ -168,7 +168,7 @@ const CHAPTERS: ManualChapter[] = [
       en: [
         'PDF Reader: Warm Cream, Parchment, Sepia, Newsprint, and Night surfaces; OpenDyslexic font; Focus Reading Ruler; sentence highlighting; read-along TTS; on-device ML Kit OCR; and bilingual side-by-side translation.',
         'W.E.D.N.E.S.D.A.Y. (Working Everyday Data Network Engine System Designed And Yours): Strictly male study partner (he/him). Inside any full-screen room or game, his floating bubble docks to the top "Ask Wednesday" pill so Save/Unseal buttons stay clear.',
-        '100% Offline Personal Assistant: Structured local search, Memory Bank, schedule, and reference books—zero cloud or AI calls.',
+        '100% Offline Personal Assistant: Structured local search, Memory Bank, schedule, and reference books—zero cloud or external calls.',
       ],
       es: [
         'Lector PDF: Fondos de papel, fuente OpenDyslexic, regla de enfoque, resaltado, lectura en voz alta y OCR local.',
@@ -190,7 +190,7 @@ const CHAPTERS: ManualChapter[] = [
       fr: '6. Salon de Réflexion & La Trilogie du Folio de Paume',
     },
     summary: {
-      en: 'Four calm offline brain games—anchored by the 3-Book, 9-Trial Palm Folio mystery.',
+      en: 'Four calm offline logic games—anchored by the 3-Book, 9-Trial Palm Folio mystery.',
       es: 'Cuatro juegos mentales sin conexión, encabezados por el misterio de 3 Libros y 9 Pruebas del Folio de Palma.',
       fr: 'Quatre jeux de réflexion hors-ligne, dont le mystère en 3 Livres et 9 Épreuves du Folio de Paume.',
     },
@@ -366,7 +366,7 @@ export default function FieldManualModal({ onClose }: FieldManualModalProps) {
       zIndexClass="z-[65]"
       breadcrumbs={[t('home'), lang === 'es' ? 'Manual de Campo' : lang === 'fr' ? 'Manuel de Terrain' : "Owner's Field Manual"]}
       title={lang === 'es' ? 'Manual de Campo del Propietario' : lang === 'fr' ? 'Manuel de Terrain du Propriétaire' : "Owner's Field Manual"}
-      subtitle={`Pocket PDA — Mark V (v${APP_VERSION}) · EN / ES / FR`}
+      subtitle={`Pocket PDA — Mark VII — Nostalgia (v${APP_VERSION}) · EN / ES / FR`}
       onBack={onClose}
       contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3.5 py-4 sm:px-6 sm:py-5"
     >

@@ -185,17 +185,45 @@ async function loadBooksCatalog(): Promise<CatalogBookEntry[]> {
 
 let seedPromise: Promise<void> | null = null;
 
+async function isCorruptedOrInvalidPreloadedBlob(blob: Blob | undefined, expectedSlugFile: string): Promise<boolean> {
+  if (!blob || blob.size === 0) return true;
+  const ct = (blob.type || '').toLowerCase();
+  if (ct.includes('text/html')) return true;
+
+  if (ct === 'application/vnd.pocket-vault-epub+json') {
+    try {
+      const text = await blob.text();
+      const parsed = JSON.parse(text) as { vaultFile?: string };
+      return parsed?.vaultFile !== expectedSlugFile;
+    } catch {
+      return true;
+    }
+  }
+
+  try {
+    const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+    // Valid inline ZIP/EPUB (PK\x03\x04) or PDF (%PDF-)
+    if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) return false;
+    if (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 && head[4] === 0x2d) return false;
+    const headText = new TextDecoder('utf-8', { fatal: false }).decode(head).trimStart().toLowerCase();
+    if (headText.startsWith('<!doctype') || headText.startsWith('<html') || headText.startsWith('<')) return true;
+  } catch {
+    return true;
+  }
+  return true;
+}
+
 export async function seedPreloadedBooksIfNeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {
     try {
       const existing = await getBooks();
-      const existingIds = new Set<string>();
+      const existingById = new Map<string, Book>();
       for (const b of existing) {
         if (b.id.startsWith('vault-epub-')) {
           await deleteBook(b.id);
         } else {
-          existingIds.add(b.id);
+          existingById.set(b.id, b);
         }
       }
       const list = await loadBooksCatalog();
@@ -205,10 +233,28 @@ export async function seedPreloadedBooksIfNeeded(): Promise<void> {
       }
       let idx = 0;
       for (const item of list) {
-        if (existingIds.has(item.id)) continue;
+        const current = existingById.get(item.id);
         const pointerBlob = new Blob([JSON.stringify({ vaultFile: item.slugFile })], {
           type: 'application/vnd.pocket-vault-epub+json',
         });
+
+        if (current) {
+          const badPages = !current.totalPages || current.totalPages <= 2;
+          const badBlob = await isCorruptedOrInvalidPreloadedBlob(current.pdf, item.slugFile);
+          if (badPages || badBlob) {
+            await saveBook({
+              ...current,
+              title: current.title || item.title,
+              author: current.author || item.author,
+              pdf: badBlob ? pointerBlob : current.pdf,
+              cover: current.cover && current.cover.size > 0 ? current.cover : makeCleanCoverBlob(item.title, item.author),
+              totalPages: badPages && item.totalPages > 2 ? item.totalPages : current.totalPages,
+              currentPage: Math.min(Math.max(1, current.currentPage || 1), item.totalPages || 1),
+            });
+          }
+          continue;
+        }
+
         await saveBook({
           id: item.id,
           title: item.title,

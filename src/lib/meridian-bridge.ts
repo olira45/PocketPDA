@@ -9,6 +9,7 @@ import {
   type PdaTask,
 } from './pda-db';
 import { loadPDASnapshot, savePDASnapshot } from '../meridian/lib/db';
+import { clearStarterRhythmFromSnapshot, isStarterSeedId } from '../meridian/lib/seedData';
 import { runOfflineAssistantCommand, type AssistantMutations } from '../meridian/lib/assistantEngine';
 import type {
   CalendarEvent,
@@ -20,6 +21,58 @@ import type {
 } from '../meridian/types/pda';
 
 let isSyncingMeridianToPda = false;
+
+const LEGACY_CORPORATE_DEMO_IDS = new Set([
+  'evt-1', 'evt-2', 'evt-3', 'evt-4', 'evt-5',
+  'tsk-1', 'tsk-2', 'tsk-3', 'tsk-4', 'tsk-5',
+  'cnt-1', 'cnt-2', 'cnt-3', 'cnt-4',
+  'exp-1', 'exp-2', 'exp-3', 'exp-4', 'exp-5',
+  'note-1', 'note-2', 'note-3',
+  'hab-1', 'hab-2', 'hab-3', 'hab-4',
+]);
+
+const LEGACY_CORPORATE_DEMO_TITLES = new Set([
+  'Morning Review & Daily Planning',
+  'Project Architecture Review',
+  'Family Dinner',
+  'Annual Health Checkup',
+  'Local Backup & Monthly Ledger Audit',
+  'Set up Master Passphrase in Secure Vault',
+  'Export first local HotSync backup file',
+  'Import phone contacts via vCard (.vcf)',
+  'Organize Q4 receipts in Expense Ledger',
+  'Install Meridian PDA to Home Screen',
+  'Monthly Salary Deposit',
+  'Fresh Market Groceries',
+  'Electric & Water Utility',
+  'Fuel Station Refill',
+  'Hardware & Notebook Supplies',
+  'David Morales',
+  'Hannah Chen',
+  'Samuel Reyes',
+  'Elena Rivas',
+]);
+
+function isLegacyCorporateDemoItem(id: string, titleOrName: string): boolean {
+  return LEGACY_CORPORATE_DEMO_IDS.has(id) && LEGACY_CORPORATE_DEMO_TITLES.has(titleOrName.trim());
+}
+
+export async function clearOrthopraxyStarterRhythm(): Promise<void> {
+  try {
+    const snap = await loadPDASnapshot();
+    await savePDASnapshot(clearStarterRhythmFromSnapshot(snap));
+  } catch {}
+  try {
+    const store = loadPdaStore();
+    savePdaStore({
+      ...store,
+      tasks: store.tasks.filter((t) => !isStarterSeedId(t.id)),
+      events: store.events.filter((e) => !isStarterSeedId(e.id)),
+      notes: store.notes.filter((n) => !isStarterSeedId(n.id)),
+      contacts: store.contacts.filter((c) => !isStarterSeedId(c.id)),
+    });
+  } catch {}
+}
 
 function mapPdaCategoryToMeridian(cat: PdaEventCategory): EventCategory {
   if (cat === 'work') return 'Work';
@@ -47,8 +100,16 @@ export function mergePocketPdaIntoMeridianSnapshot(snapshot: PDADataSnapshot): P
   try {
     const pda = loadPdaStore();
 
-    const taskById = new Map<string, TaskItem>(snapshot.tasks.map((t) => [t.id, t]));
+    const cleanedEvents = snapshot.events.filter((e) => !isLegacyCorporateDemoItem(e.id, e.title));
+    const cleanedTasks = snapshot.tasks.filter((t) => !isLegacyCorporateDemoItem(t.id, t.title));
+    const cleanedContacts = snapshot.contacts.filter((c) =>
+      !isLegacyCorporateDemoItem(c.id, `${c.firstName || ''} ${c.lastName || ''}`.trim())
+    );
+    const cleanedExpenses = snapshot.expenses.filter((ex) => !isLegacyCorporateDemoItem(ex.id, ex.title));
+
+    const taskById = new Map<string, TaskItem>(cleanedTasks.map((t) => [t.id, t]));
     for (const pt of pda.tasks) {
+      if (isLegacyCorporateDemoItem(pt.id, pt.title)) continue;
       if (!taskById.has(pt.id)) {
         taskById.set(pt.id, {
           id: pt.id,
@@ -64,8 +125,9 @@ export function mergePocketPdaIntoMeridianSnapshot(snapshot: PDADataSnapshot): P
       }
     }
 
-    const eventById = new Map<string, CalendarEvent>(snapshot.events.map((e) => [e.id, e]));
+    const eventById = new Map<string, CalendarEvent>(cleanedEvents.map((e) => [e.id, e]));
     for (const pe of pda.events) {
+      if (isLegacyCorporateDemoItem(pe.id, pe.title)) continue;
       if (!eventById.has(pe.id)) {
         eventById.set(pe.id, {
           id: pe.id,
@@ -83,6 +145,7 @@ export function mergePocketPdaIntoMeridianSnapshot(snapshot: PDADataSnapshot): P
 
     const noteById = new Map<string, NoteItem>(snapshot.notes.map((n) => [n.id, n]));
     for (const pn of pda.notes) {
+      if (isLegacyCorporateDemoItem(pn.id, pn.title)) continue;
       const existing = noteById.get(pn.id);
       if (!existing || (pn.updatedAt && pn.updatedAt > existing.updatedAt)) {
         noteById.set(pn.id, {
@@ -98,8 +161,9 @@ export function mergePocketPdaIntoMeridianSnapshot(snapshot: PDADataSnapshot): P
       }
     }
 
-    const contactById = new Map<string, ContactItem>(snapshot.contacts.map((c) => [c.id, c]));
+    const contactById = new Map<string, ContactItem>(cleanedContacts.map((c) => [c.id, c]));
     for (const pc of pda.contacts) {
+      if (isLegacyCorporateDemoItem(pc.id, pc.name)) continue;
       if (!contactById.has(pc.id)) {
         const { firstName, lastName } = splitName(pc.name);
         contactById.set(pc.id, {
@@ -126,6 +190,7 @@ export function mergePocketPdaIntoMeridianSnapshot(snapshot: PDADataSnapshot): P
       events: Array.from(eventById.values()),
       notes: Array.from(noteById.values()),
       contacts: Array.from(contactById.values()),
+      expenses: cleanedExpenses,
     };
   } catch {
     return snapshot;
@@ -143,9 +208,10 @@ export function syncMeridianSnapshotToPocketPda(snapshot: PDADataSnapshot): void
     let changed = false;
 
     const pdaTaskIds = new Set(store.tasks.map((t) => t.id));
-    const nextTasks: PdaTask[] = [...store.tasks];
+    const nextTasks: PdaTask[] = store.tasks.filter((t) => !isLegacyCorporateDemoItem(t.id, t.title));
+    if (nextTasks.length !== store.tasks.length) changed = true;
     for (const mt of snapshot.tasks) {
-      if (mt.id.startsWith('seed-') || pdaTaskIds.has(mt.id)) continue;
+      if (isStarterSeedId(mt.id) || isLegacyCorporateDemoItem(mt.id, mt.title) || pdaTaskIds.has(mt.id)) continue;
       nextTasks.unshift({
         id: mt.id,
         title: mt.title,
@@ -161,9 +227,10 @@ export function syncMeridianSnapshotToPocketPda(snapshot: PDADataSnapshot): void
     }
 
     const pdaEventIds = new Set(store.events.map((e) => e.id));
-    const nextEvents: PdaEvent[] = [...store.events];
+    const nextEvents: PdaEvent[] = store.events.filter((e) => !isLegacyCorporateDemoItem(e.id, e.title));
+    if (nextEvents.length !== store.events.length) changed = true;
     for (const me of snapshot.events) {
-      if (me.id.startsWith('seed-') || pdaEventIds.has(me.id)) continue;
+      if (isStarterSeedId(me.id) || isLegacyCorporateDemoItem(me.id, me.title) || pdaEventIds.has(me.id)) continue;
       nextEvents.unshift({
         id: me.id,
         title: me.title,
@@ -180,9 +247,10 @@ export function syncMeridianSnapshotToPocketPda(snapshot: PDADataSnapshot): void
     }
 
     const pdaNoteMap = new Map(store.notes.map((n) => [n.id, n]));
-    const nextNotes: PdaNote[] = [...store.notes];
+    const nextNotes: PdaNote[] = store.notes.filter((n) => !isLegacyCorporateDemoItem(n.id, n.title));
+    if (nextNotes.length !== store.notes.length) changed = true;
     for (const mn of snapshot.notes) {
-      if (mn.id.startsWith('seed-')) continue;
+      if (isStarterSeedId(mn.id) || isLegacyCorporateDemoItem(mn.id, mn.title)) continue;
       const existing = pdaNoteMap.get(mn.id);
       if (!existing) {
         nextNotes.unshift({
@@ -214,10 +282,11 @@ export function syncMeridianSnapshotToPocketPda(snapshot: PDADataSnapshot): void
     }
 
     const pdaContactIds = new Set(store.contacts.map((c) => c.id));
-    const nextContacts: PdaContact[] = [...store.contacts];
+    const nextContacts: PdaContact[] = store.contacts.filter((c) => !isLegacyCorporateDemoItem(c.id, c.name));
+    if (nextContacts.length !== store.contacts.length) changed = true;
     for (const mc of snapshot.contacts) {
-      if (mc.id.startsWith('seed-') || pdaContactIds.has(mc.id)) continue;
       const fullName = `${mc.firstName || ''} ${mc.lastName || ''}`.trim() || 'Contact';
+      if (isStarterSeedId(mc.id) || isLegacyCorporateDemoItem(mc.id, fullName) || pdaContactIds.has(mc.id)) continue;
       nextContacts.unshift({
         id: mc.id,
         name: fullName,

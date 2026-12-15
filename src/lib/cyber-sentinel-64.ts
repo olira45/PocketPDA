@@ -5,7 +5,7 @@ export type IntrusionVector =
   | 'CANARY_HONEYPOT_DOOR'      // Snoop hit /alcatraz, /admin, /passwords.txt, or /kaiba-backdoor
   | 'VAULT_BRUTE_FORCE_3X'      // 3 failed passphrase attempts on AES-256-GCM vault
   | 'AES_GCM_TAG_TAMPER'        // Someone tried to alter an encrypted byte in local storage
-  | 'ROGUE_SCRAPER_BOT_TRAP';   // Bot ignored boundaries and walked into the AI Labyrinth tarpit
+  | 'ROGUE_SCRAPER_BOT_TRAP';   // Bot ignored boundaries and walked into the Decoy Tarpit Labyrinth
 
 export interface ForensicIntrusionReceipt {
   readonly incidentId: string;

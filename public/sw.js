@@ -1,5 +1,6 @@
-const CACHE_NAME = 'pocket-pda-mark6-v6.3.0';
+const CACHE_NAME = 'pocket-pda-mark7-v7.0.0';
 const SHARE_CACHE = 'pocket-pda-share-v1';
+const BOOKS_VAULT_CACHE = 'pocket-pda-books-vault-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 const PRECACHE_ASSETS = [...APP_SHELL];
 
@@ -14,7 +15,7 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys =>
         Promise.all(
-          keys.filter(key => key !== CACHE_NAME && key !== SHARE_CACHE).map(key => caches.delete(key))
+          keys.filter(key => key !== CACHE_NAME && key !== SHARE_CACHE && key !== BOOKS_VAULT_CACHE).map(key => caches.delete(key))
         )
       )
       .then(() => self.clients.claim())
@@ -33,7 +34,7 @@ self.addEventListener('fetch', event => {
 
   if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
     event.respondWith(
-      caches.open('pocket-pda-books-vault-v1').then(async cache => {
+      caches.open(BOOKS_VAULT_CACHE).then(async cache => {
         const cached =
           (await cache.match(request)) ||
           (await cache.match(request, { ignoreSearch: true }));

@@ -127,7 +127,7 @@ export function HowAiThinksLab() {
 
   return (
     <section
-      id="how-ai-thinks"
+      id="how-digital-systems-work"
       className="py-16 md:py-24 border-t border-slate-200 scroll-mt-16"
     >
       <div className="max-w-[1200px] mx-auto px-6">

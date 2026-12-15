@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Sparkles, X } from 'lucide-react';
 import { downscaleImageFileToJpeg, parseNumbersFromScannedText, scanPhotoImage } from '../lib/camera-measure';
 import { useI18n } from '../lib/i18n';
-import { callAndroidAsync, isRunningInAndroidApp, loadGeminiApiKey, loadStudyPrefs } from '../lib/pda-db';
+import { callAndroidAsync, isRunningInAndroidApp, loadStudyPrefs } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 
 interface PhotoScanSheetProps {
@@ -50,7 +50,7 @@ export function PhotoScanSheet({ title, focus = 'study-notes', onClose, onApplyE
   async function processPhotoData(dataUrl: string, base64: string) {
     setPreviewUrl(dataUrl);
     const prefs = loadStudyPrefs();
-    const res = await scanPhotoImage({ base64, focus, apiKey: loadGeminiApiKey(), localOnly: prefs.localOnly });
+    const res = await scanPhotoImage({ base64, focus, localOnly: prefs.localOnly });
     if (res.error) setStatus(res.error);
     else if (res.extractedText) setStatus(`${res.modeLabel} extracted text cleanly.`);
     else setStatus(`${res.modeLabel} — type or paste notes below (Android APK includes offline ML Kit OCR).`);

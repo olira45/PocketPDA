@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
-  Brain,
   Calendar,
   Cloud,
   Download,
@@ -494,7 +493,7 @@ export default function SettingsModal({
           {/* W.E.D.N.E.S.D.A.Y. Personal Assistant */}
           <div className="space-y-3 rounded-2xl border border-current/15 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 font-bold"><Sparkles size={14} className="text-[#45695a]" /> {t('wednesdayAiTitle')}</p>
+              <p className="flex items-center gap-1.5 font-bold"><Sparkles size={14} className="text-[#45695a]" /> {t('wednesdayAssistantTitle')}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -503,7 +502,7 @@ export default function SettingsModal({
                 }}
                 className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-3 py-1 text-[11px] font-semibold text-white"
               >
-                <Brain size={12} /> {t('openMemoryBank')}
+                <BookOpen size={12} /> {t('openMemoryBank')}
               </button>
             </div>
 

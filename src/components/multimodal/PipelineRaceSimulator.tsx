@@ -25,7 +25,7 @@ const CHAINED_STAGES: StageDef[] = [
     detail: 'Converting photo frame into prose description',
   },
   {
-    id: 'llm',
+    id: 'local-index',
     label: '3. Local Index & Term Matching',
     startMs: 3700,
     endMs: 6300,
@@ -260,7 +260,7 @@ export function PipelineRaceSimulator() {
                   Native Multimodal Model
                 </h4>
                 <p className="text-xs text-slate-500">
-                  Single unified brain trained jointly on audio, video, and text
+                  Single unified engine processing audio, video, and text together
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-mono font-medium text-emerald-700 tabular-nums shrink-0">

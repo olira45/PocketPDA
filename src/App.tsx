@@ -20,7 +20,7 @@ import { type Book } from './lib/library-db';
 import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
-import MeridianShell from './meridian/MeridianShell';
+import { TvOsCockpit } from './components/TvOsCockpit';
 import { I18nProvider } from './lib/i18n';
 import { startLiveSyncEngine } from './lib/live-sync';
 import { isKioskMode, isRunningOnTv, loadEducationStage } from './lib/pda-db';
@@ -219,16 +219,21 @@ export default function App() {
   const [webDockActive, setWebDockActive] = useCarState(
     () => getCarTinpetSnapshot().modality === 'POCKET_STATION_DOCK',
   );
+  const [tvCockpitActive, setTvCockpitActive] = useCarState(
+    () => getCarTinpetSnapshot().modality === 'SHIELD_TV_10FT',
+  );
   const [carDiagnosticsOpen, setCarDiagnosticsOpen] = useCarState(false);
   const [carAuditEntries, setCarAuditEntries] = useCarState(() => getTinpetAuditLog());
   useCarEffect(() => {
     void ensureCarTinpetBooted().then(() => {
       setCarDeskActive(getCarTinpetSnapshot().modality === 'CAR_DESK');
       setWebDockActive(getCarTinpetSnapshot().modality === 'POCKET_STATION_DOCK');
+      setTvCockpitActive(getCarTinpetSnapshot().modality === 'SHIELD_TV_10FT');
     });
     return subscribeCarTinpetRuntime((snap) => {
       setCarDeskActive(snap.modality === 'CAR_DESK');
       setWebDockActive(snap.modality === 'POCKET_STATION_DOCK');
+      setTvCockpitActive(snap.modality === 'SHIELD_TV_10FT');
       setCarAuditEntries(getTinpetAuditLog());
     });
   }, []);
@@ -277,8 +282,8 @@ export default function App() {
           <Switch>
             <Route path="/" component={Pda} />
             <Route path="/pda" component={Pda} />
-            <Route path="/meridian" component={MeridianShell} />
-            <Route path="/meridian/:view" component={MeridianShell} />
+            <Route path="/meridian" component={Pda} />
+            <Route path="/meridian/:view" component={Pda} />
             <Route path="/library" component={Library} />
             <Route path="/read/:id" component={Reader} />
             <Route component={NotFound} />
@@ -324,6 +329,7 @@ export default function App() {
         </div>
       )}
       {webDockActive && <ColossalWebDock />}
+      {tvCockpitActive && <TvOsCockpit />}
     </ThemeProvider>
   );
 }

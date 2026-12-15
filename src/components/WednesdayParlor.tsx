@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PalmFolioTrilogy } from './PalmFolioTrilogy';
 import MemoryPulse64 from './MemoryPulse64';
+import BattleshipGame from './BattleshipGame';
 import { StauntonVectorPiece64 } from './StauntonVectorPieces64';
 
 const SESSION_POEMS_READ = new Set<string>();
@@ -74,7 +75,7 @@ import {
   WordRackEmblem,
 } from './WednesdayGameEmblems';
 
-export type ParlorGameId = 'launcher' | 'chess' | 'words' | 'poetry' | 'palm' | 'memory' | 'arcade';
+export type ParlorGameId = 'launcher' | 'chess' | 'battleship' | 'words' | 'poetry' | 'palm' | 'memory' | 'arcade';
 
 interface WednesdayParlorProps {
   activeGame?: ParlorGameId;
@@ -82,6 +83,7 @@ interface WednesdayParlorProps {
   closetOpen?: boolean;
   onToggleCloset?: (open: boolean) => void;
   onSaveToNotes: (title: string, body: string) => void;
+  kidMode?: boolean;
 }
 
 const CHESS_STORAGE_KEY = 'pocket-library-chess-v1';
@@ -185,7 +187,11 @@ export function WednesdayParlor({
   closetOpen: controlledCloset,
   onToggleCloset,
   onSaveToNotes,
+  kidMode = false,
 }: WednesdayParlorProps) {
+  const [coachEnabled, setCoachEnabled] = useState(false);
+  const [poetryRhymeMeter, setPoetryRhymeMeter] = useState(false);
+  const [stanzaChallengePick, setStanzaChallengePick] = useState<string | null>(null);
   const [internalGame, setInternalGame] = useState<ParlorGameId>('launcher');
   const [internalCloset, setInternalCloset] = useState(false);
   const activeGame = controlledGame ?? internalGame;
@@ -240,6 +246,10 @@ export function WednesdayParlor({
   const [activeStanzaIdx, setActiveStanzaIdx] = useState<number>(-1);
   const [poetrySpeaking, setPoetrySpeaking] = useState(false);
   const [poemSavedToast, setPoemSavedToast] = useState(false);
+
+  useEffect(() => {
+    setStanzaChallengePick(null);
+  }, [poetryState.poemId]);
 
   useEffect(() => {
     try {
@@ -328,7 +338,7 @@ export function WednesdayParlor({
     []
   );
 
-  // If user flipped sides onto White while Black's AI needs to open (or mid-turn AI wait)
+  // If user flipped sides onto White while Wednesday's side needs to open (or mid-turn wait)
   useEffect(() => {
     if (
       activeGame === 'chess' &&
@@ -722,10 +732,35 @@ export function WednesdayParlor({
           </p>
         </div>
 
-        <Native64BitEngineStrip subsystem="6 GAMES ACTIVE" lookupMs={12} ramMb={42.4} compact />
+        <Native64BitEngineStrip subsystem={kidMode ? 'KID PARLOR · 7 GAMES ACTIVE' : '7 BOARD & PARLOR GAMES'} lookupMs={12} ramMb={42.4} compact />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {/* Card 1: Chess */}
+          {/* Card 1: Battleship 10x10 Naval Strategy */}
+          <button
+            type="button"
+            onClick={() => switchParlorView('battleship')}
+            className="group flex flex-col justify-between rounded-2xl border border-sky-400/45 bg-gradient-to-br from-[#0b1524] via-[#102038] to-[#142a44] p-4 text-left text-slate-100 shadow-md transition hover:border-sky-300 sm:col-span-2"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/50 bg-sky-500/15 text-2xl">
+                🚢
+              </span>
+              <span className="rounded-full border border-sky-400/45 bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
+                Dual 10×10 (A1–J10) · 5 Ships
+              </span>
+            </div>
+            <div className="mt-2">
+              <div className="text-sm font-black tracking-wide text-sky-200">Battleship Naval Command</div>
+              <p className="mt-0.5 text-xs text-slate-300">
+                Full 10×10 fleet strategy vs. Wednesday with sonar pings, Carrier–Destroyer deployment, red/white pegs, and optional parity Coach.
+              </p>
+            </div>
+            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-sky-300">
+              Launch Fleet Grid <ChevronRight size={13} />
+            </div>
+          </button>
+
+          {/* Card 2: Chess */}
           <button
             type="button"
             onClick={() => switchParlorView('chess')}
@@ -889,7 +924,18 @@ export function WednesdayParlor({
         }`}
         onBack={() => switchParlorView('launcher')}
         rightActions={
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCoachEnabled(c => !c)}
+              className={`rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
+                coachEnabled
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : 'border-current/20 hover:bg-black/5'
+              }`}
+            >
+              🎓 Coach: {coachEnabled ? 'ON' : 'OFF'}
+            </button>
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('pocket-open-stillness', { detail: { door: 'meditate', contextTitle: 'Chess System-2 Pause' } }))}
@@ -1029,7 +1075,9 @@ export function WednesdayParlor({
             )}
           </div>
 
-          <ChessCornerCoachCard status={g.status} movesCount={g.moveHistorySan.length} turnLabel={g.turn === 'w' ? 'White to Move' : 'Black to Move'} remark={g.wednesdayRemark} />
+          {coachEnabled && (
+            <ChessCornerCoachCard status={g.status} movesCount={g.moveHistorySan.length} turnLabel={g.turn === 'w' ? 'White to Move' : 'Black to Move'} remark={g.wednesdayRemark} />
+          )}
 
           {/* Promotion Modal Bar */}
           {pendingPromotion && (
@@ -1175,13 +1223,26 @@ export function WednesdayParlor({
         subtitle={`${activeBank.playableWords.length} · ${t('wordRackLangBadge')}`}
         onBack={() => switchParlorView('launcher')}
         rightActions={
-          <button
-            type="button"
-            onClick={() => setClosetOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
-          >
-            <PanelRightOpen size={13} /> Definitions &amp; Missed
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCoachEnabled(c => !c)}
+              className={`rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
+                coachEnabled
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : 'border-current/20 hover:bg-black/5'
+              }`}
+            >
+              🎓 Coach: {coachEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setClosetOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+            >
+              <PanelRightOpen size={13} /> Definitions &amp; Missed
+            </button>
+          </div>
         }
       >
         <div className="mx-auto max-w-xl space-y-3">
@@ -1200,7 +1261,9 @@ export function WednesdayParlor({
             </div>
           </div>
 
-          <WordsKodreeProgressCard score={wordState.playerScore} foundCount={wordState.playerWords.length} totalPlayable={activeBank.playableWords.length} lastWord={wordState.playerWords.length ? (typeof wordState.playerWords[0] === 'string' ? wordState.playerWords[0] : (wordState.playerWords[0] as unknown as { word?: string })?.word) : undefined} />
+          {coachEnabled && (
+            <WordsKodreeProgressCard score={wordState.playerScore} foundCount={wordState.playerWords.length} totalPlayable={activeBank.playableWords.length} lastWord={wordState.playerWords.length ? (typeof wordState.playerWords[0] === 'string' ? wordState.playerWords[0] : (wordState.playerWords[0] as unknown as { word?: string })?.word) : undefined} />
+          )}
 
           <div className="rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-xs">
             {wordState.wednesdayRemark}
@@ -1412,13 +1475,37 @@ export function WednesdayParlor({
         subtitle={`${activePoem.author} • ${activePoem.year}`}
         onBack={() => switchParlorView('launcher')}
         rightActions={
-          <button
-            type="button"
-            onClick={() => setClosetOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
-          >
-            <PanelRightOpen size={13} /> {t('stanzasAndSave')}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPoetryRhymeMeter(v => !v)}
+              className={`rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
+                poetryRhymeMeter
+                  ? 'border-[#8c6d46] bg-[#8c6d46] text-white'
+                  : 'border-current/20 hover:bg-black/5'
+              }`}
+            >
+              {poetryRhymeMeter ? 'Rhyme/Meter: ON' : 'Rhyme & Meter'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCoachEnabled(c => !c)}
+              className={`rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
+                coachEnabled
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : 'border-current/20 hover:bg-black/5'
+              }`}
+            >
+              🎓 Coach: {coachEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setClosetOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+            >
+              <PanelRightOpen size={13} /> {t('stanzasAndSave')}
+            </button>
+          </div>
         }
       >
         <div className="mx-auto max-w-2xl space-y-3">
@@ -1472,6 +1559,12 @@ export function WednesdayParlor({
             </button>
           </div>
 
+          {coachEnabled && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/75 px-3 py-2 text-[11px] text-emerald-100">
+              <strong className="text-emerald-300">🎓 Poetry Parlor Tip:</strong> Toggle <em>Rhyme &amp; Meter</em> to inspect line syllables and end-word echoes, then try the Missing-Word Stanza Challenge below!
+            </div>
+          )}
+
           {/* Poem Scroll Card */}
           <div className={`surface-locked-ink rounded-2xl border-2 border-amber-500/60 bg-[#fbf5e7] p-5 shadow-[0_16px_36px_rgba(0,0,0,0.45)] ring-1 ring-amber-300/30 text-[#1f2f28] ${poetryAmbience !== 'none' ? 'parlor-hearth-glow' : ''}`}>
             <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
@@ -1480,17 +1573,82 @@ export function WednesdayParlor({
             </div>
             <div className="space-y-3 font-serif text-[14px] leading-relaxed">
               {activePoem.stanzas.map((stanza, idx) => (
-                <p
+                <div
                   key={idx}
-                  className={`parlor-ghost-transition whitespace-pre-line rounded-lg px-2.5 py-1.5 ${
+                  className={`parlor-ghost-transition rounded-lg px-2.5 py-1.5 ${
                     activeStanzaIdx === idx + 1 ? 'bg-[#45695a]/15 ring-1 ring-[#45695a]/35' : ''
                   }`}
                 >
-                  {stanza}
-                </p>
+                  {stanza.split('\n').map((line, lineIdx) => {
+                    if (!poetryRhymeMeter) {
+                      return <div key={lineIdx}>{line}</div>;
+                    }
+                    const cleanWords = line.trim().split(/\s+/);
+                    const lastWord = cleanWords.pop() || '';
+                    const syllables = Math.max(1, (line.toLowerCase().match(/[aeiouy]+/g) || []).length);
+                    return (
+                      <div key={lineIdx} className="flex items-baseline justify-between gap-2">
+                        <span>
+                          {cleanWords.join(' ')}{' '}
+                          <span className="rounded bg-amber-500/25 px-1 font-bold text-[#614726]">
+                            {lastWord}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] font-bold text-[#45695a]">
+                          [{syllables} syl]
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               ))}
             </div>
           </div>
+
+          {/* Missing-Word Stanza Challenge */}
+          {(() => {
+            const firstLine = (activePoem.stanzas[0] || '').split('\n')[0] || '';
+            const words = firstLine.match(/[A-Za-z]{4,}/g) || [];
+            const targetWord = words[words.length - 1] || words[0] || 'light';
+            const distractors = ['shadow', 'anchor', 'harbor', 'lantern', 'silent', 'golden']
+              .filter(d => d.toLowerCase() !== targetWord.toLowerCase())
+              .slice(0, 3);
+            const options = [targetWord, ...distractors].sort((a, b) => a.localeCompare(b));
+            const maskedLine = firstLine.replace(new RegExp(`\\b${targetWord}\\b`), '________');
+            return (
+              <div className="space-y-2 rounded-2xl border border-[#8c6d46]/30 bg-[#8c6d46]/10 p-3.5 text-xs">
+                <div className="font-bold text-[#5b4120]">Missing-Word Stanza Challenge</div>
+                <p className="font-serif italic text-sm opacity-90">“{maskedLine}”</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {options.map(opt => {
+                    const picked = stanzaChallengePick === opt;
+                    const isRight = opt.toLowerCase() === targetWord.toLowerCase();
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          setStanzaChallengePick(opt);
+                          playAppSound(isRight ? 'chime' : 'tap');
+                        }}
+                        className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
+                          stanzaChallengePick
+                            ? isRight
+                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              : picked
+                                ? 'border-rose-500 bg-rose-500/20 text-rose-700'
+                                : 'border-current/15 opacity-70'
+                            : 'border-[#8c6d46]/35 bg-white/80 text-[#263e37] hover:bg-white'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Interactive Spot the Turn Round */}
           <div className="space-y-2 rounded-2xl border border-[#45695a]/25 bg-[#45695a]/10 p-3.5 text-xs">
@@ -1597,8 +1755,17 @@ export function WednesdayParlor({
     );
   }
 
+  if (activeGame === 'battleship') {
+    return (
+      <BattleshipGame
+        wing={kidMode ? 'KID' : 'PARLOR'}
+        onBack={() => switchParlorView('launcher')}
+      />
+    );
+  }
+
   if (activeGame === 'memory') {
-    return <MemoryPulse64 onBack={() => switchParlorView('launcher')} wing="PARLOR" />;
+    return <MemoryPulse64 onBack={() => switchParlorView('launcher')} wing={kidMode ? 'KID' : 'PARLOR'} />;
   }
 
   if (activeGame === 'arcade') {
@@ -1607,7 +1774,9 @@ export function WednesdayParlor({
         <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
           <div>
             <div className="text-sm font-bold text-amber-300">Wednesday&apos;s 64-Bit Atari Cabinet</div>
-            <div className="text-[11px] text-amber-200/70">Adult Parlor Wing · Isolated Scores · Zero-Touch Glass</div>
+            <div className="text-[11px] text-amber-200/70">
+              {kidMode ? 'Kid Mode Wing' : 'Adult Parlor Wing'} · Isolated Scores · Zero-Touch Glass
+            </div>
           </div>
           <button
             type="button"
@@ -1617,7 +1786,7 @@ export function WednesdayParlor({
             Back to Parlor
           </button>
         </div>
-        <KidGamesHub isDark wing="PARLOR" />
+        <KidGamesHub isDark wing={kidMode ? 'KID' : 'PARLOR'} />
       </div>
     );
   }

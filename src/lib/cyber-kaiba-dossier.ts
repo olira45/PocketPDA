@@ -21,7 +21,7 @@ export const CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY: CyberDossierEntry = {
   id: 'CYBER-ACTIVE-DEFENSE-KAIBA-001',
   title: "From Pegasus's 'Hi, Kaiba!' Rabbit to Honeypots, Tarpits & The Attribution Trap",
   principle:
-    "Passive defense builds thicker walls, while legal Active Defense uses deception (Honeypots like Clifford Stoll's 1986 Cuckoo's Egg) and exhaustion (Tarpits like LaBrea and Cloudflare AI Labyrinth) inside your own property—never firing blind counter-strikes that risk hitting innocent hospitals used as human shields.",
+    "Passive defense builds thicker walls, while legal Active Defense uses deception (Honeypots like Clifford Stoll's 1986 Cuckoo's Egg) and exhaustion (Tarpits like LaBrea and Cloudflare Decoy Tarpit Labyrinth) inside your own property—never firing blind counter-strikes that risk hitting innocent hospitals used as human shields.",
   stagePlates: {
     K_5: {
       directAnswer:
@@ -41,7 +41,7 @@ export const CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY: CyberDossierEntry = {
     },
     G9_12: {
       directAnswer:
-        "Active Cyber Defense spans five levels: legal Deception (Honeypots and Canary tokens) and Exhaustion (Tarpits like Tom Liston's LaBrea vs. Code Red or Cloudflare's AI Labyrinth), gray-area Booby Traps (like the 42.zip bomb), and illegal civilian Hack-Backs.",
+        "Active Cyber Defense spans five levels: legal Deception (Honeypots and Canary tokens) and Exhaustion (Tarpits like Tom Liston's LaBrea vs. Code Red or Cloudflare's Decoy Tarpit Labyrinth), gray-area Booby Traps (like the 42.zip bomb), and illegal civilian Hack-Backs.",
       lewisAnalogy:
         "Companies avoid destructive counter-strikes like Neuromancer Black ICE, Code Lyoko's X.A.N.A., or Tron's MCP because real attackers bounce traffic through innocent hospitals as human shields, and as Blue Frog learned in 2006, vigilante counter-strikes trigger massive collateral damage.",
       stealthProbeStep:
@@ -59,7 +59,7 @@ export const CYBER_KAIBA_ACTIVE_DEFENSE_ENTRY: CyberDossierEntry = {
     },
     POST_GRAD: {
       directAnswer:
-        "The evolution from passive perimeter hardening to active deception—spanning Stoll's 1986 Berkeley honeypot, Liston's 2001 LaBrea zero-window TCP tarpit, Operation Aurora counter-reconnaissance (2010), and 2025–2026 Nepenthes Markov/LLM scraper labyrinths—demonstrates how asymmetric time-cost inversion defeats automated exploitation without violating the attribution and escalation constraints of the Computer Fraud and Abuse Act.",
+        "The evolution from passive perimeter hardening to active deception—spanning Stoll's 1986 Berkeley honeypot, Liston's 2001 LaBrea zero-window TCP tarpit, Operation Aurora counter-reconnaissance (2010), and 2025–2026 Nepenthes Markov/automated scraper labyrinths—demonstrates how asymmetric time-cost inversion defeats automated exploitation without violating the attribution and escalation constraints of the Computer Fraud and Abuse Act.",
       lewisAnalogy:
         "Across both cybersecurity history (the 2006 Blue Security DDoS collapse) and speculative fiction (Gibson's Black ICE, Ghost in the Shell attack barriers, Cowboy Bebop's MPU, Summer Wars' Love Machine, and 2001's HAL 9000), autonomous retaliation without verified attribution inevitably converts a defensive shield into an indiscriminate kinetic hazard.",
       depthNoteOrSpec:

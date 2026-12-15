@@ -118,6 +118,8 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   const [drawerTab, setDrawerTab] = useState<'hints' | 'compendium'>('hints');
   const [muted, setMuted] = useState(false);
   const [showCipherMaker, setShowCipherMaker] = useState(false);
+  const [coachEnabled, setCoachEnabled] = useState(false);
+  const [signalLampLit, setSignalLampLit] = useState(false);
 
   // Compendium audio preview & Free-Practice Brass Telegraph Key state
   const [playingMorseChar, setPlayingMorseChar] = useState<string | null>(null);
@@ -317,11 +319,13 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   const handlePracticeKeyDown = (e: React.PointerEvent) => {
     e.preventDefault();
     keyDownAtRef.current = performance.now();
+    setSignalLampLit(true);
     folioAudio.startLiveTone(640);
   };
 
   const handlePracticeKeyUp = (e: React.PointerEvent) => {
     e.preventDefault();
+    setSignalLampLit(false);
     folioAudio.stopLiveTone();
     if (!keyDownAtRef.current) return;
     const heldMs = performance.now() - keyDownAtRef.current;
@@ -330,6 +334,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
   };
 
   const cancelPracticeKey = () => {
+    setSignalLampLit(false);
     if (keyDownAtRef.current) {
       folioAudio.stopLiveTone();
       keyDownAtRef.current = 0;
@@ -687,7 +692,25 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
             <Wrench size={12} />{' '}
             {tr(folioLang, 'Cipher Maker Studio', 'Estudio de Cifrado', 'Atelier de Chiffrement')}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setCoachEnabled(c => !c)}
+            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+              coachEnabled
+                ? 'border-emerald-500 bg-emerald-600 text-white'
+                : 'border-current/20 opacity-85 hover:opacity-100'
+            }`}
+          >
+            🎓 Coach: {coachEnabled ? 'ON' : 'OFF'}
+          </button>
         </div>
+
+        {coachEnabled && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/80 px-3 py-2 text-[11px] text-emerald-100">
+            <strong className="text-emerald-300">🎓 Cryptanalysis Tip:</strong> Look for short 2–3 letter words, double letters, or ratchet shift progressions. Rotate the Brass Wheel directly by dragging its ring!
+          </div>
+        )}
 
         {showCipherMaker && <CipherMakerDrawer />}
       </div>
@@ -797,7 +820,12 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
 
                 <div className="rounded-lg bg-[#2b2118] px-2.5 py-2 font-mono text-xs text-amber-200 space-y-1">
                   <div className="flex items-center justify-between">
-                    <span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className={`inline-block h-2.5 w-2.5 rounded-full transition-all ${
+                          signalLampLit ? 'bg-amber-300 shadow-[0_0_10px_#fcd34d]' : 'bg-zinc-600'
+                        }`}
+                      />
                       {tr(folioLang, 'Pulse:', 'Pulso:', 'Signal :')}{' '}
                       <strong className="tracking-[0.2em] text-white">{practiceBuffer || '—'}</strong>
                     </span>
@@ -834,6 +862,8 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        setSignalLampLit(true);
+                        window.setTimeout(() => setSignalLampLit(false), 110);
                         folioAudio.playMorsePulse(105, false);
                         appendPracticeSymbol('.');
                       }}
@@ -844,6 +874,8 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        setSignalLampLit(true);
+                        window.setTimeout(() => setSignalLampLit(false), 240);
                         folioAudio.playMorsePulse(105, true);
                         appendPracticeSymbol('-');
                       }}

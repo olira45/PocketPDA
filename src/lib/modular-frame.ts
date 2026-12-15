@@ -36,8 +36,8 @@ export function getLastHudWidgetPayloadJson(): string {
   const cached = readStoredHudPayload();
   if (cached) return JSON.stringify(cached);
   return JSON.stringify({
-    version: '6.3.0',
-    title: 'PocketPDA v6.3.0',
+    version: '7.0.0',
+    title: 'PocketPDA v7.0.0',
     badge: 'Ready',
     body: 'Offline Utility Belt & 40-Book Vault',
     todayLine: 'Tap to open Today Agenda',
@@ -221,8 +221,8 @@ export function pushFrameToAndroidWidget(
     const summary = computeFrameWidgetSummary(state, extras);
     const prev = readStoredHudPayload();
     const merged: PdaHudWidgetPayload = {
-      version: '6.3.0',
-      title: 'PocketPDA v6.3.0',
+      version: '7.0.0',
+      title: 'PocketPDA v7.0.0',
       badge: summary.badge,
       body: summary.body,
       todayLine: prev?.todayLine || summary.body,
@@ -253,8 +253,8 @@ export function syncPdaHudWidget(
   try {
     const prev = readStoredHudPayload();
     const merged: PdaHudWidgetPayload = {
-      version: payload.version || '6.3.0',
-      title: payload.title || 'PocketPDA v6.3.0',
+      version: payload.version || '7.0.0',
+      title: payload.title || 'PocketPDA v7.0.0',
       badge: payload.badge,
       body: payload.body || payload.todayLine,
       todayLine: payload.todayLine,

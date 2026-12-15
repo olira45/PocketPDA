@@ -14,47 +14,13 @@ import {
 export type NoteFormatMode = 'summary' | 'bullets' | 'questions' | 'checklist';
 export type StudyActionKind = 'today-plan' | 'cross-summary' | 'quiz' | 'custom';
 
-export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
+export type WednesdayAssistantMode = 'strict-local' | 'offline-only';
+export type AssistantRuntimeStatus = 'idle' | 'ready';
 
-export type WednesdayBrainMode = 'strict-local' | 'offline-no-key' | 'hybrid-gemini';
-export type GeminiRuntimeStatus = 'idle' | 'connected' | 'quota-rest' | 'error';
-
-type GeminiStatusListener = (status: GeminiRuntimeStatus) => void;
-let geminiRuntimeStatus: GeminiRuntimeStatus = 'idle';
-const geminiStatusListeners = new Set<GeminiStatusListener>();
-
-function emitGeminiStatus() {
-  const st = getGeminiRuntimeStatus();
-  geminiStatusListeners.forEach(fn => {
-    try { fn(st); } catch {}
-  });
-}
-
-export function getGeminiRuntimeStatus(): GeminiRuntimeStatus {
-  return geminiRuntimeStatus;
-}
-
-export function subscribeGeminiRuntimeStatus(fn: GeminiStatusListener): () => void {
-  geminiStatusListeners.add(fn);
-  return () => {
-    geminiStatusListeners.delete(fn);
-  };
-}
-
-export function getGeminiLastError(): string {
-  return '';
-}
-
-export function resetGeminiRuntimeStatus(): void {
-  geminiRuntimeStatus = 'idle';
-  emitGeminiStatus();
-}
-
-export function getWednesdayBrainState(
+export function getWednesdayAssistantState(
   localOnly: boolean,
-  _apiKey: string,
-  runtimeStatus: GeminiRuntimeStatus = getGeminiRuntimeStatus()
-): { mode: WednesdayBrainMode; label: string; isLocalOnly: boolean; hasKey: boolean; runtimeStatus: GeminiRuntimeStatus; lastError: string } {
+  runtimeStatus: AssistantRuntimeStatus = 'ready'
+): { mode: WednesdayAssistantMode; label: string; isLocalOnly: boolean; hasKey: boolean; runtimeStatus: AssistantRuntimeStatus; lastError: string } {
   return {
     mode: 'strict-local',
     label: localOnly
@@ -65,27 +31,6 @@ export function getWednesdayBrainState(
     runtimeStatus,
     lastError: '',
   };
-}
-
-/**
- * Built-in browser LanguageModel disabled under PocketPDA strict offline/no-AI policy.
- */
-export async function hasOnDeviceLanguageModel(): Promise<boolean> {
-  return false;
-}
-
-export async function callOnDeviceLanguageModel(_prompt: string): Promise<string | null> {
-  return null;
-}
-
-export async function verifyGeminiConnection(
-  _apiKey: string
-): Promise<{ ok: boolean; model?: string; message: string }> {
-  return { ok: false, message: 'Cloud connections are disabled. PocketPDA runs 100% offline.' };
-}
-
-export async function callStudyGemini(_apiKey: string, _prompt: string): Promise<string> {
-  throw new Error('Cloud study requests are disabled. PocketPDA runs 100% offline.');
 }
 
 export function buildCrossAppContext(

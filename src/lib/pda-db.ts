@@ -277,11 +277,10 @@ declare global {
 export const PDA_STORAGE_KEY = 'pocket-library-pda-v1';
 export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
-export const GEMINI_KEY_STORAGE = 'pocket-library-gemini-key';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VI: Colossal';
-export const APP_VERSION = '6.3.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII: Nostalgia';
+export const APP_VERSION = '7.0.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -481,14 +480,6 @@ export function saveEducationStage(stage: EducationStage): void {
 
 export function getEducationStageMeta(stage: EducationStage): EducationStageMeta {
   return EDUCATION_STAGES.find(s => s.id === stage) ?? EDUCATION_STAGES[3];
-}
-
-export function loadGeminiApiKey(): string {
-  return '';
-}
-
-export function saveGeminiApiKey(_key: string): void {
-  // No-op: PocketPDA is strictly 100% offline with zero cloud API keys.
 }
 
 export function loadLockScreenBarEnabled(): boolean {

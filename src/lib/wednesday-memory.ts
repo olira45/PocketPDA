@@ -312,3 +312,186 @@ export function buildMemoryContextBlock(): string {
   if (active.length === 0) return '';
   return active.map(e => `- [${e.category}] ${e.title}: ${e.content}`).join('\n');
 }
+
+// ============================================================================
+// LIVING ORTHOPRAXY LEDGER (Study Trails, Quotes/Vocab Practice, Daily Streak)
+// ============================================================================
+
+export interface OrthopraxyStudyTrail {
+  id: string;
+  title: string;
+  sourceRef: string;
+  bookId?: string;
+  page?: number;
+  touchedAt: number;
+}
+
+export interface OrthopraxyQuoteVocab {
+  id: string;
+  termOrQuote: string;
+  note: string;
+  source: string;
+  mastered: boolean;
+  practicedCount: number;
+  lastPracticedAt: number;
+}
+
+export interface OrthopraxyLedger {
+  trails: OrthopraxyStudyTrail[];
+  quotesVocab: OrthopraxyQuoteVocab[];
+  currentStreak: number;
+  bestStreak: number;
+  lastPracticeDate: string; // YYYY-MM-DD local
+  totalCheckIns: number;
+}
+
+const ORTHOPRAXY_LEDGER_KEY = 'pocket-pda-orthopraxy-ledger-v1';
+
+function todayIsoLocal(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function yesterdayIsoLocal(now = new Date()): string {
+  const prev = new Date(now.getTime() - 86400000);
+  return todayIsoLocal(prev);
+}
+
+const DEFAULT_ORTHOPRAXY_LEDGER: OrthopraxyLedger = {
+  trails: [],
+  quotesVocab: [
+    {
+      id: 'qv-orthopraxy',
+      termOrQuote: 'Orthopraxy',
+      note: 'Right action and lived faithful practice—not mere theory alone.',
+      source: 'A Living Faith (v3.4)',
+      mastered: false,
+      practicedCount: 1,
+      lastPracticedAt: Date.now(),
+    },
+  ],
+  currentStreak: 0,
+  bestStreak: 0,
+  lastPracticeDate: '',
+  totalCheckIns: 0,
+};
+
+export function loadOrthopraxyLedger(): OrthopraxyLedger {
+  try {
+    const raw = localStorage.getItem(ORTHOPRAXY_LEDGER_KEY);
+    if (!raw) return DEFAULT_ORTHOPRAXY_LEDGER;
+    const parsed = JSON.parse(raw) as Partial<OrthopraxyLedger>;
+    return {
+      trails: Array.isArray(parsed.trails) ? parsed.trails : [],
+      quotesVocab: Array.isArray(parsed.quotesVocab) && parsed.quotesVocab.length > 0
+        ? parsed.quotesVocab
+        : DEFAULT_ORTHOPRAXY_LEDGER.quotesVocab,
+      currentStreak: Number(parsed.currentStreak) || 0,
+      bestStreak: Number(parsed.bestStreak) || 0,
+      lastPracticeDate: typeof parsed.lastPracticeDate === 'string' ? parsed.lastPracticeDate : '',
+      totalCheckIns: Number(parsed.totalCheckIns) || 0,
+    };
+  } catch {
+    return DEFAULT_ORTHOPRAXY_LEDGER;
+  }
+}
+
+export function saveOrthopraxyLedger(ledger: OrthopraxyLedger): void {
+  try {
+    localStorage.setItem(ORTHOPRAXY_LEDGER_KEY, JSON.stringify(ledger));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pocket-orthopraxy-ledger-changed', { detail: ledger }));
+    }
+  } catch {}
+}
+
+export function recordOrthopraxyPractice(now = new Date()): OrthopraxyLedger {
+  const ledger = loadOrthopraxyLedger();
+  const today = todayIsoLocal(now);
+  const yest = yesterdayIsoLocal(now);
+  if (ledger.lastPracticeDate === today) {
+    return ledger;
+  }
+  const nextStreak = ledger.lastPracticeDate === yest ? ledger.currentStreak + 1 : 1;
+  const updated: OrthopraxyLedger = {
+    ...ledger,
+    currentStreak: nextStreak,
+    bestStreak: Math.max(ledger.bestStreak, nextStreak),
+    lastPracticeDate: today,
+    totalCheckIns: ledger.totalCheckIns + 1,
+  };
+  saveOrthopraxyLedger(updated);
+  return updated;
+}
+
+export function recordOrthopraxyTrail(input: {
+  title: string;
+  sourceRef: string;
+  bookId?: string;
+  page?: number;
+}): OrthopraxyLedger {
+  const withStreak = recordOrthopraxyPractice();
+  const cleanTitle = input.title.trim().slice(0, 72) || 'Study Inquiry';
+  const cleanRef = input.sourceRef.trim().slice(0, 96) || 'Desk Vault';
+  const filtered = withStreak.trails.filter(
+    t => !(t.sourceRef.toLowerCase() === cleanRef.toLowerCase() && t.title.toLowerCase() === cleanTitle.toLowerCase())
+  );
+  const nextTrail: OrthopraxyStudyTrail = {
+    id: `trail-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: cleanTitle,
+    sourceRef: cleanRef,
+    bookId: input.bookId,
+    page: input.page,
+    touchedAt: Date.now(),
+  };
+  const updated: OrthopraxyLedger = {
+    ...withStreak,
+    trails: [nextTrail, ...filtered].slice(0, 24),
+  };
+  saveOrthopraxyLedger(updated);
+  return updated;
+}
+
+export function addOrthopraxyQuoteOrVocab(input: {
+  termOrQuote: string;
+  note: string;
+  source: string;
+}): OrthopraxyLedger {
+  const withStreak = recordOrthopraxyPractice();
+  const item: OrthopraxyQuoteVocab = {
+    id: `qv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    termOrQuote: input.termOrQuote.trim(),
+    note: input.note.trim(),
+    source: input.source.trim() || 'Study Shelf',
+    mastered: false,
+    practicedCount: 1,
+    lastPracticedAt: Date.now(),
+  };
+  const updated: OrthopraxyLedger = {
+    ...withStreak,
+    quotesVocab: [item, ...withStreak.quotesVocab].slice(0, 40),
+  };
+  saveOrthopraxyLedger(updated);
+  return updated;
+}
+
+export function practiceOrthopraxyItem(id: string, toggleMastered = false): OrthopraxyLedger {
+  const withStreak = recordOrthopraxyPractice();
+  const updated: OrthopraxyLedger = {
+    ...withStreak,
+    quotesVocab: withStreak.quotesVocab.map(q =>
+      q.id === id
+        ? {
+            ...q,
+            practicedCount: q.practicedCount + (toggleMastered ? 0 : 1),
+            mastered: toggleMastered ? !q.mastered : q.mastered,
+            lastPracticedAt: Date.now(),
+          }
+        : q
+    ),
+  };
+  saveOrthopraxyLedger(updated);
+  return updated;
+}

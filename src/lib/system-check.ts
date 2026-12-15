@@ -6,7 +6,6 @@ import {
   APP_RELEASE_LABEL,
   APP_VERSION,
   isRunningInAndroidApp,
-  loadGeminiApiKey,
   loadStudyPrefs,
   type PdaStore,
 } from './pda-db';
@@ -36,11 +35,10 @@ export interface DeviceCapabilitiesReport {
   ttsStatus: 'android-native' | 'web-speech' | 'unavailable';
   sttStatus: 'android-native' | 'web-speech' | 'unavailable';
   handwritingOcr: boolean;
-  pageOcrStatus: 'android-mlkit' | 'gemini-vision' | 'unavailable';
+  pageOcrStatus: 'android-mlkit' | 'unavailable';
   indexedDbAvailable: boolean;
   localStorageAvailable: boolean;
   storageEstimateMb?: { usedMb: number; quotaMb: number };
-  geminiConfigured: boolean;
   localOnlyMode: boolean;
   cloudSyncConfigured: { google: boolean; onedrive: boolean };
   counts: {
@@ -182,7 +180,6 @@ export function collectSystemCheckSnapshot(input: {
       : typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
         ? navigator.onLine
         : true;
-  const geminiKey = loadGeminiApiKey().trim();
   const studyPrefs = loadStudyPrefs();
   const cloudCfg = loadCloudSyncConfig();
   const bibleProgress = loadBibleProgress();
@@ -215,9 +212,7 @@ export function collectSystemCheckSnapshot(input: {
 
   const pageOcrStatus: DeviceCapabilitiesReport['pageOcrStatus'] = androidPageOcr
     ? 'android-mlkit'
-    : geminiKey && !studyPrefs.localOnly && online
-      ? 'gemini-vision'
-      : 'unavailable';
+    : 'unavailable';
 
   let localStorageAvailable = false;
   try {
@@ -245,7 +240,6 @@ export function collectSystemCheckSnapshot(input: {
     indexedDbAvailable,
     localStorageAvailable,
     storageEstimateMb: input.storageEstimateMb,
-    geminiConfigured: Boolean(geminiKey),
     localOnlyMode: studyPrefs.localOnly,
     cloudSyncConfigured: {
       google: Boolean(cloudCfg.googleAccessToken?.trim()),
@@ -412,7 +406,7 @@ export function collectSystemCheckSnapshot(input: {
       'Grounded passage retrieval + offline PPTX/DOCX/PDF exporters ready.'
     ),
     mk(
-      'wednesday-ai',
+      'wednesday-assistant',
       'Voice & Assistant',
       'W.E.D.N.E.S.D.A.Y. Assistant & Memory Bank',
       'Offline deterministic command router, structured study tools, Memory Bank, and voice I/O.',

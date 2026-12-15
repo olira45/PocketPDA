@@ -140,6 +140,8 @@ export function composeBlueLabelPlate(
   const targetTier: LearnerTier = overrideTier ?? ctx.activeTier;
   const plate = resolvePlateForTier(node, targetTier);
 
+  const isStudyCuration = node.domain !== 'AUDI_Q5_EA888';
+
   if (ctx.gear === 'ERRAND' || (ctx.modality === 'CAR_DESK' && ctx.speedMph > 35)) {
     if (plate.spokenCarCap) return cleanSentence(plate.spokenCarCap);
     return ensureStewardStatement(
@@ -148,6 +150,11 @@ export function composeBlueLabelPlate(
   }
 
   if (ctx.modality === 'POCKET_PDA') {
+    if (isStudyCuration) {
+      return ensureStewardStatement(
+        `Curated principle on ${node.title}: ${cleanSentence(node.principleOrScripture)} Guiding clue: ${cleanSentence(plate.stealthProbeStep)}`
+      );
+    }
     return ensureStewardStatement(
       `${cleanSentence(plate.directAnswer)} ${cleanSentence(plate.stealthProbeStep)}`
     );
@@ -155,7 +162,7 @@ export function composeBlueLabelPlate(
 
   if (targetTier === 'K_5') {
     const parts = [
-      cleanSentence(plate.directAnswer),
+      isStudyCuration ? `Anchor clue: ${cleanSentence(node.principleOrScripture)}` : cleanSentence(plate.directAnswer),
       plate.lewisAnalogy ? cleanSentence(plate.lewisAnalogy) : '',
       cleanSentence(plate.stealthProbeStep)
     ].filter(Boolean);
@@ -164,9 +171,9 @@ export function composeBlueLabelPlate(
 
   if (ctx.modality === 'SHIELD_TV_10FT') {
     const parts = [
-      cleanSentence(plate.directAnswer),
-      plate.lewisAnalogy ? `Picture it this way: ${cleanSentence(plate.lewisAnalogy)}` : '',
-      `Why it holds true: ${cleanSentence(node.principleOrScripture)}`,
+      isStudyCuration ? `Curated shelf focus — ${node.title}: ${cleanSentence(node.principleOrScripture)}` : cleanSentence(plate.directAnswer),
+      plate.lewisAnalogy ? `Pattern bridge: ${cleanSentence(plate.lewisAnalogy)}` : '',
+      !isStudyCuration ? `Why it holds true: ${cleanSentence(node.principleOrScripture)}` : '',
       cleanSentence(plate.stealthProbeStep)
     ].filter(Boolean);
     return ensureStewardStatement(parts.join(' '));
@@ -174,21 +181,24 @@ export function composeBlueLabelPlate(
 
   const specPart = plate.depthNoteOrSpec ? ` ${cleanSentence(plate.depthNoteOrSpec)}` : '';
   const analogyPart = plate.lewisAnalogy
-    ? ` Picture it this way: ${cleanSentence(plate.lewisAnalogy)}`
+    ? ` Pattern bridge: ${cleanSentence(plate.lewisAnalogy)}`
     : '';
+  const leadBody = isStudyCuration
+    ? `Curated anchor on ${node.title}: ${cleanSentence(node.principleOrScripture)}`
+    : `${cleanSentence(plate.directAnswer)} Core principle: ${cleanSentence(node.principleOrScripture)}`;
 
   switch (ctx.gear) {
     case 'LESSON':
       return ensureStewardStatement(
-        `${cleanSentence(plate.directAnswer)}${analogyPart} Core principle: ${cleanSentence(node.principleOrScripture)}${specPart} Next step: ${cleanSentence(plate.stealthProbeStep)}`
+        `${leadBody}${analogyPart}${specPart} Discovery step: ${cleanSentence(plate.stealthProbeStep)}`
       );
     case 'VOLLEY':
       return ensureStewardStatement(
-        `${cleanSentence(plate.directAnswer)} Load-bearing principle: ${cleanSentence(node.principleOrScripture)}${specPart} Pressure-test your approach: ${cleanSentence(plate.stealthProbeStep)}`
+        `${leadBody}${analogyPart}${specPart} Test the link yourself: ${cleanSentence(plate.stealthProbeStep)}`
       );
     case 'PASTORAL_BROTHER':
       return ensureStewardStatement(
-        `${cleanSentence(plate.directAnswer)} Hold fast to this anchor: ${cleanSentence(node.principleOrScripture)}${analogyPart} Walk steady with this step: ${cleanSentence(plate.stealthProbeStep)}`
+        `${leadBody}${analogyPart} Walk steady with this reflection: ${cleanSentence(plate.stealthProbeStep)}`
       );
   }
 }

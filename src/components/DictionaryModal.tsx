@@ -60,6 +60,15 @@ export default function DictionaryModal({
       setEntry(result);
       setHistory(loadWordHistory());
     } catch (e) {
+      if (targetLang !== 'en') {
+        try {
+          const equiv = await findLanguageEquivalent(clean, targetLang);
+          setEntry(equiv);
+          setQuery(equiv.word);
+          setHistory(loadWordHistory());
+          return;
+        } catch {}
+      }
       setError((e as Error).message || 'Could not look up word.');
     } finally {
       setBusy(false);
@@ -268,7 +277,12 @@ export default function DictionaryModal({
                   </div>
                 </div>
                 <span className="rounded-full bg-[#45695a]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#45695a]">
-                  {APP_LANG_LABELS[entry.lang].code} · {entry.source === 'live' ? 'Online' : entry.source === 'cache' ? 'Cached' : 'Desk'}
+                  {APP_LANG_LABELS[entry.lang].code} ·{' '}
+                  {entry.source === 'live'
+                    ? (entry.lang === 'es' ? 'En línea' : entry.lang === 'fr' ? 'En ligne' : 'Online')
+                    : entry.source === 'cache'
+                      ? (entry.lang === 'es' ? 'Caché' : entry.lang === 'fr' ? 'Cache' : 'Cached')
+                      : (entry.lang === 'es' ? 'Escritorio' : entry.lang === 'fr' ? 'Bureau' : 'Desk')}
                 </span>
               </div>
 
@@ -336,12 +350,12 @@ export default function DictionaryModal({
                 </div>
               )}
 
-              {entry.geminiNote && (
+              {entry.studyNote && (
                 <div className="rounded-2xl border border-[#45695a]/30 bg-[#45695a]/10 p-3.5">
                   <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
-                    {t('geminiNuance')}
+                    {t('studyNote')}
                   </p>
-                  <p className="whitespace-pre-wrap leading-relaxed">{entry.geminiNote}</p>
+                  <p className="whitespace-pre-wrap leading-relaxed">{entry.studyNote}</p>
                 </div>
               )}
 

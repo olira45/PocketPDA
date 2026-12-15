@@ -2,7 +2,6 @@ import type { ForgeDocumentInput } from './document-forge';
 import type { Book } from './library-db';
 import type { PdaNote } from './pda-db';
 import { openPdf } from './pdf-tools';
-import { callStudyGemini } from './study-helper';
 
 export interface IndexedBookPage {
   page: number;
@@ -369,7 +368,6 @@ export async function runSourceNotebookQuery(options: {
   query: string;
   sources: IndexedBookSource[];
   notes?: Array<Pick<PdaNote, 'id' | 'title' | 'body' | 'bookId'>>;
-  geminiKey?: string;
   localOnly?: boolean;
   online?: boolean;
   titleHint?: string;
@@ -389,44 +387,6 @@ export async function runSourceNotebookQuery(options: {
       usedAi: false,
       forgeDoc: buildDocumentFromPassages(options.titleHint || options.query, emptyMsg, []),
     };
-  }
-
-  const canUseAi = Boolean(
-    options.geminiKey?.trim() &&
-      !options.localOnly &&
-      (typeof options.online === 'boolean' ? options.online : typeof navigator === 'undefined' || navigator.onLine)
-  );
-
-  if (canUseAi) {
-    try {
-      const contextBlock = passages
-        .map((p, i) => `(${i + 1}) ${p.citation}\n${p.excerpt}`)
-        .join('\n\n');
-      const prompt = [
-        'You are the grounded Source Notebook inside Pocket PDA — Mark V.',
-        'Answer the user strictly using ONLY the provided numbered passages.',
-        'Every claim MUST include its exact inline bracket citation such as [Book Title, p. 12] or [Note: Title].',
-        'If the provided passages do not answer part of the question, state clearly: "Not covered in your selected sources."',
-        '',
-        `Question: ${options.query}`,
-        '',
-        'PASSAGES:',
-        contextBlock,
-      ].join('\n');
-
-      const aiText = await callStudyGemini(options.geminiKey!.trim(), prompt);
-      return {
-        query: options.query,
-        answer: aiText,
-        passages,
-        sources: sourcesList,
-        covered: true,
-        usedAi: true,
-        forgeDoc: buildDocumentFromPassages(options.titleHint || options.query, aiText, passages),
-      };
-    } catch {
-      // Fall through gracefully to offline synthesis
-    }
   }
 
   const offlineLines = [

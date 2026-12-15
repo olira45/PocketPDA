@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "6.3.0",
-  "codename": "Mark VI: Colossal",
-  "releaseLabel": "Pocket PDA — Mark VI: Colossal (v6.3.0)",
-  "builtAt": "2026-12-14T04:48:41.345Z",
-  "bundleHash": "629c6711e8c4f70d95ed20e495fb8761a3ce719e1ad654ecb454df08a260ac8c",
-  "totalShellBytes": 11253349,
-  "totalPackBytes": 13994356,
+  "version": "7.0.0",
+  "codename": "Mark VII: Nostalgia",
+  "releaseLabel": "Pocket PDA — Mark VII: Nostalgia (v7.0.0)",
+  "builtAt": "2026-12-15T07:33:03.220Z",
+  "bundleHash": "dc7aca265ce3fa83dfeeec63c1ceb4c1128face985d89a09219b9fc3df340c1d",
+  "totalShellBytes": 11068199,
+  "totalPackBytes": 14214060,
   "files": [
     {
       "path": "index.html",
-      "sha256": "03c63d540d0e505a34bdaf64771e74b8a2325280b84b58d36fac6b9b35ed5a12",
-      "bytes": 1611
+      "sha256": "48ce3a04deade03a838cdc039cfe061dce341649d150d5bafd3b05b3860181b3",
+      "bytes": 1613
     },
     {
       "path": "version.json",
-      "sha256": "48623553a5461744ee9c4ec9d8194561b1fffc0be514961cfdbb5d6a315f1dfd",
-      "bytes": 164
+      "sha256": "17a56a8eea5e006c573eda8bfaeafb0a9661faab474e1dffd5a596fe3938181d",
+      "bytes": 168
     },
     {
       "path": "manifest.json",
@@ -89,14 +89,14 @@
       "bytes": 390669
     },
     {
-      "path": "assets/index-B87GCif2.css",
-      "sha256": "c98c5fdd6661168acbc13d7dd19b95fb2a4fe9577be881dd038f397cfa817b2f",
-      "bytes": 211940
+      "path": "assets/index-7T1xvj25.js",
+      "sha256": "9e69ffd545b39f57c5e9a382c00727572d803f014b9310b6592df3501807cdc1",
+      "bytes": 3361050
     },
     {
-      "path": "assets/index-Dv0Kagrh.js",
-      "sha256": "a5dd6a068daaddca21e6e17d821cc2bdd94088ceb9893cffbc51541069496afa",
-      "bytes": 3568088
+      "path": "assets/index-BL1Cq7X7.css",
+      "sha256": "5981b395e4b07d64a2911d11c8406f17a3a72a1b0e0c7db6561e120b62890dc0",
+      "bytes": 233822
     },
     {
       "path": "assets/leaving-BcfhxGf7.jpg",
@@ -142,8 +142,8 @@
     },
     {
       "path": "packs/lexicon-academic.json",
-      "sha256": "01320c3f371c5465a54a5f99334c99e1ae532a2ec96ca2950a2d816048a0df7c",
-      "bytes": 7852247
+      "sha256": "e19411b9a4db5d7549b83e579713dac4440cf1b7b716cafb0ebb44de84e53011",
+      "bytes": 8071951
     },
     {
       "path": "packs/vertical-slice-sample.json",

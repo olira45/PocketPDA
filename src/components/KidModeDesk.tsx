@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Compass,
   Download,
   Eraser,
   Gamepad2,
@@ -21,6 +22,8 @@ import { playAppSound } from '../lib/sound-fx';
 import KidGamesHub from './KidGamesHub';
 import KidStorybook3D from './KidStorybook3D';
 import KidShapeTracer from './KidShapeTracer';
+import KidAesopFables from './KidAesopFables';
+import WednesdayParlor from './WednesdayParlor';
 
 export interface KidModeDeskProps {
   isDark?: boolean;
@@ -31,7 +34,7 @@ export interface KidModeDeskProps {
   onAskWednesday?: (prompt: string) => void;
 }
 
-type KidActivity = 'home' | 'chalkboard' | 'shapes' | 'storybook' | 'games';
+type KidActivity = 'home' | 'chalkboard' | 'shapes' | 'storybook' | 'aesop' | 'parlor' | 'games';
 type BrushKind = 'marker' | 'glow' | 'glitter' | 'eraser';
 type StickerCategory = 'royalty' | 'space' | 'sports' | 'animals' | 'bible';
 type CanvasBgKind = 'white' | 'chalkboard' | 'starry' | 'royal' | 'meadow' | 'coloring-ark' | 'coloring-crown';
@@ -1066,7 +1069,53 @@ export default function KidModeDesk({
                 </span>
               </button>
 
-              {/* Card 2: 16-Bit SNES Arcade */}
+              {/* Card 2 (Directly below Genesis Chapter 1): Aesop's Fables (12 Stories) */}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap', { kidMode: true });
+                  setActivity('aesop');
+                }}
+                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+              >
+                <div>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500 text-2xl text-slate-950">
+                    🦊
+                  </span>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Aesop’s Fables (12 Stories)</h2>
+                  <p className="mt-1 text-xs leading-relaxed opacity-80">
+                    Read Aloud classic fables with a Moral of the Story card and gentle family reflection questions.
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950 self-start">
+                  Read Fables
+                </span>
+              </button>
+
+              {/* Card 3: Board & Parlor Games Shelf (Battleship, Chess, Word Rack, Poetry, Palm Folio) */}
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap', { kidMode: true });
+                  setActivity('parlor');
+                }}
+                className="flex flex-col justify-between rounded-3xl border-2 border-sky-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+              >
+                <div>
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white">
+                    <Compass size={24} />
+                  </span>
+                  <h2 className="mt-3 font-display text-xl font-extrabold">Board &amp; Parlor Games</h2>
+                  <p className="mt-1 text-xs leading-relaxed opacity-80">
+                    Battleship 10×10, Chess, 7-Letter Word Rack, Poetry Parlor, Palm Folio Ciphers, &amp; Memory Pulse 64.
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-sky-600 px-4 py-2 text-xs font-extrabold text-white self-start">
+                  Open Board Shelf
+                </span>
+              </button>
+
+              {/* Card 4: 64-Bit Arcade */}
               <button
                 type="button"
                 onClick={() => {
@@ -1137,7 +1186,22 @@ export default function KidModeDesk({
           </div>
         )}
 
-        {activity === 'storybook' && <KidStorybook3D isDark={isDark} onAskWednesday={onAskWednesday} />}
+        {activity === 'storybook' && (
+          <div className="space-y-6">
+            <KidStorybook3D isDark={isDark} onAskWednesday={onAskWednesday} />
+            <div className="border-t border-current/15 pt-5">
+              <h3 className="mb-3 font-display text-lg font-extrabold">🦊 Aesop’s Fables (12 Stories)</h3>
+              <KidAesopFables onBack={() => setActivity('home')} />
+            </div>
+          </div>
+        )}
+        {activity === 'aesop' && <KidAesopFables onBack={() => setActivity('home')} />}
+        {activity === 'parlor' && (
+          <WednesdayParlor
+            kidMode
+            onSaveToNotes={(title, body) => onSaveToNotes?.(title, body, ['kid-parlor'])}
+          />
+        )}
         {activity === 'games' && <KidGamesHub isDark={isDark} />}
 
         {gateOpen && (

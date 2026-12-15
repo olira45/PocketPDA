@@ -85,6 +85,8 @@ import {
   loadQuietFocusMode,
   loadWednesdayMemory,
   loadWednesdayPrefs,
+  recordOrthopraxyPractice,
+  recordOrthopraxyTrail,
   saveWednesdayMemory,
 } from './wednesday-memory';
 import {
@@ -129,6 +131,8 @@ export type WednesdayActionType =
     }
   | { type: 'open-weather' }
   | { type: 'open-memory' }
+  | { type: 'open-alexandria' }
+  | { type: 'open-math-coach' }
   | { type: 'open-stillness'; door?: 'meditate' | 'reflect'; contextTitle?: string }
   | { type: 'open-book-page'; bookId: string; page: number }
   | { type: 'enable-prayers' }
@@ -1106,7 +1110,7 @@ function runLayer3LocalDeskSearch(
   query: string,
   store: PdaStore,
   books: Book[]
-): { text: string; topSource?: string } | null {
+): { text: string; topSource?: string; shelfLines?: string[]; bestBookJump?: { bookId: string; title: string; page: number } } | null {
   const cleanedQuery = stripQuestionFraming(query) || query.trim();
   const keywords = cleanedQuery
     .toLowerCase()
@@ -1117,7 +1121,7 @@ function runLayer3LocalDeskSearch(
 
   if (keywords.length === 0) return null;
 
-  const hits: Array<{ score: number; line: string; source: string }> = [];
+  const hits: Array<{ score: number; line: string; source: string; bookJump?: { bookId: string; title: string; page: number } }> = [];
   const stems = Array.from(new Set(keywords.flatMap(kw => {
     const out = [kw, ...(WEDNESDAY_TERM_EQUIVS[kw] ?? [])];
     if (kw.endsWith('s') && kw.length > 4) out.push(kw.slice(0, -1));
@@ -1180,10 +1184,16 @@ function runLayer3LocalDeskSearch(
       const cleanTitle = (chunk.title || chunk.book.replace(/\.epub$/i, '')).split(' — ')[0].trim();
       const pageNum = Math.max(1, (chunk.page || 1) * 4 - 3);
       const snippet = (chunk.excerpt || '').replace(/^offline-vault\/books\/[^\s]+\s*/i, '').replace(/\s+/g, ' ').trim();
+      const matchedBook = books.find(
+        b =>
+          b.title.toLowerCase().includes(cleanTitle.toLowerCase().slice(0, 14)) ||
+          chunk.book.toLowerCase().includes(b.title.toLowerCase().slice(0, 12))
+      );
       hits.push({
         score: score + 1,
         line: `• [${cleanTitle}, p. ${pageNum}] ${snippet.slice(0, 210)}${snippet.length > 210 ? '…' : ''}`,
         source: `${cleanTitle} (p. ${pageNum})`,
+        bookJump: matchedBook ? { bookId: matchedBook.id, title: matchedBook.title, page: pageNum } : undefined,
       });
     }
   }
@@ -1270,6 +1280,7 @@ function runLayer3LocalDeskSearch(
         score: p.score + 0.5,
         line: `• ${p.citation} ${p.excerpt}`,
         source: p.citation,
+        bookJump: p.bookId ? { bookId: p.bookId, title: p.bookTitle, page: p.page ?? 1 } : undefined,
       });
     }
   }
@@ -1282,6 +1293,8 @@ function runLayer3LocalDeskSearch(
   return {
     text: restLines.length > 0 ? `${firstLine}\n\n${restLines.join('\n')}` : firstLine,
     topSource: top[0]?.source,
+    shelfLines: top.map(h => h.line),
+    bestBookJump: top.find(h => h.bookJump)?.bookJump,
   };
 }
 
@@ -1495,6 +1508,7 @@ export async function runWednesdayCommand(
       });
     }
     if (isTeachBack) {
+      recordOrthopraxyPractice();
       const tb = evaluateTeachItBackOffline(inlineExplanation, activeSrc.label, activeSrc.text, educationStage);
       return finalize({
         text: tb.replyText,
@@ -2168,11 +2182,11 @@ export async function runWednesdayCommand(
     return finalize({ text: reply, spokenText: reply, usedAi: false });
   }
 
-  // 8b. Warm conversational greetings, check-ins, and appreciation
+  // 8b. TRACK 1 — Instant 0ms Direct Utility (Greetings, Time/Date, Contacts, Audi Q5 Roadside Vitals)
   if (
-    /^(howdy|hey|hello|hi|yo|hiya|good morning|good afternoon|good evening|hola|buenos d[ií]as|buenas tardes|bonjour|salut|coucou)[!.,?\s]*$/i.test(lower) ||
-    /^(howdy|hey|hello|hi|good morning|good afternoon|good evening)\b.*(wednesday|friend|there|buddy|today)/i.test(lower) ||
-    /^(how are you|how's it going|how are things|how do you do|what'?s up|c[oó]mo est[aá]s|comment vas-tu)/i.test(lower)
+    /^(howdy|hey|hello|hi|yo|hiya|good morning|good afternoon|good evening|morning|afternoon|evening|hola|buenos d[ií]as|buenas tardes|bonjour|salut|coucou)[!.,?\s]*$/i.test(lower) ||
+    /^(howdy|hey|hello|hi|good morning|good afternoon|good evening|morning)\b.*(wednesday|friend|there|buddy|today)/i.test(lower) ||
+    /^(how (?:are|you) doing|how are you|how's it going|how's your day|how are things|how do you do|what'?s up|c[oó]mo est[aá]s|comment vas-tu)/i.test(lower)
   ) {
     const hr = now.getHours();
     const timeGreeting = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
@@ -2180,11 +2194,11 @@ export async function runWednesdayCommand(
     const v = getDailyVerse(today);
     const reply =
       lang === 'es'
-        ? `¡Hola, amigo! Soy Wednesday. Qué alegría saludarte hoy—estoy listo para acompañarte en tus estudios, tu agenda (${openCount} tareas abiertas) o reflexionar sobre "${v.reference}".`
+        ? `¡Hola, amigo! Todo marchando firme y en paz. Estoy listo en Track 1 para utilidades al instante o en Track 2 para guiarte en tus estudios (${openCount} tareas abiertas · ${v.reference}).`
         : lang === 'fr'
-          ? `Bonjour, mon ami ! Je suis Wednesday. Ravi de te retrouver—je suis à ton service pour tes études, ton organisation (${openCount} tâches ouvertes) ou autour de "${v.reference}".`
-          : `${timeGreeting}, friend! I am Wednesday, and I am glad to be here with you today. You have ${openCount} open task${openCount === 1 ? '' : 's'} on the desk, and today's verse is ${v.reference} (${v.theme}). Your workspace is ready whenever you want to begin.`;
-    return finalize({ text: reply, spokenText: reply, usedAi: false });
+          ? `Bonjour, mon ami ! Tout va bien et je suis prêt : Track 1 pour l'utilitaire instantané ou Track 2 pour t'accompagner dans tes études (${openCount} tâches ouvertes · ${v.reference}).`
+          : `${timeGreeting}, friend! I am doing well and standing ready—Track 1 for instant utilities (weather, time, tasks, calculations, Q5 vitals) and Track 2 for Orthopraxy study guidance. You have ${openCount} open task${openCount === 1 ? '' : 's'} today, and today's verse is ${v.reference}.`;
+    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel: 'Track 1 · Instant Greeting' });
   }
 
   if (/^(thank|thanks|thank you|much obliged|appreciate|gracias|merci)/i.test(lower)) {
@@ -2193,8 +2207,57 @@ export async function runWednesdayCommand(
         ? 'Con mucho gusto, amigo. Siempre es un honor servirte.'
         : lang === 'fr'
           ? 'Avec grand plaisir, mon ami. Toujours à ton service.'
-          : 'You are most welcome, friend. It is always a privilege to help—just tap whenever you need a hand.';
-    return finalize({ text: reply, spokenText: reply, usedAi: false });
+          : 'You are most welcome, friend. It is always a privilege to help—tap anytime.';
+    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel: 'Track 1 · Instant Greeting' });
+  }
+
+  if (/\b(what time is it|current time|what'?s the time|today'?s date|what day is it|what is the date)\b/i.test(lower)) {
+    const tStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dStr = now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const reply = `It is ${tStr} on ${dStr}.`;
+    return finalize({
+      text: reply,
+      spokenText: reply,
+      usedAi: false,
+      modeLabel: 'Track 1 · Instant Clock',
+      actionChips: [{ label: 'Open Schedule', actionType: { type: 'navigate', target: 'calendar' } }],
+    });
+  }
+
+  if (/\b(audi q5|q5 vitals|roadside vitals|vw 502|502\.00|ea888|tire pressure|quattro torsen)\b/i.test(lower)) {
+    const reply = [
+      '**Track 1 · 2013 Audi Q5 (2.0T EA888) Roadside Vitals:**',
+      '• **Oil Spec:** VW 502.00 full synthetic 5W-40 (~4.9 qt / 4.6 L); keep idle pressure >= 1.2 bar warm.',
+      '• **Cold Tires:** 32 PSI front / 35 PSI rear (light load) · Check lug torque 103 lb-ft (140 Nm).',
+      '• **Drivetrain & Coolant:** Torsen center diff 40:60 F:R · Pink G12++/G13 50/50 · AGM 12V trunk well (12.6V resting).',
+      '• **Watch Items:** Listen for PCV diaphragm whistle at idle and verify turbo boost charge hose clamps if EPC lights.',
+    ].join('\n');
+    return finalize({
+      text: reply,
+      spokenText: '2013 Audi Q5 Roadside Vitals: VW 502.00 5W-40 oil 4.9 quarts, 32 PSI front 35 PSI rear tires, G13 coolant, 12.6 volt AGM resting.',
+      usedAi: false,
+      modeLabel: 'Track 1 · Audi Q5 Vitals',
+      topic: '2013 Audi Q5 Roadside Vitals',
+      actionChips: [
+        { label: 'Open Auto CAN Lab', actionType: { type: 'open-alexandria' } },
+      ],
+    });
+  }
+
+  const contactQueryMatch = q.match(/^(?:find contact|lookup contact|phone for|number for|email for)\s+(.+)$/i);
+  if (contactQueryMatch) {
+    const needle = contactQueryMatch[1].trim().toLowerCase();
+    const match = store.contacts.find(c => `${c.name} ${c.org} ${c.roleTag || ''}`.toLowerCase().includes(needle));
+    const reply = match
+      ? `**${match.name}**${match.roleTag ? ` (${match.roleTag})` : match.org ? ` (${match.org})` : ''}: ${match.phone || 'No phone'} · ${match.email || 'No email'}`
+      : `No saved contact matches "${contactQueryMatch[1].trim()}". Open Contacts to add or view entries.`;
+    return finalize({
+      text: reply,
+      spokenText: reply,
+      usedAi: false,
+      modeLabel: 'Track 1 · Contacts',
+      actionChips: [{ label: 'Open Contacts', actionType: { type: 'navigate', target: 'contacts' } }],
+    });
   }
 
   // 8c. Layer 1 — Self, App & Hardware Awareness
@@ -2365,7 +2428,41 @@ export async function runWednesdayCommand(
     });
   }
 
-  // 9b. Offline Standalone Math / Odds / Truth-First Sports Router
+  // 9b. TRACK 1 Instant Arithmetic/Odds vs TRACK 2 Conceptual Math Orthopraxy Coach
+  if (
+    /\b(solve|factor|quadratic|equation|algebra|geometry|pythagorean|slope|intercept|integral|derivative|logarithm|trigonometry|sine|cosine|proof|theorem|fraction steps|walk me through)\b/i.test(q) &&
+    !/\b(odds|moneyline|implied|house edge|parlay)\b/i.test(q)
+  ) {
+    const mathResp = buildOrthopraxyGuidanceResponse({
+      query: q,
+      lang,
+      isMath: true,
+      shelfItems: [
+        '• **Learning Hub · Mathematics Center** — foundations on balancing equations, rates of change, and geometric proofs.',
+        '• **Alexandria Studio · Pillar 8 & Quantitative Desk** — symbolic notation & reference rules.',
+      ],
+      guidingClue:
+        'Name the unknown variable or target theorem first, isolate what changes vs. what stays invariant (balance on both sides of `=`), and check units/bounds before simplifying.',
+      patternBridge:
+        'Equation balance mirrors physical conservation laws and financial double-entry ledgers: every operation on one side requires its exact counterpart on the other.',
+      outlineSteps: [
+        '1) **State Given & Target:** Write down known values and exact variable sought.',
+        '2) **Choose the Invariant Rule:** Pick one property (distributive, factoring, Pythagorean, derivative rule) and apply one line at a time.',
+        '3) **Verify by Plug-Back:** Substitute your candidate value back into the original statement to catch sign or arithmetic drift.',
+      ],
+      sourceRef: 'Mathematics Center & Orthopraxy Coach',
+    });
+    return finalize({
+      text: mathResp.text,
+      spokenText: mathResp.spokenText,
+      usedAi: false,
+      modeLabel: 'Track 2 · Math Orthopraxy Coach',
+      topic: q.slice(0, 60),
+      referencedSource: 'Mathematics Center',
+      actionChips: mathResp.chips,
+    });
+  }
+
   if (!adviceMode && (hybridBundle.intent === 'standalone-math-prob' || hybridBundle.intent === 'sports')) {
     const directOffline = tryOfflineStandaloneMathOrSports(q, hybridBundle.intent, hybridBundle.deepDive, lang);
     if (directOffline) {
@@ -2539,24 +2636,32 @@ export async function runWednesdayCommand(
     if (orbHit) {
       const n = orbHit.node;
       const plate = n.tierPlates[activeTier] ?? n.tierPlates.UNDERGRAD_TRADE;
-      const reply = [
-        `**House Wonder · ${n.title}**`,
-        plate.directAnswer,
-        `**Principle / Thesis:** ${n.principleOrScripture}`,
-        plate.lewisAnalogy ? `**Everyday Picture:** ${plate.lewisAnalogy}` : '',
-        `**Next Step:** ${plate.stealthProbeStep}`,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
+      const guided = buildOrthopraxyGuidanceResponse({
+        query: n.title,
+        lang,
+        shelfItems: [
+          `• **House Wonder Archive:** ${n.title} (${(n.wonderTheme || n.domain).replace(/_/g, ' ')})`,
+          `• **Anchor Principle:** ${n.principleOrScripture}`,
+        ],
+        guidingClue: `${plate.stealthProbeStep}`,
+        patternBridge: plate.lewisAnalogy || `Notice how ${n.title} connects ordered structure with real-world stewardship.`,
+        outlineSteps: [
+          `1) **Core Anchor:** Trace why "${n.principleOrScripture.slice(0, 88)}..." holds across scales.`,
+          '2) **Cross-Check:** Compare this pattern against one chapter in your Library or Scripture.',
+          '3) **Your Synthesis:** Write 2 plain-English sentences proving it in your own words.',
+        ],
+        sourceRef: `House Wonder · ${n.title}`,
+      });
       return finalize({
-        text: reply,
+        text: guided.text,
         spokenText: orbHit.spokenText,
         usedAi: false,
-        modeLabel: 'Golden Orb · 100 House Wonders',
+        modeLabel: 'Track 2 · Golden Orb Orthopraxy',
         topic: n.title,
         referencedSource: n.wonderTheme || n.domain,
         actionChips: [
           { label: '✦ Spin Golden Orb Again', prompt: 'Spin the Golden Orb' },
+          ...guided.chips,
         ],
       });
     }
@@ -2569,43 +2674,59 @@ export async function runWednesdayCommand(
   if (wonderMatch && wonderMatch.score >= 2.25) {
     const n = wonderMatch.node;
     const plate = n.tierPlates[activeTier] ?? n.tierPlates.UNDERGRAD_TRADE;
-    const parts = [
-      `**${n.title}** — ${plate.directAnswer}`,
-      `**Supporting Principle / Thesis:** ${n.principleOrScripture}`,
-      plate.lewisAnalogy ? `**Analogy:** ${plate.lewisAnalogy}` : '',
-      plate.depthNoteOrSpec ? `**Spec:** ${plate.depthNoteOrSpec}` : '',
-      localHits ? `**Local Library Matches:**\n${localHits.text}` : '',
+    const shelfItems = [
+      `• **Dossier & Thesis:** ${n.title} — ${n.principleOrScripture}`,
+      plate.depthNoteOrSpec ? `• **Reference Spec:** ${plate.depthNoteOrSpec}` : '',
+      ...(localHits?.shelfLines?.slice(0, 3) ?? []),
     ].filter(Boolean);
+    const guided = buildOrthopraxyGuidanceResponse({
+      query: n.title,
+      lang,
+      shelfItems,
+      guidingClue: plate.stealthProbeStep,
+      patternBridge: plate.lewisAnalogy || `${n.title} bridges underlying physical/moral order with observable evidence.`,
+      sourceRef: localHits?.topSource || n.title,
+      bestBookJump: localHits?.bestBookJump,
+    });
     return finalize({
-      text: parts.join('\n\n'),
+      text: guided.text,
       spokenText: composeBlueLabelPlate(n, orbCtx),
       usedAi: false,
-      modeLabel: 'House Wonder & Technical Dossier',
+      modeLabel: 'Track 2 · Orthopraxy Curation',
       topic: n.title,
       referencedSource: localHits?.topSource || n.wonderTheme || n.domain,
+      actionChips: guided.chips,
     });
   }
-  if (almanacHit) {
-    const reply = localHits
-      ? almanacHit.answer + '\n\n**Local Library Matches:**\n' + localHits.text
-      : almanacHit.answer + '\n\n*Source: ' + almanacHit.source + '*';
-    return finalize({
-      text: reply,
-      spokenText: almanacHit.answer.replace(/\*\*/g, ''),
-      usedAi: false,
-      modeLabel: 'Offline Personal Assistant · Direct Lookup',
-      topic: q.slice(0, 60),
-      referencedSource: localHits?.topSource || almanacHit.source,
+  if (almanacHit || localHits) {
+    const shelfItems: string[] = [];
+    if (almanacHit) shelfItems.push(`• **Offline Almanac (${almanacHit.source}):** ${almanacHit.answer.replace(/\*\*/g, '')}`);
+    if (localHits?.shelfLines) shelfItems.push(...localHits.shelfLines.slice(0, 4));
+    else if (localHits) shelfItems.push(localHits.text);
+
+    const isBibleHit = /\b(bible|verse|psalm|proverb|genesis|exodus|matthew|mark|luke|john|romans|corinthians)\b/i.test(q);
+    const guided = buildOrthopraxyGuidanceResponse({
+      query: q,
+      lang,
+      isScripture: isBibleHit,
+      shelfItems,
+      guidingClue: almanacHit
+        ? 'Read the primary passage alongside the timeline clues above—ask what problem or question the original author was answering first.'
+        : 'Compare the exact shelf passages listed above: spot the repeating term, cause-effect pivot, or structural tension between them.',
+      patternBridge: isBibleHit
+        ? 'Trace how Old Testament pattern, Gospel fulfillment in Christ, and daily neighbor-love (Orthopraxy) reinforce one unified arc.'
+        : 'Look for the shared structural bridge across history, natural law, and Scripture rather than memorizing an isolated fact.',
+      sourceRef: localHits?.topSource || almanacHit?.source || q.slice(0, 48),
+      bestBookJump: localHits?.bestBookJump,
     });
-  }
-  if (localHits) {
     return finalize({
-      text: localHits.text,
-      spokenText: localHits.text,
+      text: guided.text,
+      spokenText: guided.spokenText,
       usedAi: false,
-      modeLabel: 'Offline Personal Assistant · Local Library Lookup',
+      modeLabel: 'Track 2 · Orthopraxy Curation',
       topic: q.slice(0, 60),
-      referencedSource: localHits.topSource,
+      referencedSource: localHits?.topSource || almanacHit?.source,
+      actionChips: guided.chips,
     });
   }
 
@@ -2613,13 +2734,23 @@ export async function runWednesdayCommand(
   try {
     const exactBible = await lookupOfflineBiblePassage(q);
     if (exactBible) {
-      const reply = `${exactBible.reference} — ${exactBible.text}`;
+      const guided = buildOrthopraxyGuidanceResponse({
+        query: exactBible.reference,
+        lang,
+        isScripture: true,
+        shelfItems: [`• **Holy Bible (${exactBible.reference}):** "${exactBible.text}"`],
+        guidingClue: 'Read the surrounding 3–5 verses before and after this line. Who is speaking, to whom, and what concrete obedience follows?',
+        patternBridge: 'Every faithful reading moves from Observation (what it says) -> Christ-Centered Meaning (what it reveals) -> Orthopraxy (one concrete step today).',
+        sourceRef: exactBible.reference,
+      });
       return finalize({
-        text: reply,
-        spokenText: reply,
+        text: guided.text,
+        spokenText: `${exactBible.reference}. ${exactBible.text}`,
         usedAi: false,
+        modeLabel: 'Track 2 · Scripture Orthopraxy',
         topic: exactBible.reference,
         referencedSource: exactBible.reference,
+        actionChips: guided.chips,
       });
     }
 
@@ -2632,7 +2763,7 @@ export async function runWednesdayCommand(
         const lexHit = await lookupOfflineLexiconPack(stem, lang);
         if (lexHit) {
           topVaultSource = lexHit.w;
-          vaultLines.push(`• [Lexicon: ${lexHit.w}${lexHit.p ? ` (${lexHit.p})` : ''}] ${lexHit.d}`);
+          vaultLines.push(`• **Lexicon (${lexHit.w}${lexHit.p ? `, ${lexHit.p}` : ''}):** ${lexHit.d}`);
           break;
         }
       }
@@ -2644,7 +2775,7 @@ export async function runWednesdayCommand(
         const hay = `${c.term} ${c.summary} ${c.example}`.toLowerCase();
         if (cleanWords.some(w => hay.includes(w))) {
           topVaultSource ||= p.title;
-          vaultLines.push(`• [${p.title} Primer — ${c.term}] ${c.summary}`);
+          vaultLines.push(`• **${p.title} Primer (${c.term}):** ${c.summary}`);
           break;
         }
       }
@@ -2654,21 +2785,27 @@ export async function runWednesdayCommand(
     const bibleHits = await searchOfflineBiblePack(q, 3);
     for (const bv of bibleHits) {
       topVaultSource ||= bv.reference;
-      vaultLines.push(`• [Bible: ${bv.reference}] "${bv.text}"`);
+      vaultLines.push(`• **Holy Bible (${bv.reference}):** "${bv.text}"`);
     }
 
     if (vaultLines.length > 0) {
-      const reply = [
-        `Drawing from your offline Knowledge Vault on "${q.trim().slice(0, 48)}", these references connect most directly:`,
-        '',
-        ...vaultLines.slice(0, 5),
-      ].join('\n');
+      const guided = buildOrthopraxyGuidanceResponse({
+        query: q,
+        lang,
+        isScripture: bibleHits.length > 0,
+        shelfItems: vaultLines.slice(0, 5),
+        guidingClue: 'Connect the primary term definition or primer clue above to a real-world example you already understand before reading secondary commentary.',
+        patternBridge: 'Definitions name the boundary; Primers show the mechanism; Scripture grounds the purpose. Check how all three fit together.',
+        sourceRef: topVaultSource || q.slice(0, 48),
+      });
       return finalize({
-        text: reply,
-        spokenText: reply,
+        text: guided.text,
+        spokenText: guided.spokenText,
         usedAi: false,
+        modeLabel: 'Track 2 · Vault Orthopraxy Curation',
         topic: q.slice(0, 60),
         referencedSource: topVaultSource,
+        actionChips: guided.chips,
       });
     }
   } catch {
@@ -2693,6 +2830,71 @@ export async function runWednesdayCommand(
       { label: 'Import Reference Book', actionType: { type: 'navigate', target: '/library' } },
     ],
   });
+}
+
+export function buildOrthopraxyGuidanceResponse(params: {
+  query: string;
+  lang: AppLang;
+  shelfItems: string[];
+  guidingClue: string;
+  patternBridge: string;
+  outlineSteps?: string[];
+  sourceRef: string;
+  bestBookJump?: { bookId: string; title: string; page: number };
+  isMath?: boolean;
+  isScripture?: boolean;
+}): { text: string; spokenText: string; chips: WednesdayActionChip[] } {
+  recordOrthopraxyTrail({
+    title: params.query.slice(0, 72),
+    sourceRef: params.sourceRef,
+    bookId: params.bestBookJump?.bookId,
+    page: params.bestBookJump?.page,
+  });
+
+  const outline = params.outlineSteps ?? [
+    '1) **Primary Claim / Observation:** What concrete detail in the source anchors this?',
+    '2) **Evidence & Pattern Link:** Compare two supporting lines or cross-domain clues.',
+    '3) **Your Own Synthesis:** Summarize the takeaway in 2 plain sentences for practice.',
+  ];
+
+  const text = [
+    `**1. CURATED SHELF (Where to Look):**`,
+    ...params.shelfItems,
+    '',
+    `**2. GUIDING CLUE & PATTERN BRIDGE:**`,
+    `• **Socratic Clue:** ${params.guidingClue}`,
+    `• **Pattern Bridge:** ${params.patternBridge}`,
+    '',
+    `**3. METACOGNITION & STRUCTURING BLUEPRINT:**`,
+    `• *Self-Check:* Where did this click cleanly vs. feel fuzzy? State one claim aloud before peaking back.`,
+    ...outline.map(s => `• ${s}`),
+    '',
+    `**4. BUILD IT YOURSELF WORKBENCH:**`,
+    `Pick a workspace below to outline, test your grasp, or schedule focused practice.`,
+  ].join('\n');
+
+  const chips: WednesdayActionChip[] = [];
+  if (params.bestBookJump) {
+    chips.push({
+      label: `Open Book Passage (${params.bestBookJump.title.slice(0, 18)}, p.${params.bestBookJump.page})`,
+      actionType: { type: 'open-book-page', bookId: params.bestBookJump.bookId, page: params.bestBookJump.page },
+    });
+  } else if (params.isScripture) {
+    chips.push({ label: 'Open Holy Bible', actionType: { type: 'open-bible' } });
+  } else {
+    chips.push({ label: 'Open Alexandria Pillars', actionType: { type: 'open-alexandria' } });
+  }
+  if (params.isMath) {
+    chips.push({ label: 'Step-by-Step Math Orthopraxy Coach', actionType: { type: 'open-math-coach' } });
+  }
+  chips.push(
+    { label: 'Start Outline in Notes', actionType: { type: 'navigate', target: 'notes' } },
+    { label: 'Build Own Flashcard', actionType: { type: 'open-academic', tab: 'flashcards' } },
+    { label: 'Schedule Study Block', prompt: `schedule Study Block: ${params.query.slice(0, 28)} at 16:00` },
+  );
+
+  const spokenText = `${params.guidingClue} Check ${params.sourceRef} and check where the concept clicks versus where it feels fuzzy.`;
+  return { text, spokenText, chips };
 }
 
 export function speakWednesdayReply(text: string, lang: AppLang): void {

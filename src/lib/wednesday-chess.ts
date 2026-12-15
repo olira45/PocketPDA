@@ -1,6 +1,6 @@
 // Complete legal offline Chess engine with horizontal-pin-safe en passant,
 // castling-through-check validation, promotion, 3-fold repetition, 50-move rule,
-// and time-sliced async iterative deepening AI for Wednesday's Thinking Parlor.
+// and time-sliced async iterative deepening engine for Wednesday's Thinking Parlor.
 
 export type ChessColor = 'w' | 'b';
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';

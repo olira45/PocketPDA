@@ -1,5 +1,5 @@
 // 7-Letter Word Rack engine: Balanced playable deals verified cleanly against exact letter counts,
-// Scrabble-style scoring, offline dictionary lookup, and gentlemanly AI turn pacing.
+// Scrabble-style scoring, offline dictionary lookup, and gentlemanly turn pacing.
 
 import { lookupWordOffline, lookupWordOfflineAsync } from './dictionary';
 
@@ -147,7 +147,7 @@ export async function validateRackWordSubmission(
 }
 
 /**
- * Gentleman AI pacing: on early turns Wednesday picks crisp 4–5 letter unfound words
+ * Gentleman turn pacing: on early turns Wednesday picks crisp 4–5 letter unfound words
  * rather than sniping the 7-letter stretch word immediately on Turn 1.
  */
 export function pickWednesdayRackWord(

@@ -12,7 +12,7 @@ import {
   type Point2D,
 } from '../lib/camera-measure';
 import { useI18n } from '../lib/i18n';
-import { loadGeminiApiKey, loadStudyPrefs } from '../lib/pda-db';
+import { loadStudyPrefs } from '../lib/pda-db';
 import { useTheme } from '../lib/theme';
 
 interface CameraMeasurePanelProps {
@@ -219,7 +219,7 @@ export function CameraMeasurePanel({ onSendToCalculator, onSendToSim, onPostToNo
     setScanBusy(true);
     setScanMsg('');
     const prefs = loadStudyPrefs();
-    const res = await scanPhotoImage({ base64: photoBase64, focus: 'numbers-table', apiKey: loadGeminiApiKey(), localOnly: prefs.localOnly });
+    const res = await scanPhotoImage({ base64: photoBase64, focus: 'numbers-table', localOnly: prefs.localOnly });
     setScanBusy(false);
     setScanModeLabel(res.modeLabel);
     if (res.extractedText) setScanText(res.extractedText);

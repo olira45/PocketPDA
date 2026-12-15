@@ -71,9 +71,28 @@ async function isValidEpubBlob(blob: Blob): Promise<boolean> {
   return false;
 }
 
+async function deleteCachedEpubBlob(key: string): Promise<void> {
+  epubMemoryCache.delete(key);
+  try {
+    const db = await openEpubCacheDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(EPUB_CACHE_STORE, 'readwrite');
+      tx.objectStore(EPUB_CACHE_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // Best-effort cache eviction
+  }
+}
+
 async function getCachedEpubBlob(key: string): Promise<Blob | null> {
   const mem = epubMemoryCache.get(key);
-  if (mem) return mem;
+  if (mem) {
+    if (await isValidEpubBlob(mem)) return mem;
+    epubMemoryCache.delete(key);
+  }
   try {
     const db = await openEpubCacheDb();
     const blob = await new Promise<Blob | null>((resolve, reject) => {
@@ -81,9 +100,13 @@ async function getCachedEpubBlob(key: string): Promise<Blob | null> {
       req.onsuccess = () => resolve((req.result as Blob | undefined) ?? null);
       req.onerror = () => reject(req.error);
     });
-    if (blob && (await isValidEpubBlob(blob))) {
-      epubMemoryCache.set(key, blob);
-      return blob;
+    if (blob) {
+      if (await isValidEpubBlob(blob)) {
+        epubMemoryCache.set(key, blob);
+        return blob;
+      }
+      // Evict poisoned/HTML/corrupted IndexedDB cache entry
+      await deleteCachedEpubBlob(key);
     }
   } catch {
     // IndexedDB unavailable; continue to Cache API / asset fetch
@@ -107,15 +130,18 @@ async function putCachedEpubBlob(key: string, blob: Blob): Promise<void> {
   }
 }
 
-function buildVaultAssetUrls(vaultFile: string): string[] {
+function buildVaultAssetUrls(vaultFile: string, includeRemoteFallback = false): string[] {
   const clean = vaultFile.replace(/^\/+/, '');
-  const urls: string[] = [];
+  const urls: string[] = [`/books/${clean}`];
   if (typeof document !== 'undefined' && document.baseURI) {
     try {
       urls.push(new URL(`books/${clean}`, document.baseURI).toString());
     } catch {}
   }
-  urls.push(`./books/${clean}`, `/books/${clean}`);
+  urls.push(`./books/${clean}`);
+  if (includeRemoteFallback && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    urls.push(`https://pocket-library.o-lira45.workers.dev/books/${clean}`);
+  }
   return Array.from(new Set(urls));
 }
 
@@ -124,29 +150,32 @@ async function loadVaultEpubBlob(vaultFile: string): Promise<Blob> {
   const cachedIdb = await getCachedEpubBlob(clean);
   if (cachedIdb) return cachedIdb;
 
-  const candidates = buildVaultAssetUrls(clean);
+  const localCandidates = buildVaultAssetUrls(clean, false);
 
   if (typeof caches !== 'undefined') {
     try {
       const cache = await caches.open('pocket-pda-books-vault-v1');
-      for (const url of candidates) {
+      for (const url of localCandidates) {
         const hit = await cache.match(url, { ignoreSearch: true });
-        if (hit && !(hit.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
-          const blob = await hit.blob();
-          if (await isValidEpubBlob(blob)) {
-            await putCachedEpubBlob(clean, blob);
-            return blob;
-          }
+        if (!hit) continue;
+        const ct = (hit.headers.get('content-type') || '').toLowerCase();
+        const blob = await hit.blob();
+        if (!ct.includes('text/html') && (await isValidEpubBlob(blob))) {
+          await putCachedEpubBlob(clean, blob);
+          return blob;
         }
+        // Evict poisoned or non-EPUB entry from SW Cache Storage
+        await cache.delete(url, { ignoreSearch: true }).catch(() => false);
       }
     } catch {
       // Cache API unavailable
     }
   }
 
-  for (const url of candidates) {
+  const fetchCandidates = buildVaultAssetUrls(clean, true);
+  for (const url of fetchCandidates) {
     try {
-      const resp = await fetch(url);
+      const resp = await fetch(url, { cache: 'no-store' });
       const ct = (resp.headers.get('content-type') || '').toLowerCase();
       if (!resp.ok || ct.includes('text/html')) continue;
       const blob = await resp.blob();

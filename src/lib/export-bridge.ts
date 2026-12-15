@@ -2,14 +2,14 @@ import type { ExamGoal, Flashcard, SyllabusExtractedItem } from './academic-db';
 import type { PdaNote } from './pda-db';
 import type { SharePayload } from '../components/ShareSheetModal';
 
-export type GeminiDriveFormat = 'md' | 'txt' | 'csv';
+export type ExportDriveFormat = 'md' | 'txt' | 'csv';
 
 function csvEscape(val: string): string {
   const s = String(val ?? '').replace(/\r?\n/g, ' ');
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-function mimeForFormat(fmt: GeminiDriveFormat): string {
+function mimeForFormat(fmt: ExportDriveFormat): string {
   if (fmt === 'md') return 'text/markdown;charset=utf-8';
   if (fmt === 'csv') return 'text/csv;charset=utf-8';
   return 'text/plain;charset=utf-8';
@@ -17,7 +17,7 @@ function mimeForFormat(fmt: GeminiDriveFormat): string {
 
 export function buildNotesExportPayload(
   notes: PdaNote[],
-  format: GeminiDriveFormat,
+  format: ExportDriveFormat,
   dateIso: string
 ): SharePayload {
   const list = notes.length > 0 ? notes : [];
@@ -68,7 +68,7 @@ export function buildStudyPlanExportPayload(params: {
   syllabusItems?: SyllabusExtractedItem[];
   cards?: Flashcard[];
   examGoals?: ExamGoal[];
-  format: GeminiDriveFormat;
+  format: ExportDriveFormat;
   dateIso: string;
 }): SharePayload {
   const { syllabusItems = [], cards = [], examGoals = [], format, dateIso } = params;
@@ -132,7 +132,7 @@ export function buildFeedbackExportPayload(params: {
   category: string;
   message: string;
   context: { room: string; version: string; theme: string; lang: string };
-  format: GeminiDriveFormat;
+  format: ExportDriveFormat;
   dateIso: string;
 }): SharePayload {
   const { category, message, context, format, dateIso } = params;

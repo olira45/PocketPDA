@@ -21,7 +21,6 @@ import {
   FileText,
   HardDrive,
   Lock,
-  MapPin,
   Menu,
   Mic,
   Monitor,
@@ -83,6 +82,7 @@ import {
   loadCarArcadeHighScores,
   type CarArcadeHandle,
 } from './CarArcadeCanvas';
+import { UnifiedGpsMap } from './UnifiedGpsMap';
 
 function speakCarVoice(text: string, rate = 1.0): void {
   try {
@@ -541,20 +541,45 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
     window.addEventListener('offline', onNet);
     window.addEventListener('storage', onStorage);
 
-    // Eager background preload of 85-file SD library manifest without blocking t=0ms cold boot
+    // Load SD books-manifest.json or fallback to 40-book offline packs/books-catalog.json
     let cancelled = false;
-    void fetch('./books/books-manifest.json', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { items?: OfflineBookItem[] } | null) => {
-        if (cancelled || !data?.items?.length) return;
-        const sorted = [...data.items].sort((a, b) => {
-          if (a.category === 'vehicle-manual' && b.category !== 'vehicle-manual') return -1;
-          if (b.category === 'vehicle-manual' && a.category !== 'vehicle-manual') return 1;
-          return a.title.localeCompare(b.title);
-        });
-        setOfflineBooks(sorted);
-      })
-      .catch(() => {});
+    void (async () => {
+      try {
+        const res = await fetch('./books/books-manifest.json', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as { items?: OfflineBookItem[] };
+          if (!cancelled && data?.items?.length) {
+            const sorted = [...data.items].sort((a, b) => {
+              if (a.category === 'vehicle-manual' && b.category !== 'vehicle-manual') return -1;
+              if (b.category === 'vehicle-manual' && a.category !== 'vehicle-manual') return 1;
+              return a.title.localeCompare(b.title);
+            });
+            setOfflineBooks(sorted);
+            return;
+          }
+        }
+      } catch {}
+      try {
+        const catRes = await fetch('./packs/books-catalog.json', { cache: 'no-store' });
+        if (catRes.ok) {
+          const catData = (await catRes.json()) as {
+            books?: Array<{ slugFile: string; title: string; author: string }>;
+          };
+          if (!cancelled && catData?.books?.length) {
+            setOfflineBooks(
+              catData.books.map((b) => ({
+                filename: b.slugFile,
+                title: `${b.title}${b.author ? ` — ${b.author}` : ''}`,
+                format: 'epub',
+                sizeBytes: 0,
+                category: 'library-book' as const,
+                path: `./books/${b.slugFile}`,
+              })),
+            );
+          }
+        }
+      } catch {}
+    })();
 
     return () => {
       cancelled = true;
@@ -895,7 +920,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
         <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 text-[#e0a23b]">
             <Car size={15} />
-            2013 AUDI Q5 · COLOSSAL v6.0
+            2013 AUDI Q5 · MARK VII NOSTALGIA
           </span>
           <span className="colossal-secondary-detail text-[#a8b5ae]">
             {weather.tempF}°F {weather.locationLabel}
@@ -954,45 +979,19 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
       )}
 
       {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT */}
-      <main className="min-h-0 overflow-hidden p-3">
+      <main className="min-h-0 overflow-y-auto p-3 md:overflow-hidden">
         {view === 'dashboard' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            {/* LEFT 45% (5 cols): Full-Height Tri-State Offline GPS */}
-            <section className="colossal-panel flex h-full min-h-0 flex-col justify-between rounded-2xl border border-[#33463d] bg-[#111a16] p-4 md:col-span-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <MapPin className="shrink-0 text-[#8fd0b0]" size={20} />
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">
-                      Tri-State Offline GPS
-                    </p>
-                    <h2 className="truncate text-lg font-extrabold">{weather.locationLabel}</h2>
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-xl border border-white/20 px-2.5 py-1 text-xs font-black">
-                  45 MPH
-                </span>
-              </div>
-
-              <div className="my-3 flex flex-1 flex-col items-center justify-center rounded-xl border border-[#27362f] bg-[#0b100e] p-4 text-center">
-                <p className="text-xs uppercase tracking-widest text-[#8fd0b0]">Active Corridor</p>
-                <p className="mt-1 text-2xl font-black text-[#f3f1e7]">Lamar Ave &amp; Getwell Rd</p>
-                <p className="mt-2 text-xs text-[#a8b5ae]">
-                  35.0615° N, 89.9082° W · u-blox NMEA Ready
-                </p>
-                <p className="colossal-secondary-detail mt-2 text-[11px] text-[#8fd0b0]">
-                  {isOnline ? `Sync Ping: ${perf.networkPingMs ?? '—'}ms` : 'Offline 0ms Local Mode'}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-[#a8b5ae]">
-                <span>Sunset Sabbath Check: {weather.sunsetTime}</span>
-                <span className="colossal-secondary-detail">{snap.policy.maxDisclosedTools} Disclosed Tools</span>
-              </div>
+          <div className="grid min-h-0 grid-cols-1 gap-3 md:h-full md:grid-cols-12">
+            {/* LEFT 45% (5 cols): Real-Picture OSM Dark / Offline Vector GPS Map */}
+            <section className="colossal-panel flex min-h-[250px] flex-col md:col-span-5 md:h-full md:min-h-0">
+              <UnifiedGpsMap
+                compact
+                onSpeedUpdate={(mph) => pushSpeedSample(mph)}
+              />
             </section>
 
             {/* RIGHT 55% (7 cols): Full-Height Modular Cockpit */}
-            <section className="grid h-full min-h-0 grid-rows-[1fr_1fr_auto_auto] gap-3 md:col-span-7">
+            <section className="grid min-h-0 auto-rows-min gap-2.5 md:col-span-7 md:h-full md:grid-rows-[1fr_1fr_auto_auto]">
               <div className="grid min-h-0 grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -1060,7 +1059,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({ onOpenDiagnostic
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
-                    Holy Bible · Revelation 21:5 &amp; {offlineBooks.length}-File Offline Library
+                    Holy Bible · Revelation 21:5 &amp; {offlineBooks.length >= 40 ? '40-BOOK OFFLINE LIBRARY' : `${offlineBooks.length}-BOOK OFFLINE LIBRARY`}
                   </span>
                   <span className="text-xs font-bold text-[#8fd0b0]">Audio {bibleRate}x</span>
                 </div>

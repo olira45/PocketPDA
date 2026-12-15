@@ -233,6 +233,8 @@ const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: ()
   const [focusedPos, setFocusedPos] = useState(0);
   const [answer, setAnswer] = useState(solved ? TRIAL1_PLAINTEXT : '');
   const [err, setErr] = useState('');
+  const wheelSvgRef = useRef<SVGSVGElement | null>(null);
+  const wheelDragAngleRef = useRef<number | null>(null);
 
   const cipherTokens = useMemo(() => {
     let pos = 0;
@@ -326,9 +328,40 @@ const Tool1CipherWheel: React.FC<{ lang: FolioLang; solved: boolean; onSolve: ()
         )}
       </div>
 
-      {/* Rotary SVG Wheel — Outer Cipher Ring & Upright Inner Plaintext Ring */}
+      {/* Rotary SVG Wheel — Smooth Touch-Rotatable Outer & Inner Plaintext Ring */}
       <div className="flex flex-col items-center gap-2">
-        <svg viewBox="0 0 240 240" className="h-56 w-56 select-none" style={{ touchAction: 'none' }}>
+        <svg
+          ref={wheelSvgRef}
+          viewBox="0 0 240 240"
+          className="h-56 w-56 cursor-grab select-none active:cursor-grabbing"
+          style={{ touchAction: 'none' }}
+          onPointerDown={e => {
+            const svg = wheelSvgRef.current;
+            if (!svg) return;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+            const r = svg.getBoundingClientRect();
+            wheelDragAngleRef.current = (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+          }}
+          onPointerMove={e => {
+            if (wheelDragAngleRef.current === null || !wheelSvgRef.current) return;
+            const r = wheelSvgRef.current.getBoundingClientRect();
+            const cur = (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+            let delta = cur - wheelDragAngleRef.current;
+            if (delta > 180) delta -= 360;
+            if (delta < -180) delta += 360;
+            const notchDeg = 360 / 26;
+            if (Math.abs(delta) >= notchDeg * 0.72) {
+              const steps = Math.round(delta / notchDeg);
+              if (steps !== 0) {
+                rotateWheel(steps);
+                wheelDragAngleRef.current = cur;
+              }
+            }
+          }}
+          onPointerUp={() => { wheelDragAngleRef.current = null; }}
+          onPointerCancel={() => { wheelDragAngleRef.current = null; }}
+          onLostPointerCapture={() => { wheelDragAngleRef.current = null; }}
+        >
           <circle cx="120" cy="120" r="112" fill="#e9d8b4" stroke="#7c5c33" strokeWidth="3" />
           <circle cx="120" cy="120" r="78" fill="#d3a44a" stroke="#5b4120" strokeWidth="2.5" />
 

@@ -68,8 +68,8 @@ public class PocketWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(WIDGET_JSON_KEY, "");
 
-        String version = "6.3.0";
-        String badge = "v6.3.0 · Offline";
+        String version = "7.0.0";
+        String badge = "v7.0.0 · Offline";
         String todayLine = "Tap to open Today Agenda, Notes & Schedule";
         String nextEvent = "WEEK STRIP · TAP FOR SCHEDULE";
         int taskCount = 0;
@@ -105,7 +105,7 @@ public class PocketWidgetProvider extends AppWidgetProvider {
             }
         }
 
-        String headerSubtitle = "PocketPDA v" + version + " · " + bookCount + " Books · 6 Games · Offline";
+        String headerSubtitle = "PocketPDA v" + version + " · " + bookCount + " Books · 7 Games · Offline";
 
         if (isCompact) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.pocket_widget_compact);

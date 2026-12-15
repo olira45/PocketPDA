@@ -6,8 +6,12 @@ import {
   ALEXANDRIA_20_PILLARS_REGISTRY,
   ALEXANDRIA_CORE_LEXICAL_VAULT,
   FLORILEGIUM_EIGHT_VIRTUES_VAULT,
+  OFFLINE_GAZETTEER_CORE,
+  STYLE_GUIDE_COMPARATOR_TABLE,
+  type AlexandriaPillarMeta,
   type FlorilegiumVirtue,
   calculateOfflineLunarEphemeris,
+  extractGlossaryTermsFromText,
   runKwicConcordanceSearch
 } from '../lib/alexandria-20-pillars';
 import {
@@ -32,14 +36,20 @@ import { triggerDoorKnockHapticAndSpring } from '../lib/door-physics-asmr';
 
 export interface AlexandriaStudioModalProps {
   readonly onClose?: () => void;
+  readonly onLaunchTool?: (tool: 'dictionary' | 'bible' | 'learning' | 'office') => void;
 }
 
-export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ onClose }) => {
+export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ onClose, onLaunchTool }) => {
   const [activeTab, setActiveTab] = useState<'ALEXANDRIA_20' | 'EINK_IMMERSION' | 'AUTO_CAN_LAB'>('ALEXANDRIA_20');
   const [inkMode, setInkMode] = useState<DisplayInkMode>('OBSIDIAN_OLED');
   const [selectedHeadword, setSelectedHeadword] = useState<string>('prudence');
   const [selectedVirtue, setSelectedVirtue] = useState<FlorilegiumVirtue>('FORTITUDE');
   const [kwicQuery, setKwicQuery] = useState<string>('knock');
+  const [selectedPillar, setSelectedPillar] = useState<AlexandriaPillarMeta | null>(null);
+  const [almanacDateStr, setAlmanacDateStr] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [jargonSampleText, setJargonSampleText] = useState<string>(
+    'On the EA888 Gen 2 Bosch MED17 ECU, UDS Service 0x27 Seed-Key and SecOC AES-256-GCM frames align with the Florilegium discipline.'
+  );
 
   const [activeSentenceIdx, setActiveSentenceIdx] = useState<number>(0);
   const immersionPassage =
@@ -49,7 +59,11 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
   const [codingHex, setCodingHex] = useState<string>('26 00 10 31 06 34');
   const codingInspection = inspectLongCodingHexString(codingHex);
   const udsHandshake = simulateEducationalUds0x27Handshake();
-  const lunarAlmanac = calculateOfflineLunarEphemeris();
+  const lunarAlmanac = calculateOfflineLunarEphemeris(
+    almanacDateStr ? new Date(`${almanacDateStr}T12:00:00`) : new Date()
+  );
+  const jargonHits = extractGlossaryTermsFromText(jargonSampleText);
+  const pillarNineMeta = ALEXANDRIA_20_PILLARS_REGISTRY.find((p) => p.number === 9) ?? ALEXANDRIA_20_PILLARS_REGISTRY[8];
 
   const [qnxTotalFiles, setQnxTotalFiles] = useState(4200);
   const [qnxFolderFiles, setQnxFolderFiles] = useState(450);
@@ -269,15 +283,35 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
-            <div style={{ padding: '12px', borderRadius: '12px', border: isEInk ? '2px solid #000000' : '1px solid #3F3F46' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '5px' }}>
-                🌒 PILLAR 9: OFFLINE ASTRONOMICAL &amp; SABBATH ALMANAC
+            <button
+              type="button"
+              onClick={() => {
+                triggerDoorKnockHapticAndSpring('SOFT_TICK');
+                setSelectedPillar(pillarNineMeta);
+              }}
+              style={{
+                padding: '12px',
+                borderRadius: '12px',
+                border: selectedPillar?.number === 9
+                  ? '2px solid #F59E0B'
+                  : isEInk
+                  ? '2px solid #000000'
+                  : '1px solid #3F3F46',
+                background: selectedPillar?.number === 9 ? 'rgba(245, 158, 11, 0.12)' : 'transparent',
+                color: 'inherit',
+                textAlign: 'left',
+                cursor: 'pointer'
+              }}
+            >
+              <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '5px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>🌒 PILLAR 9: OFFLINE ASTRONOMICAL &amp; SABBATH ALMANAC</span>
+                <span style={{ fontSize: '10px', opacity: 0.75 }}>Inspect →</span>
               </div>
               <div style={{ fontSize: '12px', lineHeight: 1.45 }}>
                 <div><strong>Lunar Phase:</strong> {lunarAlmanac.phaseName} ({lunarAlmanac.illuminationPercent}% Lit · Day {lunarAlmanac.ageDays})</div>
                 <div style={{ marginTop: '4px' }}>{lunarAlmanac.sabbathRhythmNote}</div>
               </div>
-            </div>
+            </button>
 
             <div style={{ padding: '12px', borderRadius: '12px', border: isEInk ? '2px solid #000000' : '1px solid #3F3F46' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
@@ -342,23 +376,268 @@ export const AlexandriaStudioModal: React.FC<AlexandriaStudioModalProps> = ({ on
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(205px, 1fr))', gap: '7px' }}>
-            {ALEXANDRIA_20_PILLARS_REGISTRY.map((p) => (
-              <div
-                key={p.number}
-                style={{
-                  padding: '8px 9px',
-                  borderRadius: '8px',
-                  border: isEInk ? '1.5px solid #000000' : '1px solid #27272A',
-                  fontSize: '11px'
-                }}
-              >
-                <div style={{ fontWeight: 800 }}>
-                  {p.icon} {p.title}
-                </div>
-                <div style={{ opacity: 0.82, marginTop: '2px' }}>{p.plainEnglishRole}</div>
-              </div>
-            ))}
+            {ALEXANDRIA_20_PILLARS_REGISTRY.map((p) => {
+              const isSelected = selectedPillar?.number === p.number;
+              return (
+                <button
+                  key={p.number}
+                  type="button"
+                  onClick={() => {
+                    triggerDoorKnockHapticAndSpring('SOFT_TICK');
+                    setSelectedPillar((prev) => (prev?.number === p.number ? null : p));
+                  }}
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius: '8px',
+                    border: isSelected
+                      ? '2px solid #F59E0B'
+                      : isEInk
+                      ? '1.5px solid #000000'
+                      : '1px solid #3F3F46',
+                    background: isSelected ? (isEInk ? '#E4E4E7' : 'rgba(245, 158, 11, 0.14)') : 'transparent',
+                    color: 'inherit',
+                    textAlign: 'left',
+                    fontSize: '11px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ fontWeight: 800, display: 'flex', justifyContent: 'space-between', gap: '4px' }}>
+                    <span>{p.icon} {p.title}</span>
+                    <span style={{ opacity: 0.65, fontSize: '10px' }}>{isSelected ? 'Open' : 'Inspect'}</span>
+                  </div>
+                  <div style={{ opacity: 0.82, marginTop: '2px' }}>{p.plainEnglishRole}</div>
+                </button>
+              );
+            })}
           </div>
+
+          {selectedPillar && (
+            <div
+              role="region"
+              aria-label={`Pillar ${selectedPillar.number} Inspector`}
+              style={{
+                padding: '14px',
+                borderRadius: '12px',
+                border: isEInk ? '2px solid #000000' : '1.5px solid #F59E0B',
+                background: isEInk ? '#F4F4F5' : 'rgba(245, 158, 11, 0.08)',
+                fontSize: '12px',
+                lineHeight: 1.5
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px', borderBottom: '1px solid rgba(161,161,170,0.3)', paddingBottom: '8px' }}>
+                <div>
+                  <strong style={{ fontSize: '14px' }}>{selectedPillar.icon} {selectedPillar.title}</strong>
+                  <div style={{ fontSize: '11px', opacity: 0.8 }}>{selectedPillar.wing} · {selectedPillar.plainEnglishRole}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPillar(null)}
+                  style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #71717A', background: 'transparent', color: 'inherit', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  ✕ Close Drawer
+                </button>
+              </div>
+
+              {([1, 2, 6, 7].includes(selectedPillar.number)) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                    <strong>Inspect Lexical Entry:</strong>
+                    {(['prudence', 'steward', 'torque'] as const).map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setSelectedHeadword(w)}
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: '6px',
+                          border: '1px solid #D97706',
+                          background: selectedHeadword === w ? '#D97706' : 'transparent',
+                          color: selectedHeadword === w ? '#FFFFFF' : 'inherit',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                  <div><strong>{currentLexCard.syllabification}</strong> {currentLexCard.ipa} · <em>{currentLexCard.partOfSpeech}</em> [{currentLexCard.rogetClass}]</div>
+                  <div><strong>Frequency Sense:</strong> {currentLexCard.sensesFrequencyOrder.join(' / ')}</div>
+                  <div><strong>Historical Sense:</strong> {currentLexCard.sensesHistoricalOrder.join(' · ')}</div>
+                  <div><strong>Synonyms:</strong> {currentLexCard.synonyms.join(', ')} | <strong>Antonyms:</strong> {currentLexCard.antonyms.join(', ')}</div>
+                  <div><strong>Collocations:</strong> Adj [{currentLexCard.collocations.adjectivesBefore.join(', ')}] · Verbs [{currentLexCard.collocations.verbsBefore.join(', ')}] · Prep [{currentLexCard.collocations.prepositions.join(', ')}]</div>
+                  <div><strong>*PIE Root:</strong> <code>{currentLexCard.etymology.pieRoot}</code> → {currentLexCard.etymology.lineageChain.join(' → ')}</div>
+                </div>
+              )}
+
+              {([3, 4].includes(selectedPillar.number)) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <label style={{ fontWeight: 700 }}>
+                    Offline Glossary &amp; Jargon Extractor (edit text to extract live terms):
+                    <textarea
+                      value={jargonSampleText}
+                      onChange={(e) => setJargonSampleText(e.target.value)}
+                      rows={2}
+                      style={{ width: '100%', marginTop: '4px', padding: '6px', borderRadius: '6px', border: '1px solid #71717A', background: 'transparent', color: 'inherit', fontSize: '11px' }}
+                    />
+                  </label>
+                  {jargonHits.length === 0 ? (
+                    <div style={{ opacity: 0.75 }}>No domain jargon matched yet (try UDS, 0x27, AES-256-GCM, SecOC, EA888, MED17, or Florilegium).</div>
+                  ) : (
+                    jargonHits.map((h) => (
+                      <div key={h.term} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(161,161,170,0.35)' }}>
+                        <strong>{h.term}</strong> [{h.domain}]: {h.definition}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {selectedPillar.number === 5 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div><strong>Biblical Hebrew &amp; Koine Greek Root Families:</strong></div>
+                  {Object.values(ALEXANDRIA_CORE_LEXICAL_VAULT)
+                    .filter((c) => Boolean(c.biblicalLexiconRoot))
+                    .map((c) => (
+                      <div key={c.headword} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(161,161,170,0.35)' }}>
+                        <strong>{c.headword}</strong> — {c.biblicalLexiconRoot!.originalScript} (<em>{c.biblicalLexiconRoot!.transliteration}</em>, {c.biblicalLexiconRoot!.strongsOrBdb}): {c.biblicalLexiconRoot!.rootMeaning}
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {selectedPillar.number === 8 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {STYLE_GUIDE_COMPARATOR_TABLE.map((row) => (
+                    <div key={row.topic} style={{ padding: '8px', borderRadius: '6px', border: '1px solid rgba(161,161,170,0.35)', fontSize: '11px' }}>
+                      <div style={{ fontWeight: 800, marginBottom: '4px' }}>{row.topic}</div>
+                      <div><strong>Chicago:</strong> {row.chicagoCmos}</div>
+                      <div><strong>AP:</strong> {row.apStyle}</div>
+                      <div><strong>APA 7:</strong> {row.apa7}</div>
+                      <div><strong>MLA 9:</strong> {row.mla9}</div>
+                      <div><strong>TypeScript:</strong> {row.typescriptCleanCode}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedPillar.number === 9 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
+                    Calculate Ephemeris for Date:
+                    <input
+                      type="date"
+                      value={almanacDateStr}
+                      onChange={(e) => setAlmanacDateStr(e.target.value)}
+                      style={{ padding: '3px 6px', borderRadius: '6px', border: '1px solid #71717A', background: 'transparent', color: 'inherit', fontSize: '11px' }}
+                    />
+                  </label>
+                  <div><strong>Phase:</strong> {lunarAlmanac.phaseName} · <strong>Illumination:</strong> {lunarAlmanac.illuminationPercent}% · <strong>Lunar Age:</strong> {lunarAlmanac.ageDays} / 29.53 days</div>
+                  <div><strong>Sabbath Rhythm:</strong> {lunarAlmanac.sabbathRhythmNote}</div>
+                </div>
+              )}
+
+              {([10, 12].includes(selectedPillar.number)) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {OFFLINE_GAZETTEER_CORE.map((g) => (
+                    <div key={g.placeName} style={{ padding: '7px 9px', borderRadius: '6px', border: '1px solid rgba(161,161,170,0.35)', fontSize: '11px' }}>
+                      <div><strong>{g.placeName}</strong> ({g.latitude.toFixed(4)}, {g.longitude.toFixed(4)} · {g.elevationM}m · {g.region})</div>
+                      <div>Historical: {g.historicalNames.join(', ')}</div>
+                      <div style={{ opacity: 0.85 }}>{g.significance}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedPillar.number === 11 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <strong>KWIC Query:</strong>
+                    <input
+                      type="text"
+                      value={kwicQuery}
+                      onChange={(e) => setKwicQuery(e.target.value)}
+                      style={{ padding: '3px 7px', borderRadius: '6px', border: '1px solid #71717A', background: 'transparent', color: 'inherit', fontSize: '11px' }}
+                    />
+                  </div>
+                  {runKwicConcordanceSearch(kwicQuery).map((hit) => (
+                    <div key={hit.reference} style={{ fontSize: '11px' }}>
+                      <strong>{hit.reference}:</strong> ...{hit.leftContext} <mark style={{ background: '#FBBF24', color: '#000', padding: '0 3px' }}>{hit.keywordMatched}</mark> {hit.rightContext}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedPillar.number === 14 && (
+                <div style={{ fontSize: '11px' }}>
+                  <strong>Quick Compendium Digest:</strong> Bosch MED17 (EA888 Gen 2: 258 lb-ft @ 1,500 RPM), ISO 14229 UDS 0x27 Seed-Key, QNX FAT32 500px Art Cap, and 3-2-1-1-0 Offline Ark resilience.
+                </div>
+              )}
+
+              {selectedPillar.number === 17 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {FLORILEGIUM_EIGHT_VIRTUES_VAULT.filter((m) => m.virtue === selectedVirtue).map((maxim) => (
+                    <div key={maxim.id}>
+                      &ldquo;<strong>{maxim.quoteOrScripture}</strong>&rdquo; — <em>{maxim.sourceCitation}</em> · {maxim.stewardReflection}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {([13, 15, 16, 18, 19, 20].includes(selectedPillar.number)) && (
+                <div style={{ fontSize: '11px' }}>
+                  <strong>Offline Compilation Preview:</strong> Ready to assemble from your 40-book EPUB Vault, 31,102-verse KJV Scripture corpus, and EN/ES/FR Academic Lexicon. Use the launcher below to open the dedicated studio.
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                {onLaunchTool && ([1, 2, 6, 7, 16].includes(selectedPillar.number)) && (
+                  <button
+                    type="button"
+                    onClick={() => onLaunchTool('dictionary')}
+                    style={{ padding: '5px 11px', borderRadius: '7px', background: '#D97706', color: '#FFFFFF', border: 'none', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}
+                  >
+                    Open EN/ES/FR Dictionary →
+                  </button>
+                )}
+                {onLaunchTool && ([5, 11, 17].includes(selectedPillar.number)) && (
+                  <button
+                    type="button"
+                    onClick={() => onLaunchTool('bible')}
+                    style={{ padding: '5px 11px', borderRadius: '7px', background: '#D97706', color: '#FFFFFF', border: 'none', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}
+                  >
+                    Open Holy Bible &amp; Liturgy →
+                  </button>
+                )}
+                {onLaunchTool && ([3, 4, 10, 12, 13, 15, 18, 19, 20].includes(selectedPillar.number)) && (
+                  <button
+                    type="button"
+                    onClick={() => onLaunchTool('learning')}
+                    style={{ padding: '5px 11px', borderRadius: '7px', background: '#D97706', color: '#FFFFFF', border: 'none', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}
+                  >
+                    Open Reference Vault &amp; Learning Hub →
+                  </button>
+                )}
+                {selectedPillar.number === 14 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('AUTO_CAN_LAB')}
+                    style={{ padding: '5px 11px', borderRadius: '7px', background: '#0284C7', color: '#FFFFFF', border: 'none', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}
+                  >
+                    Open Automotive CAN Lab →
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('EINK_IMMERSION')}
+                  style={{ padding: '5px 11px', borderRadius: '7px', border: '1px solid #D97706', background: 'transparent', color: 'inherit', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}
+                >
+                  Open E-Ink Immersion Reader →
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

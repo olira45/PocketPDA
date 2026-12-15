@@ -1,6 +1,7 @@
-// Stamped dist/sw.js at 2026-12-14T04:49:04.299Z (23 assets, /packs/ excluded)
-const CACHE_NAME = 'pocket-pda-mark6-v6.3.0';
+// Stamped dist/sw.js at 2026-12-15T07:33:26.329Z (23 assets, /packs/ excluded)
+const CACHE_NAME = 'pocket-pda-mark7-v7.0.0';
 const SHARE_CACHE = 'pocket-pda-share-v1';
+const BOOKS_VAULT_CACHE = 'pocket-pda-books-vault-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 const PRECACHE_ASSETS = [
   "/",
@@ -20,8 +21,8 @@ const PRECACHE_ASSETS = [
   "/assets/day7-B48BAp4E.jpg",
   "/assets/eden-7mmceVW4.jpg",
   "/assets/enoch-noah-BxJM2J3p.jpg",
-  "/assets/index-B87GCif2.css",
-  "/assets/index-Dv0Kagrh.js",
+  "/assets/index-7T1xvj25.js",
+  "/assets/index-BL1Cq7X7.css",
   "/assets/leaving-BcfhxGf7.jpg",
   "/assets/mistake-DpQ5RFHn.jpg",
   "/assets/pdf.worker.min-iDqQPrd3.mjs",
@@ -39,7 +40,7 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys =>
         Promise.all(
-          keys.filter(key => key !== CACHE_NAME && key !== SHARE_CACHE).map(key => caches.delete(key))
+          keys.filter(key => key !== CACHE_NAME && key !== SHARE_CACHE && key !== BOOKS_VAULT_CACHE).map(key => caches.delete(key))
         )
       )
       .then(() => self.clients.claim())
@@ -58,7 +59,7 @@ self.addEventListener('fetch', event => {
 
   if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
     event.respondWith(
-      caches.open('pocket-pda-books-vault-v1').then(async cache => {
+      caches.open(BOOKS_VAULT_CACHE).then(async cache => {
         const cached =
           (await cache.match(request)) ||
           (await cache.match(request, { ignoreSearch: true }));

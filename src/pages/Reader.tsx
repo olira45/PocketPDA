@@ -1,7 +1,7 @@
 import { shouldIgnoreKeyboardShortcut } from '../lib/keyboard-hub';
 import { useCallback, useEffect, useRef, useState, type TouchEvent, type UIEvent } from 'react';
 import { useLocation, useRoute } from 'wouter';
-import { ArrowLeft, Brain, ChevronLeft, ChevronRight, List, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, List, Moon, Sun, Maximize, AlertCircle, ZoomIn, ZoomOut, Type, BookOpen, Volume2, Square, X, Bookmark, FileText, Pencil, Copy, Download, Trash2, Plus, Sparkles, Pause, Play, ScanText, Layers, Eye } from 'lucide-react';
 import ShareSheetModal, { type SharePayload } from '../components/ShareSheetModal';
 import SourceNotebookPanel from '../components/SourceNotebookPanel';
 import type { Book } from '../lib/library-db';
@@ -1083,7 +1083,7 @@ export default function Reader() {
             <button type="button" onClick={cycleRate} aria-label="Change reading speed" className={`rounded-full px-2 py-1 text-[11px] font-bold ${night?'bg-white/10 text-[#d8e6d5]':'bg-[#e6ebd9] text-[#36594d]'}`}>{prefs.speechRate}x</button>
           </>
         )}
-        <button type="button" onClick={() => { setMindPillOpen(v => !v); setMindSummary(''); }} aria-label="Park a Thought or Explain Page Plainly" title="Park a Thought or Explain Page Plainly" className={`grid h-8 w-8 place-items-center rounded-full ${night ? 'bg-white/10 text-[#d8e6dc]' : 'bg-black/5 text-[#263e37]'}`}><Brain size={15} /></button>
+        <button type="button" onClick={() => { setMindPillOpen(v => !v); setMindSummary(''); }} aria-label="Park a Thought or Explain Page Plainly" title="Park a Thought or Explain Page Plainly" className={`grid h-8 w-8 place-items-center rounded-full ${night ? 'bg-white/10 text-[#d8e6dc]' : 'bg-black/5 text-[#263e37]'}`}><BookOpen size={15} /></button>
         <button type="button" data-testid="button-read-aloud" aria-label={isSpeaking?'Stop read-along':'Start read-along'} aria-pressed={isSpeaking} onClick={()=>void toggleSpeech()} className={`grid h-9 w-9 place-items-center rounded-full transition ${isSpeaking?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>{isSpeaking?<Square size={14} fill="currentColor"/>:<Volume2 size={18}/>}</button>
         {chapters.length > 0 && (
           <button
@@ -1098,7 +1098,7 @@ export default function Reader() {
             <span className="hidden sm:inline">TOC</span>
           </button>
         )}
-        <button type="button" data-testid="button-ai-study" aria-label="Page Study & Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowChapters(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
+        <button type="button" data-testid="button-page-study" aria-label="Page Study & Translate" onClick={()=>{ setAiError(''); setShowAa(false); setShowChapters(false); setShowAi(true); }} className={`grid h-9 w-9 place-items-center rounded-full transition ${transLang?'bg-[#45695a] text-white':'hover:bg-black/5'}`}><Sparkles size={17}/></button>
         <button type="button" data-testid="button-aa-menu" aria-label="Reading settings" aria-expanded={showAa} onClick={()=>setShowAa(s=>!s)} className={`h-9 rounded-full px-2.5 text-sm font-bold transition ${showAa?'bg-[#45695a] text-white':'hover:bg-black/5'}`}>Aa</button>
         <button data-testid="button-night-reading" aria-label={night?'Turn off night reading':'Turn on night reading'} aria-pressed={night} onClick={toggleTheme} className="grid h-9 w-9 place-items-center rounded-full hover:bg-black/5">{night?<Sun size={18}/>:<Moon size={18}/>}</button>
         <button data-testid="button-reader-fullscreen" aria-label="Toggle fullscreen" onClick={()=>document.fullscreenElement?void document.exitFullscreen():void document.documentElement.requestFullscreen?.()} className="hidden h-9 w-9 place-items-center rounded-full hover:bg-black/5 sm:grid"><Maximize size={17}/></button>

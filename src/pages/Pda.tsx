@@ -1,38 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import {
-  Activity,
-  BarChart3,
-  Bell,
   BellRing,
   BookMarked,
   BookOpen,
   Calculator,
-  Calendar as CalendarIcon,
   CalendarPlus,
   Camera,
   Check,
   CheckSquare,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  Clock,
   Download,
-  FileSpreadsheet,
   FileText,
-  GraduationCap,
   Home,
   Image as ImageIcon,
   Layers,
-  LayoutGrid,
   LocateFixed,
   Lock,
   Mail,
   MapPin,
-  MessageSquare,
   Mic,
-  Monitor,
-  Moon,
   Navigation,
   NotebookPen,
   Pencil,
@@ -41,23 +29,15 @@ import {
   Play,
   Plus,
   RotateCcw,
-  ScanText,
   Search,
-  Settings,
   Share2,
-  ShieldCheck,
   Sparkles,
   Square,
   Star,
-  Sun,
   Trash2,
-  Upload,
   UserPlus,
   Users,
   Volume2,
-  Wallet,
-  Wind,
-  Wrench,
   X,
 } from 'lucide-react';
 import AcademicStudioModal, { type AcademicTab } from '../components/AcademicStudioModal';
@@ -97,6 +77,24 @@ import UniversalSuiteModal from '../components/UniversalSuiteModal';
 import UsageInsightsModal from '../components/UsageInsightsModal';
 import WeatherRoom, { CompactWeatherBubble } from '../components/WeatherRoom';
 import type { ParlorGameId } from '../components/WednesdayParlor';
+import {
+  WebOsShell,
+  WEBOS_APP_CATALOG,
+  type UnifiedRoomId,
+  type WebOsCard,
+} from '../components/WebOsShell';
+import { UnifiedGpsMap } from '../components/UnifiedGpsMap';
+import { useDisplayProfile } from '../lib/display-engine';
+import { loadPDASnapshot, savePDASnapshot } from '../meridian/lib/db';
+import type { PDADataSnapshot } from '../meridian/types/pda';
+import { VaultModule } from '../meridian/modules/VaultModule';
+import { LedgerModule } from '../meridian/modules/LedgerModule';
+import { TasksModule as HabitsTasksModule } from '../meridian/modules/TasksModule';
+import { SketchpadModule } from '../meridian/modules/SketchpadModule';
+import { ScannerModule } from '../meridian/modules/ScannerModule';
+import { VoiceMemosModule } from '../meridian/modules/VoiceMemosModule';
+import { FilesModule } from '../meridian/modules/FilesModule';
+import { ToolboxModule } from '../meridian/modules/ToolboxModule';
 import { loadFlashcards, saveFlashcards } from '../lib/academic-db';
 import {
   PRAYER_TEMPLATES,
@@ -118,7 +116,7 @@ import { exportForgeDocument } from '../lib/document-forge';
 import { buildDocumentOfflineHtml, downloadOfflineHtmlFile } from '../lib/offline-html-export';
 import { saveVaultFile, type VaultFile } from '../lib/files-vault';
 import { runGlobalOfflineSearch, type GlobalSearchHit, type GlobalSearchJumpTarget } from '../lib/global-search';
-import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
+import { APP_LANG_LABELS, useI18n } from '../lib/i18n';
 import { downloadIcsCalendarEvent, importCalendarFromText, importTasksFromText } from '../lib/importers';
 import { SUBJECT_CENTERS, type SubjectId , extractSubjectTagsFromText} from '../lib/learning-hub';
 import type { Book } from '../lib/library-db';
@@ -143,7 +141,6 @@ import {
   isRunningInAndroidApp,
   loadDisplayPrefs,
   loadPdaStore,
-  loadStudyPrefs,
   markDueWindowDismissed,
   savePdaStore,
   syncNativeReminder,
@@ -163,7 +160,6 @@ import {
   type ReminderKind,
   type ReminderRepeat,
   type TaskPriority,
-  EDUCATION_STAGES,
   getEducationStageMeta,
   loadEducationStage,
   saveEducationStage,
@@ -193,7 +189,7 @@ import {
   toggleSabbathManual,
   type SabbathState,
 } from '../lib/sabbath';
-import { loadQuietFocusMode, saveQuietFocusMode } from '../lib/wednesday-memory';
+import { loadQuietFocusMode } from '../lib/wednesday-memory';
 import {
   buildOfflineFlashcardCandidates,
   materializeSelectedFlashcards,
@@ -273,6 +269,31 @@ export default function Pda() {
   const [showGlobalSearch, setShowGlobalSearch] = useState(false);
   const [activeParlorGame, setActiveParlorGame] = useState<ParlorGameId>('launcher');
   const [gameClosetOpen, setGameClosetOpen] = useState(false);
+  const displayProfile = useDisplayProfile();
+  const [meridianSnap, setMeridianSnap] = useState<PDADataSnapshot | null>(null);
+  const [activeUtilityRoom, setActiveUtilityRoom] = useState<UnifiedRoomId | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const p = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/');
+    const qView = new URLSearchParams(window.location.search).get('view')?.toLowerCase();
+    const candidate = (p[0] === 'meridian' ? (p[1] || qView || 'vault') : null) as UnifiedRoomId | null;
+    const valid = new Set<string>(['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox']);
+    return candidate && valid.has(candidate) ? candidate : null;
+  });
+  const [openCards, setOpenCards] = useState<WebOsCard[]>([]);
+  const [splitCardId, setSplitCardId] = useState<UnifiedRoomId | null>(null);
+
+  useEffect(() => {
+    void loadPDASnapshot().then(setMeridianSnap).catch(() => {});
+  }, []);
+
+  const updateMeridianSnap = (updater: (prev: PDADataSnapshot) => PDADataSnapshot) => {
+    setMeridianSnap((prev) => {
+      if (!prev) return prev;
+      const next = updater(prev);
+      void savePDASnapshot(next);
+      return next;
+    });
+  };
   const [store, setStore] = useState<PdaStore>(loadPdaStore);
   const [books, setBooks] = useState<Book[]>([]);
   const [displayPrefs, setDisplayPrefs] = useState<DisplayPrefs>(loadDisplayPrefs);
@@ -453,17 +474,17 @@ export default function Pda() {
     else if (act === 'kid-mode') {
       saveEducationStage('elementary');
     } else if (act === 'meridian') {
-      setLocation('/meridian');
+      setActiveUtilityRoom('vault');
     } else if (act === 'meridian-vault') {
-      setLocation('/meridian/vault');
+      setActiveUtilityRoom('vault');
     } else if (act === 'meridian-ledger') {
-      setLocation('/meridian/ledger');
+      setActiveUtilityRoom('ledger');
     } else if (act === 'meridian-maps') {
-      setLocation('/meridian/maps');
+      setActiveUtilityRoom('maps');
     } else if (act === 'meridian-toolbox') {
-      setLocation('/meridian/toolbox');
+      setActiveUtilityRoom('toolbox');
     } else if (act === 'meridian-scanner') {
-      setLocation('/meridian/scanner');
+      setActiveUtilityRoom('scanner');
     } else if (act === 'tasks') {
       setScheduleSubTab('tasks');
       setTab('calendar');
@@ -583,6 +604,7 @@ export default function Pda() {
     if (showUsage) { setShowUsage(false); return; }
     if (showBackup) { setShowBackup(false); return; }
     if (dictWord !== null) { setDictWord(null); return; }
+    if (activeUtilityRoom) { setActiveUtilityRoom(null); return; }
     if (tab !== 'today') { setTab('today'); }
   };
 
@@ -899,6 +921,15 @@ export default function Pda() {
       }
       if (action.type === 'open-memory') {
         setWednesdayTab('memory');
+        setShowStudyHelper(true);
+        return;
+      }
+      if (action.type === 'open-alexandria') {
+        setShowAlexandriaStudio(true);
+        return;
+      }
+      if (action.type === 'open-math-coach') {
+        setWednesdayTab('companion');
         setShowStudyHelper(true);
         return;
       }
@@ -2201,327 +2232,456 @@ export default function Pda() {
         : 'max-w-6xl'
       : 'max-w-4xl';
 
-  return (
-    <main className="min-h-[100dvh] w-full overflow-x-clip pb-28">
-      <div className="app-grain" aria-hidden="true" />
+  const currentActiveRoomId: UnifiedRoomId = showBible
+    ? 'bible'
+    : showWeather
+      ? 'weather'
+      : showLearningHub
+        ? 'learning'
+        : showAlexandriaStudio
+          ? 'alexandria'
+          : showAcademicStudio
+            ? 'academic'
+            : showOfficeSuite
+              ? 'office'
+              : showStillnessStudio
+                ? 'stillness'
+                : showCalculator
+                  ? 'calculator'
+                  : dictWord !== null
+                    ? 'dictionary'
+                    : showStudyHelper
+                      ? wednesdayTab === 'games'
+                        ? 'games'
+                        : 'wednesday'
+                      : activeUtilityRoom
+                        ? activeUtilityRoom
+                        : tab === 'calendar'
+                          ? 'schedule'
+                          : tab === 'notes'
+                            ? 'notes'
+                            : tab === 'contacts'
+                              ? 'contacts'
+                              : 'home';
 
-      <header
-        className={`relative z-20 border-b backdrop-blur-sm ${
-          isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'
-        }`}
-      >
-        <div className={`mx-auto flex ${containerWidth} flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 sm:px-8 sm:py-3.5 ${displayPrefs.compactLandscape ? 'landscape-compact-header' : ''}`}>
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setTab('today')}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-inherit"
-            >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11 sm:rounded-[14px]">
-                <Home size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="font-display block text-[19px] leading-tight sm:text-[22px]">Pocket PDA</span>
-                <span className={`mt-0.5 block text-[10px] font-bold uppercase tracking-[.12em] ${subText}`}>
-                  {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                  <span className="hidden sm:inline"> · Mark V</span>
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSettings(true)}
-              aria-label="Live Sync status"
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition md:hidden ${
-                liveSyncStatus.linked
-                  ? isDark
-                    ? 'border-emerald-400/35 bg-[#1b3328] text-emerald-200'
-                    : 'border-emerald-600/30 bg-emerald-50 text-emerald-800'
-                  : isDark
-                    ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9]'
-                    : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970]'
-              }`}
-            >
-              {liveSyncStatus.linked ? (
-                <>
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      liveSyncStatus.state === 'live'
-                        ? 'bg-emerald-500'
-                        : liveSyncStatus.state === 'error'
-                          ? 'bg-rose-500'
-                          : 'animate-pulse bg-amber-500'
-                    }`}
-                  />
-                  <span>
-                    {liveSyncStatus.state === 'live'
-                      ? lang === 'es'
-                        ? 'Sincronizado'
-                        : lang === 'fr'
-                          ? 'Synchronisé'
-                          : 'Live Synced'
-                      : liveSyncStatus.state === 'offline'
-                        ? 'Offline'
-                        : liveSyncStatus.state === 'error'
-                          ? 'Sync Retry'
-                          : 'Syncing…'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={12} className="text-[#557567]" />
-                  <span>{t('onThisDevice')}</span>
-                </>
-              )}
-            </button>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
-              <button
-                type="button"
-                data-testid="button-house-map"
-                onClick={() => {
-                  setTab('today');
-                  setShowHouseWelcome(v => {
-                    const next = !v;
-                    setHouseWelcomeDismissed(!next);
-                    return next;
-                  });
-                }}
-                title="Open 4-Wing Smart House / P.A.M. Map"
-                className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition sm:h-9 sm:px-3 sm:text-xs ${
-                  isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8] hover:bg-white/10' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#45695a] hover:bg-[#efede3]'
-                }`}
-              >
-                <Home size={12} />
-                <span>House Map</span>
-              </button>
-              <label
-                title={`Language: ${APP_LANG_LABELS[lang].name}`}
-                className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold whitespace-nowrap transition sm:h-9 sm:px-3 sm:text-xs ${
-                  isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-                }`}
-              >
-                <span>{APP_LANG_LABELS[lang].code}</span>
-                <span className="hidden sm:inline">· {APP_LANG_LABELS[lang].name}</span>
-                <ChevronDown size={11} className="shrink-0 opacity-70" />
-                <select
-                  aria-label="App language"
-                  data-testid="select-app-language"
-                  value={lang}
-                  onChange={e => setLang(e.target.value as AppLang)}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                >
-                  {(['en', 'es', 'fr'] as AppLang[]).map(code => (
-                    <option key={code} value={code}>
-                      {APP_LANG_LABELS[code].code} · {APP_LANG_LABELS[code].name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label
-                title={`Study Level: ${getEducationStageMeta(educationStage).label}`}
-                className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-bold whitespace-nowrap transition sm:h-9 sm:px-2.5 sm:text-xs ${
-                  isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-                }`}
-              >
-                <GraduationCap size={13} className="shrink-0" />
-                <span>{getEducationStageMeta(educationStage).shortLabel}</span>
-                <ChevronDown size={11} className="shrink-0 opacity-70" />
-                <select
-                  aria-label="Education stage"
-                  data-testid="select-education-stage"
-                  value={educationStage}
-                  onChange={e => {
-                    const next = e.target.value as EducationStage;
-                    setEducationStage(next);
-                    saveEducationStage(next);
-                    setToast(`Study level: ${getEducationStageMeta(next).label}`);
-                  }}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                >
-                  {EDUCATION_STAGES.map(st => (
-                    <option key={st.id} value={st.id}>
-                      {st.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            <button
-              type="button"
-              data-testid="button-launch-meridian"
-              onClick={() => setLocation('/meridian')}
-              title="Open Meridian Utility Belt OS (Metro Start, Desktop, Vault, Ledger, Maps, Scanner)"
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold transition sm:h-9 sm:px-3 ${
-                isDark
-                  ? 'border-sky-400/35 bg-sky-950/60 text-sky-200 hover:bg-sky-900/60'
-                  : 'border-sky-600/30 bg-sky-50 text-sky-900 hover:bg-sky-100'
-              }`}
-            >
-              <LayoutGrid size={13} />
-              <span className="hidden xs:inline sm:inline">Meridian OS</span>
-            </button>
-            <button
-              type="button"
-              data-testid="button-quiet-focus"
-              title="Toggle Sunday Sabbath Rest Mode"
-              onClick={() => {
-                const nextState = toggleSabbathManual(!sabbathState.sabbathActive);
-                setQuietFocus(nextState.manualQuiet);
-                setSabbathState(nextState);
-              }}
-              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition sm:h-9 ${
-                sabbathState.sabbathActive
-                  ? 'border-[#45695a] bg-[#45695a] text-white'
-                  : isDark
-                    ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]'
-                    : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <span>{sabbathState.sabbathActive ? 'Sabbath On' : 'Sabbath'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="button-pda-search"
-              aria-label="Search all tools (Ctrl+K)"
-              title="Search all tools (Ctrl+K)"
-              onClick={() => {
-                setShowGlobalSearch(true);
-                window.setTimeout(() => globalSearchInputRef.current?.focus(), 40);
-              }}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <Search size={15} />
-            </button>
-            <button
-              type="button"
-              data-testid="button-pda-backup"
-              aria-label="Backup and restore"
-              onClick={() => setShowBackup(true)}
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-full border text-xs font-semibold transition sm:h-9 sm:w-auto sm:px-3 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <Download size={14} />
-              <span className="hidden sm:inline">{t('backup')}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="button-pda-field-manual"
-              aria-label="Owner's Field Manual"
-              title="Owner's Field Manual (EN/ES/FR)"
-              onClick={() => setShowFieldManual(true)}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <BookOpen size={15} />
-            </button>
-            <button
-              type="button"
-              data-testid="button-pda-feedback"
-              aria-label="Tester Feedback"
-              title="Send Tester Feedback"
-              onClick={() => setShowFeedback(true)}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <MessageSquare size={15} />
-            </button>
-            <button
-              type="button"
-              data-testid="button-pda-system-check"
-              aria-label="System Check Diagnostic"
-              title="System Check Diagnostic"
-              onClick={() => setShowSystemCheck(true)}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <Activity size={15} />
-            </button>
-            <button
-              type="button"
-              data-testid="button-pda-settings"
-              aria-label="Settings"
-              onClick={() => setShowSettings(true)}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              <Settings size={15} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Theme mode: ${themeMode} (tap to cycle)`}
-              title={`Theme: ${themeMode}`}
-              onClick={() => {
-                const next = themeMode === 'auto' ? 'light' : themeMode === 'light' ? 'dark' : 'auto';
-                setThemeMode(next);
-                setToast(`Theme: ${next === 'auto' ? 'Automatic Day/Night' : next === 'dark' ? 'Dark' : 'Light'}`);
-              }}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition sm:h-9 sm:w-9 ${
-                isDark ? 'border-white/15 bg-[#1e2d26] text-[#e6e4d8]' : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#557567]'
-              }`}
-            >
-              {themeMode === 'auto' ? <Monitor size={14} /> : isDark ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-            <button
-              type="button"
-              data-testid="home-sync-status-badge"
-              onClick={() => setShowSettings(true)}
-              title={
-                liveSyncStatus.linked && liveSyncStatus.lastSyncedAt
-                  ? `Live Sync · ${new Date(liveSyncStatus.lastSyncedAt).toLocaleTimeString()}`
-                  : 'Open Sync Settings'
-              }
-              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition md:inline-flex ${
-                liveSyncStatus.linked
-                  ? isDark
-                    ? 'border-emerald-400/35 bg-[#1b3328] text-emerald-200 hover:bg-[#234032]'
-                    : 'border-emerald-600/30 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                  : isDark
-                    ? 'border-white/15 bg-[#1e2d26] text-[#a4b2a9] hover:bg-[#25362e]'
-                    : 'border-[#e2e2d7] bg-[#fbfaf4] text-[#687970] hover:bg-[#f2efe2]'
-              }`}
-            >
-              {liveSyncStatus.linked ? (
-                <>
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      liveSyncStatus.state === 'live'
-                        ? 'bg-emerald-500'
-                        : liveSyncStatus.state === 'error'
-                          ? 'bg-rose-500'
-                          : 'animate-pulse bg-amber-500'
-                    }`}
-                  />
-                  <span>
-                    {liveSyncStatus.state === 'live'
-                      ? lang === 'es'
-                        ? 'Sincronizado'
-                        : lang === 'fr'
-                          ? 'Synchronisé'
-                          : 'Live Synced'
-                      : liveSyncStatus.state === 'offline'
-                        ? 'Offline · Queued'
-                        : liveSyncStatus.state === 'error'
-                          ? 'Sync Retry'
-                          : 'Syncing…'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={14} className="text-[#557567]" />
-                  <span>{t('onThisDevice')}</span>
-                </>
-              )}
-            </button>
-          </div>
+  const registerOpenCard = (id: UnifiedRoomId) => {
+    if (id === 'home' || id === 'library' || id === 'settings') return;
+    const meta = WEBOS_APP_CATALOG.find((a) => a.id === id);
+    if (!meta) return;
+    setOpenCards((prev) => {
+      if (prev.some((c) => c.id === id)) return prev;
+      return [{ id, title: meta.label, subtitle: meta.sub, accent: meta.accent }, ...prev].slice(0, 12);
+    });
+  };
+
+  const closeAllOverlaysForRoomSwitch = () => {
+    setShowBible(false);
+    setShowWeather(false);
+    setShowLearningHub(false);
+    setShowAlexandriaStudio(false);
+    setShowAcademicStudio(false);
+    setShowOfficeSuite(false);
+    setShowStillnessStudio(false);
+    setShowCalculator(false);
+    setShowStudyHelper(false);
+    setShowSettings(false);
+    setShowSystemCheck(false);
+    setShowBackup(false);
+    setShowFieldManual(false);
+    setShowGlobalSearch(false);
+    setDictWord(null);
+    setActiveUtilityRoom(null);
+  };
+
+  const launchUnifiedRoom = (id: UnifiedRoomId) => {
+    if (id === 'library') {
+      setLocation('/library');
+      return;
+    }
+    if (id === 'settings') {
+      setShowSettings(true);
+      return;
+    }
+    closeAllOverlaysForRoomSwitch();
+    registerOpenCard(id);
+    if (id === 'home') {
+      setTab('today');
+    } else if (id === 'schedule') {
+      setScheduleSubTab('calendar');
+      setTab('calendar');
+    } else if (id === 'notes') {
+      setTab('notes');
+    } else if (id === 'contacts') {
+      setTab('contacts');
+    } else if (id === 'bible') {
+      setShowBible(true);
+    } else if (id === 'dictionary') {
+      setDictWord('');
+    } else if (id === 'learning') {
+      setLearningView('guide');
+      setShowLearningHub(true);
+    } else if (id === 'alexandria') {
+      setShowAlexandriaStudio(true);
+    } else if (id === 'academic') {
+      setAcademicTab('flashcards');
+      setShowAcademicStudio(true);
+    } else if (id === 'office') {
+      setOfficeTab('sheets');
+      setShowOfficeSuite(true);
+    } else if (id === 'stillness') {
+      setStillnessDoor('meditate');
+      setShowStillnessStudio(true);
+    } else if (id === 'calculator') {
+      setShowCalculator(true);
+    } else if (id === 'weather') {
+      setShowWeather(true);
+    } else if (id === 'games') {
+      setWednesdayTab('games');
+      setShowStudyHelper(true);
+    } else if (id === 'wednesday') {
+      setWednesdayTab('companion');
+      setShowStudyHelper(true);
+    } else {
+      setTab('today');
+      setActiveUtilityRoom(id);
+    }
+  };
+
+  const dismissOpenCard = (id: UnifiedRoomId) => {
+    setOpenCards((prev) => prev.filter((c) => c.id !== id));
+    if (splitCardId === id) setSplitCardId(null);
+    if (currentActiveRoomId === id) {
+      closeAllOverlaysForRoomSwitch();
+      setTab('today');
+    }
+  };
+
+  const renderUtilityRoomBody = (roomId: UnifiedRoomId): React.ReactNode => {
+    if (roomId === 'maps') {
+      return <UnifiedGpsMap />;
+    }
+    if (!meridianSnap) {
+      return (
+        <div className={`rounded-2xl border p-8 text-center text-xs ${cardCls}`}>
+          Loading local vault snapshot…
         </div>
-      </header>
+      );
+    }
+    if (roomId === 'vault') {
+      return (
+        <VaultModule
+          vaultBundle={meridianSnap.vaultBundle}
+          onSaveVaultBundle={(bundle) =>
+            updateMeridianSnap((s) => ({ ...s, vaultBundle: bundle }))
+          }
+        />
+      );
+    }
+    if (roomId === 'ledger') {
+      return (
+        <LedgerModule
+          expenses={meridianSnap.expenses}
+          currencySymbol={meridianSnap.preferences.currencySymbol}
+          monthlyBudget={meridianSnap.preferences.monthlyBudget}
+          onSaveExpense={(ex) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              expenses: [ex, ...s.expenses.filter((x) => x.id !== ex.id)],
+            }))
+          }
+          onDeleteExpense={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              expenses: s.expenses.filter((x) => x.id !== id),
+            }))
+          }
+        />
+      );
+    }
+    if (roomId === 'habits') {
+      return (
+        <HabitsTasksModule
+          tasks={meridianSnap.tasks}
+          habits={meridianSnap.habits}
+          onSaveTask={(tk) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              tasks: [tk, ...s.tasks.filter((x) => x.id !== tk.id)],
+            }))
+          }
+          onDeleteTask={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              tasks: s.tasks.filter((x) => x.id !== id),
+            }))
+          }
+          onSaveHabit={(hb) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              habits: [hb, ...s.habits.filter((x) => x.id !== hb.id)],
+            }))
+          }
+          onDeleteHabit={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              habits: s.habits.filter((x) => x.id !== id),
+            }))
+          }
+        />
+      );
+    }
+    if (roomId === 'sketch') {
+      return (
+        <SketchpadModule
+          sketches={meridianSnap.sketches}
+          onSaveSketch={(sk) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              sketches: [sk, ...s.sketches.filter((x) => x.id !== sk.id)],
+            }))
+          }
+          onDeleteSketch={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              sketches: s.sketches.filter((x) => x.id !== id),
+            }))
+          }
+        />
+      );
+    }
+    if (roomId === 'scanner') {
+      return (
+        <ScannerModule
+          folders={meridianSnap.folders}
+          files={meridianSnap.files}
+          resolution={meridianSnap.preferences.captureResolution ?? '1080p'}
+          refreshRateTarget={meridianSnap.preferences.refreshRateTarget ?? 90}
+          soundEnabled={meridianSnap.preferences.soundEnabled ?? true}
+          onChangeResolution={(res) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              preferences: { ...s.preferences, captureResolution: res },
+            }))
+          }
+          onChangeRefreshRate={(hz) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              preferences: { ...s.preferences, refreshRateTarget: hz },
+            }))
+          }
+          onSaveFolder={(fld) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              folders: [fld, ...s.folders.filter((x) => x.id !== fld.id)],
+            }))
+          }
+          onSaveFile={(fil) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              files: [fil, ...s.files.filter((x) => x.id !== fil.id)],
+            }))
+          }
+          onSaveNote={(nt) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              notes: [nt, ...s.notes.filter((x) => x.id !== nt.id)],
+            }))
+          }
+          onNavigate={(mod) => {
+            if (mod === 'files' || mod === 'notes' || mod === 'scanner') {
+              launchUnifiedRoom(mod);
+            }
+          }}
+        />
+      );
+    }
+    if (roomId === 'voice') {
+      return (
+        <VoiceMemosModule
+          memos={meridianSnap.voiceMemos}
+          onSaveMemo={(m) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              voiceMemos: [m, ...s.voiceMemos.filter((x) => x.id !== m.id)],
+            }))
+          }
+          onDeleteMemo={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              voiceMemos: s.voiceMemos.filter((x) => x.id !== id),
+            }))
+          }
+          autoRecordTrigger={null}
+        />
+      );
+    }
+    if (roomId === 'files') {
+      return (
+        <FilesModule
+          folders={meridianSnap.folders}
+          files={meridianSnap.files}
+          onSaveFolder={(fld) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              folders: [fld, ...s.folders.filter((x) => x.id !== fld.id)],
+            }))
+          }
+          onDeleteFolder={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              folders: s.folders.filter((x) => x.id !== id),
+            }))
+          }
+          onSaveFile={(fil) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              files: [fil, ...s.files.filter((x) => x.id !== fil.id)],
+            }))
+          }
+          onDeleteFile={(id) =>
+            updateMeridianSnap((s) => ({
+              ...s,
+              files: s.files.filter((x) => x.id !== id),
+            }))
+          }
+          onSaveToNotes={(title, content) => {
+            const now = Date.now();
+            updateStore((s) => ({
+              ...s,
+              notes: [
+                {
+                  id: crypto.randomUUID(),
+                  title,
+                  body: content,
+                  kind: 'note',
+                  date: today,
+                  pinned: false,
+                  tags: ['files'],
+                  createdAt: now,
+                  updatedAt: now,
+                },
+                ...s.notes,
+              ],
+            }));
+            setToast(`Saved "${title}" to Notes.`);
+          }}
+        />
+      );
+    }
+    if (roomId === 'toolbox') {
+      return <ToolboxModule commandTrigger={null} />;
+    }
+    return null;
+  };
+
+  const splitSecondaryElement = splitCardId ? (
+    <div className="space-y-3">
+      {['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox'].includes(splitCardId) ? (
+        renderUtilityRoomBody(splitCardId)
+      ) : (
+        <div className="rounded-2xl border border-white/15 bg-[#0c1a24] p-4 text-xs text-slate-200">
+          <p className="font-bold text-emerald-300">
+            {WEBOS_APP_CATALOG.find((a) => a.id === splitCardId)?.label || splitCardId}
+          </p>
+          <p className="mt-1 text-slate-400">
+            {WEBOS_APP_CATALOG.find((a) => a.id === splitCardId)?.sub}
+          </p>
+          <button
+            type="button"
+            onClick={() => launchUnifiedRoom(splitCardId)}
+            className="mt-3 rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white"
+          >
+            Focus Full-Screen
+          </button>
+        </div>
+      )}
+    </div>
+  ) : undefined;
+
+  return (
+    <WebOsShell
+      activeRoom={currentActiveRoomId}
+      openCards={openCards}
+      splitCardId={splitCardId}
+      isTabletSplitEligible={displayProfile.formFactor === 'TABLET' || displayProfile.formFactor === 'DESKTOP_WEB'}
+      themeMode={themeMode}
+      isDark={isDark}
+      lang={lang}
+      educationStage={educationStage}
+      sabbathState={sabbathState}
+      quietFocus={quietFocus}
+      liveSyncStatus={liveSyncStatus}
+      justTypeQuery={homeSearch}
+      justTypeHits={homeSearchHits}
+      onJustTypeChange={setHomeSearch}
+      onSelectSearchHit={(hit) => {
+        const target = hit.target;
+        setHomeSearch('');
+        setHomeSearchHits([]);
+        if (target.type === 'tab') {
+          if (target.tab === 'tasks' || target.tab === 'reminders') {
+            setScheduleSubTab(target.tab);
+            setTab('calendar');
+          } else {
+            if (target.tab === 'calendar') setScheduleSubTab('calendar');
+            setTab(target.tab);
+          }
+        } else if (target.type === 'read') {
+          try {
+            sessionStorage.setItem('pocket-jump-page', JSON.stringify({ id: target.bookId, page: target.page }));
+          } catch {}
+          setLocation(`/read/${target.bookId}`);
+        } else if (target.type === 'modal') {
+          if (target.modal === 'bible') launchUnifiedRoom('bible');
+          else if (target.modal === 'dictionary') launchUnifiedRoom('dictionary');
+          else if (target.modal === 'learning') launchUnifiedRoom('learning');
+          else if (target.modal === 'academic') launchUnifiedRoom('academic');
+          else if (target.modal === 'office') launchUnifiedRoom('office');
+          else if (target.modal === 'wednesday') launchUnifiedRoom('wednesday');
+          else if (target.modal === 'memory') { setWednesdayTab('memory'); setShowStudyHelper(true); }
+          else if (target.modal === 'calculator') launchUnifiedRoom('calculator');
+          else if (target.modal === 'weather') launchUnifiedRoom('weather');
+          else if (target.modal === 'system-check') setShowSystemCheck(true);
+          else if (target.modal === 'settings') setShowSettings(true);
+        }
+      }}
+      onLaunchRoom={launchUnifiedRoom}
+      onDismissCard={dismissOpenCard}
+      onToggleSplitCard={setSplitCardId}
+      onNavigateBack={() => stepBackUi()}
+      onSummonWednesday={() => {
+        setWednesdayTab('companion');
+        setShowStudyHelper(true);
+      }}
+      onCycleTheme={() => {
+        const next = themeMode === 'auto' ? 'light' : themeMode === 'light' ? 'dark' : 'auto';
+        setThemeMode(next);
+        setToast(`Theme: ${next === 'auto' ? 'Automatic Day/Night' : next === 'dark' ? 'Dark' : 'Light'}`);
+      }}
+      onChangeLang={(nextLang) => setLang(nextLang)}
+      onChangeEducationStage={(nextStage) => {
+        setEducationStage(nextStage);
+        saveEducationStage(nextStage);
+        setToast(`Study level: ${getEducationStageMeta(nextStage).label}`);
+      }}
+      onToggleSabbath={() => {
+        const nextState = toggleSabbathManual(!sabbathState.sabbathActive);
+        setQuietFocus(nextState.manualQuiet);
+        setSabbathState(nextState);
+      }}
+      onToggleQuiet={() => {
+        const nextState = toggleSabbathManual(!quietFocus);
+        setQuietFocus(nextState.manualQuiet);
+        setSabbathState(nextState);
+      }}
+      onOpenSettings={() => setShowSettings(true)}
+      onOpenBackup={() => setShowBackup(true)}
+      onOpenSystemCheck={() => setShowSystemCheck(true)}
+      onOpenFieldManual={() => setShowFieldManual(true)}
+      splitSecondaryView={splitSecondaryElement}
+    >
+      <main className="w-full overflow-x-clip">
+        <div className="app-grain" aria-hidden="true" />
 
       {carDeskModalityActive && (
         <div className={`relative z-20 mx-auto mt-3 ${containerWidth} px-3.5 sm:px-8`}>
@@ -2572,7 +2732,18 @@ export default function Pda() {
       )}
 
       <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
-        {tab === 'today' && (
+        {activeUtilityRoom && (
+          <SpatialRoomShell
+            breadcrumbs={['Home', WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt']}
+            title={WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt'}
+            subtitle={WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.sub}
+            onBack={() => stepBackUi(() => setActiveUtilityRoom(null))}
+          >
+            {renderUtilityRoomBody(activeUtilityRoom)}
+          </SpatialRoomShell>
+        )}
+
+        {tab === 'today' && !activeUtilityRoom && (
           <div className="space-y-3.5">
             
             {showHouseWelcome && (
@@ -2970,263 +3141,58 @@ export default function Pda() {
                   </div>
             </div>
 
-            <div>
-              <p className={`mb-2 text-[10px] font-bold uppercase tracking-[.18em] ${subText}`}>{t('apps')}</p>
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Apps in 2-column half-width grid underneath Holy Bible */}
+            {/* Compact Unified Quick-Access Row (All 24 rooms live in the 3-Col App Launcher below) */}
+            <div className={`rounded-2xl border p-3.5 ${cardCls}`}>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Mark VII · Unified Launcher</p>
+                  <h2 className="font-display text-base">Quick Jump (Use [^] Below for All 24 Rooms)</h2>
+                </div>
                 <Link
                   href="/library"
                   data-testid="app-tile-library"
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center no-underline transition hover:-translate-y-0.5 ${cardCls}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3 py-1.5 text-[11px] font-bold text-white no-underline"
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#45695a] text-white shadow-sm">
-                    <BookOpen size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('pocketLibrary')}</span>
-                  <span className={`text-[10px] ${subText}`}>
-                    {books.length} {books.length === 1 ? 'book' : 'books'}
-                  </span>
+                  <BookOpen size={13} /> {books.length} Books
                 </Link>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-learning"
-                  onClick={() => {
-                    setLearningSubject(undefined);
-                    setLearningView('guide');
-                    setShowLearningHub(true);
-                  }}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#4e6b8a] text-white shadow-sm">
-                    <GraduationCap size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('learningHub')}</span>
-                  <span className={`text-[10px] ${subText}`}>
-                    {sabbathState.sabbathActive ? 'Paused for Sabbath Rest' : t('learningHubSubtitle')}
-                  </span>
-                </button>
-
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <button
                   type="button"
                   data-testid="app-tile-alexandria-studio"
-                  onClick={() => setShowAlexandriaStudio(true)}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  onClick={() => launchUnifiedRoom('alexandria')}
+                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#6f5232] text-white shadow-sm">
-                    <Layers size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">Alexandria Studio</span>
-                  <span className={`text-[10px] ${subText}`}>20 Pillars · E-Ink · CAN</span>
+                  <Layers size={15} className="shrink-0 text-[#b5893a]" />
+                  <span className="truncate">Alexandria &amp; Learning</span>
                 </button>
-
                 <button
                   type="button"
-                  data-testid="app-tile-office"
-                  onClick={() => {
-                    setOfficeTab('sheets');
-                    setShowOfficeSuite(true);
-                  }}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  data-testid="app-tile-vault"
+                  onClick={() => launchUnifiedRoom('vault')}
+                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#2f6f5e] text-white shadow-sm">
-                    <FileSpreadsheet size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('sheetsAndSlides')}</span>
-                  <span className={`text-[10px] ${subText}`}>.xlsx · .pptx · .zip</span>
+                  <Lock size={15} className="shrink-0 text-emerald-500" />
+                  <span className="truncate">AES-256 Vault</span>
                 </button>
-
                 <button
                   type="button"
-                  data-testid="app-tile-calendar"
-                  onClick={() => {
-                    setScheduleSubTab('calendar');
-                    setTab('calendar');
-                  }}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  data-testid="app-tile-maps"
+                  onClick={() => launchUnifiedRoom('maps')}
+                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3d6d7a] text-white shadow-sm">
-                    <CalendarIcon size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('calendar')}</span>
-                  <span className={`text-[10px] ${subText}`}>
-                    {todayEvents.length} events · {activeTasks.length} tasks · {upcomingReminders.length} alerts
-                  </span>
+                  <Navigation size={15} className="shrink-0 text-sky-400" />
+                  <span className="truncate">GPS Maps</span>
                 </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-notes"
-                  onClick={() => setTab('notes')}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#8c6d46] text-white shadow-sm">
-                    <NotebookPen size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('notesAndJournal')}</span>
-                  <span className={`text-[10px] ${subText}`}>{store.notes.length}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-contacts"
-                  onClick={() => setTab('contacts')}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#576075] text-white shadow-sm">
-                    <Users size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('contacts')}</span>
-                  <span className={`text-[10px] ${subText}`}>{store.contacts.length}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-wednesday"
-                  onClick={() => {
-                    setWednesdayTab('companion');
-                    setShowStudyHelper(true);
-                  }}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#54755e] text-white shadow-sm">
-                    <Sparkles size={20} />
-                  </span>
-                  <span className="text-xs font-semibold tracking-wider">W.E.D.N.E.S.D.A.Y.</span>
-                  <span className={`text-[10px] ${subText}`}>{t('wednesdaySubtitle')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-usage"
-                  onClick={() => setShowUsage(true)}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#6a6378] text-white shadow-sm">
-                    <BarChart3 size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('usageInsights')}</span>
-                  <span className={`text-[10px] ${subText}`}>{t('usageSubtitle')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-academic"
-                  onClick={() => {
-                    setAcademicTab('flashcards');
-                    setShowAcademicStudio(true);
-                  }}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3c6e60] text-white shadow-sm">
-                    <Layers size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('academicStudioTitle')}</span>
-                  <span className={`text-[10px] ${subText}`}>
-                    {sabbathState.sabbathActive ? 'Paused for Sabbath Rest' : t('academicStudioSubtitle')}
-                  </span>
-                </button>
-
                 <button
                   type="button"
                   data-testid="app-tile-calculator"
-                  onClick={() => setShowCalculator(true)}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
+                  onClick={() => launchUnifiedRoom('calculator')}
+                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#47606b] text-white shadow-sm">
-                    <Calculator size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('calculatorTitle')}</span>
-                  <span className={`text-[10px] ${subText}`}>{t('calculatorSubtitle')}</span>
+                  <Calculator size={15} className="shrink-0 text-teal-400" />
+                  <span className="truncate">Calculator &amp; Ledger</span>
                 </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-stillness"
-                  onClick={() => {
-                    setStillnessDoor('meditate');
-                    setStillnessContext(undefined);
-                    setShowStillnessStudio(true);
-                  }}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#3d6b59] text-white shadow-sm">
-                    <Wind size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('stillnessStudioTitle')}</span>
-                  <span className={`line-clamp-1 text-[10px] ${subText}`}>{t('stillnessStudioSubtitle')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="app-tile-settings"
-                  onClick={() => setShowSettings(true)}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#55635d] text-white shadow-sm">
-                    <Settings size={20} />
-                  </span>
-                  <span className="text-xs font-semibold">{t('settingsSyncTitle')}</span>
-                  <span className={`line-clamp-1 text-[10px] ${subText}`}>{t('settingsSyncSubtitle')}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Meridian Utility Belt Launcher & Quick-Jump Modules */}
-            <div data-testid="card-meridian-belt" className={`rounded-2xl border p-4 ${cardCls}`}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Offline Utility Belt · 16 Modules</p>
-                  <h2 className="font-display text-lg">Meridian OS Shell &amp; Quick Tools</h2>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setLocation('/meridian?mode=phone&view=start')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
-                  >
-                    <LayoutGrid size={13} /> Metro Start
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLocation('/meridian?mode=web&view=today')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
-                  >
-                    <Monitor size={13} /> Web Desktop
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLocation('/meridian')}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-1.5 text-xs font-semibold text-white"
-                  >
-                    <Sparkles size={13} /> Open Meridian
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                {([
-                  { label: 'AES-256 Vault', sub: 'Encrypted secrets', path: '/meridian/vault', Icon: Lock, color: 'bg-slate-700' },
-                  { label: 'Finance Ledger', sub: 'Budget & CSV', path: '/meridian/ledger', Icon: Wallet, color: 'bg-emerald-700' },
-                  { label: 'Vector GPS Maps', sub: 'Waypoints & routes', path: '/meridian/maps', Icon: Navigation, color: 'bg-sky-700' },
-                  { label: 'Toolbox', sub: 'Sci calc & units', path: '/meridian/toolbox', Icon: Wrench, color: 'bg-amber-700' },
-                  { label: 'Doc Scanner', sub: 'OCR & .docx', path: '/meridian/scanner', Icon: ScanText, color: 'bg-indigo-700' },
-                  { label: 'Sketchpad', sub: '4-paper stylus', path: '/meridian/sketch', Icon: Pencil, color: 'bg-teal-700' },
-                ] as const).map(({ label, sub, path, Icon, color }) => (
-                  <button
-                    key={path}
-                    type="button"
-                    onClick={() => setLocation(path)}
-                    className={`flex min-w-0 items-center gap-2.5 rounded-xl border p-2.5 text-left transition hover:-translate-y-0.5 ${cardCls}`}
-                  >
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white ${color}`}>
-                      <Icon size={15} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold">{label}</span>
-                      <span className={`block truncate text-[10px] ${subText}`}>{sub}</span>
-                    </span>
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -5244,7 +5210,21 @@ export default function Pda() {
 
       {showAlexandriaStudio && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
-          <AlexandriaStudioModal onClose={() => stepBackUi(() => setShowAlexandriaStudio(false))} />
+          <AlexandriaStudioModal
+            onClose={() => stepBackUi(() => setShowAlexandriaStudio(false))}
+            onLaunchTool={(tool) => {
+              setShowAlexandriaStudio(false);
+              if (tool === 'dictionary') setDictWord('');
+              else if (tool === 'bible') setShowBible(true);
+              else if (tool === 'learning') {
+                setLearningView('guide');
+                setShowLearningHub(true);
+              } else if (tool === 'office') {
+                setOfficeTab('vault');
+                setShowOfficeSuite(true);
+              }
+            }}
+          />
         </div>
       )}
 
@@ -5408,7 +5388,7 @@ export default function Pda() {
             } else if (featureId === 'source-notebook-forge') {
               setLearningView('notebook');
               setShowLearningHub(true);
-            } else if (featureId === 'wednesday-ai') {
+            } else if (featureId === 'wednesday-assistant') {
               setWednesdayTab('companion');
               setShowStudyHelper(true);
             } else if (featureId === 'dictionary-multilang') {
@@ -5706,5 +5686,6 @@ export default function Pda() {
       )}
       <OfflineIndicator />
     </main>
+    </WebOsShell>
   );
 }
