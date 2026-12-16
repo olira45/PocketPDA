@@ -141,6 +141,9 @@ export default function StudyHelperModal({
   const { isDark } = useTheme();
   const { lang, setLang, t } = useI18n();
   const [modalTab, setModalTab] = useState<'companion' | 'memory' | 'vocation' | 'controls' | 'games'>(initialTab);
+  useEffect(() => {
+    setModalTab(initialTab);
+  }, [initialTab]);
   const [prefs, setPrefs] = useState<StudyHelperPrefs>(loadStudyPrefs);
   const [educationStage, setEducationStage] = useState<EducationStage>(() => propEducationStage ?? loadEducationStage());
   const [wPrefs, setWPrefs] = useState<WednesdayPrefs>(loadWednesdayPrefs);
@@ -1221,7 +1224,7 @@ export default function StudyHelperModal({
 
               <div className="rounded-2xl border border-current/15 p-3">
                 <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#45695a]">
-                  W.E.D.N.E.S.D.A.Y. &amp; Zeroth/Three Laws Ethic
+                  W.E.D.N.E.S.D.A.Y. &amp; Living Faith / Orthopraxy Ethic
                 </p>
                 <p className={`mb-2 text-[11px] font-medium ${subText}`}>{WEDNESDAY_FULL_NAME}</p>
                 <div className="grid gap-1.5 sm:grid-cols-3">

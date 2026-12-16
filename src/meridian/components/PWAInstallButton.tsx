@@ -92,7 +92,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'co
   if (variant === 'card') {
     return (
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Use your browser menu (&ldquo;Install Meridian PDA&rdquo; or &ldquo;Add to Home Screen&rdquo;) to run standalone offline.
+        Use your browser menu (&ldquo;Install Pocket PDA&rdquo; or &ldquo;Add to Home Screen&rdquo;) to run standalone offline.
       </p>
     );
   }

@@ -324,7 +324,7 @@ export const ScannerModule: React.FC<ScannerModuleProps> = ({
     const {blob} = await buildWordDocx(
       docTitle.trim() || 'Scanned Notes',
       extractedText.trim() || '(No wording extracted — refer to original scanned photo.)',
-      `Scanned with Meridian PDA (${resolution}) · ${new Date().toLocaleString()}`,
+      `Scanned with Pocket PDA (${resolution}) · ${new Date().toLocaleString()}`,
     );
     triggerBlobDownload(`${cleanName || 'scanned-notes'}.docx`, blob);
     playSuccessSound(soundEnabled);
@@ -386,7 +386,7 @@ export const ScannerModule: React.FC<ScannerModuleProps> = ({
       const docxResult = await buildWordDocx(
         title,
         extractedText.trim() || '(No wording extracted — see paired original photo.)',
-        `Scanned with Meridian PDA · Original photo: ${photoFile.name} · ${new Date().toLocaleString()}`,
+        `Scanned with Pocket PDA · Original photo: ${photoFile.name} · ${new Date().toLocaleString()}`,
       );
       const wordFile: StoredFileItem = {
         id: docxId,
@@ -547,7 +547,7 @@ export const ScannerModule: React.FC<ScannerModuleProps> = ({
                     Scan Class Notes, Pages &amp; Handouts
                   </h3>
                   <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
-                    Snap a picture of your friend&apos;s notes or upload any photo. Meridian keeps the full picture for diagrams and pulls out all the wording into editable text &amp; Word (.docx).
+                    Snap a picture of your friend&apos;s notes or upload any photo. Pocket PDA keeps the full picture for diagrams and pulls out all the wording into editable text &amp; Word (.docx).
                   </p>
                 </div>
 

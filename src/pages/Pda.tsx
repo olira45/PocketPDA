@@ -255,7 +255,7 @@ function NotePhotoPreview({ src, alt, className }: { src?: string; alt: string; 
   return <img src={resolved} alt={alt} className={className} />;
 }
 
-export default function Pda() {
+export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {}) {
   const { isDark, themeMode, setThemeMode } = useTheme();
   const { lang, setLang, t } = useI18n();
   const [, setLocation] = useLocation();
@@ -280,12 +280,14 @@ export default function Pda() {
   const displayProfile = useDisplayProfile();
   const [meridianSnap, setMeridianSnap] = useState<PDADataSnapshot | null>(null);
   const [activeUtilityRoom, setActiveUtilityRoom] = useState<UnifiedRoomId | null>(() => {
+    if (initialRoom === 'library') return 'library';
     if (typeof window === 'undefined') return null;
     const p = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/');
+    if (p[0] === 'library') return 'library';
     const sp = new URLSearchParams(window.location.search);
     const qView = (sp.get('view') || sp.get('room') || sp.get('tab') || '').toLowerCase();
     const candidate = (p[0] === 'meridian' ? (p[1] || qView || 'vault') : qView || null) as UnifiedRoomId | null;
-    const valid = new Set<string>(['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy']);
+    const valid = new Set<string>(['library', 'audiobooks', 'vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy']);
     return candidate && valid.has(candidate) ? candidate : null;
   });
   const [hardwareInitialTab, setHardwareInitialTab] = useState<SiliconLabTab>('sensors');
@@ -419,7 +421,7 @@ export default function Pda() {
 
   // Notes / Journal state
   const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal' | 'major' | 'minor'>('all');
-  const [notesMode, setNotesMode] = useState<'entries' | 'scan' | 'draw' | 'voice' | 'audiobook'>('entries');
+  const [notesMode, setNotesMode] = useState<'entries' | 'scan' | 'draw' | 'voice'>('entries');
   const [mmVaultCount, setMmVaultCount] = useState<number>(0);
   const [mmExternalQuery, setMmExternalQuery] = useState<{ query: string; nonce: number } | null>(null);
   const [mmBookRequest, setMmBookRequest] = useState<{ bookId: string; nonce: number } | null>(null);
@@ -2390,6 +2392,17 @@ export default function Pda() {
         />
       );
     }
+    if (roomId === 'audiobooks') {
+      return (
+        <div className="rounded-2xl border border-current/15 bg-slate-50 p-3 text-slate-900 sm:p-4 min-w-0">
+          <OfflineAudiobookReader
+            vaultBookCount={mmVaultCount || books.length}
+            selectedBookRequest={mmBookRequest}
+            onBookCaptured={setMmVaultCount}
+          />
+        </div>
+      );
+    }
     if (roomId === 'maps') {
       return <UnifiedGpsMap />;
     }
@@ -2407,6 +2420,7 @@ export default function Pda() {
     if (roomId === 'pedagogy') {
       return (
         <NewHopeLearningHub
+          embeddedInShell={true}
           educationStage={educationStage}
           onOpenVerse={() => setShowBible(true)}
           onNotify={(msg) => setToast(msg)}
@@ -2731,9 +2745,71 @@ export default function Pda() {
     </div>
   ) : undefined;
 
+  const activeDoorChipId =
+    currentActiveRoomId === 'notes'
+      ? notesMode === 'scan'
+        ? 'notes-scan'
+        : notesMode === 'draw'
+          ? 'notes-draw'
+          : notesMode === 'voice'
+            ? 'notes-voice'
+            : 'notes-entries'
+      : currentActiveRoomId === 'games'
+        ? activeParlorGame === 'chess' || activeParlorGame === 'battleship'
+          ? 'games-chess'
+          : activeParlorGame === 'words' || activeParlorGame === 'poetry'
+            ? 'games-words'
+            : activeParlorGame === 'memory' || activeParlorGame === 'palm'
+              ? 'games-memory'
+              : activeParlorGame === 'arcade'
+                ? 'games-arcade'
+                : 'games-classics'
+        : currentActiveRoomId === 'wednesday'
+          ? wednesdayTab === 'memory'
+            ? 'wednesday-memory'
+            : wednesdayTab === 'controls'
+              ? 'wednesday-controls'
+              : 'wednesday-companion'
+          : currentActiveRoomId;
+
+  const handleSelectDoorChip = (chipId: string, roomId: UnifiedRoomId) => {
+    if (roomId === 'notes') {
+      setNoteModal(null);
+      launchUnifiedRoom('notes');
+      if (chipId === 'notes-scan') setNotesMode('scan');
+      else if (chipId === 'notes-draw') setNotesMode('draw');
+      else if (chipId === 'notes-voice') setNotesMode('voice');
+      else setNotesMode('entries');
+      return;
+    }
+    if (roomId === 'games') {
+      closeAllOverlaysForRoomSwitch();
+      registerOpenCard('games');
+      if (chipId === 'games-chess') setActiveParlorGame('chess');
+      else if (chipId === 'games-words') setActiveParlorGame('words');
+      else if (chipId === 'games-memory') setActiveParlorGame('memory');
+      else if (chipId === 'games-arcade') setActiveParlorGame('arcade');
+      else setActiveParlorGame('classics');
+      setWednesdayTab('games');
+      setShowStudyHelper(true);
+      return;
+    }
+    if (roomId === 'wednesday') {
+      closeAllOverlaysForRoomSwitch();
+      registerOpenCard('wednesday');
+      if (chipId === 'wednesday-memory') setWednesdayTab('memory');
+      else if (chipId === 'wednesday-controls') setWednesdayTab('controls');
+      else setWednesdayTab('companion');
+      setShowStudyHelper(true);
+      return;
+    }
+    launchUnifiedRoom(roomId);
+  };
+
   return (
     <WebOsShell
       activeRoom={currentActiveRoomId}
+      activeDoorChipId={activeDoorChipId}
       openCards={openCards}
       splitCardId={splitCardId}
       isTabletSplitEligible={displayProfile.formFactor === 'TABLET' || displayProfile.formFactor === 'DESKTOP_WEB'}
@@ -2779,6 +2855,7 @@ export default function Pda() {
         }
       }}
       onLaunchRoom={launchUnifiedRoom}
+      onSelectDoorChip={handleSelectDoorChip}
       onDismissCard={dismissOpenCard}
       onToggleSplitCard={setSplitCardId}
       onNavigateBack={() => stepBackUi()}
@@ -2864,7 +2941,17 @@ export default function Pda() {
         </div>
       )}
 
-      <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-3 min-w-0 overflow-x-clip pb-36 ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-4 sm:px-8`}>
+      <section
+        className={
+          activeUtilityRoom && activeUtilityRoom !== 'library'
+            ? 'relative z-10 min-h-full w-full'
+            : `relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto min-w-0 overflow-x-clip ${
+                tab === 'today' && !activeUtilityRoom
+                  ? `mt-3 pb-10 ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-4 sm:px-8`
+                  : 'w-full'
+              }`
+        }
+      >
         {activeUtilityRoom === 'library' && (
           <Library
             embeddedInShell={true}
@@ -2874,9 +2961,21 @@ export default function Pda() {
 
         {activeUtilityRoom && activeUtilityRoom !== 'library' && (
           <SpatialRoomShell
-            breadcrumbs={['Home', WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt']}
-            title={WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt'}
-            subtitle={WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.sub}
+            breadcrumbs={
+              activeUtilityRoom === 'audiobooks'
+                ? ['Home', t('doorReadListen'), 'Audiobooks']
+                : ['Home', WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Pocket PDA']
+            }
+            title={
+              activeUtilityRoom === 'audiobooks'
+                ? 'Audiobooks'
+                : WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Pocket PDA'
+            }
+            subtitle={
+              activeUtilityRoom === 'audiobooks'
+                ? 'Offline Books & Calm Read-Along Voice'
+                : WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.sub
+            }
             onBack={() => stepBackUi(() => setActiveUtilityRoom(null))}
           >
             {renderUtilityRoomBody(activeUtilityRoom)}
@@ -2884,7 +2983,7 @@ export default function Pda() {
         )}
 
         {tab === 'today' && !activeUtilityRoom && (
-          <div className="space-y-3.5 pb-36">
+          <div className="space-y-3.5 pb-6">
             {/* 1. Compact 6 Clear Doors Strip */}
             <div data-testid="living-room-six-doors" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {SIX_CLEAR_DOORS.map((door) => (
@@ -3657,7 +3756,7 @@ export default function Pda() {
           <SpatialRoomShell
             breadcrumbs={['Home', t('doorNotesScan')]}
             title={t('doorNotesScan')}
-            subtitle="Notes · Camera & Scan · Draw · Voice · Books & Audio"
+            subtitle="Notes · Camera & Scan · Draw · Voice"
             onBack={() => stepBackUi(() => setTab('today'))}
           >
           <div className="space-y-4 min-w-0">
@@ -3692,14 +3791,6 @@ export default function Pda() {
                 className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'voice' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
               >
                 <Mic size={13} className="shrink-0" /> <span>Voice</span>
-              </button>
-              <button
-                type="button"
-                data-testid="notes-pill-audiobook"
-                onClick={() => setNotesMode('audiobook')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
-              >
-                <Volume2 size={13} className="shrink-0" /> <span>Books &amp; Audio</span>
               </button>
             </div>
 
@@ -3753,13 +3844,6 @@ export default function Pda() {
                   ) : (
                     <p className="py-6 text-center text-xs text-slate-500">Loading Voice Memos…</p>
                   )
-                )}
-                {notesMode === 'audiobook' && (
-                  <OfflineAudiobookReader
-                    vaultBookCount={mmVaultCount || books.length}
-                    selectedBookRequest={mmBookRequest}
-                    onBookCaptured={setMmVaultCount}
-                  />
                 )}
               </div>
             ) : (
@@ -4281,33 +4365,22 @@ export default function Pda() {
         </div>
       )}
 
-      {/* Note Editor Room */}
+      {/* Note Editor Room (Unified HOME > NOTES & SCAN breadcrumb, zero duplicated outer tabs) */}
       {noteModal && (
         <SpatialRoomShell
           zIndexClass="z-50"
-          backLabel="Notes"
-          breadcrumbs={['Home', 'Notes & Journal', noteModal.kind === 'journal' ? 'Daily Journal' : 'Quick Note']}
-          title={noteModal.kind === 'journal' ? 'Daily Journal' : 'Quick Note'}
+          backLabel={t('doorNotesScan')}
+          breadcrumbs={['Home', t('doorNotesScan')]}
+          title={noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')}
           onBack={() => stepBackUi(() => setNoteModal(null))}
           contentClassName="mx-auto w-full max-w-3xl px-3.5 py-4 sm:px-6 sm:py-5"
         >
           <form onSubmit={saveNoteModal} className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${cardCls}`}>
             <div className="space-y-3 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="grid flex-1 grid-cols-2 gap-1.5">
-                  {(['note', 'journal'] as const).map(k => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setNoteModal({ ...noteModal, kind: k })}
-                      className={`rounded-xl border py-1.5 text-xs font-semibold capitalize ${
-                        (noteModal.kind || 'note') === k ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/15'
-                      }`}
-                    >
-                      {k === 'journal' ? 'Daily Journal' : 'Quick Note'}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-full bg-[#45695a]/15 px-2.5 py-1 text-[11px] font-bold text-[#45695a] dark:text-[#b7d6c6]">
+                  {noteModal.kind === 'journal' ? t('dailyJournal') : t('quickNote')}
+                </span>
                 <button
                   type="button"
                   onClick={() => setShowNoteTemplates(v => !v)}

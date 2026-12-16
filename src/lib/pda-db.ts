@@ -308,8 +308,8 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.3: One House';
-export const APP_VERSION = '7.3.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.3.1: Clean House';
+export const APP_VERSION = '7.3.1';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,
@@ -340,16 +340,68 @@ export function toLocalDateIso(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+const MERIDIAN_SEED_MIGRATED_KEY = 'pocket-pda-meridian-seed-migrated-v1';
+
 export function loadPdaStore(): PdaStore {
   const capabilityReceipt = persistCapabilityReceiptToDb();
   try {
     const raw = localStorage.getItem(PDA_STORAGE_KEY);
     if (!raw) return { ...EMPTY_PDA_STORE, capabilityReceipt };
     const parsed = JSON.parse(raw) as Partial<PdaStore>;
+    const rawNotes = Array.isArray(parsed.notes) ? parsed.notes : [];
+    const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+
+    let notes = rawNotes;
+    let tasks = rawTasks;
+    const migratedBefore = localStorage.getItem(MERIDIAN_SEED_MIGRATED_KEY) === '1';
+    if (!migratedBefore) {
+      let changed = false;
+      notes = rawNotes.map(note => {
+        const titleTrimmed = (note.title || '').trim();
+        const isUntouchedLegacySeed =
+          /^Welcome to Meridian PDA/i.test(titleTrimmed) &&
+          (note.id.startsWith('not-') || note.id.startsWith('seed-') || /run Meridian standalone/i.test(note.body || '') || /Meridian is designed as/i.test(note.body || ''));
+        if (!isUntouchedLegacySeed) return note;
+        changed = true;
+        const cleanedBody = (note.body || '')
+          .replace(/Welcome to Meridian PDA[^.\n]*/gi, 'Welcome to Pocket PDA')
+          .replace(/run Meridian standalone/gi, 'run Pocket PDA standalone')
+          .replace(/Meridian is designed as/gi, 'Pocket PDA is designed as')
+          .replace(/Meridian PDA/gi, 'Pocket PDA')
+          .replace(/\bMeridian OS\b/gi, 'Pocket PDA OS');
+        return {
+          ...note,
+          title: 'Welcome to Pocket PDA — Offline Edition',
+          body: cleanedBody,
+          updatedAt: Date.now(),
+        };
+      });
+
+      tasks = rawTasks.map(task => {
+        if ((task.title || '').trim() === 'Install Meridian PDA to Home Screen') {
+          changed = true;
+          return { ...task, title: 'Install Pocket PDA to Home Screen' };
+        }
+        return task;
+      });
+
+      if (changed) {
+        try {
+          localStorage.setItem(
+            PDA_STORAGE_KEY,
+            JSON.stringify({ ...parsed, tasks, notes })
+          );
+        } catch {}
+      }
+      try {
+        localStorage.setItem(MERIDIAN_SEED_MIGRATED_KEY, '1');
+      } catch {}
+    }
+
     return {
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+      tasks,
       events: Array.isArray(parsed.events) ? parsed.events : [],
-      notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+      notes,
       reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
       contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],

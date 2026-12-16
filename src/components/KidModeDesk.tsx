@@ -1039,8 +1039,8 @@ export default function KidModeDesk({
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
         className="sticky top-0 z-40 border-b border-white/10 bg-[#04070b]/95 text-[11px] font-semibold text-slate-100 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-10 max-w-5xl items-center justify-between gap-2 px-3">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex h-10 max-w-5xl items-center justify-between gap-1.5 overflow-hidden px-2.5 sm:px-3">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
             {activity !== 'home' ? (
               <button
                 type="button"
@@ -1049,28 +1049,28 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('home');
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-[#366b58] px-3 py-1 text-[11px] font-extrabold text-white"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#366b58] px-2.5 py-1 text-[10px] font-extrabold text-white"
               >
-                <ArrowLeft size={13} /> Kid Home
+                <ArrowLeft size={12} /> Kid Home
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleHeaderTap}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-0.5 font-display text-xs font-extrabold tracking-tight text-emerald-200"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2 py-0.5 font-display text-[11px] font-extrabold tracking-tight text-emerald-200"
               >
                 Pocket PDA Kids
               </button>
             )}
           </div>
 
-          <span className="font-mono text-[11px] font-semibold text-slate-300">{nowTime}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[10px] font-semibold text-slate-300">{nowTime}</span>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <div
               role="group"
               aria-label="Language"
-              className="flex items-center rounded-full border border-white/15 bg-white/5 p-0.5"
+              className="flex shrink-0 items-center rounded-full border border-white/15 bg-white/5 p-0.5"
             >
               {(Object.keys(APP_LANG_LABELS) as AppLang[]).map(code => (
                 <button
@@ -1081,7 +1081,7 @@ export default function KidModeDesk({
                     playAppSound('tap', { kidMode: true });
                     setLang(code);
                   }}
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition ${
+                  className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-extrabold transition ${
                     lang === code
                       ? 'bg-emerald-500 text-slate-950'
                       : 'text-slate-300 hover:text-white'
@@ -1099,9 +1099,9 @@ export default function KidModeDesk({
                 setGateInput('');
                 setGateError('');
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[10px] font-extrabold text-amber-200 hover:bg-amber-500/25"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 hover:bg-amber-500/25"
             >
-              <Lock size={11} /> Grown-Up Desk
+              <Lock size={10} /> Grown-Up Desk
             </button>
           </div>
         </div>

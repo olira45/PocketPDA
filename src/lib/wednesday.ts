@@ -157,21 +157,21 @@ export interface WednesdayReply {
 }
 
 export const WEDNESDAY_FULL_NAME =
-  'Working Everyday Data Network Engine System Designed And Yours';
+  'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding';
 
 export const WEDNESDAY_IDENTITY_LINE =
-  'I am your Working Everyday Data Network Engine System Designed And Yours, or W.E.D.N.E.S.D.A.Y. for short.';
+  'I am your Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding companion — W.E.D.N.E.S.D.A.Y. for short.';
 
 export const WEDNESDAY_ACRONYM = [
-  { letter: 'W', word: 'Working', detail: 'Task, study, and practical productivity workflows built on daily diligence' },
-  { letter: 'E', word: 'Everyday', detail: 'Steady daily companion for reading, schedule, prayer windows, and review' },
-  { letter: 'D', word: 'Data', detail: 'Organized access across books, notes, flashcards, schedules, and files' },
-  { letter: 'N', word: 'Network', detail: 'Connects PDA tabs, citations, contacts, and optional cloud/OER sync' },
-  { letter: 'E', word: 'Engine', detail: 'On-device core processing library searches, OCR, TTS, and study tools' },
-  { letter: 'S', word: 'System', detail: 'Unified offline-first Pocket PDA and Android workspace' },
-  { letter: 'D', word: 'Designed', detail: 'Thoughtfully shaped around peace, clarity, and academic rigor' },
-  { letter: 'A', word: 'And', detail: 'Grounded alongside your conscience, Scripture, and A Living Faith' },
-  { letter: 'Y', word: 'Yours', detail: 'Private, local-first, and serving your judgment without tracking or lock-in' },
+  { letter: 'W', word: 'Work-based', detail: 'Task, study, and practical craftsmanship built on daily diligence' },
+  { letter: 'E', word: 'Engine', detail: 'On-device core running library searches, OCR, TTS, and study tools' },
+  { letter: 'D', word: 'Data', detail: 'Structured access across books, notes, flashcards, schedules, and files' },
+  { letter: 'N', word: 'Networking', detail: 'Connects PDA tabs, citations, contacts, and encrypted local-first sync' },
+  { letter: 'E', word: 'Execution', detail: 'Deterministic command runner taking action cleanly with undo safety' },
+  { letter: 'S', word: 'System', detail: 'Unified offline-first Pocket PDA workspace across Phone, Desktop, Car & TV' },
+  { letter: 'D', word: 'Disciplined', detail: 'Living Faith and Orthopraxy guardrails honoring Christ and conscientious pacing' },
+  { letter: 'A', word: 'Analysis', detail: 'Verifies answers from your real books, formulas, and primary sources' },
+  { letter: 'Y', word: 'Yielding', detail: 'Serves your judgment humbly without tracking, cloud lock-in, or nagging' },
 ] as const;
 
 export function getDeviceCapabilitiesSummary(): string {

@@ -6,9 +6,9 @@ export const WEDNESDAY_IDENTITY = {
   /** Formal engineering designation (Commit #039) — used in System Check & technical specs */
   formalAcronym:
     'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding',
-  /** Warm parlor greeting — used in HouseWelcomeBanner & WednesdayParlor */
+  /** Canonical Commit #039 designation */
   houseGreetingAcronym:
-    'Working Everyday Data Network Engine System Designed And Yours',
+    'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding',
   personaPronouns: 'he/him',
   stewardRole: 'Humble steward of the House; Christ remains the sole Cornerstone.',
   releaseTag: 'MarkVI-Colossal-V6.1.3'

@@ -24,7 +24,7 @@ const EN_STRINGS = {
   universalSuite: 'Universal Suite',
   wednesday: 'Wednesday',
   wednesdayIdentityLine:
-    'I am your Working Everyday Data Network Engine System Designed And Yours, or W.E.D.N.E.S.D.A.Y. for short.',
+    'I am your Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding companion — W.E.D.N.E.S.D.A.Y. for short.',
   readingNook: 'Reading nook',
   tasks: 'Tasks',
   calendar: 'Calendar',
@@ -405,7 +405,7 @@ const ES_STRINGS: Partial<Record<I18nKey, string>> = {
   universalSuite: 'Suite Universal',
   wednesday: 'Wednesday',
   wednesdayIdentityLine:
-    'Soy tu Working Everyday Data Network Engine System Designed And Yours, o W.E.D.N.E.S.D.A.Y. para abreviar.',
+    'Soy tu compañero W.E.D.N.E.S.D.A.Y. (Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding).',
   readingNook: 'Rincón de lectura',
   tasks: 'Tareas',
   calendar: 'Calendario',
@@ -784,7 +784,7 @@ const FR_STRINGS: Partial<Record<I18nKey, string>> = {
   universalSuite: 'Suite Universelle',
   wednesday: 'Wednesday',
   wednesdayIdentityLine:
-    'Je suis votre Working Everyday Data Network Engine System Designed And Yours, ou W.E.D.N.E.S.D.A.Y. en abrégé.',
+    'Je suis votre compagnon W.E.D.N.E.S.D.A.Y. (Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding).',
   readingNook: 'Coin lecture',
   tasks: 'Tâches',
   calendar: 'Calendrier',

@@ -36,6 +36,7 @@ import {
   Sun,
   Tv,
   Users,
+  Volume2,
   Wallet,
   Wind,
   Wrench,
@@ -57,6 +58,7 @@ export type UnifiedRoomId =
   | 'library'
   | 'bible'
   | 'dictionary'
+  | 'audiobooks'
   | 'notes'
   | 'contacts'
   | 'games'
@@ -97,6 +99,12 @@ export interface WebOsAppLauncherItem {
   readonly Icon: React.ElementType;
 }
 
+export interface DoorSubRoomChip {
+  readonly chipId: string;
+  readonly label: string;
+  readonly roomId: UnifiedRoomId;
+}
+
 export interface ClearDoorItem {
   readonly id: string;
   readonly roomId: UnifiedRoomId;
@@ -104,6 +112,7 @@ export interface ClearDoorItem {
   readonly sub: Record<AppLang, string>;
   readonly accent: string;
   readonly Icon: React.ElementType;
+  readonly subRooms: readonly DoorSubRoomChip[];
 }
 
 export const SIX_CLEAR_DOORS: readonly ClearDoorItem[] = [
@@ -112,80 +121,138 @@ export const SIX_CLEAR_DOORS: readonly ClearDoorItem[] = [
     roomId: 'library',
     titleKey: 'doorReadListen',
     sub: {
-      en: 'Books, Bible, Timeline, Dictionary & Audio',
-      es: 'Libros, Biblia, Línea del Tiempo y Audio',
-      fr: 'Livres, Bible, Chronologie, Dico & Audio',
+      en: 'Library, Holy Bible, Dictionary & Audiobooks',
+      es: 'Biblioteca, Biblia, Diccionario y Audiolibros',
+      fr: 'Bibliothèque, Bible, Dictionnaire & Audio',
     },
     accent: 'bg-[#2a5c4b]',
     Icon: BookOpen,
+    subRooms: [
+      { chipId: 'library', label: 'Library', roomId: 'library' },
+      { chipId: 'bible', label: 'Holy Bible', roomId: 'bible' },
+      { chipId: 'dictionary', label: 'Dictionary', roomId: 'dictionary' },
+      { chipId: 'audiobooks', label: 'Audiobooks', roomId: 'audiobooks' },
+    ],
   },
   {
     id: 'notes-scan',
     roomId: 'notes',
     titleKey: 'doorNotesScan',
     sub: {
-      en: 'Write, Draw, Camera, Scan OCR & Voice',
-      es: 'Escribir, Dibujar, Cámara, OCR y Voz',
-      fr: 'Écrire, Dessiner, Caméra, OCR & Voix',
+      en: 'Notes, Camera & Scan, Draw & Voice',
+      es: 'Notas, Cámara y Escaneo, Dibujar y Voz',
+      fr: 'Notes, Caméra & Scan, Dessin & Voix',
     },
     accent: 'bg-[#6e5536]',
     Icon: NotebookPen,
+    subRooms: [
+      { chipId: 'notes-entries', label: 'Notes', roomId: 'notes' },
+      { chipId: 'notes-scan', label: 'Camera & Scan', roomId: 'notes' },
+      { chipId: 'notes-draw', label: 'Draw', roomId: 'notes' },
+      { chipId: 'notes-voice', label: 'Voice', roomId: 'notes' },
+    ],
   },
   {
     id: 'study-grow',
     roomId: 'pedagogy',
     titleKey: 'doorStudyGrow',
     sub: {
-      en: 'New Hope Studio, Learning & Symmetry',
-      es: 'Estudio New Hope, Aprendizaje y Simetría',
-      fr: 'Studio New Hope, Apprentissage & Symétrie',
+      en: 'New Hope Studio, Learning, Alexandria & Stillness',
+      es: 'Estudio New Hope, Aprendizaje, Alejandría y Quietud',
+      fr: 'Studio New Hope, Apprentissage, Alexandrie & Calme',
     },
     accent: 'bg-[#51326b]',
     Icon: GraduationCap,
+    subRooms: [
+      { chipId: 'pedagogy', label: 'New Hope Studio', roomId: 'pedagogy' },
+      { chipId: 'learning', label: 'Learning Centers', roomId: 'learning' },
+      { chipId: 'alexandria', label: 'Alexandria 20', roomId: 'alexandria' },
+      { chipId: 'academic', label: 'Academic', roomId: 'academic' },
+      { chipId: 'office', label: 'Office', roomId: 'office' },
+      { chipId: 'stillness', label: 'Stillness', roomId: 'stillness' },
+    ],
   },
   {
     id: 'plan-life',
     roomId: 'schedule',
     titleKey: 'doorPlanLife',
     sub: {
-      en: 'Calendar, Tasks, Weather, Calc & Maps',
-      es: 'Calendario, Tareas, Clima, Calc y Mapas',
-      fr: 'Calendrier, Tâches, Météo, Calc & Cartes',
+      en: 'Calendar, Calculator, Weather, Maps, Vault & Files',
+      es: 'Calendario, Calculadora, Clima, Mapas, Bóveda y Archivos',
+      fr: 'Calendrier, Calculatrice, Météo, Cartes, Coffre & Fichiers',
     },
     accent: 'bg-[#2a5766]',
     Icon: Calendar,
+    subRooms: [
+      { chipId: 'schedule', label: 'Calendar & Tasks', roomId: 'schedule' },
+      { chipId: 'calculator', label: 'Calculator', roomId: 'calculator' },
+      { chipId: 'weather', label: 'Weather', roomId: 'weather' },
+      { chipId: 'maps', label: 'GPS Maps', roomId: 'maps' },
+      { chipId: 'contacts', label: 'Contacts', roomId: 'contacts' },
+      { chipId: 'vault', label: 'AES-256 Vault', roomId: 'vault' },
+      { chipId: 'ledger', label: 'Finance & Habits', roomId: 'ledger' },
+      { chipId: 'files', label: 'Files', roomId: 'files' },
+    ],
   },
   {
     id: 'games-play',
     roomId: 'games',
     titleKey: 'doorGamesPlay',
     sub: {
-      en: 'Board Games, Chess, Word Rack & Atari',
-      es: 'Juegos de Mesa, Ajedrez, Palabras y Atari',
-      fr: 'Jeux de Société, Échecs, Mots & Atari',
+      en: 'Board Games, Chess, Word Rack, Memory & Atari',
+      es: 'Juegos de Mesa, Ajedrez, Palabras, Memoria y Atari',
+      fr: 'Jeux de Société, Échecs, Mots, Mémoire & Atari',
     },
     accent: 'bg-[#4f3d63]',
     Icon: Gamepad2,
+    subRooms: [
+      { chipId: 'games-classics', label: 'Classic Board Games', roomId: 'games' },
+      { chipId: 'games-chess', label: 'Chess & Battleship', roomId: 'games' },
+      { chipId: 'games-words', label: 'Word Rack & Poetry', roomId: 'games' },
+      { chipId: 'games-memory', label: 'Memory & Folio', roomId: 'games' },
+      { chipId: 'games-arcade', label: '64-Bit Atari', roomId: 'games' },
+    ],
   },
   {
     id: 'ask-wednesday',
     roomId: 'wednesday',
     titleKey: 'doorAskWednesday',
     sub: {
-      en: 'Gentle Offline Study Companion',
-      es: 'Compañero de Estudio Offline',
-      fr: 'Compagnon d’Étude Hors-Ligne',
+      en: 'Companion, Ledger & Controls',
+      es: 'Compañero, Registro y Controles',
+      fr: 'Compagnon, Registre & Contrôles',
     },
     accent: 'bg-[#2d5948]',
     Icon: Sparkles,
+    subRooms: [
+      { chipId: 'wednesday-companion', label: 'Companion', roomId: 'wednesday' },
+      { chipId: 'wednesday-memory', label: 'Ledger', roomId: 'wednesday' },
+      { chipId: 'wednesday-controls', label: 'Controls', roomId: 'wednesday' },
+    ],
   },
 ];
+
+export function findDoorForRoom(roomId: UnifiedRoomId): ClearDoorItem | null {
+  if (roomId === 'home') return null;
+  if (roomId === 'sketch' || roomId === 'scanner' || roomId === 'voice') {
+    return SIX_CLEAR_DOORS.find((d) => d.id === 'notes-scan') ?? null;
+  }
+  if (roomId === 'habits') {
+    return SIX_CLEAR_DOORS.find((d) => d.id === 'plan-life') ?? null;
+  }
+  return (
+    SIX_CLEAR_DOORS.find(
+      (d) => d.roomId === roomId || d.subRooms.some((s) => s.roomId === roomId),
+    ) ?? null
+  );
+}
 
 export const WEBOS_APP_CATALOG: readonly WebOsAppLauncherItem[] = [
   // Column 1 / Study & Reading
   { id: 'library', label: 'Library Vault', sub: '40 Offline EPUBs', category: 'study', accent: 'bg-[#2a5c4b]', Icon: BookOpen },
   { id: 'bible', label: 'Holy Bible', sub: '66 Books · KJV', category: 'study', accent: 'bg-[#36594d]', Icon: BookMarked },
   { id: 'dictionary', label: 'Dictionary', sub: 'EN / ES / FR', category: 'study', accent: 'bg-[#284c63]', Icon: Compass },
+  { id: 'audiobooks', label: 'Audiobooks', sub: 'Read-Along & Saved Books', category: 'study', accent: 'bg-[#356352]', Icon: Volume2 },
   { id: 'learning', label: 'Learning Hub', sub: '6 Centers + RAG', category: 'study', accent: 'bg-[#3a5575]', Icon: GraduationCap },
   { id: 'pedagogy', label: 'New Hope Studio', sub: 'Timeline · Mirrors · Mentor', category: 'study', accent: 'bg-[#51326b]', Icon: Sparkles },
   { id: 'alexandria', label: 'Alexandria 20', sub: '20 Pillars · CAN', category: 'study', accent: 'bg-[#6b4f2b]', Icon: Layers },
@@ -217,6 +284,7 @@ export const WEBOS_APP_CATALOG: readonly WebOsAppLauncherItem[] = [
 
 export interface WebOsShellProps {
   readonly activeRoom: UnifiedRoomId;
+  readonly activeDoorChipId?: string;
   readonly openCards: readonly WebOsCard[];
   readonly splitCardId: UnifiedRoomId | null;
   readonly isTabletSplitEligible: boolean;
@@ -232,6 +300,7 @@ export interface WebOsShellProps {
   readonly onJustTypeChange: (q: string) => void;
   readonly onSelectSearchHit: (hit: GlobalSearchHit) => void;
   readonly onLaunchRoom: (id: UnifiedRoomId) => void;
+  readonly onSelectDoorChip?: (chipId: string, roomId: UnifiedRoomId) => void;
   readonly onDismissCard: (id: UnifiedRoomId) => void;
   readonly onToggleSplitCard: (id: UnifiedRoomId | null) => void;
   readonly onNavigateBack: () => void;
@@ -251,6 +320,7 @@ export interface WebOsShellProps {
 
 export const WebOsShell: React.FC<WebOsShellProps> = ({
   activeRoom,
+  activeDoorChipId,
   openCards,
   splitCardId,
   isTabletSplitEligible,
@@ -266,6 +336,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
   onJustTypeChange,
   onSelectSearchHit,
   onLaunchRoom,
+  onSelectDoorChip,
   onDismissCard,
   onToggleSplitCard,
   onNavigateBack,
@@ -355,17 +426,29 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
     }
   };
 
+  const activeDoor = useMemo(() => findDoorForRoom(activeRoom), [activeRoom]);
+
+  const handleSelectChip = (chip: DoorSubRoomChip) => {
+    setLauncherOpen(false);
+    setDeckOpen(false);
+    if (onSelectDoorChip) {
+      onSelectDoorChip(chip.chipId, chip.roomId);
+    } else {
+      onLaunchRoom(chip.roomId);
+    }
+  };
+
   return (
     <div
       data-testid="webos-shell"
-      className={`relative min-h-[100dvh] w-full overflow-x-clip ${
+      className={`flex h-[100dvh] w-full flex-col overflow-hidden ${
         isDark
           ? 'bg-gradient-to-b from-[#070e18] via-[#0a1620] to-[#081513] text-[#e8eef2]'
           : 'bg-[#f4f2ea] text-[#223831]'
       }`}
     >
       {/* 1. THIN BLACK PALM webOS TOP STATUS BAR */}
-      <header className="sticky top-0 z-40 flex h-9 w-full items-center justify-between border-b border-white/10 bg-[#04070b]/95 px-3 text-[11px] font-semibold text-slate-100 backdrop-blur-md">
+      <header className="z-40 flex h-9 shrink-0 w-full items-center justify-between border-b border-white/10 bg-[#04070b]/95 px-3 text-[11px] font-semibold text-slate-100 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {activeRoom !== 'home' && (
             <button
@@ -613,6 +696,53 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
         </div>
       )}
 
+      {/* 1b. "IN THIS DOOR" HORIZONTAL SUB-ROOM BAR (Instant 1-Tap Access to Every App in the Active Door) */}
+      {activeDoor && !deckOpen && (
+        <nav
+          data-testid="in-this-door-bar"
+          aria-label="In This Door"
+          className={`shrink-0 border-b px-3 py-1.5 ${
+            isDark
+              ? 'border-white/10 bg-[#0b151e]/95 text-slate-100'
+              : 'border-[#ddd8c8] bg-[#faf8f1] text-[#223831]'
+          }`}
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto no-scrollbar">
+            <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider opacity-65">
+              In This Door:
+            </span>
+            {activeDoor.subRooms.map((chip) => {
+              const isChipActive =
+                activeDoorChipId
+                  ? activeDoorChipId === chip.chipId
+                  : activeRoom === chip.roomId;
+              return (
+                <button
+                  key={chip.chipId}
+                  type="button"
+                  data-testid={`door-chip-${chip.chipId}`}
+                  onClick={() => handleSelectChip(chip)}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                    isChipActive
+                      ? 'bg-[#45695a] text-white shadow-sm'
+                      : isDark
+                        ? 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+                        : 'border border-[#d5d0be] bg-white text-[#263e37] hover:bg-[#eef2ee]'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* DEDICATED SCROLLABLE STAGE (Sits Above Footer Dock — Never Covered by Bottom Bar) */}
+      <div
+        data-testid="webos-scroll-viewport"
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-clip pb-8"
+      >
       {/* 2. LIVING-ROOM HEADER CONTROLS (1-Tap Language + Grade/Age) & "JUST TYPE" BAR */}
       {activeRoom === 'home' && !deckOpen && (
         <div className="mx-auto mt-2.5 w-full max-w-4xl space-y-2 px-3.5 sm:px-8">
@@ -881,7 +1011,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
       )}
 
       {/* 4. MAIN VIEWPORT (Supports Tablet 2-Card Split View!) */}
-      <div className="pb-36">
+      <div>
         {isTabletSplitEligible && splitSecondaryView ? (
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 pt-3 lg:grid-cols-2">
             <div className="min-w-0 rounded-2xl border border-emerald-400/20">{children}</div>
@@ -903,25 +1033,26 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
           children
         )}
       </div>
+      </div>
 
       {/* 5. TRANSLUCENT APP LAUNCHER DRAWER ("6 Clear Doors" Simple Mode by Default) */}
       {launcherOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-sm"
           onClick={() => setLauncherOpen(false)}
         >
           <div
             data-testid="webos-app-launcher"
             onClick={(e) => e.stopPropagation()}
-            className="mb-20 max-h-[78dvh] w-[min(96vw,680px)] overflow-y-auto rounded-3xl border border-emerald-400/30 bg-[#08121c]/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl"
+            className="mb-20 max-h-[78dvh] w-[min(96vw,700px)] overflow-y-auto rounded-3xl border border-emerald-400/30 bg-[#08121c]/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-                  {showAllRooms ? 'All Rooms Directory' : 'One House · Simple Mode'}
+                  {showAllRooms ? 'All Rooms Directory' : 'One House · 6 Clear Doors'}
                 </p>
                 <h2 className="text-sm font-extrabold">
-                  {showAllRooms ? `All ${WEBOS_APP_CATALOG.length} Rooms` : '6 Clear Doors'}
+                  {showAllRooms ? `All ${WEBOS_APP_CATALOG.length} Rooms` : '6 Clear Doors & Apps'}
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -958,33 +1089,51 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
             </div>
 
             {!showAllRooms ? (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {SIX_CLEAR_DOORS.map((door) => {
-                  const active = activeRoom === door.roomId;
+                  const active = activeDoor?.id === door.id || activeRoom === door.roomId;
                   return (
-                    <button
+                    <div
                       key={door.id}
-                      type="button"
                       data-testid={`clear-door-${door.id}`}
-                      onClick={() => {
-                        setLauncherOpen(false);
-                        setDeckOpen(false);
-                        onLaunchRoom(door.roomId);
-                      }}
-                      className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 ${
+                      className={`flex flex-col rounded-2xl border p-3 text-left transition ${
                         active
-                          ? 'border-emerald-400 bg-emerald-500/20'
-                          : 'border-white/12 bg-white/5 hover:border-emerald-400/45 hover:bg-white/10'
+                          ? 'border-emerald-400 bg-emerald-500/15'
+                          : 'border-white/12 bg-white/5 hover:border-emerald-400/45'
                       }`}
                     >
-                      <span className={`grid h-10 w-10 place-items-center rounded-2xl text-white shadow ${door.accent}`}>
-                        <door.Icon size={19} />
-                      </span>
-                      <span className="mt-2.5 text-xs font-extrabold text-slate-100">{t(door.titleKey)}</span>
-                      <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-300">
-                        {door.sub[lang]}
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLauncherOpen(false);
+                          setDeckOpen(false);
+                          onLaunchRoom(door.roomId);
+                        }}
+                        className="flex items-center gap-2.5 text-left"
+                      >
+                        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white shadow ${door.accent}`}>
+                          <door.Icon size={18} />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-extrabold text-slate-100">{t(door.titleKey)}</span>
+                          <span className="block truncate text-[10px] text-slate-300">
+                            {door.sub[lang]}
+                          </span>
+                        </div>
+                      </button>
+                      <div className="mt-2.5 flex flex-wrap gap-1">
+                        {door.subRooms.map((chip) => (
+                          <button
+                            key={chip.chipId}
+                            type="button"
+                            onClick={() => handleSelectChip(chip)}
+                            className="rounded-full border border-white/15 bg-black/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:border-emerald-400 hover:bg-emerald-500/20"
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -1021,8 +1170,8 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
         </div>
       )}
 
-      {/* 6. ICONIC 5-ICON BOTTOM "WAVE LAUNCHER" + GLOWING GESTURE BAR */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center pb-[max(0.3rem,env(safe-area-inset-bottom))]">
+      {/* 6. DEDICATED BOTTOM WAVE LAUNCHER FOOTER BAR (Outside Scrolling Viewport — Never Covers Content) */}
+      <footer className="relative z-30 flex shrink-0 flex-col items-center border-t border-emerald-400/20 bg-[#071019]/95 px-2 pt-1.5 pb-[max(0.3rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         {/* Slimmer 5-Icon Wave Dock */}
         <nav
           aria-label="Wave Launcher"
@@ -1134,7 +1283,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
             <Sparkles size={10} />
           </button>
         </div>
-      </div>
+      </footer>
     </div>
   );
 };

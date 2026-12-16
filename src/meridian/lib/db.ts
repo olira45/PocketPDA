@@ -130,7 +130,7 @@ export function exportEventsToICS(events: CalendarEvent[]): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Meridian PDA//Offline Calendar 2026//EN',
+    'PRODID:-//Pocket PDA//Offline Calendar 2026//EN',
   ];
 
   for (const ev of events) {

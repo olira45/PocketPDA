@@ -15,7 +15,6 @@ import {
   Sparkles,
   Square,
   ShieldCheck,
-  AlertCircle,
 } from 'lucide-react';
 import {
   OfflineAssistantMode,
@@ -268,8 +267,8 @@ export function OfflineWorkbench({
     } catch {
       setVisionError(
         target === 'screen'
-          ? 'Screen capture cancelled or unavailable. Use "Load Screenshot" to inspect any saved phone screenshot offline.'
-          : 'Camera permission was declined or unavailable. You can still load any photo or screenshot offline.'
+          ? 'Screen view was closed or is unavailable here. Tap "Load Screenshot" to inspect any saved image offline.'
+          : 'Live preview is unavailable on this device or permission was declined. Tap "Take Photo" to snap with your native camera or load a photo offline.'
       );
     }
   };
@@ -523,8 +522,13 @@ export function OfflineWorkbench({
               )}
               <button
                 type="button"
+                data-testid="workbench-take-photo-btn"
                 onClick={() => nativeCameraInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 cursor-pointer whitespace-nowrap shrink-0"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  visionSource === 'camera' && visionError
+                    ? 'bg-emerald-600 text-white border border-emerald-700 shadow-sm hover:bg-emerald-700'
+                    : 'text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100'
+                }`}
               >
                 <Camera className="w-3.5 h-3.5" aria-hidden="true" />
                 Take Photo
@@ -592,8 +596,28 @@ export function OfflineWorkbench({
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {visionSource === 'screen'
                     ? 'Open a local live screen preview, load a phone screenshot, or paste (Ctrl+V) to keep what you are reading in view while querying your offline books.'
-                    : 'Open your device camera locally with zero internet to keep an object, page, or diagram in view while talking through what you see.'}
+                    : 'Take a photo or open your device camera locally with zero internet to scan pages, notes, or diagrams offline.'}
                 </p>
+                {visionSource === 'camera' && visionError && (
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => nativeCameraInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold shadow hover:bg-emerald-400 cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4" aria-hidden="true" />
+                      Take Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => uploadInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 text-white text-xs font-semibold hover:bg-white/25 cursor-pointer"
+                    >
+                      <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                      Choose Photo
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -606,8 +630,18 @@ export function OfflineWorkbench({
 
           {/* Viewport Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {!streamActive ? (
+                visionSource === 'camera' && visionError ? (
+                  <button
+                    type="button"
+                    onClick={() => nativeCameraInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                  >
+                    <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                    Take Photo
+                  </button>
+                ) : (
                 <button
                   type="button"
                   onClick={() => startVisionFeed(visionSource)}
@@ -625,6 +659,7 @@ export function OfflineWorkbench({
                     </>
                   )}
                 </button>
+                )
               ) : (
                 <>
                   <button
@@ -664,8 +699,8 @@ export function OfflineWorkbench({
           </div>
 
           {visionError && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 text-xs text-amber-900">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="p-3 bg-slate-100 border border-slate-200 rounded-xl flex items-start gap-2 text-xs text-slate-700">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
               <span>{visionError}</span>
             </div>
           )}

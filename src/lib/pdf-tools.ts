@@ -1,6 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Book } from './library-db';
+import { lookupVaultBookSlugById, saveBook } from './library-db';
 import { isPdfBytes, openVirtualDocument } from './document-adapter';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -132,14 +133,15 @@ async function putCachedEpubBlob(key: string, blob: Blob): Promise<void> {
 
 function buildVaultAssetUrls(vaultFile: string, includeRemoteFallback = false): string[] {
   const clean = vaultFile.replace(/^\/+/, '');
-  const urls: string[] = [`/books/${clean}`];
-  if (typeof document !== 'undefined' && document.baseURI) {
-    try {
-      urls.push(new URL(`books/${clean}`, document.baseURI).toString());
-    } catch {}
+  const urls: string[] = [];
+  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    urls.push(`${window.location.origin}/books/${clean}`);
   }
-  urls.push(`./books/${clean}`);
-  if (includeRemoteFallback && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+  urls.push(`/books/${clean}`);
+  if (typeof window === 'undefined' || !window.location?.origin?.startsWith('http')) {
+    urls.push(`./books/${clean}`);
+  }
+  if (includeRemoteFallback) {
     urls.push(`https://pocket-library.o-lira45.workers.dev/books/${clean}`);
   }
   return Array.from(new Set(urls));
@@ -154,25 +156,36 @@ async function loadVaultEpubBlob(vaultFile: string): Promise<Blob> {
 
   if (typeof caches !== 'undefined') {
     try {
-      const cache = await caches.open('pocket-pda-books-vault-v1');
-      for (const url of localCandidates) {
-        const hit = await cache.match(url, { ignoreSearch: true });
-        if (!hit) continue;
-        const ct = (hit.headers.get('content-type') || '').toLowerCase();
-        const blob = await hit.blob();
-        if (!ct.includes('text/html') && (await isValidEpubBlob(blob))) {
-          await putCachedEpubBlob(clean, blob);
-          return blob;
+      const cacheNames = await caches.keys();
+      const targetCaches = Array.from(new Set(['pocket-pda-books-vault-v1', ...cacheNames]));
+      for (const name of targetCaches) {
+        const cache = await caches.open(name);
+        for (const url of localCandidates) {
+          const hit = await cache.match(url, { ignoreSearch: true });
+          if (!hit) continue;
+          const ct = (hit.headers.get('content-type') || '').toLowerCase();
+          const blob = await hit.blob();
+          if (!ct.includes('text/html') && (await isValidEpubBlob(blob))) {
+            await putCachedEpubBlob(clean, blob);
+            return blob;
+          }
+          // Evict poisoned or non-EPUB entry from Cache Storage
+          await cache.delete(url, { ignoreSearch: true }).catch(() => false);
         }
-        // Evict poisoned or non-EPUB entry from SW Cache Storage
-        await cache.delete(url, { ignoreSearch: true }).catch(() => false);
       }
     } catch {
       // Cache API unavailable
     }
   }
 
-  const fetchCandidates = buildVaultAssetUrls(clean, true);
+  const recoverUrl =
+    typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? `${window.location.origin}/books/${clean}?recover=${Date.now()}`
+      : `/books/${clean}?recover=${Date.now()}`;
+
+  const fetchCandidates = Array.from(
+    new Set([...localCandidates, recoverUrl, ...buildVaultAssetUrls(clean, true)])
+  );
   for (const url of fetchCandidates) {
     try {
       const resp = await fetch(url, { cache: 'no-store' });
@@ -181,6 +194,20 @@ async function loadVaultEpubBlob(vaultFile: string): Promise<Blob> {
       const blob = await resp.blob();
       if (!(await isValidEpubBlob(blob))) continue;
       await putCachedEpubBlob(clean, blob);
+      // Repair CacheStorage vault entry if available
+      if (typeof caches !== 'undefined') {
+        try {
+          const cache = await caches.open('pocket-pda-books-vault-v1');
+          const canonical = localCandidates[0] || `/books/${clean}`;
+          await cache.put(
+            canonical,
+            new Response(blob, {
+              status: 200,
+              headers: { 'Content-Type': 'application/epub+zip' },
+            })
+          );
+        } catch {}
+      }
       return blob;
     } catch {
       // Try next candidate URL
@@ -190,13 +217,45 @@ async function loadVaultEpubBlob(vaultFile: string): Promise<Blob> {
   throw new Error(`Vault file ${clean} could not be loaded as a valid offline EPUB.`);
 }
 
+async function parseVaultPointerMeta(blob: Blob): Promise<{ vaultFile: string } | null> {
+  if (!blob || blob.size === 0 || blob.size > 4096) return null;
+  const ct = (blob.type || '').toLowerCase();
+  if (ct !== 'application/vnd.pocket-vault-epub+json' && ct !== 'application/json' && ct !== 'text/plain' && ct !== '') {
+    return null;
+  }
+  try {
+    const text = (await blob.text()).trim();
+    if (!text.startsWith('{')) return null;
+    const parsed = JSON.parse(text) as { vaultFile?: unknown };
+    if (typeof parsed?.vaultFile === 'string' && parsed.vaultFile.trim()) {
+      return { vaultFile: parsed.vaultFile.trim() };
+    }
+  } catch {}
+  return null;
+}
+
 export async function openPdf(book: Book) {
-  if (book.pdf.type === 'application/vnd.pocket-vault-epub+json') {
-    const meta = JSON.parse(await book.pdf.text()) as { vaultFile: string };
+  const meta = await parseVaultPointerMeta(book.pdf);
+  if (meta) {
     const epubBlob = await loadVaultEpubBlob(meta.vaultFile);
     return (await openVirtualDocument({ ...book, pdf: epubBlob })) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
   }
+
   const bytes = new Uint8Array(await book.pdf.arrayBuffer());
+  const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+  if (!isZip && !isPdfBytes(bytes)) {
+    // Self-heal poisoned HTML/corrupted blobs for preloaded vault catalog books
+    const catalogSlug = await lookupVaultBookSlugById(book.id);
+    if (catalogSlug) {
+      const epubBlob = await loadVaultEpubBlob(catalogSlug);
+      const pointerBlob = new Blob([JSON.stringify({ vaultFile: catalogSlug })], {
+        type: 'application/vnd.pocket-vault-epub+json',
+      });
+      void saveBook({ ...book, pdf: pointerBlob }).catch(() => {});
+      return (await openVirtualDocument({ ...book, pdf: epubBlob })) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
+    }
+    return (await openVirtualDocument(book)) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
+  }
   if (!isPdfBytes(bytes)) {
     return (await openVirtualDocument(book)) as unknown as ReturnType<typeof pdfjs.getDocument>['promise'];
   }

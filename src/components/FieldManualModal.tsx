@@ -167,7 +167,7 @@ const CHAPTERS: ManualChapter[] = [
     bullets: {
       en: [
         'PDF Reader: Warm Cream, Parchment, Sepia, Newsprint, and Night surfaces; OpenDyslexic font; Focus Reading Ruler; sentence highlighting; read-along TTS; on-device ML Kit OCR; and bilingual side-by-side translation.',
-        'W.E.D.N.E.S.D.A.Y. (Working Everyday Data Network Engine System Designed And Yours): Strictly male study partner (he/him). Inside any full-screen room or game, his floating bubble docks to the top "Ask Wednesday" pill so Save/Unseal buttons stay clear.',
+        'W.E.D.N.E.S.D.A.Y. (Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding): Strictly male study partner (he/him). Inside any full-screen room or game, his floating bubble docks to the top "Ask Wednesday" pill so Save/Unseal buttons stay clear.',
         '100% Offline Personal Assistant: Structured local search, Memory Bank, schedule, and reference books—zero cloud or external calls.',
       ],
       es: [

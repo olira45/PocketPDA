@@ -123,21 +123,29 @@ export function SpatialRoomShell({
   const askLabel =
     lang === 'es' ? 'Preguntar a Wednesday' : lang === 'fr' ? 'Demander à Wednesday' : 'Ask Wednesday';
 
+  const isInlinePrimaryRoom = zIndexClass === 'z-40';
+
   return (
     <div
       ref={shellRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={!isInlinePrimaryRoom}
       aria-label={title}
-      className={`room-glide-enter fixed inset-0 ${zIndexClass} flex flex-col overflow-x-clip ${
-        isDark ? 'bg-[#15201b] text-[#e6e4d8]' : 'bg-[#f6f4ec] text-[#263e37]'
-      }`}
-      style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        paddingLeft: 'max(env(safe-area-inset-left, 0px), var(--tinpet-overscan, 0px))',
-        paddingRight: 'max(env(safe-area-inset-right, 0px), var(--tinpet-overscan, 0px))',
-      }}
+      className={`room-glide-enter ${
+        isInlinePrimaryRoom
+          ? 'flex min-h-full w-full flex-col overflow-x-clip'
+          : `fixed inset-0 ${zIndexClass} flex flex-col overflow-x-clip`
+      } ${isDark ? 'bg-[#15201b] text-[#e6e4d8]' : 'bg-[#f6f4ec] text-[#263e37]'}`}
+      style={
+        isInlinePrimaryRoom
+          ? undefined
+          : {
+              paddingTop: 'env(safe-area-inset-top, 0px)',
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+              paddingLeft: 'max(env(safe-area-inset-left, 0px), var(--tinpet-overscan, 0px))',
+              paddingRight: 'max(env(safe-area-inset-right, 0px), var(--tinpet-overscan, 0px))',
+            }
+      }
     >
       <header
         className={`shrink-0 border-b backdrop-blur-sm ${
@@ -215,7 +223,7 @@ export function SpatialRoomShell({
         <div className="flex min-h-0 flex-1 flex-col overflow-x-clip">{children}</div>
       ) : (
         <div className="flex-1 overflow-y-auto overflow-x-clip">
-          <div className="pb-16">
+          <div className="pb-10">
             <div className={contentClassName}>{children}</div>
           </div>
         </div>

@@ -41,22 +41,23 @@ function loadSavedRatioPos(): SavedRatioPos {
     if (raw) {
       const p = JSON.parse(raw) as Partial<SavedRatioPos>;
       if (typeof p.rx === 'number' && typeof p.ry === 'number') {
-        return { rx: Math.min(0.98, Math.max(0.02, p.rx)), ry: Math.min(0.96, Math.max(0.08, p.ry)) };
+        return { rx: Math.min(0.98, Math.max(0.02, p.rx)), ry: Math.min(0.86, Math.max(0.08, p.ry)) };
       }
     }
   } catch {}
-  return { rx: 0.98, ry: 0.94 };
+  return { rx: 0.98, ry: 0.84 };
 }
 
 function clampBubbleCoords(x: number, y: number): { x: number; y: number } {
   if (typeof window === 'undefined') return { x: 24, y: 24 };
-  const size = 48;
+  const size = 56;
   const margin = 12;
+  const dockClearance = 82;
   const maxX = Math.max(margin, window.innerWidth - size - margin);
-  const maxY = Math.max(margin, window.innerHeight - size - margin);
+  const maxY = Math.max(margin + 44, window.innerHeight - size - dockClearance);
   return {
     x: Math.min(maxX, Math.max(margin, x)),
-    y: Math.min(maxY, Math.max(margin, y)),
+    y: Math.min(maxY, Math.max(margin + 42, y)),
   };
 }
 
@@ -76,6 +77,7 @@ export default function FloatingWednesdayBubble() {
     return clampBubbleCoords(r.rx * (window.innerWidth - 48), r.ry * (window.innerHeight - 48));
   });
   const [panelOpen, setPanelOpen] = useState(false);
+  const [edgeTucked, setEdgeTucked] = useState(false);
   const [summonContext, setSummonContext] = useState<WednesdaySummonDetail | null>(null);
   const [cmdInput, setCmdInput] = useState('');
   const [thread, setThread] = useState<DeskThreadState>(getDeskThreadState);
@@ -529,21 +531,53 @@ export default function FloatingWednesdayBubble() {
       )}
 
       {!dockedInsideRoom && (
-        <button
-          type="button"
-          data-testid="floating-wednesday-bubble"
-          aria-label={isActive ? 'Stop Wednesday voice' : 'Activate Wednesday voice companion (draggable)'}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          style={{ left: `${coords.x}px`, top: `${coords.y}px`, touchAction: 'none' }}
-          className={`fixed z-40 flex h-14 w-14 select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#0b101b] p-0 shadow-xl transition-transform ${voiceSnap.state === 'listening' ? 'scale-105 border-rose-400 shadow-rose-500/40' : voiceSnap.state === 'speaking' || busy ? 'scale-105 border-amber-300 shadow-amber-400/60' : 'border-amber-400/80 shadow-amber-500/35 hover:scale-105'}`}>
-          {isActive || busy ? (
-            <video src="/packs/wednesday-orb/wednesday-orb-loop.webm" poster="/packs/wednesday-orb/wednesday-orb-512.webp" autoPlay loop muted playsInline className="h-full w-full object-cover" />
-          ) : (
-            <img src="/packs/wednesday-orb/wednesday-orb-512.webp" alt="W.E.D.N.E.S.D.A.Y. Golden Orb" className="h-full w-full object-cover" />
-          )}
-        </button>
+        edgeTucked ? (
+          <button
+            type="button"
+            data-testid="floating-wednesday-tucked-pill"
+            aria-label="Expand W.E.D.N.E.S.D.A.Y. orb"
+            title="Show W.E.D.N.E.S.D.A.Y. orb"
+            onClick={() => setEdgeTucked(false)}
+            style={{ top: `${Math.min(coords.y, typeof window !== 'undefined' ? window.innerHeight - 130 : 320)}px` }}
+            className="fixed right-0 z-40 flex h-10 w-7 items-center justify-center rounded-l-full border border-r-0 border-amber-400/70 bg-[#0b101b]/95 text-[11px] font-black text-amber-300 shadow-lg hover:w-9 transition-all"
+          >
+            W
+          </button>
+        ) : (
+          <div
+            style={{ left: `${coords.x}px`, top: `${coords.y}px` }}
+            className="fixed z-40 flex flex-col items-end"
+          >
+            <button
+              type="button"
+              aria-label="Tuck Wednesday orb to edge"
+              title="Tuck to edge"
+              onClick={(e) => {
+                e.stopPropagation();
+                setEdgeTucked(true);
+              }}
+              className="mb-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white/25 bg-[#0b101b]/90 text-[10px] font-bold leading-none text-slate-200 hover:bg-slate-800"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              data-testid="floating-wednesday-bubble"
+              aria-label={isActive ? 'Stop Wednesday voice' : 'Activate Wednesday voice companion (draggable)'}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              style={{ touchAction: 'none' }}
+              className={`flex h-12 w-12 select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#0b101b] p-0 shadow-xl transition-transform ${voiceSnap.state === 'listening' ? 'scale-105 border-rose-400 shadow-rose-500/40' : voiceSnap.state === 'speaking' || busy ? 'scale-105 border-amber-300 shadow-amber-400/60' : 'border-amber-400/80 shadow-amber-500/35 hover:scale-105'}`}
+            >
+              {isActive || busy ? (
+                <video src="/packs/wednesday-orb/wednesday-orb-loop.webm" poster="/packs/wednesday-orb/wednesday-orb-512.webp" autoPlay loop muted playsInline className="h-full w-full object-cover" />
+              ) : (
+                <img src="/packs/wednesday-orb/wednesday-orb-512.webp" alt="W.E.D.N.E.S.D.A.Y. Golden Orb" className="h-full w-full object-cover" />
+              )}
+            </button>
+          </div>
+        )
       )}
     </>
   );

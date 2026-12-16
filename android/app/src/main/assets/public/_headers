@@ -1,0 +1,15 @@
+/books/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=604800
+
+/packs/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/ota-manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store
+
+/version.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store

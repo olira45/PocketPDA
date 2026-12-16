@@ -244,7 +244,7 @@ Contacts and the Expense Ledger start empty so only your real entries live here.
   ];
 
   const welcomeText =
-    'Meridian PDA Offline File Cabinet\n\nStore documents, checklists, PDFs, and photos directly inside local IndexedDB storage.\nYour built-in offline Assistant can search, list, create, move, and open any file or folder here completely offline.';
+    'Pocket PDA Offline File Cabinet\n\nStore documents, checklists, PDFs, and photos directly inside local IndexedDB storage.\nYour built-in offline companion can search, list, create, move, and open any file or folder here completely offline.';
 
   const toTextDataUrl = (txt: string) =>
     `data:text/plain;charset=utf-8,${encodeURIComponent(txt)}`;

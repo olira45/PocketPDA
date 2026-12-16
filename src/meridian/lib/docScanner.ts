@@ -227,7 +227,7 @@ export async function buildWordDocx(
 ): Promise<{blob: Blob; dataUrl: string; sizeBytes: number}> {
   const zip = new JSZip();
   const cleanTitle = title.trim() || 'Scanned Notes';
-  const sub = subtitle || `Created with Meridian PDA · ${new Date().toLocaleString()}`;
+  const sub = subtitle || `Created with Pocket PDA · ${new Date().toLocaleString()}`;
 
   const lines = bodyText.replace(/\r\n/g, '\n').split('\n');
   const bodyParagraphs: string[] = [

@@ -183,6 +183,13 @@ async function loadBooksCatalog(): Promise<CatalogBookEntry[]> {
   return [];
 }
 
+export async function lookupVaultBookSlugById(bookId: string): Promise<string | null> {
+  if (!bookId) return null;
+  const catalog = await loadBooksCatalog();
+  const match = catalog.find(item => item.id === bookId);
+  return match?.slugFile ?? null;
+}
+
 let seedPromise: Promise<void> | null = null;
 
 async function isCorruptedOrInvalidPreloadedBlob(blob: Blob | undefined, expectedSlugFile: string): Promise<boolean> {

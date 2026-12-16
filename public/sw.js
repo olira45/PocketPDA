@@ -1,8 +1,26 @@
-const CACHE_NAME = 'pocket-pda-mark7-v7.0.0';
+const CACHE_NAME = 'pocket-pda-mark7-v7.3.1';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const BOOKS_VAULT_CACHE = 'pocket-pda-books-vault-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];
 const PRECACHE_ASSETS = [...APP_SHELL];
+
+async function isValidVaultAssetResponse(response, pathname) {
+  if (!response || !response.ok) return false;
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  if (ct.includes('text/html')) return false;
+  try {
+    const buf = await response.clone().arrayBuffer();
+    if (buf.byteLength < 4) return false;
+    if (pathname.toLowerCase().endsWith('.epub')) {
+      const head = new Uint8Array(buf, 0, 4);
+      // Require PK\x03\x04 (ZIP local file header) for EPUBs
+      return head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -35,26 +53,31 @@ self.addEventListener('fetch', event => {
   if (request.method === 'GET' && url.origin === self.location.origin && (url.pathname.startsWith('/books/') || url.pathname.startsWith('/packs/'))) {
     event.respondWith(
       caches.open(BOOKS_VAULT_CACHE).then(async cache => {
-        const cached =
-          (await cache.match(request)) ||
-          (await cache.match(request, { ignoreSearch: true }));
-        if (cached && cached.ok && !(cached.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
-          return cached;
+        const canonicalReq = new Request(url.origin + url.pathname);
+        const forceRecover = url.searchParams.has('recover');
+        let cached = forceRecover
+          ? undefined
+          : (await cache.match(canonicalReq)) || (await cache.match(request, { ignoreSearch: true }));
+        if (cached) {
+          if (await isValidVaultAssetResponse(cached, url.pathname)) {
+            return cached;
+          }
+          // Evict poisoned or corrupted cache entry cleanly
+          await cache.delete(canonicalReq).catch(() => false);
+          await cache.delete(request, { ignoreSearch: true }).catch(() => false);
+          cached = undefined;
         }
         try {
-          const fresh = await fetch(request);
-          const ct = (fresh.headers.get('content-type') || '').toLowerCase();
-          if (fresh.ok && !ct.includes('text/html')) {
-            cache.put(request, fresh.clone());
+          const fresh = await fetch(new Request(canonicalReq, { cache: 'no-store' }));
+          if (await isValidVaultAssetResponse(fresh, url.pathname)) {
+            await cache.put(canonicalReq, fresh.clone());
             return fresh;
           }
-          if (cached && cached.ok) return cached;
           return new Response('Offline vault asset unavailable', {
             status: 404,
             headers: { 'Content-Type': 'text/plain' },
           });
         } catch {
-          if (cached && cached.ok) return cached;
           return new Response('Offline vault asset unavailable', {
             status: 404,
             headers: { 'Content-Type': 'text/plain' },

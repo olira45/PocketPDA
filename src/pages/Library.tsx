@@ -419,7 +419,7 @@ export default function Library({ embeddedInShell = false, onBackToToday }: Libr
   async function removeBook(book: Book) { await deleteBook(book.id); await refresh(); setToast('Book removed from this device.'); }
 
   const indexedCount = books.filter(b => indexedIds.has(b.id)).length;
-  return <main className="min-h-[100dvh] w-full overflow-x-clip pb-32">
+  return <main className="min-h-full w-full overflow-x-clip pb-12">
     <div className="app-grain" aria-hidden="true"/>
     {!embeddedInShell && (
     <header

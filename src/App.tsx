@@ -17,7 +17,6 @@ import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
 import KidModeDesk from './components/KidModeDesk';
 import { loadPdaStore, saveEducationStage, savePdaStore, toLocalDateIso, type EducationStage } from './lib/pda-db';
 import { type Book } from './lib/library-db';
-import Library from './pages/Library';
 import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { TvOsCockpit } from './components/TvOsCockpit';
@@ -301,11 +300,11 @@ export default function App() {
           )}
           <KidModeGuard>
           <Switch>
-            <Route path="/" component={Pda} />
-            <Route path="/pda" component={Pda} />
-            <Route path="/meridian" component={Pda} />
-            <Route path="/meridian/:view" component={Pda} />
-            <Route path="/library">{() => <Library />}</Route>
+            <Route path="/">{() => <Pda />}</Route>
+            <Route path="/pda">{() => <Pda />}</Route>
+            <Route path="/meridian">{() => <Pda />}</Route>
+            <Route path="/meridian/:view">{() => <Pda />}</Route>
+            <Route path="/library">{() => <Pda initialRoom="library" />}</Route>
             <Route path="/read/:id" component={Reader} />
             <Route component={NotFound} />
           </Switch>
