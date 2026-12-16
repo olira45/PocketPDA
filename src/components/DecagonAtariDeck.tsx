@@ -48,7 +48,7 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
   const [sample, setSample] = useState<StickSample>(() => sampleRef.current);
   const [actionDown, setActionDown] = useState(false);
   const [bDown, setBDown] = useState(false);
-  const [deckMode, setDeckMode] = useState<'DPAD_16BIT' | 'DECAGON_STICK'>('DPAD_16BIT');
+  const [deckMode, setDeckMode] = useState<'analog' | 'dpad'>('analog');
   const [activeDpadDir, setActiveDpadDir] = useState<'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | null>(null);
 
   const emit = useCallback(
@@ -183,29 +183,29 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
             type="button"
             onClick={() => {
               triggerDoorKnockHapticAndSpring('SOFT_TICK');
-              setDeckMode('DPAD_16BIT');
+              setDeckMode('analog');
               setActiveDpadDir(null);
               emit(sampleControlProfile(0, 0, profile), false);
             }}
             className={`rounded-md px-2 py-1 text-[10px] font-black transition ${
-              deckMode === 'DPAD_16BIT' ? 'bg-amber-500 text-slate-950' : 'text-zinc-300 hover:text-white'
+              deckMode === 'analog' ? 'bg-amber-500 text-slate-950' : 'text-zinc-300 hover:text-white'
             }`}
           >
-            D-PAD
+            ANALOG
           </button>
           <button
             type="button"
             onClick={() => {
               triggerDoorKnockHapticAndSpring('SOFT_TICK');
-              setDeckMode('DECAGON_STICK');
+              setDeckMode('dpad');
               setActiveDpadDir(null);
               emit(sampleControlProfile(0, 0, profile), false);
             }}
             className={`rounded-md px-2 py-1 text-[10px] font-black transition ${
-              deckMode === 'DECAGON_STICK' ? 'bg-amber-500 text-slate-950' : 'text-zinc-300 hover:text-white'
+              deckMode === 'dpad' ? 'bg-amber-500 text-slate-950' : 'text-zinc-300 hover:text-white'
             }`}
           >
-            ANALOG
+            D-PAD
           </button>
         </div>
 
@@ -264,7 +264,7 @@ export const DecagonAtariDeck: React.FC<DecagonAtariDeckProps> = ({
 
       {/* Left Controller (D-Pad OR Analog Stick) + Center SELECT/START Bridge + Right B / A Buttons */}
       <div className="flex items-center justify-between gap-1 px-1">
-        {deckMode === 'DPAD_16BIT' ? (
+        {deckMode === 'dpad' ? (
           <div
             className="grid grid-cols-3 grid-rows-3 gap-1 p-1 rounded-2xl bg-black/40 border border-white/5 shrink-0"
             style={{ width: '120px', height: '120px' }}

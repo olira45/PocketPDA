@@ -308,8 +308,8 @@ export const STUDY_PREFS_KEY = 'pocket-library-study-prefs-v1';
 export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
-export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.2: New Hope & Parlor';
-export const APP_VERSION = '7.2.0';
+export const APP_RELEASE_LABEL = 'Pocket PDA — Mark VII.3: One House';
+export const APP_VERSION = '7.3.0';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,

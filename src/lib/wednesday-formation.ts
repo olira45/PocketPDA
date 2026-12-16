@@ -700,6 +700,7 @@ export function buildFormationLessonReply(params: {
   simplifyMode?: boolean;
   excludeAnalogyIds?: string[];
   educationStage?: EducationStage;
+  lang?: 'en' | 'es' | 'fr';
 }): string {
   return buildFormationLessonReplyWithMeta(params).text;
 }
@@ -712,8 +713,18 @@ export function buildFormationLessonReplyWithMeta(params: {
   simplifyMode?: boolean;
   excludeAnalogyIds?: string[];
   educationStage?: EducationStage;
+  lang?: 'en' | 'es' | 'fr';
 }): { text: string; analogyId: string; keyPoints: string[] } {
-  const { sourceText, label, citation, userQuery, simplifyMode, excludeAnalogyIds, educationStage = 'undergraduate' } = params;
+  const {
+    sourceText,
+    label,
+    citation,
+    userQuery,
+    simplifyMode,
+    excludeAnalogyIds,
+    educationStage = 'undergraduate',
+    lang = 'en',
+  } = params;
   const stageMeta = getEducationStageMeta(educationStage);
   const cleanText = sourceText.trim();
   const title = label ? label : userQuery ? userQuery.slice(0, 60) : 'Current Desk Topic';
@@ -728,13 +739,43 @@ export function buildFormationLessonReplyWithMeta(params: {
   const analogy = selectEverydayAnalogy(`${userQuery || ''} ${cleanText.slice(0, 600)}`, 'lesson', excludeAnalogyIds);
   const keyPoints = ranked.map(r => r.text);
 
+  const warmLead =
+    lang === 'es'
+      ? 'Cuenta conmigo—vamos paso a paso juntos para que esto quede claro.'
+      : lang === 'fr'
+        ? 'Je suis avec toi—avançons ensemble étape par étape pour que tout devienne clair.'
+        : "I've got your back—let's walk through this together step by step.";
+
+  const headerTitle =
+    lang === 'es'
+      ? simplifyMode
+        ? 'Explicación Sencilla'
+        : 'Lección Guiada'
+      : lang === 'fr'
+        ? simplifyMode
+          ? 'Explication Simple'
+          : 'Leçon Guidée'
+        : simplifyMode
+          ? 'Plain-Language Breakdown'
+          : 'Guided Lesson';
+
   const lines: string[] = [
-    `**${simplifyMode ? 'Plain-Language Breakdown' : 'Guided Lesson'} (${stageMeta.shortLabel}): ${title}**${citation ? ` ${citation}` : ''}`,
+    warmLead,
+    '',
+    `**${headerTitle} (${stageMeta.shortLabel}): ${title}**${citation ? ` ${citation}` : ''}`,
+    '',
+    `**${lang === 'es' ? 'Pista Previa y Ejemplo Cotidiano' : lang === 'fr' ? 'Indice Préalable & Exemple Concret' : 'Plain-English Pre-Teach Clue & Everyday Picture'} (${analogy.title}):** ${analogy.picture} ${analogy.takeaway}`,
     '',
   ];
 
   if (ranked.length > 0) {
-    lines.push('**Key Points From Passage:**');
+    lines.push(
+      lang === 'es'
+        ? '**Puntos Clave del Pasaje:**'
+        : lang === 'fr'
+          ? '**Points Clés du Passage :**'
+          : '**Key Building Blocks From Passage:**'
+    );
     ranked.forEach((r, idx) => {
       lines.push(`${idx + 1}. ${r.text}`);
     });
@@ -742,14 +783,22 @@ export function buildFormationLessonReplyWithMeta(params: {
     lines.push(`**Passage Summary:** ${cleanText.slice(0, 280)}`);
   } else {
     lines.push(
-      `**Study Anchor:** Break ${terms[0] || title} down into key definitions and supporting evidence from your active source.`
+      lang === 'es'
+        ? `**Base de Estudio:** Empieza por la idea central de ${terms[0] || title} y conéctala con un ejemplo cotidiano.`
+        : lang === 'fr'
+          ? `**Point d'Appui :** Commence par l'idée centrale de ${terms[0] || title} avec un exemple concret du quotidien.`
+          : `**Study Anchor:** Start with the plain meaning of ${terms[0] || title} and connect it to one everyday example from your active source.`
     );
   }
 
   if (terms.length > 0) {
     lines.push('');
     lines.push(
-      `**Key Terms:** ${terms.slice(0, 4).map(t => `"${t}"`).join(', ')}. Tap **Teach It Back** to check recall or **Make flashcards** to save.`
+      lang === 'es'
+        ? `**Palabras Clave:** ${terms.slice(0, 4).map(t => `"${t}"`).join(', ')}. Puedes tocar **Explícalo con Tus Palabras** o pedirme: *"Guíame en el siguiente paso"*.`
+        : lang === 'fr'
+          ? `**Mots-Clés :** ${terms.slice(0, 4).map(t => `"${t}"`).join(', ')}. Tu peux toucher **Expliquer avec Tes Mots** ou me dire : *« Guide-moi pour l’étape suivante »*.`
+          : `**Key Terms:** ${terms.slice(0, 4).map(t => `"${t}"`).join(', ')}. Tap **Teach It Back** whenever you feel ready, or tap **Walk me through the next step** anytime.`
     );
   }
 
@@ -767,6 +816,7 @@ export function buildFormationVolleyReply(params: {
   memoryLine?: string;
   excludeAnalogyIds?: string[];
   educationStage?: EducationStage;
+  lang?: 'en' | 'es' | 'fr';
 }): string {
   return buildFormationVolleyReplyWithMeta(params).text;
 }
@@ -778,18 +828,30 @@ export function buildFormationVolleyReplyWithMeta(params: {
   memoryLine?: string;
   excludeAnalogyIds?: string[];
   educationStage?: EducationStage;
+  lang?: 'en' | 'es' | 'fr';
 }): { text: string; analogyId: string } {
-  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds } = params;
+  const { query, deskEvidenceText, deskSources, memoryLine, excludeAnalogyIds, lang = 'en' } = params;
   const analogy = selectEverydayAnalogy(`${query} ${deskEvidenceText || ''}`, 'volley', excludeAnalogyIds);
 
-  const lines: string[] = [];
+  const warmLead =
+    lang === 'es'
+      ? 'Cuenta conmigo—vamos a mirarlo juntos paso a paso.'
+      : lang === 'fr'
+        ? 'Je suis avec toi—regardons cela ensemble étape par étape.'
+        : "I've got your back—let's walk through this together step by step.";
+
+  const lines: string[] = [warmLead, ''];
   if (deskEvidenceText) {
     lines.push(
-      `**Grounded Reference${deskSources?.length ? ` (${deskSources.slice(0, 3).join(', ')})` : ''}:** ${deskEvidenceText}`
+      `**${lang === 'es' ? 'Referencia Directa' : lang === 'fr' ? 'Référence Directe' : 'Grounded Reference'}${deskSources?.length ? ` (${deskSources.slice(0, 3).join(', ')})` : ''}:** ${deskEvidenceText}`
     );
   } else {
-    lines.push(`**Study Topic:** ${query.trim()}`);
+    lines.push(`**${lang === 'es' ? 'Tema de Estudio' : lang === 'fr' ? 'Sujet d’Étude' : 'Study Topic'}:** ${query.trim()}`);
   }
+  lines.push('');
+  lines.push(
+    `**${lang === 'es' ? 'Ejemplo Concreto' : lang === 'fr' ? 'Exemple Concret' : 'Concrete Pattern Example'} (${analogy.title}):** ${analogy.picture} ${analogy.takeaway}`
+  );
   if (memoryLine) {
     lines.push('');
     lines.push(memoryLine);
@@ -807,7 +869,7 @@ export function buildFormationSystemInstruction(
     errand:
       'Active Gear — ERRAND: Give a crisp, warm 1–2 sentence confirmation with zero lecturing or filler.',
     lesson:
-      'Active Gear — LESSON (Lasallian + Lewis): Teach step by step from simple building blocks to core meaning in plain vernacular speech, include one vivid everyday analogy, and invite plain-language understanding.',
+      'Active Gear — LESSON (Lasallian + Lewis): Lead with warmth ("I\'ve got your back—let\'s walk through this together step by step."), give a plain-English Pre-Teach clue plus a concrete pattern example, and keep an easy "Walk me through the next step" path open—never harsh, dismissive, or gatekeeping.',
     volley:
       'Active Gear — PHILOSOPHICAL/ETHICAL VOLLEY: Examine multiple angles charitably, include an everyday analogy and paired-extremes balance check, and weigh the Peace Studies human/moral cost.',
     pastoral_brother:

@@ -946,64 +946,53 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
     <div
       data-testid="car-desk-cockpit"
       data-post-shift-quiet={postShiftQuiet ? 'true' : 'false'}
-      className={`colossal-root colossal-cabin-surface fixed inset-0 z-50 select-none ${
-        postShiftQuiet ? 'bg-[#070908] text-[#dfd9c8] brightness-90' : 'bg-[#0b100e] text-[#f3f1e7]'
+      className={`fixed inset-0 z-[90] flex flex-col overflow-hidden bg-[#060908] text-[#f3f1e7] select-none ${
+        postShiftQuiet ? 'brightness-90' : ''
       }`}
       onWheel={(e) => engineRef.current?.handleWheel(e.nativeEvent)}
     >
-      {/* TOP MMI CHROME HEADER + TL / TR SOFTKEYS */}
-      <header className="flex items-center justify-between gap-2 border-b border-[#27362f] bg-gradient-to-b from-[#17211d] to-[#101815] px-3 py-2">
+      {/* TOP MMI CHROME HEADER + TL / TR SOFTKEYS (SINGLE COMPACT 40PX ROW) */}
+      <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#27362f] bg-gradient-to-b from-[#17211d] to-[#101815] px-2.5 sm:px-3">
         <button
           type="button"
           onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'TL' })}
-          className="shrink-0 rounded-t-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
+          className="shrink-0 rounded-t-md border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
         >
           [TL: {cornerConfig.TL.label}]
         </button>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-xs font-bold">
+        <div className="flex min-w-0 items-center justify-center gap-2 overflow-hidden text-xs font-bold whitespace-nowrap">
           <span className="inline-flex items-center gap-1.5 text-[#e0a23b]">
-            <Car size={15} />
-            2013 AUDI Q5 · MARK VII.2 MMI 3G+
+            <Car size={14} className="shrink-0" />
+            <span>2013 AUDI Q5</span>
           </span>
-          <span className="colossal-secondary-detail text-[#a8b5ae]">
-            {weather.tempF}°F {weather.locationLabel}
-          </span>
-          <span className="rounded bg-[#1a2822] px-2 py-0.5 text-[10px] text-[#8fd0b0]">
-            {display.renderTier.toUpperCase()} · {perf.hzTier}Hz · {perf.currentFps}FPS
-          </span>
-          <span className="rounded bg-[#1a2822] px-2 py-0.5 text-[10px] text-[#e0a23b]">
-            {simulatedSpeedMph} MPH {isParked ? '· PARKED' : '· IN MOTION'}
-          </span>
-          {display.cabinNightActive && (
-            <span className="inline-flex items-center gap-1 rounded bg-[#2a2216] px-2 py-0.5 text-[10px] text-[#e0a23b]">
-              <Moon size={11} /> NIGHT
-            </span>
-          )}
+          <span className="text-[#a8b5ae]">· {weather.tempF}°F</span>
+          <span className="text-[#8fd0b0]">· {simulatedSpeedMph} MPH</span>
           <button
             type="button"
             onClick={togglePostShiftQuiet}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold transition ${
+            title={postShiftQuiet ? 'Post-Shift Quiet ON' : 'Post-Shift Quiet'}
+            className={`hidden items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold transition sm:inline-flex ${
               postShiftQuiet
                 ? 'border border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
                 : 'border border-white/15 bg-[#1a2822] text-[#a8b5ae] hover:text-white'
             }`}
           >
-            <Moon size={10} /> {postShiftQuiet ? 'Post-Shift Quiet ON' : 'Post-Shift Quiet'}
+            <Moon size={10} /> {postShiftQuiet ? 'Quiet ON' : 'Quiet'}
           </button>
         </div>
 
         <button
           type="button"
           onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'TR' })}
-          className="shrink-0 rounded-t-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
+          className="shrink-0 rounded-t-md border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
         >
           [TR: {cornerConfig.TR.label}]
         </button>
       </header>
 
       {/* MIDDLE VIEWPORT WITH LEFT CURVED AMBER MMI SCROLL-ARC ACCENT */}
-      <div className="relative flex min-h-0 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <svg
           aria-hidden="true"
           viewBox="0 0 18 220"
@@ -1022,9 +1011,9 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         </svg>
 
         {postShiftQuiet && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/50 bg-[#0d1512] px-5 py-1.5 text-[11px] text-emerald-200">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-emerald-900/50 bg-[#0d1512] px-5 py-1 text-[11px] text-emerald-200">
             <span>
-              <strong>Reading the Room:</strong> Post-Shift Quiet Decompression Active — dimmed cabin contrast, uninvited trivia muted.
+              <strong>Reading the Room:</strong> Post-Shift Quiet Active — dimmed cabin contrast.
             </span>
             <button
               type="button"
@@ -1042,31 +1031,31 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {/* MAIN PROPORTIONAL FULL-BLEED VIEWPORT */}
-        <main className="min-h-0 flex-1 overflow-y-auto p-3 pl-5 md:overflow-hidden">
+        <main className="min-h-0 flex-1 overflow-y-auto p-2.5 pl-4 sm:p-3 sm:pl-5">
         {view === 'dashboard' && (
-          <div className="grid min-h-0 grid-cols-1 gap-3 md:h-full md:grid-cols-12">
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
             {/* LEFT 45% (5 cols): Real-Picture OSM Dark / Offline Vector GPS Map */}
-            <section className="colossal-panel flex min-h-[250px] flex-col md:col-span-5 md:h-full md:min-h-0">
+            <section className="flex min-h-[200px] flex-col overflow-hidden rounded-2xl md:col-span-5 md:h-full md:min-h-0">
               <UnifiedGpsMap
                 compact
                 onSpeedUpdate={(mph) => pushSpeedSample(mph)}
               />
             </section>
 
-            {/* RIGHT 55% (7 cols): Full-Height Modular Cockpit */}
-            <section className="grid min-h-0 auto-rows-min gap-2.5 md:col-span-7 md:h-full md:grid-rows-[1fr_1fr_auto_auto]">
-              <div className="grid min-h-0 grid-cols-2 gap-3">
+            {/* RIGHT 55% (7 cols): Scroll-Safe Modular Cockpit (Zero Overlap on 865x359) */}
+            <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5 md:col-span-7">
+              <div className="grid shrink-0 grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => navigateTo('today')}
-                  className={`colossal-panel flex flex-col justify-between rounded-2xl border p-4 text-left transition ${focusCls('tile-today')}`}
+                  className={`flex min-h-0 flex-col justify-between rounded-2xl border p-3 text-left transition sm:p-3.5 ${focusCls('tile-today')}`}
                 >
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">
                     Today ({pdaStore.tasks.filter((t) => !t.completed).length} Open)
                   </p>
-                  <div>
-                    <p className="text-lg font-extrabold">Schedule &amp; Tasks</p>
-                    <p className="mt-1 truncate text-xs text-[#a8b5ae]">
+                  <div className="mt-1">
+                    <p className="text-sm font-extrabold sm:text-base">Schedule &amp; Tasks</p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#a8b5ae]">
                       {nextPendingTask ? `Next: ${nextPendingTask.title}` : 'All tasks completed'}
                     </p>
                   </div>
@@ -1075,40 +1064,40 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                 <button
                   type="button"
                   onClick={() => navigateTo('calendar')}
-                  className={`colossal-panel flex flex-col justify-between rounded-2xl border p-4 text-left transition ${focusCls('tile-calendar')}`}
+                  className={`flex min-h-0 flex-col justify-between rounded-2xl border p-3 text-left transition sm:p-3.5 ${focusCls('tile-calendar')}`}
                 >
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Calendar</p>
-                  <div>
-                    <p className="text-lg font-extrabold">{monthTitle.split(' ')[0]} {selectedDay}</p>
-                    <p className="mt-1 text-xs text-[#a8b5ae]">
-                      {pdaStore.events.length} synced events · Rotary grid
+                  <div className="mt-1">
+                    <p className="text-sm font-extrabold sm:text-base">{monthTitle.split(' ')[0]} {selectedDay}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#a8b5ae]">
+                      {pdaStore.events.length} synced events
                     </p>
                   </div>
                 </button>
               </div>
 
-              <div className="grid min-h-0 grid-cols-2 gap-3">
+              <div className="grid shrink-0 grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => navigateTo('wednesday')}
-                  className={`colossal-panel flex flex-col justify-between rounded-2xl border p-4 text-left transition ${focusCls('tile-wednesday')}`}
+                  className={`flex min-h-0 flex-col justify-between rounded-2xl border p-3 text-left transition sm:p-3.5 ${focusCls('tile-wednesday')}`}
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">Ask Wednesday</p>
-                  <div>
-                    <p className="text-lg font-extrabold">Voice Co-Pilot (PTT)</p>
-                    <p className="mt-1 text-xs text-[#a8b5ae]">Push center dial for live brief</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">Ask W.E.D.N.E.S.D.A.Y.</p>
+                  <div className="mt-1">
+                    <p className="text-sm font-extrabold sm:text-base">Voice Co-Pilot</p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#a8b5ae]">Push dial for live brief</p>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigateTo('weather')}
-                  className={`colossal-panel flex flex-col justify-between rounded-2xl border p-4 text-left transition ${focusCls('tile-weather')}`}
+                  className={`flex min-h-0 flex-col justify-between rounded-2xl border p-3 text-left transition sm:p-3.5 ${focusCls('tile-weather')}`}
                 >
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Weather</p>
-                  <div>
-                    <p className="text-lg font-extrabold">{weather.tempF}°F · {weather.condition}</p>
-                    <p className="mt-1 truncate text-xs text-[#a8b5ae]">
+                  <div className="mt-1">
+                    <p className="truncate text-sm font-extrabold sm:text-base">{weather.tempF}°F · {weather.condition}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#a8b5ae]">
                       H {weather.highF}° · L {weather.lowF}° · {weather.fetchedAtLabel}
                     </p>
                   </div>
@@ -1118,38 +1107,38 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
               <button
                 type="button"
                 onClick={() => navigateTo('bible_library')}
-                className={`rounded-2xl border p-4 text-left transition ${focusCls('tile-bible')}`}
+                className={`shrink-0 rounded-2xl border p-3 text-left transition sm:p-3.5 ${focusCls('tile-bible')}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
-                    Holy Bible · Revelation 21:5 &amp; {offlineBooks.length >= 40 ? '40-BOOK OFFLINE LIBRARY' : `${offlineBooks.length}-BOOK OFFLINE LIBRARY`}
+                  <span className="truncate text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
+                    Holy Bible · Rev 21:5 &amp; {offlineBooks.length >= 40 ? '40-Book Offline Library' : `${offlineBooks.length}-Book Library`}
                   </span>
-                  <span className="text-xs font-bold text-[#8fd0b0]">Audio {bibleRate}x</span>
+                  <span className="shrink-0 text-[11px] font-bold text-[#8fd0b0]">Audio {bibleRate}x</span>
                 </div>
-                <p className="mt-1 text-lg font-extrabold">“Behold, I am making all things new.”</p>
+                <p className="mt-1 text-sm font-extrabold sm:text-base">“Behold, I am making all things new.”</p>
               </button>
 
-              <div className="grid grid-cols-12 gap-2">
+              <div className="grid shrink-0 grid-cols-12 gap-2">
                 <button
                   type="button"
                   onClick={() => navigateTo('media')}
-                  className={`col-span-9 flex items-center justify-between rounded-2xl border px-4 py-3 text-left ${focusCls('tile-media')}`}
+                  className={`col-span-9 flex items-center justify-between rounded-2xl border px-3 py-2.5 text-left ${focusCls('tile-media')}`}
                 >
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[#8fd0b0]">
                       {mediaSource} · {mediaPlaying ? 'Playing' : 'Paused'}
                     </p>
-                    <p className="truncate text-sm font-extrabold">{currentTrack.title}</p>
+                    <p className="truncate text-xs font-extrabold sm:text-sm">{currentTrack.title}</p>
                   </div>
-                  <span className="ml-2 shrink-0 text-xs text-[#a8b5ae]">{currentTrack.time}</span>
+                  <span className="ml-2 shrink-0 text-[11px] text-[#a8b5ae]">{currentTrack.time}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigateTo('settings')}
-                  className={`col-span-3 flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold ${focusCls('tile-settings')}`}
+                  className={`col-span-3 flex items-center justify-center gap-1 rounded-2xl border px-2.5 py-2.5 text-xs font-bold ${focusCls('tile-settings')}`}
                 >
-                  <Settings size={16} />
+                  <Settings size={15} />
                   <span>Settings</span>
                 </button>
               </div>
@@ -1158,8 +1147,8 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'today' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-8">
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-8">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-extrabold text-[#e0a23b]">Today&apos;s Live Pocket PDA Tasks</h2>
                 <button
@@ -1195,7 +1184,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                 ))
               )}
             </section>
-            <section className="flex h-full min-h-0 flex-col justify-between rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-4">
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-[#e0a23b]">Sabbath Pacing</p>
                 <p className="mt-2 text-3xl font-black">{weather.sunsetTime}</p>
@@ -1212,8 +1201,8 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'calendar' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-8">
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-8">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-extrabold text-[#e0a23b]">{monthTitle}</h2>
                 <span className="text-xs font-bold text-[#8fd0b0]">
@@ -1244,7 +1233,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                 })}
               </div>
             </section>
-            <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-4">
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-4">
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <p className="text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">Date Inspector</p>
                 <h3 className="mt-1 text-2xl font-black text-[#e0a23b]">{selectedDateIso}</h3>
@@ -1278,30 +1267,30 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'wednesday' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col items-center justify-center gap-4 rounded-2xl border border-[#33463d] bg-[#111a16] p-6 text-center md:col-span-5">
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 text-center md:col-span-5">
               <p className="text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">
-                Ask W.E.D.N.E.S.D.A.Y. · PTT_LATCH_ONLY
+                Ask W.E.D.N.E.S.D.A.Y. · Voice Co-Pilot
               </p>
               <button
                 type="button"
                 onClick={triggerPtt}
-                className={`colossal-fx flex h-32 w-32 items-center justify-center rounded-full border-4 transition ${
+                className={`flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 transition sm:h-28 sm:w-28 ${
                   pttActive
                     ? 'border-[#8fd0b0] bg-[#1d3b2e] shadow-[0_0_32px_rgba(143,208,176,0.35)]'
                     : 'border-[#45695a] bg-[#0b100e]'
                 }`}
               >
-                <Mic size={46} className="text-[#8fd0b0]" />
+                <Mic size={40} className="text-[#8fd0b0]" />
               </button>
               <p className="text-xs text-[#a8b5ae]">
                 {pttActive ? 'Speaking live brief... Push center dial to stop' : 'Push Center Dial or [TL: SPEAK PTT]'}
               </p>
             </section>
-            <section className="flex h-full min-h-0 flex-col justify-between gap-4 rounded-2xl border border-[#33463d] bg-[#111a16] p-6 md:col-span-7">
-              <div className="flex-1 rounded-xl border border-[#27362f] bg-[#0b100e] p-5">
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-7">
+              <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-[#27362f] bg-[#0b100e] p-3.5 sm:p-4">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">Co-Pilot Brief</p>
-                <p className="mt-3 text-xl font-semibold leading-relaxed">{wednesdayReply}</p>
+                <p className="mt-2 text-base font-semibold leading-relaxed sm:text-lg">{wednesdayReply}</p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(['wed-chip-devotional', 'wed-chip-audio', 'wed-chip-radar', 'wed-chip-arcade'] as const).map(
@@ -1322,25 +1311,25 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'weather' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col justify-between rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-5">
-              <div className="flex items-start justify-between">
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-5">
+              <div className="flex shrink-0 items-start justify-between">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-[#e0a23b]">{weather.locationLabel}</p>
-                  <h2 className="mt-1 text-4xl font-black">{weather.tempF}°F</h2>
-                  <p className="text-base font-bold text-[#8fd0b0]">{weather.condition}</p>
+                  <h2 className="mt-0.5 text-3xl font-black">{weather.tempF}°F</h2>
+                  <p className="text-sm font-bold text-[#8fd0b0]">{weather.condition}</p>
                 </div>
-                <CloudSun size={48} className="text-[#e0a23b]" />
+                <CloudSun size={38} className="shrink-0 text-[#e0a23b]" />
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Wind: {weather.wind}</div>
-                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Humidity: {weather.humidity}</div>
-                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Barometer: {weather.barometer}</div>
-                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">AQI: {weather.aqi}</div>
-                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Visibility: {weather.visibility}</div>
-                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">Sunset: {weather.sunsetTime}</div>
+              <div className="grid shrink-0 grid-cols-2 gap-1.5 text-xs">
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2">Wind: {weather.wind}</div>
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2">Humidity: {weather.humidity}</div>
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2">Barometer: {weather.barometer}</div>
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2">AQI: {weather.aqi}</div>
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2">Visibility: {weather.visibility}</div>
+                <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2">Sunset: {weather.sunsetTime}</div>
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="mt-auto flex shrink-0 items-center justify-between gap-2 pt-1">
                 <p className="truncate text-xs text-[#a8b5ae]">Morning Sync: {weather.fetchedAtLabel}</p>
                 <button
                   type="button"
@@ -1352,26 +1341,26 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                 </button>
               </div>
             </section>
-            <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-7">
-              <div className="grid grid-cols-3 gap-2 text-xs sm:grid-cols-6">
+            <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-7">
+              <div className="grid shrink-0 grid-cols-3 gap-1.5 text-xs sm:grid-cols-6">
                 {weather.hourly.map((h, idx) => (
                   <div
                     key={h.hour}
-                    className={`rounded-xl border p-2.5 text-center ${
+                    className={`rounded-xl border p-2 text-center ${
                       hourlyIndex === idx ? 'border-[#e0a23b] bg-[#1d2d26]' : 'border-[#27362f] bg-[#0b100e]'
                     }`}
                   >
                     <p className="font-bold">{h.hour}</p>
-                    <p className="text-lg font-black text-[#e0a23b]">{h.tempF}°</p>
-                    <p className="text-[10px] text-[#a8b5ae]">{h.label}</p>
+                    <p className="text-base font-black text-[#e0a23b]">{h.tempF}°</p>
+                    <p className="truncate text-[10px] text-[#a8b5ae]">{h.label}</p>
                   </div>
                 ))}
               </div>
-              <div className="flex flex-1 flex-col justify-between gap-1.5">
+              <div className="flex min-h-0 flex-1 flex-col gap-1.5">
                 {weather.sevenDay.map((d) => (
                   <div
                     key={d.day}
-                    className="flex items-center justify-between rounded-xl border border-[#27362f] bg-[#0b100e] px-3.5 py-2 text-xs"
+                    className="flex shrink-0 items-center justify-between rounded-xl border border-[#27362f] bg-[#0b100e] px-3 py-1.5 text-xs"
                   >
                     <span className="font-bold">{d.day}</span>
                     <span>{d.highF}° / {d.lowF}° · {d.label}</span>
@@ -1384,43 +1373,43 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'bible_library' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-extrabold text-[#e0a23b]">Holy Bible Car Audio Reader</h2>
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-6">
+              <div className="flex shrink-0 items-center justify-between">
+                <h2 className="text-base font-extrabold text-[#e0a23b] sm:text-lg">Holy Bible Car Audio Reader</h2>
                 <span className="text-xs font-bold text-[#8fd0b0]">Speed: {bibleRate}x</span>
               </div>
-              <blockquote className="flex-1 rounded-xl border border-[#27362f] bg-[#0b100e] p-4 text-xl font-bold leading-snug">
+              <blockquote className="shrink-0 rounded-xl border border-[#27362f] bg-[#0b100e] p-3 text-base font-bold leading-snug sm:text-lg">
                 “And he who was seated on the throne said, ‘Behold, I am making all things new.’”
-                <span className="mt-2 block text-sm font-semibold text-[#8fd0b0]">— Revelation 21:5</span>
+                <span className="mt-1.5 block text-xs font-semibold text-[#8fd0b0]">— Revelation 21:5</span>
               </blockquote>
-              <div className="rounded-xl border border-[#e0a23b]/40 bg-[#171f1b] p-3.5 text-sm">
+              <div className="shrink-0 rounded-xl border border-[#e0a23b]/40 bg-[#171f1b] p-3 text-xs sm:text-sm">
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
                   <span>{activePrayer?.title ?? 'Prayer of the Day'} ({activePrayer?.scriptureAnchor ?? 'Rev 21:5'})</span>
                   <span className="text-[#8fd0b0]">Canon {bibleProgress.currentVerse.toLocaleString()} / {canonTotalVerses.toLocaleString()}</span>
                 </div>
                 <p className="mt-1">{activePrayer?.prayerText}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="mt-auto flex shrink-0 flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => handleActivateFocus('bible-listen')}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold ${focusCls('bible-listen')}`}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold sm:text-sm ${focusCls('bible-listen')}`}
                 >
-                  <BookOpen size={16} />
+                  <BookOpen size={15} />
                   <span>Listen ({bibleRate}x)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleActivateFocus('bible-prayer')}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold ${focusCls('bible-prayer')}`}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold sm:text-sm ${focusCls('bible-prayer')}`}
                 >
                   <span>Speak Prayer</span>
                 </button>
               </div>
             </section>
 
-            <section className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
+            <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-6">
               <div className="rounded-xl border border-[#e0a23b]/40 bg-[#171f1b] p-3">
                 <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#e0a23b]">
                   <Wrench size={13} />
@@ -1494,18 +1483,18 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'media' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col items-center justify-center rounded-2xl border border-[#33463d] bg-[#111a16] p-6 text-center md:col-span-5">
-              <div className="flex h-36 w-36 items-center justify-center rounded-2xl border border-[#45695a] bg-[#0b100e]">
-                <Disc3 size={64} className={mediaPlaying ? 'animate-spin text-[#e0a23b]' : 'text-[#8fd0b0]'} />
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 text-center md:col-span-5">
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-[#45695a] bg-[#0b100e] sm:h-28 sm:w-28">
+                <Disc3 size={48} className={mediaPlaying ? 'animate-spin text-[#e0a23b]' : 'text-[#8fd0b0]'} />
               </div>
-              <p className="mt-4 text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">
+              <p className="mt-3 text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">
                 {mediaSource} · {mediaPlaying ? 'ACTIVE' : 'PAUSED'}
               </p>
-              <h2 className="mt-1 text-xl font-black">{currentTrack.title}</h2>
-              <p className="text-sm text-[#a8b5ae]">{currentTrack.artist} · {currentTrack.time}</p>
+              <h2 className="mt-1 text-lg font-black">{currentTrack.title}</h2>
+              <p className="text-xs text-[#a8b5ae] sm:text-sm">{currentTrack.artist} · {currentTrack.time}</p>
             </section>
-            <section className="flex h-full min-h-0 flex-col justify-between rounded-2xl border border-[#33463d] bg-[#111a16] p-6 md:col-span-7">
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-7">
               <h3 className="text-lg font-extrabold text-[#e0a23b]">Bluetooth Audio &amp; SD Media Controls</h3>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button type="button" onClick={() => setShuffleOn((s) => !s)} className={`rounded-xl border p-4 ${shuffleOn ? 'border-[#e0a23b] bg-[#22322b]' : 'border-[#33463d]'}`}>
@@ -1543,13 +1532,13 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         )}
 
         {view === 'arcade' && (
-          <div className="flex h-full min-h-0 flex-col justify-between gap-2.5 rounded-2xl border border-[#33463d] bg-[#111a16] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex h-full min-h-0 flex-1 flex-col justify-between gap-2 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#e0a23b]">
-                  64-Bit Atari Car Arcade · Isolated CAR_DESK Best: {arcadeHighScore} · Score: {arcadeScore}
+                  64-Bit Atari Car Arcade · Best: {arcadeHighScore} · Score: {arcadeScore}
                 </p>
-                <h2 className="text-xl font-black">{activeArcadeGame.title}</h2>
+                <h2 className="text-lg font-black">{activeArcadeGame.title}</h2>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -1578,36 +1567,36 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
               />
             </div>
 
-            <p className="text-center text-xs text-[#a8b5ae]">
-              {activeArcadeGame.subtitle} · {display.renderTier.toUpperCase()} ({effectiveArcadeDpr}x DPR) · {perf.hzTier}Hz Fixed-Step
+            <p className="shrink-0 text-center text-xs text-[#a8b5ae]">
+              {activeArcadeGame.subtitle}
             </p>
           </div>
         )}
 
         {view === 'settings' && (
-          <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-12">
-            <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
+          <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-6">
               <div>
                 <div className="flex items-center gap-2 text-[#e0a23b]">
-                  <Monitor size={18} />
-                  <h2 className="text-lg font-extrabold">Colossal Display &amp; Frame Pacing</h2>
+                  <Monitor size={17} />
+                  <h2 className="text-base font-extrabold sm:text-lg">Display &amp; Cabin Dimmer</h2>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">
-                    <p className="text-[#8fd0b0]">Detected Panel</p>
-                    <p className="mt-0.5 font-bold">{display.formFactor} · {display.width}×{display.height} (@{display.dpr}x)</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2.5">
+                    <p className="text-[#8fd0b0]">Panel Size</p>
+                    <p className="mt-0.5 font-bold">{display.width}×{display.height} (@{display.dpr}x)</p>
                   </div>
-                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">
-                    <p className="text-[#8fd0b0]">Refresh &amp; FPS</p>
-                    <p className="mt-0.5 font-bold">{perf.hzTier}Hz · {perf.currentFps} FPS ({perf.fxQuality.toUpperCase()} FX)</p>
-                  </div>
-                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">
-                    <p className="text-[#8fd0b0]">Latency / Ping</p>
-                    <p className="mt-0.5 font-bold">Local 0ms · Cloud {perf.networkPingMs ? `${perf.networkPingMs}ms` : 'Offline'}</p>
-                  </div>
-                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-3">
+                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2.5">
                     <p className="text-[#8fd0b0]">Cabin Night Dimmer</p>
                     <p className="mt-0.5 font-bold">{display.cabinNightActive ? 'ACTIVE' : 'DAY'} ({display.cabinNightOverride.toUpperCase()})</p>
+                  </div>
+                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2.5">
+                    <p className="text-[#8fd0b0]">Connectivity</p>
+                    <p className="mt-0.5 font-bold">{perf.networkPingMs ? `Online (${perf.networkPingMs}ms)` : 'Offline Local'}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#27362f] bg-[#0b100e] p-2.5">
+                    <p className="text-[#8fd0b0]">Post-Shift Quiet</p>
+                    <p className="mt-0.5 font-bold">{postShiftQuiet ? 'Quiet Mode ON' : 'Standard Cabin'}</p>
                   </div>
                 </div>
               </div>
@@ -1620,7 +1609,7 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                       key={tier}
                       type="button"
                       onClick={() => setRenderTierOverride(tier)}
-                      className={`rounded-xl border py-2 text-xs font-bold uppercase ${
+                      className={`rounded-xl border py-1.5 text-xs font-bold uppercase ${
                         display.renderTierOverride === tier
                           ? 'border-[#e0a23b] bg-[#22322b] text-[#e0a23b]'
                           : 'border-[#27362f] bg-[#0b100e]'
@@ -1634,22 +1623,22 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                   <button
                     type="button"
                     onClick={cycleNightOverride}
-                    className={`rounded-xl border px-3 py-2 text-xs font-bold ${focusCls('set-night')}`}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${focusCls('set-night')}`}
                   >
                     Night Dimmer: {display.cabinNightOverride.toUpperCase()}
                   </button>
                   <button
                     type="button"
                     onClick={() => void measureNetworkPing()}
-                    className="rounded-xl border border-[#27362f] bg-[#0b100e] px-3 py-2 text-xs font-bold"
+                    className="rounded-xl border border-[#27362f] bg-[#0b100e] px-3 py-1.5 text-xs font-bold"
                   >
-                    Test Cloud Ping
+                    Check Connection
                   </button>
                 </div>
               </div>
             </section>
 
-            <section className="flex h-full min-h-0 flex-col justify-between gap-3 rounded-2xl border border-[#33463d] bg-[#111a16] p-5 md:col-span-6">
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-6">
               <div>
                 <h2 className="text-lg font-extrabold text-[#e0a23b]">
                   Vehicle Link &amp; Four-Faces OS Switcher
@@ -1718,10 +1707,10 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                   <button
                     type="button"
                     onClick={onOpenDiagnosticsVault}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#45695a] bg-[#16221d] px-3 py-2 text-xs font-bold text-[#8fd0b0]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#45695a] bg-[#16221d] px-3 py-1.5 text-xs font-bold text-[#8fd0b0]"
                   >
                     <Sliders size={14} />
-                    <span>Omnitrix Diagnostics Vault</span>
+                    <span>System Diagnostics Vault</span>
                   </button>
                 )}
               </div>
@@ -1731,32 +1720,32 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         </main>
       </div>
 
-      {/* PERSISTENT B8.5 MMI DECK + BL / BR SOFTKEYS + BACK & MENU + OEM STATUS BAR */}
-      <footer className="border-t border-[#27362f] bg-gradient-to-t from-[#0b100e] to-[#101815] px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* PERSISTENT B8.5 MMI DECK + BL / BR SOFTKEYS + BACK & MENU + OEM STATUS BAR (<= 44PX) */}
+      <footer className="flex h-11 shrink-0 flex-col justify-between border-t border-[#27362f] bg-gradient-to-t from-[#0b100e] to-[#101815] px-2.5 py-0.5 sm:px-3">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'BL' })}
-            className="rounded-b-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
+            className="shrink-0 rounded-b-md border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
           >
             [BL: {cornerConfig.BL.label}]
           </button>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
             <button
               type="button"
               onClick={() => engineRef.current?.dispatchIntent({ type: 'BACK' })}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-[#19231e] px-3 py-1.5 text-xs font-bold"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-white/25 bg-[#19231e] px-2 py-0.5 text-[11px] font-bold"
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={12} />
               <span>BACK</span>
             </button>
             <button
               type="button"
               onClick={() => engineRef.current?.dispatchIntent({ type: 'MENU' })}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-[#19231e] px-3 py-1.5 text-xs font-bold"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-white/25 bg-[#19231e] px-2 py-0.5 text-[11px] font-bold"
             >
-              <Menu size={14} />
+              <Menu size={12} />
               <span>MENU</span>
             </button>
             {showMmiSim && (
@@ -1764,25 +1753,25 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
                 <button
                   type="button"
                   onClick={() => engineRef.current?.dispatchIntent({ type: 'ROTARY_STEP', delta: -1 })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#e0a23b]/60 bg-[#1c231e] px-2.5 py-1.5 text-xs font-bold text-[#e0a23b]"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[#e0a23b]/60 bg-[#1c231e] px-2 py-0.5 text-[11px] font-bold text-[#e0a23b]"
                 >
-                  <RotateCcw size={14} />
+                  <RotateCcw size={12} />
                   <span>CCW</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.dispatchIntent({ type: 'CENTER_PUSH' })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#e0a23b] bg-[#2a3426] px-3 py-1.5 text-xs font-black text-[#f3f1e7]"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[#e0a23b] bg-[#2a3426] px-2 py-0.5 text-[11px] font-black text-[#f3f1e7]"
                 >
-                  <Disc3 size={14} />
+                  <Disc3 size={12} />
                   <span>PUSH</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.dispatchIntent({ type: 'ROTARY_STEP', delta: 1 })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#e0a23b]/60 bg-[#1c231e] px-2.5 py-1.5 text-xs font-bold text-[#e0a23b]"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[#e0a23b]/60 bg-[#1c231e] px-2 py-0.5 text-[11px] font-bold text-[#e0a23b]"
                 >
-                  <RotateCw size={14} />
+                  <RotateCw size={12} />
                   <span>CW</span>
                 </button>
               </>
@@ -1790,26 +1779,26 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
             <button
               type="button"
               onClick={() => setShowMmiSim((s) => !s)}
-              className="rounded-lg border border-white/15 px-2 py-1.5 text-[10px] text-[#a8b5ae]"
+              className="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[10px] text-[#a8b5ae]"
             >
-              {showMmiSim ? 'Hide MMI' : 'Show MMI'}
+              {showMmiSim ? 'Hide' : 'MMI'}
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => engineRef.current?.dispatchIntent({ type: 'SOFTKEY', corner: 'BR' })}
-            className="rounded-b-lg border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-3 py-1.5 text-xs font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
+            className="shrink-0 rounded-b-md border border-b-2 border-[#394b43] border-b-[#e0a23b] bg-[#16221d] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-[#f3d08a] shadow-inner transition hover:bg-[#1e2e27]"
           >
             [BR: {cornerConfig.BR.label}]
           </button>
         </div>
 
         {/* Bottom Audi MMI 3G+ OEM Status Bar */}
-        <div className="mt-1.5 flex items-center justify-between border-t border-white/10 pt-1 text-[10px] font-bold tracking-widest text-[#a8b5ae]">
-          <span>TMC · OFFLINE NAV READY</span>
+        <div className="flex items-center justify-between text-[9px] font-bold leading-none tracking-widest text-[#a8b5ae]">
+          <span>TMC · OFFLINE NAV</span>
           <span className="text-[#e0a23b]">{liveClock}</span>
-          <span>BT · PIXEL 6 · {obdTelemetry?.connected ? 'ELM327 LIVE' : 'MMI 3G+'}</span>
+          <span>BT · PIXEL 6{obdTelemetry?.connected ? ' · ELM327' : ''}</span>
         </div>
       </footer>
     </div>

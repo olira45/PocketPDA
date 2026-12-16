@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "7.2.0",
-  "codename": "Mark VII.2: New Hope & Parlor",
-  "releaseLabel": "Pocket PDA — Mark VII.2: New Hope & Parlor (v7.2.0)",
-  "builtAt": "2026-12-15T22:49:22.934Z",
-  "bundleHash": "ebcb83ea50f886c0f7431bd1c6e65b2c6a9789bd609913426f6c82a3d7ce48ea",
-  "totalShellBytes": 11265496,
+  "version": "7.3.0",
+  "codename": "Mark VII.3: One House",
+  "releaseLabel": "Pocket PDA — Mark VII.3: One House (v7.3.0)",
+  "builtAt": "2026-12-16T16:14:26.920Z",
+  "bundleHash": "9e800f643cf167e2c9edeaed7f5df56040bcd2a058daa35c7bd8396dd20bd98c",
+  "totalShellBytes": 11273142,
   "totalPackBytes": 14214060,
   "files": [
     {
       "path": "index.html",
-      "sha256": "3b8810a8995b6ace58d7557ecb093e679230b03a215e28356a450ae344ca656f",
+      "sha256": "e51167b39dfca070acf926f2ab2d4da3213f4caf73f2275f33fb2e1f8e09bd2c",
       "bytes": 1613
     },
     {
       "path": "version.json",
-      "sha256": "d49a48debbc748512c7d875e34adc175df116b09d1c02dc2be2fc9597c9ba59c",
-      "bytes": 188
+      "sha256": "dcd8acb546c0c78bc2e8fcebf2fe3ab8ceccff0ad75a96dc54d2a92d7fc00cb3",
+      "bytes": 172
     },
     {
       "path": "manifest.json",
@@ -89,14 +89,14 @@
       "bytes": 390669
     },
     {
-      "path": "assets/index-D2-6-BMb.css",
-      "sha256": "303d6b347af8cc6442833148117da01e357715f1edf1141d7090f44e63f68e97",
-      "bytes": 247783
+      "path": "assets/index-CRmzZRc4.js",
+      "sha256": "b8004d671eeac12845c38308892654b85615679296f6d6daadd75eae3d4bd28b",
+      "bytes": 3549574
     },
     {
-      "path": "assets/index-DCEFJH8r.js",
-      "sha256": "4019a18912f8c49468c99245fbaff7eb155698918a9d5352287461fcb66a4fb1",
-      "bytes": 3544366
+      "path": "assets/index-CTYJGbtq.css",
+      "sha256": "149eeea09c3bbda80db34464b91b92f2b798ff4e2338e793c9db62d1868830f1",
+      "bytes": 250237
     },
     {
       "path": "assets/leaving-BcfhxGf7.jpg",

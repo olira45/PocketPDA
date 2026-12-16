@@ -271,7 +271,7 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
   }, [sensorsActive, isAndroid]);
 
   // ---------------------------------------------------------------------------
-  // Tab 2: Acoustic dB Meter & ±5 Cents Tuner
+  // Tab 2: Chromatic Pitch Tuner + Relative Sound Level (Uncalibrated dB)
   // ---------------------------------------------------------------------------
   const [acousticActive, setAcousticActive] = useState(false);
   const [acousticError, setAcousticError] = useState('');
@@ -563,18 +563,18 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
   const isLevel = Math.abs(pitch) <= 1.0 && Math.abs(roll) <= 1.0 && sensorsActive;
   const vibG = sensorFrame?.rmsAccelG ?? 0;
   const vibLabel = !sensorsActive
-    ? 'Idle Standby'
+    ? 'Idle Standby (~50 Hz IMU)'
     : vibG < 0.04
-      ? 'Smooth (<0.04g)'
+      ? 'Low Shake (<0.04g RMS · Coarse ~50 Hz IMU)'
       : vibG <= 0.1
-        ? 'Normal Idle (0.04–0.10g)'
-        : 'Rough (>0.10g — Check Mounts/Misfire)';
+        ? 'Moderate Idle Shake (0.04–0.10g RMS · ~50 Hz IMU)'
+        : 'Elevated Shake (>0.10g RMS — Coarse IMU Check Only)';
   const magUt = sensorFrame?.hasMag ? sensorFrame.magMicroTesla : 0;
   const magSpike = magUt > 85;
 
   const tabs: Array<{ id: SiliconLabTab; label: string; Icon: React.ElementType }> = [
     { id: 'sensors', label: 'Sensors', Icon: Gauge },
-    { id: 'acoustic', label: 'Acoustic dB/Tuner', Icon: Mic },
+    { id: 'acoustic', label: 'Pitch Tuner & Sound Level', Icon: Mic },
     { id: 'nfc', label: 'NFC & Touchstone', Icon: Radio },
     { id: 'usb', label: 'USB-C & Ark Forge', Icon: Usb },
     { id: 'midi', label: 'MIDI Piano', Icon: Music },
@@ -707,11 +707,11 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
               </div>
             </div>
 
-            {/* Card B: 6-Axis IMU Bubble Level & Audi Q5 Engine-Idle Vibration */}
+            {/* Card B: Tilt Level & Coarse Idle Shake Check (~50 Hz IMU) */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                  <Gauge size={14} /> Bubble Level &amp; EA888 Idle Vib
+                  <Gauge size={14} /> Tilt Level &amp; Coarse Idle Shake Check
                 </h3>
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isLevel ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
                   {isLevel ? 'LEVEL ±1.0°' : `P ${pitch.toFixed(1)}° · R ${roll.toFixed(1)}°`}
@@ -731,7 +731,7 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
                   />
                 </svg>
                 <div className="flex-1 space-y-1.5 text-xs">
-                  <p className="font-bold">Audi Q5 EA888 Idle Vibration</p>
+                  <p className="font-bold">Tilt Level &amp; Coarse Idle Shake Check (~50 Hz IMU)</p>
                   <p className="text-sm font-extrabold">
                     {vibG.toFixed(3)} g · {(sensorFrame?.dominantHz ?? 0).toFixed(1)} Hz
                   </p>
@@ -809,30 +809,35 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
         </div>
       )}
 
-      {/* TAB 2: ACOUSTIC DB METER & TUNER */}
+      {/* TAB 2: CHROMATIC PITCH TUNER + RELATIVE SOUND LEVEL (UNCALIBRATED dB) */}
       {activeTab === 'acoustic' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void toggleAcoustic()}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white ${
-                  acousticActive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
-              >
-                {acousticActive ? <Square size={14} /> : <Mic size={14} />}
-                <span>{acousticActive ? 'Stop Mic Analyzer' : 'Start 3-Mic Acoustic Lab'}</span>
-              </button>
-              {acousticActive && (
+            <div className="space-y-1">
+              <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                Chromatic Pitch Tuner + Relative Sound Level (Uncalibrated dB)
+              </p>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => acousticHandleRef.current?.resetPeak()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-bold"
+                  onClick={() => void toggleAcoustic()}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white ${
+                    acousticActive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
                 >
-                  <RotateCcw size={13} /> Reset Peak
+                  {acousticActive ? <Square size={14} /> : <Mic size={14} />}
+                  <span>{acousticActive ? 'Stop Mic Analyzer' : 'Start Pitch Tuner & Sound Meter'}</span>
                 </button>
-              )}
+                {acousticActive && (
+                  <button
+                    type="button"
+                    onClick={() => acousticHandleRef.current?.resetPeak()}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-bold"
+                  >
+                    <RotateCcw size={13} /> Reset Peak
+                  </button>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-1.5 text-xs">
               <span className="font-bold text-slate-500">Reference A4:</span>
@@ -860,20 +865,20 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
           )}
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {/* dB SPL Meter */}
+            {/* Relative Sound Level (Uncalibrated dB) */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                  <Waves size={14} /> Decibel SPL Meter
+                  <Waves size={14} /> Relative Sound Level (Uncalibrated dB)
                 </h3>
                 <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold">
                   {acousticReading?.noiseZone ?? 'Microphone Idle'}
                 </span>
               </div>
               <div className="flex items-baseline gap-4">
-                <p className="text-3xl font-black">{acousticReading ? `${acousticReading.dbSpl.toFixed(1)} dB` : '-- dB'}</p>
+                <p className="text-3xl font-black">{acousticReading ? `${acousticReading.dbSpl.toFixed(1)} dB (rel)` : '-- dB'}</p>
                 <p className="text-xs text-slate-500">
-                  Avg: {acousticReading ? `${acousticReading.dbAvg.toFixed(1)}` : '--'} · Peak: {acousticReading ? `${acousticReading.dbPeak.toFixed(1)}` : '--'} dB
+                  Avg: {acousticReading ? `${acousticReading.dbAvg.toFixed(1)}` : '--'} · Peak: {acousticReading ? `${acousticReading.dbPeak.toFixed(1)}` : '--'} dB (uncalibrated)
                 </p>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
@@ -1265,6 +1270,9 @@ export const SiliconHardwareLab: React.FC<SiliconHardwareLabProps> = ({
             </div>
             <p className="text-[11px] text-amber-200/90">
               DEF-OBD-GATEWAY: Unplug BLE OBD-II dongle when finished so the B8.5 CAN gateway enters full sleep and preserves battery.
+            </p>
+            <p className="text-[11px] text-slate-300">
+              Requires a BLE (Bluetooth 4.0+) OBD-II adapter — classic Bluetooth 2.0 SPP dongles are not supported by browser WebBluetooth.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <button

@@ -45,6 +45,7 @@ import {
   type WeatherSnapshot,
 } from '../lib/weather-service';
 import { SpatialRoomShell } from './SpatialRoomShell';
+import { filterHyperLocalAlerts } from '../lib/location-alerts';
 
 function SkyIcon({ kind, size = 18, className = '' }: { kind: SkyKind; size?: number; className?: string }) {
   switch (kind) {
@@ -111,7 +112,18 @@ export function CompactWeatherBubble({ isDark, onOpenWeather }: CompactWeatherBu
   }, []);
 
   const cur = snap?.current;
-  const activeAlertCount = snap?.alerts?.length || 0;
+  const localAlerts = useMemo(
+    () =>
+      snap?.alerts
+        ? filterHyperLocalAlerts(snap.alerts, {
+            lat: loc.lat,
+            lng: loc.lon,
+            state: loc.admin1,
+          })
+        : [],
+    [snap?.alerts, loc.lat, loc.lon, loc.admin1]
+  );
+  const activeAlertCount = localAlerts.length;
 
   return (
     <button
@@ -552,6 +564,17 @@ export default function WeatherRoom({ onBack }: WeatherRoomProps) {
     : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]';
 
   const selectedDay: DailyWeatherPoint | undefined = snap?.daily?.[selectedDayIdx] || snap?.daily?.[0];
+  const localAlerts = useMemo(
+    () =>
+      snap?.alerts
+        ? filterHyperLocalAlerts(snap.alerts, {
+            lat: loc.lat,
+            lng: loc.lon,
+            state: loc.admin1,
+          })
+        : [],
+    [snap?.alerts, loc.lat, loc.lon, loc.admin1]
+  );
 
   return (
     <SpatialRoomShell
@@ -630,10 +653,10 @@ export default function WeatherRoom({ onBack }: WeatherRoomProps) {
           </div>
         )}
 
-        {/* Active NWS Alerts */}
-        {snap && snap.alerts.length > 0 && (
+        {/* Active NWS Alerts (Hyper-Local Filtered) */}
+        {snap && localAlerts.length > 0 && (
           <div className="space-y-2">
-            {snap.alerts.map(al => {
+            {localAlerts.map(al => {
               const open = expandedAlertId === al.id;
               return (
                 <div

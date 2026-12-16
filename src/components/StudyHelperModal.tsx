@@ -664,7 +664,7 @@ export default function StudyHelperModal({
 
                 {thread.messages.length === 0 && !busy ? (
                   <p className={`py-5 text-center ${subText}`}>
-                    Tap the mic, pick a quick action above, or ask Wednesday anything on your desk.
+                    {t('wednesdayGentleIntro')}
                   </p>
                 ) : (
                   <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">

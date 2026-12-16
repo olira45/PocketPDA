@@ -1,5 +1,8 @@
 import { prepareNativeAudioCapture } from './platform-bridge';
 
+export const ACOUSTIC_METER_LABEL =
+  'Chromatic Pitch Tuner + Relative Sound Level (Uncalibrated dB)';
+
 export type AcousticNoiseZone =
   | 'Quiet Library'
   | 'Study / Conversation'
@@ -271,6 +274,7 @@ export async function startAcousticAnalyzer(
       sq += timeBuf[i] * timeBuf[i];
     }
     const rms = Math.sqrt(sq / timeBuf.length);
+    // Relative uncalibrated RMS-to-dB estimate (not a factory-calibrated SPL meter)
     const dbSpl = Math.round(Math.max(20, Math.min(120, 20 * Math.log10(Math.max(rms, 1e-6)) + 94)) * 10) / 10;
 
     if (dbSpl > dbPeak) dbPeak = dbSpl;

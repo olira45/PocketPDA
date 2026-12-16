@@ -22,6 +22,7 @@ import Pda from './pages/Pda';
 import Reader from './pages/Reader';
 import { TvOsCockpit } from './components/TvOsCockpit';
 import { TouchstoneExhibitionView } from './components/TouchstoneExhibitionView';
+import { DualScreenTutorDesk } from './components/DualScreenTutorDesk';
 import { I18nProvider } from './lib/i18n';
 import { startLiveSyncEngine } from './lib/live-sync';
 import { isKioskMode, isRunningOnTv, loadEducationStage } from './lib/pda-db';
@@ -264,13 +265,21 @@ export default function App() {
     };
   }, []);
 
-  const isExhibitionMode =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('mode') === 'exhibition';
-  if (isExhibitionMode) {
+  const searchMode =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('mode')
+      : null;
+  if (searchMode === 'exhibition') {
     return (
       <ThemeProvider>
         <TouchstoneExhibitionView />
+      </ThemeProvider>
+    );
+  }
+  if (searchMode === 'student-board') {
+    return (
+      <ThemeProvider>
+        <DualScreenTutorDesk isStudentWindow />
       </ThemeProvider>
     );
   }
@@ -296,7 +305,7 @@ export default function App() {
             <Route path="/pda" component={Pda} />
             <Route path="/meridian" component={Pda} />
             <Route path="/meridian/:view" component={Pda} />
-            <Route path="/library" component={Library} />
+            <Route path="/library">{() => <Library />}</Route>
             <Route path="/read/:id" component={Reader} />
             <Route component={NotFound} />
           </Switch>

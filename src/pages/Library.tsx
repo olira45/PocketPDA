@@ -76,7 +76,13 @@ function renderSnippet(snippet: string, term: string) {
   );
 }
 
-export default function Library() {
+export interface LibraryProps {
+  embeddedInShell?: boolean;
+  onBackToToday?: () => void;
+}
+
+export default function Library({ embeddedInShell = false, onBackToToday }: LibraryProps = {}) {
+  void onBackToToday;
   const { isDark, toggleTheme } = useTheme();
   const { t } = useI18n();
   const [, setLocation] = useLocation();
@@ -413,8 +419,9 @@ export default function Library() {
   async function removeBook(book: Book) { await deleteBook(book.id); await refresh(); setToast('Book removed from this device.'); }
 
   const indexedCount = books.filter(b => indexedIds.has(b.id)).length;
-  return <main className="min-h-[100dvh] w-full overflow-x-clip pb-28">
+  return <main className="min-h-[100dvh] w-full overflow-x-clip pb-32">
     <div className="app-grain" aria-hidden="true"/>
+    {!embeddedInShell && (
     <header
       style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
       className={`sticky top-0 z-30 border-b backdrop-blur-sm ${isDark ? 'border-white/10 bg-[#15201b]/95' : 'border-[#e3e0d3] bg-[#f6f4ec]/95'}`}
@@ -436,10 +443,11 @@ export default function Library() {
           <button type="button" data-testid="button-theme-toggle" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={isDark} onClick={toggleTheme} className="grid h-9 w-9 place-items-center rounded-full border border-[#e2e2d7] bg-[#fbfaf4] text-[#557567] transition hover:-translate-y-0.5 sm:h-10 sm:w-10">
             {isDark ? <Sun size={16}/> : <Moon size={16}/>}
           </button>
-          <div className="hidden items-center gap-2 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 py-2 text-xs font-medium text-[#687970] md:flex"><ShieldCheck size={15} className="text-[#557567]"/><span>Private by nature</span></div>
+          <div className="hidden items-center gap-2 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 py-2 text-xs font-medium text-[#687970] md:flex"><ShieldCheck size={15} className="text-[#557567]"/><span>{t('storedOnDeviceOffline')}</span></div>
         </div>
       </div>
     </header>
+    )}
 
     <section className="relative z-0 mx-auto max-w-7xl px-4 pb-8 pt-7 sm:px-9 sm:pt-12">
       <div className="absolute right-[8%] top-12 -z-10 hidden h-40 w-40 rounded-full bg-[#e7e9cf] opacity-70 blur-2xl sm:block"/>
@@ -459,7 +467,7 @@ export default function Library() {
       <div className="mt-8 grid grid-cols-2 gap-3 sm:max-w-xl sm:grid-cols-3">
         <div className="rounded-2xl border border-[#e8e5d8] bg-[#fbfaf4]/80 px-4 py-3"><div className="font-display text-2xl">{loading ? '—' : books.length}</div><div className="mt-0.5 text-xs text-[#71817a]">books on your shelf</div></div>
         <div className="rounded-2xl border border-[#e8e5d8] bg-[#fbfaf4]/80 px-4 py-3"><div className="font-display text-2xl">{loading ? '—' : books.filter(b=>b.currentPage < b.totalPages).length}</div><div className="mt-0.5 text-xs text-[#71817a]">still in progress</div></div>
-        <div className="col-span-2 flex items-center gap-2 rounded-2xl border border-[#e8e5d8] bg-[#fbfaf4]/80 px-4 py-3 text-xs text-[#71817a] sm:col-span-1"><ShieldCheck size={17} className="shrink-0 text-[#557567]"/>Stored only in this browser</div>
+        <div className="col-span-2 flex items-center gap-2 rounded-2xl border border-[#e8e5d8] bg-[#fbfaf4]/80 px-4 py-3 text-xs text-[#71817a] sm:col-span-1"><ShieldCheck size={17} className="shrink-0 text-[#557567]"/>{t('storedOnDeviceOffline')}</div>
       </div>
     </section>
 
@@ -528,7 +536,7 @@ export default function Library() {
       )}
 
       {loading ? <div data-testid="status-library-loading" className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{[0,1,2,3,4].map(i=><div key={i} className="animate-pulse"><div className="aspect-[.72] rounded-[18px] bg-[#e8e6dc]"/><div className="mt-3 h-4 w-3/4 rounded bg-[#e8e6dc]"/><div className="mt-2 h-3 w-1/2 rounded bg-[#e8e6dc]"/></div>)}</div>
-      : books.length===0 ? <div data-testid="empty-library" className="relative overflow-hidden rounded-[28px] border border-[#e1e1d3] bg-[#eeefe1] px-6 py-12 text-center sm:py-16"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full border border-[#d2d9bb]"/><div className="absolute -left-12 bottom-[-78px] h-52 w-52 rounded-full border border-[#d2d9bb]"/><span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-[#dce3c5] text-[#597362]"><FolderOpen size={28}/></span><p className="relative mt-5 text-[11px] font-bold uppercase tracking-[.18em] text-[#758071]">A shelf, waiting</p><h3 className="relative mt-2 font-display text-3xl">Bring a book along.</h3><p className="relative mx-auto mt-2 max-w-sm text-sm leading-6 text-[#71817a]">Choose PDFs or import a whole folder from your device. They’ll stay in this browser, ready whenever you are.</p><div className="relative mt-6 flex flex-wrap items-center justify-center gap-3"><button data-testid="button-empty-import" onClick={()=>fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white"><Upload size={16}/>Choose PDFs</button><button data-testid="button-empty-import-folder" onClick={() => void handleSmartFolderLink()} className="inline-flex items-center gap-2 rounded-full border border-[#c8ccb9] bg-[#fbfaf4] px-5 py-3 text-sm font-semibold text-[#36594d]"><FolderOpen size={16}/>Import Folder</button></div><p className="relative mx-auto mt-4 max-w-xs text-[11px] text-[#7b877e]">Tip: Press &amp; hold or Shift-click to select multiple PDFs at once.</p></div>
+      : books.length===0 ? <div data-testid="empty-library" className="relative overflow-hidden rounded-[28px] border border-[#e1e1d3] bg-[#eeefe1] px-6 py-12 text-center sm:py-16"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full border border-[#d2d9bb]"/><div className="absolute -left-12 bottom-[-78px] h-52 w-52 rounded-full border border-[#d2d9bb]"/><span className="relative mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-[#dce3c5] text-[#597362]"><FolderOpen size={28}/></span><p className="relative mt-5 text-[11px] font-bold uppercase tracking-[.18em] text-[#758071]">A shelf, waiting</p><h3 className="relative mt-2 font-display text-3xl">Bring a book along.</h3><p className="relative mx-auto mt-2 max-w-sm text-sm leading-6 text-[#71817a]">Choose PDFs or import a whole folder from your device. They’ll stay privately offline on this device, ready whenever you are.</p><div className="relative mt-6 flex flex-wrap items-center justify-center gap-3"><button data-testid="button-empty-import" onClick={()=>fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white"><Upload size={16}/>Choose PDFs</button><button data-testid="button-empty-import-folder" onClick={() => void handleSmartFolderLink()} className="inline-flex items-center gap-2 rounded-full border border-[#c8ccb9] bg-[#fbfaf4] px-5 py-3 text-sm font-semibold text-[#36594d]"><FolderOpen size={16}/>Import Folder</button></div><p className="relative mx-auto mt-4 max-w-xs text-[11px] text-[#7b877e]">Tip: Press &amp; hold or Shift-click to select multiple PDFs at once.</p></div>
       : visible.length===0 ? <div data-testid="empty-search-results" className="rounded-[26px] border border-dashed border-[#d9d9ca] bg-[#fbfaf4] px-6 py-12 text-center"><Search size={25} className="mx-auto text-[#8c998b]"/><h3 className="mt-3 font-display text-2xl">Nothing on this shelf.</h3><p className="mt-1 text-sm text-[#71817a]">Try another search or loosen your filters.</p><button data-testid="button-clear-filters" onClick={()=>{setQuery('');setAuthor('All authors');setGenre('All genres');setTag('All folders');setFilter('Everything');}} className="mt-4 text-sm font-semibold text-[#45695a] underline underline-offset-4">Clear search & filters</button></div>
       : <div data-testid="book-results" className={view==='grid'?'grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5':'space-y-3'}>
         {visible.map(book => {
@@ -555,7 +563,7 @@ export default function Library() {
         })}
       </div>}
     </section>
-    <footer className="mx-auto mt-14 flex max-w-7xl flex-col items-center justify-between gap-3 px-5 text-[11px] text-[#859087] sm:flex-row sm:px-9"><p className="flex items-center gap-2"><ShieldCheck size={14}/>Your library lives on this device. It isn’t synced or backed up.</p><p>Pocket Library · A little space to read</p></footer>
+    <footer className="mx-auto mt-14 flex max-w-7xl flex-col items-center justify-between gap-3 px-5 text-[11px] text-[#859087] sm:flex-row sm:px-9"><p className="flex items-center gap-2"><ShieldCheck size={14}/>{t('storedOnDeviceOffline')}</p><p>{t('pocketLibrary')} · {t('readingNook')}</p></footer>
     {toast && <div data-testid="status-toast" role="status" className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#36594d] px-5 py-3 text-sm font-medium text-white shadow-xl">{toast}</div>}
     {editing && <BookEditor book={editing} onClose={()=>setEditing(null)} onSave={updateBook} onDelete={removeBook}/>}
 

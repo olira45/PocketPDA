@@ -22,6 +22,9 @@ import {
   unlockTitanBiometricVault,
   type TitanBiometricStatus,
 } from '../../lib/platform-bridge';
+import { pegasusSentinel } from '../../lib/cyber-sentinel-64';
+
+const VAULT_LOCKOUT_SECONDS = 30;
 
 interface VaultModuleProps {
   vaultBundle: EncryptedVaultBundle | null;
@@ -50,15 +53,24 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
   const [bioStatus, setBioStatus] = useState<TitanBiometricStatus | null>(() => getTitanBiometricStatus());
   const [bioMsg, setBioMsg] = useState<string | null>(null);
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
+  const [cooldownSec, setCooldownSec] = useState(0);
 
   useEffect(() => {
     setBioStatus(getTitanBiometricStatus());
   }, []);
 
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSec]);
+
   const refreshBioStatus = () => setBioStatus(getTitanBiometricStatus());
 
   const handleBiometricUnlock = async () => {
-    if (!vaultBundle) return;
+    if (!vaultBundle || cooldownSec > 0) return;
     setError(null);
     setBioMsg(null);
     setBusy(true);
@@ -70,6 +82,8 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
         return;
       }
       const decrypted = await decryptVaultEntries(vaultBundle, res.passphrase);
+      pegasusSentinel.resetAuthCounterOnSuccess();
+      setCooldownSec(0);
       setEntries(decrypted);
       setActivePassphrase(res.passphrase);
       setUnlocked(true);
@@ -161,16 +175,31 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vaultBundle) return;
+    if (cooldownSec > 0) {
+      setError(`Too many failed attempts. Vault unlock paused for ${cooldownSec}s.`);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
       const decrypted = await decryptVaultEntries(vaultBundle, passphrase);
+      pegasusSentinel.resetAuthCounterOnSuccess();
+      setCooldownSec(0);
       setEntries(decrypted);
       setActivePassphrase(passphrase);
       setUnlocked(true);
       setPassphrase('');
     } catch {
-      setError('Incorrect Master Passphrase. Unable to decrypt local vault.');
+      const attempt = pegasusSentinel.registerFailedAuthAttempt('/aes-256-vault');
+      setPassphrase('');
+      if (attempt.triggerKaibaLockout) {
+        setCooldownSec(VAULT_LOCKOUT_SECONDS);
+        setError(
+          `3 failed Master Passphrase attempts detected. Brute-force cooldown active for ${VAULT_LOCKOUT_SECONDS}s (${attempt.receipt?.incidentId ?? 'SEALED'}).`,
+        );
+      } else {
+        setError('Incorrect Master Passphrase. Unable to decrypt local vault.');
+      }
     } finally {
       setBusy(false);
     }
@@ -210,7 +239,15 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
     setUnlocked(false);
     setEntries([]);
     setActivePassphrase('');
+    setPassphrase('');
+    setConfirmPassphrase('');
     setRevealedIds(new Set());
+    setTitle('');
+    setUsername('');
+    setSecret('');
+    setNotes('');
+    setBioMsg(null);
+    setError(null);
   };
 
   const handleCopy = async (id: string, value: string) => {
@@ -271,7 +308,7 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
           {vaultBundle && bioStatus?.supported && bioStatus?.hasWrappedKey && (
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || cooldownSec > 0}
               onClick={() => void handleBiometricUnlock()}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
             >
@@ -316,20 +353,32 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
               </div>
             )}
 
+            {cooldownSec > 0 && (
+              <div
+                role="alert"
+                data-testid="vault-lockout-banner"
+                className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300"
+              >
+                Brute-force protection active: unlock disabled for {cooldownSec}s.
+              </div>
+            )}
+
             {error && (
               <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>
             )}
 
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || (Boolean(vaultBundle) && cooldownSec > 0)}
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
             >
               <Unlock className="h-4 w-4" />
               {busy
                 ? 'Deriving Key...'
                 : vaultBundle
-                  ? 'Decrypt & Unlock'
+                  ? cooldownSec > 0
+                    ? `Locked (${cooldownSec}s)`
+                    : 'Decrypt & Unlock'
                   : 'Create Encrypted Vault'}
             </button>
           </form>
@@ -348,6 +397,7 @@ export const VaultModule: React.FC<VaultModuleProps> = ({
         </div>
         <button
           type="button"
+          data-testid="button-lock-vault"
           onClick={handleLock}
           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 px-3.5 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
         >

@@ -22,6 +22,7 @@ import { saveEducationStage, type PdaNote } from '../lib/pda-db';
 import { getDailyVerse } from '../lib/bible-prayer';
 import { speakUtterance, stopSpeaking } from '../lib/voice-service';
 import { playAppSound } from '../lib/sound-fx';
+import { APP_LANG_LABELS, useI18n, type AppLang } from '../lib/i18n';
 import KidGamesHub from './KidGamesHub';
 import KidStorybook3D from './KidStorybook3D';
 import KidShapeTracer from './KidShapeTracer';
@@ -116,6 +117,16 @@ export default function KidModeDesk({
   onExitKidMode,
   onAskWednesday,
 }: KidModeDeskProps) {
+  const { lang, setLang } = useI18n();
+  const [nowTime, setNowTime] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  );
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, []);
   // Restore clean Kid Mode Front Page on entry; 96% full-screen lives strictly inside Chalkboard
   const [activity, setActivity] = useState<KidActivity>('home');
   const [kindergartenBand, setKindergartenBand] = useState<KindergartenBand>(() => {
@@ -1011,17 +1022,25 @@ export default function KidModeDesk({
   }
 
   // 2. KID MODE FRONT HUB + SUB-VIEWS (Storybook & 64-Bit Arcade)
+  const cardSurfaceClass = isDark
+    ? 'border-white/12 bg-[#16251f] text-[#eef2ee]'
+    : 'border-[#dcd7c5] bg-[#fffdf7] text-[#223831]';
+
   return (
     <div
-      style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
-      className={`min-h-[100dvh] px-3 pb-28 sm:px-6 ${
-        isDark ? 'bg-[#121e1a] text-[#eef2ee]' : 'bg-[#f8f5ec] text-[#223830]'
+      className={`min-h-[100dvh] pb-32 ${
+        isDark
+          ? 'bg-gradient-to-b from-[#070e18] via-[#0a1620] to-[#081513] text-[#e8eef2]'
+          : 'bg-[#f4f2ea] text-[#223831]'
       }`}
     >
-      <div className="mx-auto max-w-4xl space-y-4">
-        {/* Top Kid Mode Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-current/15 bg-white/80 px-4 py-3 shadow-sm dark:bg-white/5">
-          <div className="flex items-center gap-2.5">
+      {/* Palm webOS Top Status Pill Header */}
+      <header
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className="sticky top-0 z-40 border-b border-white/10 bg-[#04070b]/95 text-[11px] font-semibold text-slate-100 backdrop-blur-md"
+      >
+        <div className="mx-auto flex h-10 max-w-5xl items-center justify-between gap-2 px-3">
+          <div className="flex items-center gap-2">
             {activity !== 'home' ? (
               <button
                 type="button"
@@ -1030,31 +1049,76 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('home');
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-[#366b58] px-3.5 py-1.5 text-xs font-extrabold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-[#366b58] px-3 py-1 text-[11px] font-extrabold text-white"
               >
-                <ArrowLeft size={14} /> Kid Home
+                <ArrowLeft size={13} /> Kid Home
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  setGateOpen(true);
-                  setGateInput('');
-                  setGateError('');
-                }}
-                className="inline-flex items-center gap-1 rounded-full border border-current/25 px-3.5 py-1.5 text-xs font-extrabold"
+                onClick={handleHeaderTap}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-0.5 font-display text-xs font-extrabold tracking-tight text-emerald-200"
               >
-                <Lock size={13} /> Grown-Up Desk
+                Pocket PDA Kids
               </button>
             )}
-            <div>
-              <span onClick={handleHeaderTap} className="cursor-pointer font-display text-lg font-extrabold">
-                Pocket PDA Kids
-              </span>
-              <p className="text-[11px] font-bold opacity-70">
-                Pocket PDA · Pre-K / JK / SK Sanctuary ({kindergartenBand})
-              </p>
+          </div>
+
+          <span className="font-mono text-[11px] font-semibold text-slate-300">{nowTime}</span>
+
+          <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Language"
+              className="flex items-center rounded-full border border-white/15 bg-white/5 p-0.5"
+            >
+              {(Object.keys(APP_LANG_LABELS) as AppLang[]).map(code => (
+                <button
+                  key={code}
+                  type="button"
+                  data-testid={`kid-lang-${code}`}
+                  onClick={() => {
+                    playAppSound('tap', { kidMode: true });
+                    setLang(code);
+                  }}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition ${
+                    lang === code
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {APP_LANG_LABELS[code].code}
+                </button>
+              ))}
             </div>
+            <button
+              type="button"
+              data-testid="kid-grown-up-desk"
+              onClick={() => {
+                setGateOpen(true);
+                setGateInput('');
+                setGateError('');
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[10px] font-extrabold text-amber-200 hover:bg-amber-500/25"
+            >
+              <Lock size={11} /> Grown-Up Desk
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-4xl space-y-4 px-3 pt-4 sm:px-6">
+        {/* Kindergarten Band & Daily Verse Palm Card */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 shadow-sm ${cardSurfaceClass}`}
+        >
+          <div>
+            <p className="font-display text-base font-extrabold">
+              Pocket PDA · Pre-K / JK / SK Sanctuary
+            </p>
+            <p className="text-[11px] font-semibold opacity-70">
+              Band: {kindergartenBand} · Warm offline desk
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1063,9 +1127,9 @@ export default function KidModeDesk({
                 key={band}
                 type="button"
                 onClick={() => selectKindergartenBand(band)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
                   kindergartenBand === band
-                    ? 'bg-emerald-600 text-white shadow-sm'
+                    ? 'bg-[#366b58] text-white shadow-sm'
                     : 'border border-current/20 opacity-80 hover:opacity-100'
                 }`}
               >
@@ -1077,13 +1141,14 @@ export default function KidModeDesk({
               onClick={() =>
                 speakUtterance({
                   text: `${(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}. ${verse.text}`,
+                  lang,
                   rate: 0.92,
                   source: 'kid-verse',
                 })
               }
-              className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-slate-950"
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm"
             >
-              <Volume2 size={13} /> Daily Verse
+              <Volume2 size={14} /> Daily Verse
             </button>
           </div>
         </div>
@@ -1092,12 +1157,12 @@ export default function KidModeDesk({
         {activity === 'home' && (
           <div className="space-y-4">
             {/* 1. Today's Scripture + John 1:14 Interactive Hands-Motion Spark */}
-            <div className="space-y-2.5 rounded-3xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <div className={`space-y-2.5 rounded-2xl border p-4 shadow-sm ${cardSurfaceClass}`}>
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                 Today’s Scripture • {(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}
               </p>
               <p className="mt-1 font-serif text-base font-semibold leading-relaxed">“{verse.text}”</p>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-500/35 bg-orange-500/15 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/35 bg-orange-500/10 px-3 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-bold text-orange-900 dark:text-orange-200">
                   <Hand size={14} className="shrink-0" />
                   John 1:14 Hands Spark: Open palms (&quot;The Word&quot;) → touch arm (&quot;made flesh&quot;) → roof hands (&quot;dwelt among us&quot;)!
@@ -1107,6 +1172,7 @@ export default function KidModeDesk({
                   onClick={() =>
                     speakUtterance({
                       text: 'John chapter 1 verse 14. And the Word was made flesh, and dwelt among us, full of grace and truth!',
+                      lang,
                       rate: 0.9,
                       source: 'kid-john114',
                     })
@@ -1126,7 +1192,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('storybook');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-emerald-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5 sm:col-span-2"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 sm:col-span-2 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white">
@@ -1149,7 +1215,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('aesop');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5 sm:col-span-2"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 sm:col-span-2 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500 text-2xl text-slate-950">
@@ -1172,7 +1238,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('timeline');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-orange-500/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-600 text-white">
@@ -1195,7 +1261,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('symmetry');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-cyan-500/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-600 text-white">
@@ -1218,7 +1284,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('boardgames');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-violet-500/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600 text-white">
@@ -1241,7 +1307,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('chalkboard');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-pink-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-pink-600 text-white">
@@ -1264,7 +1330,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('shapes');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-sky-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white">
@@ -1287,7 +1353,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('games');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-amber-600/30 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-600 text-white">
@@ -1310,7 +1376,7 @@ export default function KidModeDesk({
                   playAppSound('tap', { kidMode: true });
                   setActivity('parlor');
                 }}
-                className="flex flex-col justify-between rounded-3xl border-2 border-sky-600/35 bg-white/90 p-5 text-left shadow-md transition hover:-translate-y-0.5 dark:bg-white/5 sm:col-span-2"
+                className={`flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 sm:col-span-2 ${cardSurfaceClass}`}
               >
                 <div>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white">

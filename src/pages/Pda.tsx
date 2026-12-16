@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation, useSearch } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import {
   BellRing,
   BookMarked,
@@ -11,6 +11,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  Clock,
   Download,
   FileText,
   Home,
@@ -45,7 +46,7 @@ import { NotesMajorMinorScanner } from '../components/NotesMajorMinorScanner';
 import { SundaySabbathBanner } from '../components/SundaySabbathBanner';
 import { ModularEmptyFrameWidget } from '../components/ModularEmptyFrameWidget';
 import { FloatingMiniWidget } from '../components/FloatingMiniWidget';
-import { HouseWelcomeBanner, isHouseWelcomeDismissed, setHouseWelcomeDismissed } from '../components/HouseWelcomeBanner';
+import { HouseWelcomeBanner, setHouseWelcomeDismissed } from '../components/HouseWelcomeBanner';
 import { loadFrameState, loadMiniWidgetPopped, pushFrameToAndroidWidget, syncPdaHudWidget } from '../lib/modular-frame';
 import AudioRecorderBar from '../components/AudioRecorderBar';
 import BackupModal from '../components/BackupModal';
@@ -70,14 +71,15 @@ import StudyHelperModal from '../components/StudyHelperModal';
 import { SpatialRoomShell } from '../components/SpatialRoomShell';
 import { OfflineWorkbench } from '../components/multimodal/OfflineWorkbench';
 import { OfflineAudiobookReader } from '../components/multimodal/OfflineAudiobookReader';
-import { OfflineReferenceVault } from '../components/multimodal/OfflineReferenceVault';
-import { OfflineIndicator, PWAInstallButton } from '../components/multimodal/PWAControls';
+import { OfflineIndicator } from '../components/multimodal/PWAControls';
+import Library from './Library';
 import SystemCheckModal from '../components/SystemCheckModal';
 import UniversalSuiteModal from '../components/UniversalSuiteModal';
 import UsageInsightsModal from '../components/UsageInsightsModal';
 import WeatherRoom, { CompactWeatherBubble } from '../components/WeatherRoom';
 import type { ParlorGameId } from '../components/WednesdayParlor';
 import {
+  SIX_CLEAR_DOORS,
   WebOsShell,
   WEBOS_APP_CATALOG,
   type UnifiedRoomId,
@@ -86,7 +88,8 @@ import {
 import { UnifiedGpsMap } from '../components/UnifiedGpsMap';
 import { SiliconHardwareLab, type SiliconLabTab } from '../components/SiliconHardwareLab';
 import NewHopeLearningHub from '../components/NewHopeLearningHub';
-import { getDueRetentionReviews } from '../lib/new-hope-pedagogy';
+import { evaluateUpcomingEventDeparture } from '../lib/location-alerts';
+import { loadSavedWeatherLocation } from '../lib/weather-service';
 import { TouchstoneExhibitionView } from '../components/TouchstoneExhibitionView';
 import { switchTinpetModality } from '../lib/tinpet-runtime';
 import { useDisplayProfile } from '../lib/display-engine';
@@ -391,6 +394,7 @@ export default function Pda() {
   const today = toLocalDateIso();
 
   // Study timer / session state
+  const [showStudyTimer, setShowStudyTimer] = useState(false);
   const [timerBookId, setTimerBookId] = useState('');
   const [timerStartMs, setTimerStartMs] = useState<number | null>(null);
   const [timerElapsedSec, setTimerElapsedSec] = useState(0);
@@ -400,7 +404,7 @@ export default function Pda() {
   const [taskFilter, setTaskFilter] = useState<'active' | 'all' | 'done' | 'high'>('active');
   const [taskModal, setTaskModal] = useState<Partial<PdaTask> | null>(null);
   const [todayExpanded, setTodayExpanded] = useState(false);
-  const [showHouseWelcome, setShowHouseWelcome] = useState(() => !isHouseWelcomeDismissed());
+  const [showHouseWelcome, setShowHouseWelcome] = useState(false);
   const [wotdRouteOpen, setWotdRouteOpen] = useState(false);
 
   // Calendar state
@@ -415,7 +419,7 @@ export default function Pda() {
 
   // Notes / Journal state
   const [noteFilter, setNoteFilter] = useState<'all' | 'note' | 'journal' | 'major' | 'minor'>('all');
-  const [notesMode, setNotesMode] = useState<'entries' | 'jarvis' | 'audiobook' | 'vault20'>('entries');
+  const [notesMode, setNotesMode] = useState<'entries' | 'scan' | 'draw' | 'voice' | 'audiobook'>('entries');
   const [mmVaultCount, setMmVaultCount] = useState<number>(0);
   const [mmExternalQuery, setMmExternalQuery] = useState<{ query: string; nonce: number } | null>(null);
   const [mmBookRequest, setMmBookRequest] = useState<{ bookId: string; nonce: number } | null>(null);
@@ -954,7 +958,7 @@ export default function Pda() {
       }
       if (action.type === 'navigate') {
         if (action.target === '/library') {
-          setLocation('/library');
+          launchUnifiedRoom('library');
         } else if (action.target === 'tasks' || action.target === 'reminders') {
           setScheduleSubTab(action.target);
           setTab('calendar');
@@ -1235,6 +1239,18 @@ export default function Pda() {
     () => buildTodayBriefing(displayStore, today),
     [displayStore, today]
   );
+
+  const departureAlert = useMemo(() => {
+    const prayerLoc = loadPrayerLocation();
+    const weatherLoc = loadSavedWeatherLocation();
+    const coords =
+      prayerLoc && typeof prayerLoc.lat === 'number' && typeof prayerLoc.lng === 'number'
+        ? { lat: prayerLoc.lat, lng: prayerLoc.lng, city: prayerLoc.city }
+        : weatherLoc
+          ? { lat: weatherLoc.lat, lng: weatherLoc.lon, city: weatherLoc.name }
+          : null;
+    return evaluateUpcomingEventDeparture(displayStore.events, coords);
+  }, [displayStore.events]);
 
   function routeHorizonAction(req: HorizonRouteRequest) {
     if (!req.title.trim()) return;
@@ -2273,7 +2289,7 @@ export default function Pda() {
                               : 'home';
 
   const registerOpenCard = (id: UnifiedRoomId) => {
-    if (id === 'home' || id === 'library' || id === 'settings') return;
+    if (id === 'home' || id === 'settings') return;
     const meta = WEBOS_APP_CATALOG.find((a) => a.id === id);
     if (!meta) return;
     setOpenCards((prev) => {
@@ -2302,16 +2318,17 @@ export default function Pda() {
   };
 
   const launchUnifiedRoom = (id: UnifiedRoomId) => {
-    if (id === 'library') {
-      setLocation('/library');
-      return;
-    }
     if (id === 'settings') {
       setShowSettings(true);
       return;
     }
     closeAllOverlaysForRoomSwitch();
     registerOpenCard(id);
+    if (id === 'library') {
+      setTab('today');
+      setActiveUtilityRoom('library');
+      return;
+    }
     if (id === 'home') {
       setTab('today');
     } else if (id === 'schedule') {
@@ -2365,6 +2382,14 @@ export default function Pda() {
   };
 
   const renderUtilityRoomBody = (roomId: UnifiedRoomId): React.ReactNode => {
+    if (roomId === 'library') {
+      return (
+        <Library
+          embeddedInShell={true}
+          onBackToToday={() => stepBackUi(() => setActiveUtilityRoom(null))}
+        />
+      );
+    }
     if (roomId === 'maps') {
       return <UnifiedGpsMap />;
     }
@@ -2684,7 +2709,7 @@ export default function Pda() {
 
   const splitSecondaryElement = splitCardId ? (
     <div className="space-y-3">
-      {['vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy'].includes(splitCardId) ? (
+      {['library', 'vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy'].includes(splitCardId) ? (
         renderUtilityRoomBody(splitCardId)
       ) : (
         <div className="rounded-2xl border border-white/15 bg-[#0c1a24] p-4 text-xs text-slate-200">
@@ -2839,8 +2864,15 @@ export default function Pda() {
         </div>
       )}
 
-      <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-4 min-w-0 overflow-x-clip pb-28 ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-5 sm:px-8`}>
-        {activeUtilityRoom && (
+      <section className={`relative ${tab === 'today' ? 'z-10' : 'z-40'} mx-auto mt-3 min-w-0 overflow-x-clip pb-36 ${containerWidth} pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:mt-4 sm:px-8`}>
+        {activeUtilityRoom === 'library' && (
+          <Library
+            embeddedInShell={true}
+            onBackToToday={() => stepBackUi(() => setActiveUtilityRoom(null))}
+          />
+        )}
+
+        {activeUtilityRoom && activeUtilityRoom !== 'library' && (
           <SpatialRoomShell
             breadcrumbs={['Home', WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt']}
             title={WEBOS_APP_CATALOG.find((a) => a.id === activeUtilityRoom)?.label || 'Utility Belt'}
@@ -2852,66 +2884,73 @@ export default function Pda() {
         )}
 
         {tab === 'today' && !activeUtilityRoom && (
-          <div className="space-y-3.5 pb-28">
-            {/* Stage-Tailored Spotlight Strip (6-Stage Developmental Ladder + New Hope Studio) */}
-            {(() => {
-              const stageMeta = getEducationStageMeta(educationStage);
-              const dueRecallCount = getDueRetentionReviews().length;
-              return (
-                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs shadow-sm ${cardCls}`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#51326b] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      {stageMeta.label}
-                    </span>
-                    {dueRecallCount > 0 && (
-                      <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                        Due for Recall: {dueRecallCount}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => launchUnifiedRoom('pedagogy')}
-                      className="rounded-full bg-[#51326b] px-3 py-1 text-[11px] font-bold text-white hover:opacity-90"
-                    >
-                      New Hope Studio
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveParlorGame('classics');
-                        setWednesdayTab('games');
-                        setShowStudyHelper(true);
-                      }}
-                      className="rounded-full border border-current/25 px-3 py-1 text-[11px] font-bold hover:bg-black/5"
-                    >
-                      Classic Board Games
-                    </button>
+          <div className="space-y-3.5 pb-36">
+            {/* 1. Compact 6 Clear Doors Strip */}
+            <div data-testid="living-room-six-doors" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {SIX_CLEAR_DOORS.map((door) => (
+                <button
+                  key={door.id}
+                  type="button"
+                  data-testid={`home-door-${door.id}`}
+                  onClick={() => launchUnifiedRoom(door.roomId)}
+                  className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardCls}`}
+                >
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-white shadow-sm ${door.accent}`}>
+                    <door.Icon size={15} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold leading-tight">{t(door.titleKey)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* 3. Departure Alert Banner (ONLY renders when evaluateUpcomingEventDeparture flags leaveSoon === true) */}
+            {departureAlert?.leaveSoon && (
+              <div
+                role="status"
+                data-testid="departure-alert-banner"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/45 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-100 shadow-sm"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-600 text-white">
+                    <Navigation size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                      {departureAlert.badgeLabel} · ~{departureAlert.driveMinutes} min drive
+                    </p>
+                    <p className="truncate font-semibold">{departureAlert.summary}</p>
                   </div>
                 </div>
-              );
-            })()}
-            
+                <button
+                  type="button"
+                  onClick={() => launchUnifiedRoom('schedule')}
+                  className="shrink-0 rounded-full bg-amber-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-700"
+                >
+                  {t('calendar')}
+                </button>
+              </div>
+            )}
+
             {showHouseWelcome && (
-              <>
-                          <HouseWelcomeBanner
+              <HouseWelcomeBanner
                 isDark={isDark}
                 onDismiss={() => {
                   setHouseWelcomeDismissed(true);
                   setShowHouseWelcome(false);
                 }}
                 onJumpToday={() => setTab('today')}
-                onOpenLibrary={() => setTab('today')}
+                onOpenLibrary={() => launchUnifiedRoom('library')}
                 onOpenBible={() => setShowBible(true)}
                 onOpenWednesday={() => {
                   setWednesdayTab('companion');
                   setShowStudyHelper(true);
                 }}
               />
-              </>
             )}
-            {/* Compact Weather Bubble */}
+
+            {/* 4. Compact Weather Bubble */}
             <CompactWeatherBubble isDark={isDark} onOpenWeather={() => setShowWeather(true)} />
             <SundaySabbathBanner
               quietFocus={quietFocus}
@@ -3288,168 +3327,7 @@ export default function Pda() {
                   </div>
             </div>
 
-            {/* Compact Unified Quick-Access Row (All 24 rooms live in the 3-Col App Launcher below) */}
-            <div className={`rounded-2xl border p-3.5 ${cardCls}`}>
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <div>
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>Mark VII · Unified Launcher</p>
-                  <h2 className="font-display text-base">Quick Jump (Use [^] Below for All 24 Rooms)</h2>
-                </div>
-                <Link
-                  href="/library"
-                  data-testid="app-tile-library"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3 py-1.5 text-[11px] font-bold text-white no-underline"
-                >
-                  <BookOpen size={13} /> {books.length} Books
-                </Link>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <button
-                  type="button"
-                  data-testid="app-tile-alexandria-studio"
-                  onClick={() => launchUnifiedRoom('alexandria')}
-                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <Layers size={15} className="shrink-0 text-[#b5893a]" />
-                  <span className="truncate">Alexandria &amp; Learning</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="app-tile-vault"
-                  onClick={() => launchUnifiedRoom('vault')}
-                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <Lock size={15} className="shrink-0 text-emerald-500" />
-                  <span className="truncate">AES-256 Vault</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="app-tile-maps"
-                  onClick={() => launchUnifiedRoom('maps')}
-                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <Navigation size={15} className="shrink-0 text-sky-400" />
-                  <span className="truncate">GPS Maps</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="app-tile-calculator"
-                  onClick={() => launchUnifiedRoom('calculator')}
-                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition hover:-translate-y-0.5 ${cardCls}`}
-                >
-                  <Calculator size={15} className="shrink-0 text-teal-400" />
-                  <span className="truncate">Calculator &amp; Ledger</span>
-                </button>
-              </div>
-            </div>
-
-            <div className={`rounded-2xl border p-4 ${cardCls}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>{t('studyCompanion')}</p>
-                  <h2 className="font-display text-lg">{t('studyTrackerTitle')}</h2>
-                  <p className={`text-xs ${subText}`}>{todayStudyMinutes} min · {store.sessions.length} session{store.sessions.length === 1 ? '' : 's'}</p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="button-open-dictionary"
-                    onClick={() => setDictWord('')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
-                  >
-                    <BookMarked size={14} /> {t('dictionary')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="button-open-study-helper"
-                    onClick={() => setShowStudyHelper(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white shadow-sm"
-                  >
-                    <Sparkles size={14} /> {t('studyHelper')}
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-current/10 pt-3">
-                {books.length > 0 && (
-                  <select
-                    value={timerBookId || recentBook?.id || ''}
-                    onChange={e => setTimerBookId(e.target.value)}
-                    disabled={timerStartMs !== null}
-                    className={`min-w-0 flex-1 basis-[180px] rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
-                  >
-                    <option value="">General Study (no book)</option>
-                    {books.map(b => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {timerStartMs === null ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!timerBookId && recentBook) setTimerBookId(recentBook.id);
-                      setTimerStartMs(Date.now());
-                      setTimerElapsedSec(0);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
-                  >
-                    <Play size={13} /> {t('startTimer')}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={stopAndLogTimer}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#b24b3a] px-3.5 py-2 text-xs font-semibold text-white"
-                  >
-                    <Square size={12} fill="currentColor" /> Stop ({formatElapsed(timerElapsedSec)})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = books.find(b => b.id === (timerBookId || recentBook?.id)) || recentBook;
-                    setSessionModal({
-                      bookId: chosen?.id,
-                      bookTitle: chosen?.title || 'General Study',
-                      minutes: 25,
-                      pagesRead: 0,
-                      notes: '',
-                      date: today,
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-2 text-xs font-semibold"
-                >
-                  <Plus size={13} /> {t('logSession')}
-                </button>
-              </div>
-
-              {store.sessions.length > 0 && (
-                <div className="mt-3 space-y-1.5">
-                  {store.sessions.slice(0, 3).map(sess => (
-                    <div key={sess.id} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold">{sess.bookTitle}</p>
-                        <p className={`text-[11px] ${subText}`}>
-                          {formatShortDate(sess.date)} · {sess.minutes} min{sess.pagesRead > 0 ? ` · ${sess.pagesRead} pages` : ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Delete session"
-                        onClick={() => updateStore(s => ({ ...s, sessions: s.sessions.filter(x => x.id !== sess.id) }))}
-                        className="shrink-0 rounded-full p-1 text-[#b24b3a] opacity-70 hover:opacity-100"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
+            {/* 7. Word of the Day */}
             <div className={`rounded-2xl border p-4 ${cardCls}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
@@ -3561,6 +3439,128 @@ export default function Pda() {
               )}
             </div>
 
+            {/* 8. Simplified Study Companion */}
+            <div className={`rounded-2xl border p-4 ${cardCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>{t('studyCompanion')}</p>
+                  <h2 className="font-display text-lg">{t('doorAskWednesday')}</h2>
+                  <p className={`text-xs ${subText}`}>{t('wednesdayGentleIntro')}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="button-open-dictionary"
+                    onClick={() => setDictWord('')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-3.5 py-2 text-xs font-semibold"
+                  >
+                    <BookMarked size={14} /> {t('dictionary')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-open-study-helper"
+                    onClick={() => setShowStudyHelper(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-4 py-2 text-xs font-semibold text-white shadow-sm"
+                  >
+                    <Sparkles size={14} /> {t('doorAskWednesday')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowStudyTimer(v => !v)}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/15 px-2.5 py-2 text-[11px] font-semibold opacity-80 hover:opacity-100"
+                  >
+                    <Clock size={12} /> {timerStartMs !== null ? formatElapsed(timerElapsedSec) : showStudyTimer ? 'Hide Timer' : 'Study Timer'}
+                  </button>
+                </div>
+              </div>
+
+              {showStudyTimer && (
+                <div className="mt-3 space-y-2.5 border-t border-current/10 pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {books.length > 0 && (
+                      <select
+                        value={timerBookId || recentBook?.id || ''}
+                        onChange={e => setTimerBookId(e.target.value)}
+                        disabled={timerStartMs !== null}
+                        className={`min-w-0 flex-1 basis-[180px] rounded-xl border px-3 py-2 text-xs outline-none ${inputCls}`}
+                      >
+                        <option value="">General Study (no book)</option>
+                        {books.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {b.title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {timerStartMs === null ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!timerBookId && recentBook) setTimerBookId(recentBook.id);
+                          setTimerStartMs(Date.now());
+                          setTimerElapsedSec(0);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#45695a] px-3.5 py-2 text-xs font-semibold text-white"
+                      >
+                        <Play size={13} /> {t('startTimer')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={stopAndLogTimer}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#b24b3a] px-3.5 py-2 text-xs font-semibold text-white"
+                      >
+                        <Square size={12} fill="currentColor" /> Stop ({formatElapsed(timerElapsedSec)})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosen = books.find(b => b.id === (timerBookId || recentBook?.id)) || recentBook;
+                        setSessionModal({
+                          bookId: chosen?.id,
+                          bookTitle: chosen?.title || 'General Study',
+                          minutes: 25,
+                          pagesRead: 0,
+                          notes: '',
+                          date: today,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-2 text-xs font-semibold"
+                    >
+                      <Plus size={13} /> {t('logSession')}
+                    </button>
+                  </div>
+
+                  {store.sessions.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className={`text-[10px] font-bold uppercase tracking-wider ${subText}`}>
+                        {todayStudyMinutes} min · {store.sessions.length} session{store.sessions.length === 1 ? '' : 's'}
+                      </p>
+                      {store.sessions.slice(0, 3).map(sess => (
+                        <div key={sess.id} className="flex items-center justify-between gap-2 rounded-xl border border-current/10 px-3 py-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{sess.bookTitle}</p>
+                            <p className={`text-[11px] ${subText}`}>
+                              {formatShortDate(sess.date)} · {sess.minutes} min{sess.pagesRead > 0 ? ` · ${sess.pagesRead} pages` : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="Delete session"
+                            onClick={() => updateStore(s => ({ ...s, sessions: s.sessions.filter(x => x.id !== sess.id) }))}
+                            className="shrink-0 rounded-full p-1 text-[#b24b3a] opacity-70 hover:opacity-100"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
 
             <ModularEmptyFrameWidget
               nextTaskTitle={todayTasks.find(tsk => !tsk.completed)?.title}
@@ -3655,83 +3655,110 @@ export default function Pda() {
 
         {tab === 'notes' && (
           <SpatialRoomShell
-            breadcrumbs={['Home', 'Notes & Journal']}
-            title="Notes & Journal"
-            subtitle="InkPad · Lecture Audio Sync · Templates · Flashcards"
+            breadcrumbs={['Home', t('doorNotesScan')]}
+            title={t('doorNotesScan')}
+            subtitle="Notes · Camera & Scan · Draw · Voice · Books & Audio"
             onBack={() => stepBackUi(() => setTab('today'))}
           >
           <div className="space-y-4 min-w-0">
-            <div className="flex flex-col gap-2 rounded-2xl border border-current/15 p-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between min-w-0">
-              <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setNotesMode('entries')}
-                  className={`min-w-0 inline-flex items-center justify-center rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
-                >
-                  Notes &amp; Journal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotesMode('jarvis')}
-                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'jarvis' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-80'}`}
-                >
-                  <Sparkles size={13} className="shrink-0" /> <span className="truncate">J.A.R.V.I.S. Workbench</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotesMode('audiobook')}
-                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
-                >
-                  <Volume2 size={13} className="shrink-0" /> <span className="truncate">Audiobook Studio</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotesMode('vault20')}
-                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-center text-xs font-bold leading-tight transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${notesMode === 'vault20' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-80'}`}
-                >
-                  <BookOpen size={13} className="shrink-0" /> <span className="truncate">20-Pillar Vault</span>
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setShowAlexandriaStudio(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-3 py-1 text-xs font-bold hover:bg-black/5"
-                >
-                  <Layers size={13} className="shrink-0" /> <span>Alexandria Studio (20 Pillars · E-Ink · CAN)</span>
-                </button>
-                <PWAInstallButton />
-              </div>
+            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-current/15 p-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setNotesMode('entries')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'entries' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
+              >
+                <NotebookPen size={13} className="shrink-0" /> <span>{t('notes')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="notes-pill-scan"
+                onClick={() => setNotesMode('scan')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'scan' ? 'bg-[#8c6d46] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
+              >
+                <Camera size={13} className="shrink-0" /> <span>+ Camera &amp; Scan</span>
+              </button>
+              <button
+                type="button"
+                data-testid="notes-pill-draw"
+                onClick={() => setNotesMode('draw')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'draw' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
+              >
+                <Pencil size={13} className="shrink-0" /> <span>Draw</span>
+              </button>
+              <button
+                type="button"
+                data-testid="notes-pill-voice"
+                onClick={() => setNotesMode('voice')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'voice' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
+              >
+                <Mic size={13} className="shrink-0" /> <span>Voice</span>
+              </button>
+              <button
+                type="button"
+                data-testid="notes-pill-audiobook"
+                onClick={() => setNotesMode('audiobook')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${notesMode === 'audiobook' ? 'bg-[#45695a] text-white' : 'border border-current/20 opacity-85 hover:opacity-100'}`}
+              >
+                <Volume2 size={13} className="shrink-0" /> <span>Books &amp; Audio</span>
+              </button>
             </div>
 
             {notesMode !== 'entries' ? (
               <div ref={mmStudioRef} className="space-y-4 rounded-2xl border border-current/15 bg-slate-50 p-3 text-slate-900 sm:p-4 min-w-0">
-                {notesMode === 'jarvis' && (
+                {notesMode === 'scan' && (
                   <OfflineWorkbench
                     vaultBookCount={mmVaultCount || books.length}
                     selectedExternalQuery={mmExternalQuery}
                   />
+                )}
+                {notesMode === 'draw' && (
+                  meridianSnap ? (
+                    <SketchpadModule
+                      sketches={meridianSnap.sketches}
+                      onSaveSketch={(sk) =>
+                        updateMeridianSnap((s) => ({
+                          ...s,
+                          sketches: [sk, ...s.sketches.filter((x) => x.id !== sk.id)],
+                        }))
+                      }
+                      onDeleteSketch={(id) =>
+                        updateMeridianSnap((s) => ({
+                          ...s,
+                          sketches: s.sketches.filter((x) => x.id !== id),
+                        }))
+                      }
+                    />
+                  ) : (
+                    <p className="py-6 text-center text-xs text-slate-500">Loading 4-Paper Inkpad…</p>
+                  )
+                )}
+                {notesMode === 'voice' && (
+                  meridianSnap ? (
+                    <VoiceMemosModule
+                      memos={meridianSnap.voiceMemos}
+                      onSaveMemo={(m) =>
+                        updateMeridianSnap((s) => ({
+                          ...s,
+                          voiceMemos: [m, ...s.voiceMemos.filter((x) => x.id !== m.id)],
+                        }))
+                      }
+                      onDeleteMemo={(id) =>
+                        updateMeridianSnap((s) => ({
+                          ...s,
+                          voiceMemos: s.voiceMemos.filter((x) => x.id !== id),
+                        }))
+                      }
+                      autoRecordTrigger={null}
+                    />
+                  ) : (
+                    <p className="py-6 text-center text-xs text-slate-500">Loading Voice Memos…</p>
+                  )
                 )}
                 {notesMode === 'audiobook' && (
                   <OfflineAudiobookReader
                     vaultBookCount={mmVaultCount || books.length}
                     selectedBookRequest={mmBookRequest}
                     onBookCaptured={setMmVaultCount}
-                  />
-                )}
-                {notesMode === 'vault20' && (
-                  <OfflineReferenceVault
-                    onLibraryChanged={setMmVaultCount}
-                    onQueryPillarInWorkbench={(query) => {
-                      setMmExternalQuery({ query, nonce: Date.now() });
-                      setNotesMode('jarvis');
-                      window.requestAnimationFrame(() => mmStudioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-                    }}
-                    onListenBook={(bookId) => {
-                      setMmBookRequest({ bookId, nonce: Date.now() });
-                      setNotesMode('audiobook');
-                      window.requestAnimationFrame(() => mmStudioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-                    }}
                   />
                 )}
               </div>
@@ -5519,7 +5546,7 @@ export default function Pda() {
               featureId === 'accessibility-bilingual'
             ) {
               if (books[0]) setLocation(`/read/${books[0].id}`);
-              else setLocation('/library');
+              else launchUnifiedRoom('library');
             } else if (featureId === 'flashcards-sm2') {
               setAcademicTab('flashcards');
               setShowAcademicStudio(true);

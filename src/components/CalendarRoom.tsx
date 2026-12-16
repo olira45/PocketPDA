@@ -68,6 +68,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
   const [enabledLayers, setEnabledLayers] = useState<Set<ScheduleFilterLayer>>(
     () => new Set(SCHEDULE_LAYER_META.map(l => l.id))
   );
+  const [showPrayerLayer, setShowPrayerLayer] = useState(false);
   const [detailItem, setDetailItem] = useState<UnifiedDayItem | null>(null);
   const [sabbathState, setSabbathState] = useState<SabbathState>(() => evaluateSabbathState());
 
@@ -190,10 +191,23 @@ export function CalendarRoom(props: CalendarRoomProps) {
     return getWeekDates(selectedDate);
   }, [viewMode, selectedDate]);
 
-  const unscheduledTasks = useMemo(() => getUnscheduledTasks(store), [store]);
+  const calendarStore = useMemo(
+    () =>
+      showPrayerLayer
+        ? store
+        : {
+            ...store,
+            reminders: store.reminders.filter(
+              r => r.kind !== 'prayer' && !r.id.startsWith('prayer-')
+            ),
+          },
+    [store, showPrayerLayer]
+  );
+
+  const unscheduledTasks = useMemo(() => getUnscheduledTasks(calendarStore), [calendarStore]);
   const scheduleDays = useMemo(
-    () => (viewMode === 'schedule' ? projectScheduleRange(store, selectedDate, 21, enabledLayers) : []),
-    [viewMode, store, selectedDate, enabledLayers]
+    () => (viewMode === 'schedule' ? projectScheduleRange(calendarStore, selectedDate, 21, enabledLayers) : []),
+    [viewMode, calendarStore, selectedDate, enabledLayers]
   );
 
   const monthGrid = useMemo(() => {
@@ -207,12 +221,12 @@ export function CalendarRoom(props: CalendarRoomProps) {
     for (let d = 1; d <= daysInMonth; d += 1) {
       cells.push({ day: d, iso: `${year}-${String(month0 + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
     }
-    return { cells, markers: getMonthDayMarkers(store, year, month0, enabledLayers) };
-  }, [viewMode, anchorDate, store, enabledLayers]);
+    return { cells, markers: getMonthDayMarkers(calendarStore, year, month0, enabledLayers) };
+  }, [viewMode, anchorDate, calendarStore, enabledLayers]);
 
   const monthSelectedAgenda = useMemo(
-    () => (viewMode === 'month' ? projectUnifiedDayItems(store, selectedDate, enabledLayers) : []),
-    [viewMode, store, selectedDate, enabledLayers]
+    () => (viewMode === 'month' ? projectUnifiedDayItems(calendarStore, selectedDate, enabledLayers) : []),
+    [viewMode, calendarStore, selectedDate, enabledLayers]
   );
 
   // Live badge counts & filtered lists for Side Doors
@@ -1149,7 +1163,7 @@ export function CalendarRoom(props: CalendarRoomProps) {
       {/* VIEWS 2, 3, 4: DAY / 3-DAY / WEEK SINGLE 2D STICKY SCROLL VIEWPORT */}
       {roomDoor === 'calendar' && isTimedGrid && (() => {
         const dayColumns = gridDays.map(dateIso => {
-          const items = projectUnifiedDayItems(store, dateIso, enabledLayers);
+          const items = projectUnifiedDayItems(calendarStore, dateIso, enabledLayers);
           const allDay = items.filter(i => i.isAllDay);
           const timed = assignOverlapColumns(items.filter(i => !i.isAllDay));
           return { dateIso, allDay, timed };
@@ -1369,6 +1383,19 @@ export function CalendarRoom(props: CalendarRoomProps) {
                 <input type="checkbox" checked={enabledLayers.has(layer.id)} onChange={() => toggleLayer(layer.id)} className="accent-[#45695a]" />
               </label>
             ))}
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-current/12 px-3 py-2">
+              <span className="flex items-center gap-2 font-semibold">
+                <span className="h-3 w-3 rounded-full bg-[#7c4d8b]" />
+                5 Daily Solar Prayers (Show on Grid)
+              </span>
+              <input
+                type="checkbox"
+                data-testid="toggle-calendar-prayer-layer"
+                checked={showPrayerLayer}
+                onChange={() => setShowPrayerLayer(v => !v)}
+                className="accent-[#45695a]"
+              />
+            </label>
           </div>
 
           <div className="space-y-2 border-t border-current/10 pt-3">

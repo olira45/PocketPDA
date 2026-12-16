@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA_CAPTURE = 1008;
     private static final int REQ_CALENDAR_PERM = 1009;
     private static final int REQ_AUDIO_PERM = 1010;
-    private static final int REQ_WEB_AUDIO_PERM = 1011;
+    private static final int REQ_WEB_MEDIA_PERM = 1011;
     private static final int REQ_WEB_GEO_PERM = 1012;
     private static final int REQ_STARTUP_PERMS = 1013;
     private static final int REQ_USB_OTG_TREE = 1014;
@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     private String pendingVoiceLang = "en-US";
     private String pendingIncomingFileJson;
     private String pendingUsbTreeReqId;
-    private PermissionRequest pendingWebAudioRequest;
+    private PermissionRequest pendingWebMediaRequest;
     private String pendingWebGeoOrigin;
     private GeolocationPermissions.Callback pendingWebGeoCallback;
     private Object backInvokedCallback;
@@ -282,31 +282,43 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (request == null) return;
                     boolean wantsAudio = false;
+                    boolean wantsVideo = false;
                     String[] resources = request.getResources();
                     if (resources != null) {
                         for (String r : resources) {
                             if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
                                 wantsAudio = true;
-                                break;
+                            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                                wantsVideo = true;
                             }
                         }
                     }
-                    if (!wantsAudio) {
+                    if (!wantsAudio && !wantsVideo) {
                         request.deny();
                         return;
                     }
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    List<String> missingPerms = new ArrayList<>();
+                    if (wantsAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        missingPerms.add(Manifest.permission.RECORD_AUDIO);
+                    }
+                    if (wantsVideo && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        missingPerms.add(Manifest.permission.CAMERA);
+                    }
+                    if (missingPerms.isEmpty()) {
+                        List<String> grantedResources = new ArrayList<>();
+                        if (wantsAudio) grantedResources.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                        if (wantsVideo) grantedResources.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                        request.grant(grantedResources.toArray(new String[0]));
                     } else {
-                        if (pendingWebAudioRequest != null) {
-                            try { pendingWebAudioRequest.deny(); } catch (Exception ignored) {}
+                        if (pendingWebMediaRequest != null) {
+                            try { pendingWebMediaRequest.deny(); } catch (Exception ignored) {}
                         }
-                        pendingWebAudioRequest = request;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_WEB_AUDIO_PERM);
+                        pendingWebMediaRequest = request;
+                        requestPermissions(missingPerms.toArray(new String[0]), REQ_WEB_MEDIA_PERM);
                     }
                 });
             }
-            @Override public void onPermissionRequestCanceled(PermissionRequest r){runOnUiThread(() -> { if (pendingWebAudioRequest == r) pendingWebAudioRequest = null; });}
+            @Override public void onPermissionRequestCanceled(PermissionRequest r){runOnUiThread(() -> { if (pendingWebMediaRequest == r) pendingWebMediaRequest = null; });}
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -570,13 +582,25 @@ public class MainActivity extends Activity {
                     resolveJs(reqId, jsonDenied("Microphone permission was denied. You can type commands to Wednesday anytime."));
                 }
             }
-        } else if (requestCode == REQ_WEB_AUDIO_PERM) {
-            PermissionRequest req = pendingWebAudioRequest;
-            pendingWebAudioRequest = null;
+        } else if (requestCode == REQ_WEB_MEDIA_PERM) {
+            PermissionRequest req = pendingWebMediaRequest;
+            pendingWebMediaRequest = null;
             if (req != null) {
-                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-                if (granted) {
-                    req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                String[] requested = req.getResources();
+                List<String> grantedResources = new ArrayList<>();
+                if (requested != null) {
+                    for (String r : requested) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)
+                                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            grantedResources.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                        } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)
+                                && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            grantedResources.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                        }
+                    }
+                }
+                if (!grantedResources.isEmpty()) {
+                    req.grant(grantedResources.toArray(new String[0]));
                 } else {
                     req.deny();
                 }

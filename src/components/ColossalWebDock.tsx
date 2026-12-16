@@ -20,6 +20,7 @@ import {
   Cpu,
   FolderOpen,
   Gamepad2,
+  GraduationCap,
   HardDrive,
   Layers,
   Lock,
@@ -42,6 +43,7 @@ import { AlexandriaStudioModal } from './AlexandriaStudioModal';
 import CalculatorModal from './CalculatorModal';
 import { SiliconHardwareLab } from './SiliconHardwareLab';
 import { TouchstoneExhibitionView } from './TouchstoneExhibitionView';
+import { DualScreenTutorDesk } from './DualScreenTutorDesk';
 import { UnifiedGpsMap } from './UnifiedGpsMap';
 import WednesdayParlor from './WednesdayParlor';
 import NewHopeLearningHub from './NewHopeLearningHub';
@@ -59,9 +61,6 @@ import {
   loadBibleProgress,
 } from '../lib/bible-prayer';
 import {
-  useDisplayProfile,
-} from '../lib/display-engine';
-import {
   loadEducationStage,
   loadPdaStore,
   savePdaStore,
@@ -69,7 +68,6 @@ import {
   type PdaStore,
   type PdaTask,
 } from '../lib/pda-db';
-import { usePerfSnapshot } from '../lib/perf-monitor';
 import {
   getTinpetRuntimeSnapshot,
   subscribeTinpetRuntime,
@@ -111,6 +109,7 @@ import {
 
 type WebTabId =
   | 'overview'
+  | 'tutor'
   | 'study'
   | 'tasks'
   | 'library'
@@ -129,6 +128,7 @@ type WebTabId =
 
 const WEB_ROOM_META: Readonly<Record<WebTabId, { readonly label: string; readonly Icon: typeof Monitor }>> = {
   overview: { label: 'Overview', Icon: Monitor },
+  tutor: { label: 'Tutor Desk', Icon: GraduationCap },
   study: { label: 'Scripture & Study', Icon: BookOpen },
   tasks: { label: 'Schedule & Tasks', Icon: Calendar },
   library: { label: '40-Book Vault', Icon: HardDrive },
@@ -155,8 +155,6 @@ interface OfflineBookItem {
 }
 
 export const ColossalWebDock: React.FC = () => {
-  const display = useDisplayProfile();
-  const perf = usePerfSnapshot();
   const [snap, setSnap] = useState<TinpetRuntimeSnapshot>(() => getTinpetRuntimeSnapshot());
   const [tab, setTab] = useState<WebTabId>('overview');
   const [exhibitionOpen, setExhibitionOpen] = useState(false);
@@ -564,13 +562,36 @@ export const ColossalWebDock: React.FC = () => {
     >
       {/* TOP BAR */}
       <header className="flex items-center justify-between gap-3 border-b border-[#26352e] bg-[#111a16] px-4 py-2.5">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="rounded-lg border border-[#e0a23b]/50 bg-[#1e2923] px-2.5 py-1 text-xs font-black tracking-wider text-[#e0a23b]">
-            MARK VII DESKTOP OS · v7.0.0
+            MARK VII.3 DESKTOP OS · v7.3.0
           </span>
-          <span className="hidden text-xs text-[#8fd0b0] sm:inline">
-            Nostalgia · {display.formFactor} · {display.renderTier.toUpperCase()} · {perf.hzTier}Hz · {perf.currentFps}FPS
-          </span>
+          <div className="hidden items-center gap-1 lg:flex">
+            {(
+              [
+                ['overview', 'Overview'],
+                ['tutor', 'Tutor Desk'],
+                ['library', 'Read & Listen'],
+                ['tasks', 'Plan & Life'],
+                ['pedagogy', 'Study & Grow'],
+                ['games', 'Games & Play'],
+              ] as const
+            ).map(([tKey, tLabel]) => (
+              <button
+                key={tKey}
+                type="button"
+                data-testid={`dock-top-tab-${tKey}`}
+                onClick={() => openWebRoom(tKey)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  tab === tKey
+                    ? 'border-[#e0a23b] bg-[#22322b] text-[#e0a23b]'
+                    : 'border-[#27362f] bg-[#0b100e] text-[#c7d0c9] hover:border-[#45695a] hover:text-white'
+                }`}
+              >
+                {tLabel}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -606,14 +627,15 @@ export const ColossalWebDock: React.FC = () => {
             {(
               [
                 ['overview', 'Command Overview', Monitor],
-                ['study', 'Scripture & Prayer', BookOpen],
-                ['tasks', 'Tasks & Schedule', Calendar],
-                ['library', `Offline Vault (${books.length || 40})`, HardDrive],
+                ['tutor', 'Tutor Desk (Dual-Screen)', GraduationCap],
+                ['library', `Read & Listen (${books.length || 40})`, HardDrive],
+                ['study', 'Notes & Scripture', BookOpen],
+                ['pedagogy', 'Study & Grow (New Hope)', Sparkles],
+                ['tasks', 'Plan & Life (Schedule)', Calendar],
+                ['games', 'Games & Play', Gamepad2],
                 ['chapel', 'Chapel & Stillness', Sparkles],
                 ['maps', 'GPS & Radar Maps', Navigation],
                 ['alexandria', 'Alexandria 20 Pillars', Layers],
-                ['pedagogy', 'New Hope Studio', Sparkles],
-                ['games', 'Atari & Board Games', Gamepad2],
                 ['vault', 'AES-256 Vault', Lock],
                 ['ledger', 'Finance Ledger', Wallet],
                 ['hardware', 'Silicon Lab', Cpu],
@@ -737,6 +759,8 @@ export const ColossalWebDock: React.FC = () => {
               </section>
             </div>
           )}
+
+          {tab === 'tutor' && <DualScreenTutorDesk />}
 
           {tab === 'study' && (
             <div className="space-y-3">
@@ -1189,8 +1213,8 @@ export const ColossalWebDock: React.FC = () => {
             className="absolute bottom-11 left-2 w-[min(92vw,340px)] rounded-xl border-2 border-[#3a5248] bg-[#0b1318] p-2.5 text-xs text-slate-100 shadow-2xl"
           >
             <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1.5">
-              <span className="font-black tracking-wider text-[#e0a23b]">❖ MARK VII START</span>
-              <span className="text-[10px] text-[#8fd0b0]">v7.0.0 Offline OS</span>
+              <span className="font-black tracking-wider text-[#e0a23b]">❖ MARK VII.3 START</span>
+              <span className="text-[10px] text-[#8fd0b0]">v7.3.0 Offline OS</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(WEB_ROOM_META) as WebTabId[]).map((roomId) => {

@@ -41,7 +41,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { APP_LANG_LABELS, type AppLang } from '../lib/i18n';
+import { APP_LANG_LABELS, useI18n, type AppLang, type I18nKey } from '../lib/i18n';
 import { EDUCATION_STAGES, type EducationStage } from '../lib/pda-db';
 import type { GlobalSearchHit } from '../lib/global-search';
 import { getOfflineVaultStatus, type OfflineVaultStatus } from '../lib/offline-packs';
@@ -96,6 +96,90 @@ export interface WebOsAppLauncherItem {
   readonly accent: string;
   readonly Icon: React.ElementType;
 }
+
+export interface ClearDoorItem {
+  readonly id: string;
+  readonly roomId: UnifiedRoomId;
+  readonly titleKey: I18nKey;
+  readonly sub: Record<AppLang, string>;
+  readonly accent: string;
+  readonly Icon: React.ElementType;
+}
+
+export const SIX_CLEAR_DOORS: readonly ClearDoorItem[] = [
+  {
+    id: 'read-listen',
+    roomId: 'library',
+    titleKey: 'doorReadListen',
+    sub: {
+      en: 'Books, Bible, Timeline, Dictionary & Audio',
+      es: 'Libros, Biblia, Línea del Tiempo y Audio',
+      fr: 'Livres, Bible, Chronologie, Dico & Audio',
+    },
+    accent: 'bg-[#2a5c4b]',
+    Icon: BookOpen,
+  },
+  {
+    id: 'notes-scan',
+    roomId: 'notes',
+    titleKey: 'doorNotesScan',
+    sub: {
+      en: 'Write, Draw, Camera, Scan OCR & Voice',
+      es: 'Escribir, Dibujar, Cámara, OCR y Voz',
+      fr: 'Écrire, Dessiner, Caméra, OCR & Voix',
+    },
+    accent: 'bg-[#6e5536]',
+    Icon: NotebookPen,
+  },
+  {
+    id: 'study-grow',
+    roomId: 'pedagogy',
+    titleKey: 'doorStudyGrow',
+    sub: {
+      en: 'New Hope Studio, Learning & Symmetry',
+      es: 'Estudio New Hope, Aprendizaje y Simetría',
+      fr: 'Studio New Hope, Apprentissage & Symétrie',
+    },
+    accent: 'bg-[#51326b]',
+    Icon: GraduationCap,
+  },
+  {
+    id: 'plan-life',
+    roomId: 'schedule',
+    titleKey: 'doorPlanLife',
+    sub: {
+      en: 'Calendar, Tasks, Weather, Calc & Maps',
+      es: 'Calendario, Tareas, Clima, Calc y Mapas',
+      fr: 'Calendrier, Tâches, Météo, Calc & Cartes',
+    },
+    accent: 'bg-[#2a5766]',
+    Icon: Calendar,
+  },
+  {
+    id: 'games-play',
+    roomId: 'games',
+    titleKey: 'doorGamesPlay',
+    sub: {
+      en: 'Board Games, Chess, Word Rack & Atari',
+      es: 'Juegos de Mesa, Ajedrez, Palabras y Atari',
+      fr: 'Jeux de Société, Échecs, Mots & Atari',
+    },
+    accent: 'bg-[#4f3d63]',
+    Icon: Gamepad2,
+  },
+  {
+    id: 'ask-wednesday',
+    roomId: 'wednesday',
+    titleKey: 'doorAskWednesday',
+    sub: {
+      en: 'Gentle Offline Study Companion',
+      es: 'Compañero de Estudio Offline',
+      fr: 'Compagnon d’Étude Hors-Ligne',
+    },
+    accent: 'bg-[#2d5948]',
+    Icon: Sparkles,
+  },
+];
 
 export const WEBOS_APP_CATALOG: readonly WebOsAppLauncherItem[] = [
   // Column 1 / Study & Reading
@@ -198,11 +282,13 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
   splitSecondaryView,
   children,
 }) => {
+  const { t } = useI18n();
   const [nowTime, setNowTime] = useState(() =>
     new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   );
   const [sysDropdownOpen, setSysDropdownOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [showAllRooms, setShowAllRooms] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const [vaultStatus, setVaultStatus] = useState<OfflineVaultStatus | null>(null);
 
@@ -225,7 +311,9 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
   const activeRoomLabel =
     activeRoom === 'home'
       ? 'Pocket PDA · Mark VII'
-      : activeCard?.title || WEBOS_APP_CATALOG.find((a) => a.id === activeRoom)?.label || 'Pocket PDA';
+      : activeRoom === 'library'
+        ? t('pocketLibrary')
+        : activeCard?.title || WEBOS_APP_CATALOG.find((a) => a.id === activeRoom)?.label || 'Pocket PDA';
 
   const matchingApps = useMemo(() => {
     const q = justTypeQuery.trim().toLowerCase();
@@ -417,7 +505,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
                 <span>{quietFocus ? 'ON' : 'OFF'}</span>
               </button>
               <label className="relative flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-[11px] font-semibold hover:bg-white/10">
-                <span>Lang: {APP_LANG_LABELS[lang].code}</span>
+                <span>{t('languageControlLabel')}: {APP_LANG_LABELS[lang].code}</span>
                 <ChevronDown size={11} />
                 <select
                   value={lang}
@@ -434,7 +522,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
             </div>
 
             <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5">
-              <span className="text-[11px] text-slate-300">Study Stage:</span>
+              <span className="text-[11px] text-slate-300">{t('gradeAgeControlLabel')}:</span>
               <select
                 value={educationStage}
                 onChange={(e) => onChangeEducationStage(e.target.value as EducationStage)}
@@ -525,9 +613,63 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
         </div>
       )}
 
-      {/* 2. "JUST TYPE" UNIVERSAL CURATION BAR (on Home) */}
+      {/* 2. LIVING-ROOM HEADER CONTROLS (1-Tap Language + Grade/Age) & "JUST TYPE" BAR */}
       {activeRoom === 'home' && !deckOpen && (
-        <div className="mx-auto mt-3 w-full max-w-4xl px-3.5 sm:px-8">
+        <div className="mx-auto mt-2.5 w-full max-w-4xl space-y-2 px-3.5 sm:px-8">
+          <div
+            data-testid="living-room-header-controls"
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-1.5 text-xs shadow-sm ${
+              isDark
+                ? 'border-white/12 bg-[#0c1a24]/90 text-slate-100'
+                : 'border-[#d6d2c1] bg-[#fffdf7]/95 text-[#223831]'
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+                {t('languageControlLabel')}
+              </span>
+              <div className="inline-flex rounded-full border border-current/15 bg-black/5 p-0.5 dark:bg-white/5">
+                {(['en', 'es', 'fr'] as AppLang[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    data-testid={`header-lang-${code}`}
+                    onClick={() => onChangeLang(code)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                      lang === code
+                        ? 'bg-[#45695a] text-white shadow-sm'
+                        : 'opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {APP_LANG_LABELS[code].code}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                {t('gradeAgeControlLabel')}
+              </span>
+              <select
+                data-testid="header-grade-select"
+                value={educationStage}
+                onChange={(e) => onChangeEducationStage(e.target.value as EducationStage)}
+                className={`max-w-[195px] truncate rounded-full border px-2.5 py-1 text-[11px] font-bold outline-none ${
+                  isDark
+                    ? 'border-white/15 bg-[#08121a] text-emerald-200'
+                    : 'border-[#c8d4cf] bg-white text-[#223831]'
+                }`}
+              >
+                {EDUCATION_STAGES.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.shortLabel} — {st.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <div
             className={`relative rounded-2xl border px-3.5 py-2 shadow-sm transition ${
               isDark
@@ -739,7 +881,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
       )}
 
       {/* 4. MAIN VIEWPORT (Supports Tablet 2-Card Split View!) */}
-      <div className="pb-28">
+      <div className="pb-36">
         {isTabletSplitEligible && splitSecondaryView ? (
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 pt-3 lg:grid-cols-2">
             <div className="min-w-0 rounded-2xl border border-emerald-400/20">{children}</div>
@@ -762,7 +904,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
         )}
       </div>
 
-      {/* 5. TRANSLUCENT 3-COLUMN APP LAUNCHER DRAWER */}
+      {/* 5. TRANSLUCENT APP LAUNCHER DRAWER ("6 Clear Doors" Simple Mode by Default) */}
       {launcherOpen && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 backdrop-blur-sm"
@@ -771,61 +913,120 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
           <div
             data-testid="webos-app-launcher"
             onClick={(e) => e.stopPropagation()}
-            className="mb-20 max-h-[76dvh] w-[min(96vw,680px)] overflow-y-auto rounded-3xl border border-emerald-400/30 bg-[#08121c]/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl"
+            className="mb-20 max-h-[78dvh] w-[min(96vw,680px)] overflow-y-auto rounded-3xl border border-emerald-400/30 bg-[#08121c]/95 p-4 text-slate-100 shadow-2xl backdrop-blur-xl"
           >
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-                  Mark VII Unified App Launcher
+                  {showAllRooms ? 'All Rooms Directory' : 'One House · Simple Mode'}
                 </p>
-                <h2 className="text-sm font-extrabold">All {WEBOS_APP_CATALOG.length} PocketPDA &amp; Utility Belt Rooms</h2>
+                <h2 className="text-sm font-extrabold">
+                  {showAllRooms ? `All ${WEBOS_APP_CATALOG.length} Rooms` : '6 Clear Doors'}
+                </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setLauncherOpen(false)}
-                className="rounded-full bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
-              >
-                <X size={14} />
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLauncherOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-slate-100 hover:bg-white/20"
+                >
+                  <Settings size={12} /> Settings &amp; Tools
+                </button>
+                <button
+                  type="button"
+                  data-testid="toggle-all-rooms"
+                  onClick={() => setShowAllRooms((v) => !v)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                    showAllRooms
+                      ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                      : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  }`}
+                >
+                  {showAllRooms ? '6 Clear Doors' : `All Rooms (${WEBOS_APP_CATALOG.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLauncherOpen(false)}
+                  className="rounded-full bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
+                >
+                  <X size={14} />
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              {WEBOS_APP_CATALOG.map((app) => {
-                const active = activeRoom === app.id;
-                return (
-                  <button
-                    key={app.id}
-                    type="button"
-                    onClick={() => {
-                      setLauncherOpen(false);
-                      setDeckOpen(false);
-                      onLaunchRoom(app.id);
-                    }}
-                    className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition hover:-translate-y-0.5 ${
-                      active
-                        ? 'border-emerald-400 bg-emerald-500/20'
-                        : 'border-white/10 bg-white/5 hover:border-emerald-400/40 hover:bg-white/10'
-                    }`}
-                  >
-                    <span className={`grid h-10 w-10 place-items-center rounded-2xl text-white shadow ${app.accent}`}>
-                      <app.Icon size={18} />
-                    </span>
-                    <span className="mt-1.5 line-clamp-1 text-[11px] font-bold text-slate-100">{app.label}</span>
-                    <span className="line-clamp-1 text-[9px] text-slate-400">{app.sub}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {!showAllRooms ? (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {SIX_CLEAR_DOORS.map((door) => {
+                  const active = activeRoom === door.roomId;
+                  return (
+                    <button
+                      key={door.id}
+                      type="button"
+                      data-testid={`clear-door-${door.id}`}
+                      onClick={() => {
+                        setLauncherOpen(false);
+                        setDeckOpen(false);
+                        onLaunchRoom(door.roomId);
+                      }}
+                      className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 ${
+                        active
+                          ? 'border-emerald-400 bg-emerald-500/20'
+                          : 'border-white/12 bg-white/5 hover:border-emerald-400/45 hover:bg-white/10'
+                      }`}
+                    >
+                      <span className={`grid h-10 w-10 place-items-center rounded-2xl text-white shadow ${door.accent}`}>
+                        <door.Icon size={19} />
+                      </span>
+                      <span className="mt-2.5 text-xs font-extrabold text-slate-100">{t(door.titleKey)}</span>
+                      <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-300">
+                        {door.sub[lang]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2.5">
+                {WEBOS_APP_CATALOG.map((app) => {
+                  const active = activeRoom === app.id;
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => {
+                        setLauncherOpen(false);
+                        setDeckOpen(false);
+                        onLaunchRoom(app.id);
+                      }}
+                      className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition hover:-translate-y-0.5 ${
+                        active
+                          ? 'border-emerald-400 bg-emerald-500/20'
+                          : 'border-white/10 bg-white/5 hover:border-emerald-400/40 hover:bg-white/10'
+                      }`}
+                    >
+                      <span className={`grid h-10 w-10 place-items-center rounded-2xl text-white shadow ${app.accent}`}>
+                        <app.Icon size={18} />
+                      </span>
+                      <span className="mt-1.5 line-clamp-1 text-[11px] font-bold text-slate-100">{app.label}</span>
+                      <span className="line-clamp-1 text-[9px] text-slate-400">{app.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* 6. ICONIC 5-ICON BOTTOM "WAVE LAUNCHER" + GLOWING GESTURE BAR */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center pb-[max(0.35rem,env(safe-area-inset-bottom))]">
-        {/* 5-Icon Wave Dock */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center pb-[max(0.3rem,env(safe-area-inset-bottom))]">
+        {/* Slimmer 5-Icon Wave Dock */}
         <nav
           aria-label="Wave Launcher"
-          className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-emerald-400/25 bg-[#071019]/92 px-2.5 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:gap-2.5 sm:px-4"
+          className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-emerald-400/25 bg-[#071019]/92 px-2 py-1 shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:gap-2 sm:px-3"
         >
           <button
             type="button"
@@ -835,12 +1036,12 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
               setDeckOpen(false);
               onLaunchRoom('schedule');
             }}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-bold transition ${
+            className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-0.5 text-[10px] font-bold transition ${
               activeRoom === 'schedule' ? 'bg-emerald-500/25 text-emerald-300' : 'text-slate-200 hover:bg-white/10'
             }`}
           >
-            <Calendar size={17} />
-            <span className="hidden xs:inline">Schedule</span>
+            <Calendar size={16} />
+            <span className="hidden xs:inline">{t('calendar')}</span>
           </button>
 
           <button
@@ -851,14 +1052,14 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
               setDeckOpen(false);
               onLaunchRoom('library');
             }}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-bold transition ${
+            className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-0.5 text-[10px] font-bold transition ${
               activeRoom === 'library' || activeRoom === 'bible'
                 ? 'bg-emerald-500/25 text-emerald-300'
                 : 'text-slate-200 hover:bg-white/10'
             }`}
           >
-            <BookOpen size={17} />
-            <span className="hidden xs:inline">Library</span>
+            <BookOpen size={16} />
+            <span className="hidden xs:inline">{t('library')}</span>
           </button>
 
           <button
@@ -869,12 +1070,12 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
               setDeckOpen(false);
               onLaunchRoom('notes');
             }}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-bold transition ${
+            className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-0.5 text-[10px] font-bold transition ${
               activeRoom === 'notes' ? 'bg-emerald-500/25 text-emerald-300' : 'text-slate-200 hover:bg-white/10'
             }`}
           >
-            <NotebookPen size={17} />
-            <span className="hidden xs:inline">Notes</span>
+            <NotebookPen size={16} />
+            <span className="hidden xs:inline">{t('notes')}</span>
           </button>
 
           <button
@@ -885,12 +1086,12 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
               setDeckOpen(false);
               onLaunchRoom('games');
             }}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-bold transition ${
+            className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-0.5 text-[10px] font-bold transition ${
               activeRoom === 'games' ? 'bg-emerald-500/25 text-emerald-300' : 'text-slate-200 hover:bg-white/10'
             }`}
           >
-            <Gamepad2 size={17} />
-            <span className="hidden xs:inline">Games</span>
+            <Gamepad2 size={16} />
+            <span className="hidden xs:inline">{t('doorGamesPlay')}</span>
           </button>
 
           <button
@@ -901,13 +1102,13 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
               setDeckOpen(false);
               setLauncherOpen((v) => !v);
             }}
-            className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
               launcherOpen
                 ? 'border-emerald-400 bg-emerald-500 text-slate-950'
                 : 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
             }`}
           >
-            <ChevronUp size={19} className={launcherOpen ? 'rotate-180 transition' : 'transition'} />
+            <ChevronUp size={18} className={launcherOpen ? 'rotate-180 transition' : 'transition'} />
           </button>
         </nav>
 

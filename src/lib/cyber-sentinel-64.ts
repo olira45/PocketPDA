@@ -141,3 +141,100 @@ export class PegasusCyberSentinel {
 }
 
 export const pegasusSentinel = new PegasusCyberSentinel();
+
+/**
+ * Strips dangerous executable HTML/script payloads (<script>, <iframe>, <object>, <embed>,
+ * javascript:/vbscript:/data:text/html URIs, and inline on* event handlers) for safe
+ * rendering of imported notes or EPUB text snippets.
+ */
+export function sanitizeUntrustedText(raw: string): string {
+  if (typeof raw !== 'string' || !raw) return '';
+  let out = raw;
+  // Iteratively strip dangerous container tags so nested constructs cannot reconstruct tags
+  let prev = '';
+  let passes = 0;
+  while (out !== prev && passes < 4) {
+    prev = out;
+    passes += 1;
+    out = out
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/<\/?script\b[^>]*>/gi, '')
+      .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, '')
+      .replace(/<\/?iframe\b[^>]*>/gi, '')
+      .replace(/<(?:object|embed|applet)\b[^>]*>[\s\S]*?<\/(?:object|embed|applet)\s*>/gi, '')
+      .replace(/<\/?(?:object|embed|applet)\b[^>]*>/gi, '');
+  }
+  // Strip inline on* event handlers (quoted or unquoted)
+  out = out.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // Neutralize javascript:, vbscript:, and data:text/html URIs (including whitespace/control obfuscation)
+  out = out.replace(/(?:java\s*script|vb\s*script|data\s*:\s*text\/html)\s*:/gi, 'blocked:');
+  return out;
+}
+
+const MAX_JSON_NESTING_DEPTH = 64;
+
+/**
+ * Protects JSON restores/imports from oversized payloads, excessive nesting depth,
+ * or malformed syntax before downstream hydration.
+ */
+export function verifyJsonImportSizeAndDepth(
+  raw: string,
+  maxMb = 16
+): { ok: boolean; reason?: string } {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return { ok: false, reason: 'JSON import payload is empty.' };
+  }
+  const safeMaxMb = Number.isFinite(maxMb) && maxMb > 0 ? maxMb : 16;
+  const maxBytes = Math.floor(safeMaxMb * 1024 * 1024);
+  const byteLen =
+    typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(raw).length : raw.length * 2;
+  if (byteLen > maxBytes) {
+    return {
+      ok: false,
+      reason: `JSON payload (${(byteLen / (1024 * 1024)).toFixed(1)} MB) exceeds ${safeMaxMb} MB safety limit.`,
+    };
+  }
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw.charCodeAt(i);
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === 92 /* \ */) {
+        escaped = true;
+      } else if (ch === 34 /* " */) {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === 34 /* " */) {
+      inString = true;
+    } else if (ch === 123 /* { */ || ch === 91 /* [ */) {
+      depth += 1;
+      if (depth > MAX_JSON_NESTING_DEPTH) {
+        return {
+          ok: false,
+          reason: `JSON nesting depth exceeds maximum allowed depth (${MAX_JSON_NESTING_DEPTH}).`,
+        };
+      }
+    } else if (ch === 125 /* } */ || ch === 93 /* ] */) {
+      depth -= 1;
+      if (depth < 0) {
+        return { ok: false, reason: 'Malformed JSON structure (unexpected closing bracket).' };
+      }
+    }
+  }
+  if (inString || depth !== 0) {
+    return { ok: false, reason: 'Malformed JSON structure (unterminated string or bracket).' };
+  }
+
+  try {
+    JSON.parse(raw);
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: 'Invalid JSON syntax.' };
+  }
+}

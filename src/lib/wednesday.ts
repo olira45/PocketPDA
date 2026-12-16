@@ -663,7 +663,7 @@ function isSelfAppCapabilityQuestion(norm: string): boolean {
 }
 
 function isFollowUpRequest(norm: string): boolean {
-  return /\b(unpack that|second part|first part|stress test|stress-test|make flashcards out of that|flashcards from that|elaborate on that|explain that|go deeper on that|tell me more about that|summarize that|why does that matter)\b/.test(
+  return /\b(unpack that|second part|first part|stress test|stress-test|make flashcards out of that|flashcards from that|elaborate on that|explain that|go deeper on that|tell me more about that|summarize that|why does that matter|walk me through the next step|next step|guiame en el siguiente paso|siguiente paso|guide moi pour l etape suivante|etape suivante)\b/.test(
     norm
   );
 }
@@ -1408,9 +1408,21 @@ export async function runWednesdayCommand(
   }
 
   if (!q) {
+    const emptyText =
+      lang === 'es'
+        ? `${WEDNESDAY_IDENTITY_LINE}\n\nCuenta conmigo—estoy listo para ayudarte paso a paso con lecturas, tareas, apuntes o dudas.`
+        : lang === 'fr'
+          ? `${WEDNESDAY_IDENTITY_LINE}\n\nJe suis avec toi—prêt à avancer ensemble étape par étape sur tes lectures, tâches, notes ou questions.`
+          : `${WEDNESDAY_IDENTITY_LINE}\n\nI've got your back—tell me what you would like us to walk through, summarize, schedule, or look up together.`;
+    const emptySpoken =
+      lang === 'es'
+        ? 'Cuenta conmigo. Tu escritorio está listo cuando tú lo estés.'
+        : lang === 'fr'
+          ? 'Je suis avec toi. Ton bureau est prêt quand tu veux.'
+          : "I've got your back—your desk is ready whenever you are.";
     return finalize({
-      text: `${WEDNESDAY_IDENTITY_LINE}\n\nAt your service! Tell me what you would like me to summarize, schedule, look up, or reflect on together.`,
-      spokenText: 'At your service! Your desk is organized whenever you are ready.',
+      text: emptyText,
+      spokenText: emptySpoken,
       usedAi: false,
       needsClarification: true,
     });
@@ -1492,16 +1504,42 @@ export async function runWednesdayCommand(
     if (!inlineExplanation) {
       const promptMsg = isTeachBack
         ? activeSrc.label
-          ? `Teach it back to me in plain everyday words—tell me what **${activeSrc.label}** means as if sitting across a kitchen table from a friend. I will note what landed clearly and flag any jargon or logical leap to sharpen.`
-          : 'Teach any concept on your desk back to me in plain everyday words—as if explaining it across a kitchen table. I will affirm what landed cleanly first and point out one or two spots to sharpen.'
+          ? lang === 'es'
+            ? `Cuenta conmigo—vamos paso a paso. Explícame **${activeSrc.label}** con palabras sencillas, como si charláramos en la mesa. Primero celebraré lo que ya dominas y luego puliremos un detalle juntos.`
+            : lang === 'fr'
+              ? `Je suis avec toi—avançons étape par étape. Explique-moi **${activeSrc.label}** avec des mots simples, comme à table avec un ami. Je soulignerai d'abord ce que tu maîtrises déjà.`
+              : `I've got your back—teach **${activeSrc.label}** back to me in plain everyday words, as if sitting across a kitchen table from a friend. I will cheer on what landed clearly first and gently help sharpen one small spot together.`
+          : lang === 'es'
+            ? 'Cuenta conmigo—explica cualquier idea de tu escritorio con tus propias palabras sencillas. Primero destacaré lo que ya quedó claro y luego avanzamos paso a paso.'
+            : lang === 'fr'
+              ? 'Je suis avec toi—explique n’importe quelle idée de ton bureau avec tes propres mots simples. Je commencerai par ce qui est déjà clair.'
+              : "I've got your back—teach any concept on your desk back to me in plain everyday words, as if explaining it across a kitchen table. I will affirm what landed cleanly first and gently help with one or two spots."
         : activeSrc.label
-          ? `Certainly. In plain, everyday words, explain the core idea from ${activeSrc.label} as if teaching a friend—I will listen carefully and check what you nailed vs. what may be missing.`
-          : `Certainly. Pick any idea from your reading, notes, or flashcards and explain it to me in plain, everyday words—I will check what you nailed and where we can sharpen it together.`;
+          ? lang === 'es'
+            ? `¡Con gusto! Con palabras sencillas, cuéntame la idea principal de ${activeSrc.label} como si se la explicaras a un amigo—vamos juntos paso a paso.`
+            : lang === 'fr'
+              ? `Avec plaisir ! Explique-moi avec des mots simples l'idée principale de ${activeSrc.label} comme à un ami—on avance ensemble.`
+              : `Gladly! In plain, everyday words, tell me the core idea from ${activeSrc.label} as if sharing with a friend—no pressure, we will build on what you already see.`
+          : lang === 'es'
+            ? '¡Con gusto! Elige cualquier idea de tus lecturas o apuntes y explícame lo básico con palabras sencillas—aquí estoy para acompañarte.'
+            : lang === 'fr'
+              ? 'Avec plaisir ! Choisis une idée de tes lectures ou notes et explique-la simplement—je t’accompagne étape par étape.'
+              : `Gladly! Pick any idea from your reading, notes, or flashcards and explain it to me in plain, everyday words—I am right here to walk through it with you.`;
       return finalize({
         text: promptMsg,
         spokenText: promptMsg,
         usedAi: false,
-        modeLabel: isTeachBack ? 'On-Device · Teach It Back' : undefined,
+        modeLabel: isTeachBack
+          ? lang === 'es'
+            ? 'Track 2 · Explícalo con Tus Palabras'
+            : lang === 'fr'
+              ? 'Track 2 · Expliquer avec Tes Mots'
+              : 'Track 2 · Teach It Back'
+          : lang === 'es'
+            ? 'Track 2 · Probar Comprensión'
+            : lang === 'fr'
+              ? 'Track 2 · Tester ma Compréhension'
+              : 'Track 2 · Test My Grasp',
         testMyGraspPending: true,
         topic: isTeachBack ? `Teach It Back${activeSrc.label ? `: ${activeSrc.label}` : ''}` : activeSrc.label || 'Test My Grasp',
         referencedSource: activeSrc.citation || activeSrc.label,
@@ -2175,11 +2213,22 @@ export async function runWednesdayCommand(
     });
   }
 
-  if (/what.*tasks|my tasks|my schedule|what'?s today/.test(lower) && !isAdviceRequest(lower)) {
+  if (/what.*tasks|my tasks|my schedule|what'?s today|mis tareas|mi agenda|mes tâches|mon programme/.test(lower) && !isAdviceRequest(lower)) {
     const openTasks = store.tasks.filter(t => !t.completed);
     const todayEvs = store.events.filter(e => e.date === today);
-    const reply = `You have ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'} and ${todayEvs.length} calendar event${todayEvs.length === 1 ? '' : 's'} today.${openTasks[0] ? ` Top priority: "${openTasks[0].title}".` : ' Everything looks clear and peaceful!'}`;
-    return finalize({ text: reply, spokenText: reply, usedAi: false });
+    const reply =
+      lang === 'es'
+        ? `Tienes ${openTasks.length} tarea${openTasks.length === 1 ? '' : 's'} abierta${openTasks.length === 1 ? '' : 's'} y ${todayEvs.length} evento${todayEvs.length === 1 ? '' : 's'} hoy.${openTasks[0] ? ` Prioridad principal: "${openTasks[0].title}".` : ' ¡Todo se ve despejado y en paz!'}`
+        : lang === 'fr'
+          ? `Tu as ${openTasks.length} tâche${openTasks.length === 1 ? '' : 's'} ouverte${openTasks.length === 1 ? '' : 's'} et ${todayEvs.length} événement${todayEvs.length === 1 ? '' : 's'} aujourd'hui.${openTasks[0] ? ` Priorité : « ${openTasks[0].title} ».` : ' Tout est calme et dégagé !'}`
+          : `You have ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'} and ${todayEvs.length} calendar event${todayEvs.length === 1 ? '' : 's'} today.${openTasks[0] ? ` Top priority: "${openTasks[0].title}".` : ' Everything looks clear and peaceful!'}`;
+    const modeLabel =
+      lang === 'es'
+        ? 'Track 1 · Agenda Instantánea'
+        : lang === 'fr'
+          ? 'Track 1 · Programme Instantané'
+          : 'Track 1 · Today Snapshot';
+    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel });
   }
 
   // 8b. TRACK 1 — Instant 0ms Direct Utility (Greetings, Time/Date, Contacts, Audi Q5 Roadside Vitals)
@@ -2194,11 +2243,17 @@ export async function runWednesdayCommand(
     const v = getDailyVerse(today);
     const reply =
       lang === 'es'
-        ? `¡Hola, amigo! Todo marchando firme y en paz. Estoy listo en Track 1 para utilidades al instante o en Track 2 para guiarte en tus estudios (${openCount} tareas abiertas · ${v.reference}).`
+        ? `¡Hola, amigo! Cuenta conmigo—estoy aquí listo en Track 1 para utilidades al instante (hora, tareas, clima, Q5) o en Track 2 para caminar juntos paso a paso en tus estudios (${openCount} tareas abiertas · ${v.reference}).`
         : lang === 'fr'
-          ? `Bonjour, mon ami ! Tout va bien et je suis prêt : Track 1 pour l'utilitaire instantané ou Track 2 pour t'accompagner dans tes études (${openCount} tâches ouvertes · ${v.reference}).`
-          : `${timeGreeting}, friend! I am doing well and standing ready—Track 1 for instant utilities (weather, time, tasks, calculations, Q5 vitals) and Track 2 for Orthopraxy study guidance. You have ${openCount} open task${openCount === 1 ? '' : 's'} today, and today's verse is ${v.reference}.`;
-    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel: 'Track 1 · Instant Greeting' });
+          ? `Bonjour, mon ami ! Je suis avec toi : Track 1 pour l'utilitaire instantané (heure, tâches, météo, Q5) ou Track 2 pour avancer ensemble étape par étape dans tes études (${openCount} tâches ouvertes · ${v.reference}).`
+          : `${timeGreeting}, friend! I've got your back—Track 1 is ready for instant utilities (weather, time, tasks, calculations, Q5 vitals) and Track 2 for gentle step-by-step study guidance. You have ${openCount} open task${openCount === 1 ? '' : 's'} today, and today's verse is ${v.reference}.`;
+    const modeLabel =
+      lang === 'es'
+        ? 'Track 1 · Saludo Instantáneo'
+        : lang === 'fr'
+          ? 'Track 1 · Accueil Instantané'
+          : 'Track 1 · Instant Greeting';
+    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel });
   }
 
   if (/^(thank|thanks|thank you|much obliged|appreciate|gracias|merci)/i.test(lower)) {
@@ -2208,55 +2263,100 @@ export async function runWednesdayCommand(
         : lang === 'fr'
           ? 'Avec grand plaisir, mon ami. Toujours à ton service.'
           : 'You are most welcome, friend. It is always a privilege to help—tap anytime.';
-    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel: 'Track 1 · Instant Greeting' });
+    const modeLabel =
+      lang === 'es'
+        ? 'Track 1 · Saludo Instantáneo'
+        : lang === 'fr'
+          ? 'Track 1 · Accueil Instantané'
+          : 'Track 1 · Instant Greeting';
+    return finalize({ text: reply, spokenText: reply, usedAi: false, modeLabel });
   }
 
-  if (/\b(what time is it|current time|what'?s the time|today'?s date|what day is it|what is the date)\b/i.test(lower)) {
-    const tStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const dStr = now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-    const reply = `It is ${tStr} on ${dStr}.`;
+  if (/\b(what time is it|current time|what'?s the time|today'?s date|what day is it|what is the date|qu[eé] hora es|qu[eé] d[ií]a es|quelle heure est-il|quel jour sommes-nous)\b/i.test(lower)) {
+    const locale = APP_LANG_LABELS[lang]?.bcp47 || undefined;
+    const tStr = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    const dStr = now.toLocaleDateString(locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const reply =
+      lang === 'es'
+        ? `Son las ${tStr} del ${dStr}.`
+        : lang === 'fr'
+          ? `Il est ${tStr}, nous sommes le ${dStr}.`
+          : `It is ${tStr} on ${dStr}.`;
+    const modeLabel =
+      lang === 'es'
+        ? 'Track 1 · Reloj Instantáneo'
+        : lang === 'fr'
+          ? 'Track 1 · Horloge Instantanée'
+          : 'Track 1 · Instant Clock';
+    const chipLabel =
+      lang === 'es' ? 'Abrir Agenda' : lang === 'fr' ? 'Ouvrir Programme' : 'Open Schedule';
     return finalize({
       text: reply,
       spokenText: reply,
       usedAi: false,
-      modeLabel: 'Track 1 · Instant Clock',
-      actionChips: [{ label: 'Open Schedule', actionType: { type: 'navigate', target: 'calendar' } }],
+      modeLabel,
+      actionChips: [{ label: chipLabel, actionType: { type: 'navigate', target: 'calendar' } }],
     });
   }
 
   if (/\b(audi q5|q5 vitals|roadside vitals|vw 502|502\.00|ea888|tire pressure|quattro torsen)\b/i.test(lower)) {
-    const reply = [
-      '**Track 1 · 2013 Audi Q5 (2.0T EA888) Roadside Vitals:**',
-      '• **Oil Spec:** VW 502.00 full synthetic 5W-40 (~4.9 qt / 4.6 L); keep idle pressure >= 1.2 bar warm.',
-      '• **Cold Tires:** 32 PSI front / 35 PSI rear (light load) · Check lug torque 103 lb-ft (140 Nm).',
-      '• **Drivetrain & Coolant:** Torsen center diff 40:60 F:R · Pink G12++/G13 50/50 · AGM 12V trunk well (12.6V resting).',
-      '• **Watch Items:** Listen for PCV diaphragm whistle at idle and verify turbo boost charge hose clamps if EPC lights.',
-    ].join('\n');
+    const reply =
+      lang === 'es'
+        ? [
+            '**Track 1 · Datos de Ruta 2013 Audi Q5 (2.0T EA888):**',
+            '• **Aceite:** VW 502.00 sintético 5W-40 (~4.9 qt / 4.6 L); presión en ralentí >= 1.2 bar en caliente.',
+            '• **Llantas en Frío:** 32 PSI adelante / 35 PSI atrás (carga normal) · Torque de birlos 103 lb-ft (140 Nm).',
+            '• **Tracción y Refrigerante:** Diferencial central Torsen 40:60 · Refrigerante rosa G12++/G13 50/50 · Batería AGM 12V (12.6V reposo).',
+          ].join('\n')
+        : lang === 'fr'
+          ? [
+              '**Track 1 · Repères Route 2013 Audi Q5 (2.0T EA888) :**',
+              '• **Huile :** VW 502.00 synthétique 5W-40 (~4,6 L / 4,9 qt) ; pression ralenti chaud >= 1,2 bar.',
+              '• **Pneus à Froid :** 32 PSI avant / 35 PSI arrière · Couple écrous 140 Nm (103 lb-ft).',
+              '• **Transmission & Liquide :** Torsen 40:60 · Liquide rose G12++/G13 50/50 · Batterie AGM 12V (12,6V repos).',
+            ].join('\n')
+          : [
+              '**Track 1 · 2013 Audi Q5 (2.0T EA888) Roadside Vitals:**',
+              '• **Oil Spec:** VW 502.00 full synthetic 5W-40 (~4.9 qt / 4.6 L); keep idle pressure >= 1.2 bar warm.',
+              '• **Cold Tires:** 32 PSI front / 35 PSI rear (light load) · Check lug torque 103 lb-ft (140 Nm).',
+              '• **Drivetrain & Coolant:** Torsen center diff 40:60 F:R · Pink G12++/G13 50/50 · AGM 12V trunk well (12.6V resting).',
+              '• **Watch Items:** Listen for PCV diaphragm whistle at idle and verify turbo boost charge hose clamps if EPC lights.',
+            ].join('\n');
+    const modeLabel =
+      lang === 'es'
+        ? 'Track 1 · Datos Audi Q5'
+        : lang === 'fr'
+          ? 'Track 1 · Repères Audi Q5'
+          : 'Track 1 · Audi Q5 Vitals';
     return finalize({
       text: reply,
       spokenText: '2013 Audi Q5 Roadside Vitals: VW 502.00 5W-40 oil 4.9 quarts, 32 PSI front 35 PSI rear tires, G13 coolant, 12.6 volt AGM resting.',
       usedAi: false,
-      modeLabel: 'Track 1 · Audi Q5 Vitals',
+      modeLabel,
       topic: '2013 Audi Q5 Roadside Vitals',
       actionChips: [
-        { label: 'Open Auto CAN Lab', actionType: { type: 'open-alexandria' } },
+        { label: lang === 'es' ? 'Abrir Lab Auto CAN' : lang === 'fr' ? 'Ouvrir Labo Auto CAN' : 'Open Auto CAN Lab', actionType: { type: 'open-alexandria' } },
       ],
     });
   }
 
-  const contactQueryMatch = q.match(/^(?:find contact|lookup contact|phone for|number for|email for)\s+(.+)$/i);
+  const contactQueryMatch = q.match(/^(?:find contact|lookup contact|phone for|number for|email for|buscar contacto|tel[eé]fono de|chercher contact)\s+(.+)$/i);
   if (contactQueryMatch) {
     const needle = contactQueryMatch[1].trim().toLowerCase();
     const match = store.contacts.find(c => `${c.name} ${c.org} ${c.roleTag || ''}`.toLowerCase().includes(needle));
     const reply = match
-      ? `**${match.name}**${match.roleTag ? ` (${match.roleTag})` : match.org ? ` (${match.org})` : ''}: ${match.phone || 'No phone'} · ${match.email || 'No email'}`
-      : `No saved contact matches "${contactQueryMatch[1].trim()}". Open Contacts to add or view entries.`;
+      ? `**${match.name}**${match.roleTag ? ` (${match.roleTag})` : match.org ? ` (${match.org})` : ''}: ${match.phone || '—'} · ${match.email || '—'}`
+      : lang === 'es'
+        ? `No se encontró ningún contacto para "${contactQueryMatch[1].trim()}". Abre Contactos para agregar o revisar entradas.`
+        : lang === 'fr'
+          ? `Aucun contact trouvé pour « ${contactQueryMatch[1].trim()} ». Ouvre Contacts pour ajouter ou consulter tes fiches.`
+          : `No saved contact matches "${contactQueryMatch[1].trim()}". Open Contacts to add or view entries.`;
     return finalize({
       text: reply,
       spokenText: reply,
       usedAi: false,
-      modeLabel: 'Track 1 · Contacts',
-      actionChips: [{ label: 'Open Contacts', actionType: { type: 'navigate', target: 'contacts' } }],
+      modeLabel: lang === 'es' ? 'Track 1 · Contactos' : lang === 'fr' ? 'Track 1 · Contacts' : 'Track 1 · Contacts',
+      actionChips: [{ label: lang === 'es' ? 'Abrir Contactos' : lang === 'fr' ? 'Ouvrir Contacts' : 'Open Contacts', actionType: { type: 'navigate', target: 'contacts' } }],
     });
   }
 
@@ -2429,7 +2529,9 @@ export async function runWednesdayCommand(
   }
 
   // 9b. TRACK 1 Instant Arithmetic/Odds vs TRACK 2 Conceptual Math Orthopraxy Coach
+  const isGenericNextStepFollowUp = /\b(walk me through the next step|next step|gu[ií]ame en el siguiente paso|guide-moi pour l['’]étape suivante)\b/i.test(q);
   if (
+    !isGenericNextStepFollowUp &&
     /\b(solve|factor|quadratic|equation|algebra|geometry|pythagorean|slope|intercept|integral|derivative|logarithm|trigonometry|sine|cosine|proof|theorem|fraction steps|walk me through)\b/i.test(q) &&
     !/\b(odds|moneyline|implied|house edge|parlay)\b/i.test(q)
   ) {
@@ -2437,26 +2539,63 @@ export async function runWednesdayCommand(
       query: q,
       lang,
       isMath: true,
-      shelfItems: [
-        '• **Learning Hub · Mathematics Center** — foundations on balancing equations, rates of change, and geometric proofs.',
-        '• **Alexandria Studio · Pillar 8 & Quantitative Desk** — symbolic notation & reference rules.',
-      ],
+      shelfItems:
+        lang === 'es'
+          ? [
+              '• **Centro de Aprendizaje · Matemáticas** — bases para equilibrar ecuaciones, razones de cambio y geometría.',
+              '• **Estudio Alejandría · Pilar 8 y Mesa Cuantitativa** — notación simbólica y reglas de referencia.',
+            ]
+          : lang === 'fr'
+            ? [
+                '• **Pôle d’Apprentissage · Mathématiques** — bases pour équilibrer une équation, taux de variation et géométrie.',
+                '• **Studio Alexandrie · Pilier 8 & Bureau Quantitatif** — notation symbolique et règles de repère.',
+              ]
+            : [
+                '• **Learning Hub · Mathematics Center** — foundations on balancing equations, rates of change, and geometric proofs.',
+                '• **Alexandria Studio · Pillar 8 & Quantitative Desk** — symbolic notation & reference rules.',
+              ],
       guidingClue:
-        'Name the unknown variable or target theorem first, isolate what changes vs. what stays invariant (balance on both sides of `=`), and check units/bounds before simplifying.',
+        lang === 'es'
+          ? 'Primero identifica qué número o letra queremos despejar y mantén ambos lados del signo `=` en equilibrio (como una balanza).'
+          : lang === 'fr'
+            ? 'Repère d’abord l’inconnue à isoler et garde les deux côtés du signe `=` en équilibre (comme une balance).'
+            : 'Name what you are trying to find first, and keep both sides of `=` balanced like a kitchen scale—whatever operation you do to one side, do to the other.',
       patternBridge:
-        'Equation balance mirrors physical conservation laws and financial double-entry ledgers: every operation on one side requires its exact counterpart on the other.',
-      outlineSteps: [
-        '1) **State Given & Target:** Write down known values and exact variable sought.',
-        '2) **Choose the Invariant Rule:** Pick one property (distributive, factoring, Pythagorean, derivative rule) and apply one line at a time.',
-        '3) **Verify by Plug-Back:** Substitute your candidate value back into the original statement to catch sign or arithmetic drift.',
-      ],
+        lang === 'es'
+          ? 'Ejemplo concreto: en `2x + 3 = 11`, primero quitamos `3` en ambos lados (`2x = 8`) y luego dividimos entre `2` (`x = 4`). Haz lo mismo paso a paso con tus números.'
+          : lang === 'fr'
+            ? 'Exemple concret : pour `2x + 3 = 11`, on retire d’abord `3` des deux côtés (`2x = 8`), puis on divise par `2` (`x = 4`). Applique le même geste à ton exercice.'
+            : 'Concrete pattern example: for `2x + 3 = 11`, undo the loose `+ 3` on both sides first (`2x = 8`), then undo the `× 2` by dividing both sides by `2` (`x = 4`).',
+      outlineSteps:
+        lang === 'es'
+          ? [
+              '1) **Anota Datos y Meta:** Escribe lo que ya sabes y la incógnita exacta.',
+              '2) **Un Paso a la Vez:** Deshaz primero sumas/restas sueltas y luego multiplicaciones/divisiones.',
+              '3) **Comprueba Sustituyendo:** Mete tu resultado de vuelta en la expresión original para verificar.',
+            ]
+          : lang === 'fr'
+            ? [
+                '1) **Données & Objectif :** Note ce que tu connais et l’inconnue cherchée.',
+                '2) **Une Étape à la Fois :** Défaits d’abord additions/soustractions, puis multiplications/divisions.',
+                '3) **Vérifie par Remplacement :** Remplace ta réponse dans l’équation de départ.',
+              ]
+            : [
+                '1) **State Given & Target:** Write down what you already know and the variable you want.',
+                '2) **One Gentle Line at a Time:** Undo loose +/- first, then ×/÷, keeping both sides balanced.',
+                '3) **Check by Plug-Back:** Drop your answer back into the original line to see if both sides match.',
+              ],
       sourceRef: 'Mathematics Center & Orthopraxy Coach',
     });
     return finalize({
       text: mathResp.text,
       spokenText: mathResp.spokenText,
       usedAi: false,
-      modeLabel: 'Track 2 · Math Orthopraxy Coach',
+      modeLabel:
+        lang === 'es'
+          ? 'Track 2 · Coach de Matemáticas'
+          : lang === 'fr'
+            ? 'Track 2 · Coach Mathématiques'
+            : 'Track 2 · Math Orthopraxy Coach',
       topic: q.slice(0, 60),
       referencedSource: 'Mathematics Center',
       actionChips: mathResp.chips,
@@ -2518,10 +2657,64 @@ export async function runWednesdayCommand(
 
   // 10b. External/browser LLM disabled — strictly offline personal assistant
 
-  // 11. Structured Turn-2 Offline Follow-up Context Resolution ("unpack that second part", "stress-test that", "simpler")
+  // 11. Structured Turn-2 Offline Follow-up Context Resolution ("walk me through the next step", "unpack that second part", "stress-test that", "simpler")
   if (isFollowUpRequest(norm) || /\b(simpler|make it simpler|even simpler)\b/.test(norm)) {
     const lastWed = [...recentTurns].reverse().find(m => m.role === 'wednesday');
     if (lastWed) {
+      if (/\b(walk me through the next step|next step|guiame en el siguiente paso|siguiente paso|guide moi pour l etape suivante|etape suivante)\b/.test(norm)) {
+        const topicTitle = lastWed.turnMeta?.activeConcept || lastActiveTopic || (lang === 'es' ? 'tu tema actual' : lang === 'fr' ? 'ton sujet actuel' : 'this topic');
+        const simplified = buildFormationLessonReplyWithMeta({
+          sourceText: lastWed.text,
+          label: topicTitle,
+          userQuery: q,
+          simplifyMode: true,
+          excludeAnalogyIds: recentAnalogyIds,
+          educationStage,
+          lang,
+        });
+        const nextStepChipLabel =
+          lang === 'es'
+            ? 'Guíame en el siguiente paso'
+            : lang === 'fr'
+              ? 'Guide-moi pour l’étape suivante'
+              : 'Walk me through the next step';
+        const nextStepChipPrompt =
+          lang === 'es'
+            ? 'Guíame en el siguiente paso'
+            : lang === 'fr'
+              ? 'Guide-moi pour l’étape suivante'
+              : 'Walk me through the next step';
+        const teachBackChipLabel =
+          lang === 'es'
+            ? 'Explícalo con Tus Palabras'
+            : lang === 'fr'
+              ? 'Expliquer avec Tes Mots'
+              : 'Teach It Back';
+        return finalize({
+          text: simplified.text,
+          spokenText: simplified.text,
+          usedAi: false,
+          modeLabel:
+            lang === 'es'
+              ? 'Track 2 · Siguiente Paso Guiado'
+              : lang === 'fr'
+                ? 'Track 2 · Étape Suivante Guidée'
+                : 'Track 2 · Guided Next Step',
+          gear: 'lesson',
+          topic: lastActiveTopic,
+          referencedSource: lastReferencedSource,
+          actionChips: [
+            { label: nextStepChipLabel, prompt: nextStepChipPrompt },
+            { label: teachBackChipLabel, prompt: 'Teach It Back' },
+          ],
+          turnMeta: {
+            gear: 'lesson',
+            activeConcept: lastActiveTopic,
+            keyPoints: simplified.keyPoints,
+            usedAnalogyIds: [simplified.analogyId],
+          },
+        });
+      }
       if (/\b(simpler|make it simpler|even simpler)\b/.test(norm)) {
         const simplified = buildFormationLessonReplyWithMeta({
           sourceText: lastWed.text,
@@ -2529,12 +2722,14 @@ export async function runWednesdayCommand(
           userQuery: q,
           simplifyMode: true,
           excludeAnalogyIds: recentAnalogyIds,
+          educationStage,
+          lang,
         });
         return finalize({
           text: simplified.text,
           spokenText: simplified.text,
           usedAi: false,
-          modeLabel: 'On-Device · Simpler Breakdown',
+          modeLabel: lang === 'es' ? 'Track 2 · Explicación Sencilla' : lang === 'fr' ? 'Track 2 · Explication Simple' : 'On-Device · Simpler Breakdown',
           gear: 'lesson',
           topic: lastActiveTopic,
           referencedSource: lastReferencedSource,
@@ -2656,11 +2851,19 @@ export async function runWednesdayCommand(
         text: guided.text,
         spokenText: orbHit.spokenText,
         usedAi: false,
-        modeLabel: 'Track 2 · Golden Orb Orthopraxy',
+        modeLabel:
+          lang === 'es'
+            ? 'Track 2 · Orbe Dorado Guiado'
+            : lang === 'fr'
+              ? 'Track 2 · Orbe Dorée Guidée'
+              : 'Track 2 · Golden Orb Orthopraxy',
         topic: n.title,
         referencedSource: n.wonderTheme || n.domain,
         actionChips: [
-          { label: '✦ Spin Golden Orb Again', prompt: 'Spin the Golden Orb' },
+          {
+            label: lang === 'es' ? '✦ Girar Orbe de Nuevo' : lang === 'fr' ? '✦ Relancer l’Orbe' : '✦ Spin Golden Orb Again',
+            prompt: 'Spin the Golden Orb',
+          },
           ...guided.chips,
         ],
       });
@@ -2692,7 +2895,12 @@ export async function runWednesdayCommand(
       text: guided.text,
       spokenText: composeBlueLabelPlate(n, orbCtx),
       usedAi: false,
-      modeLabel: 'Track 2 · Orthopraxy Curation',
+      modeLabel:
+        lang === 'es'
+          ? 'Track 2 · Guía de Estudio'
+          : lang === 'fr'
+            ? 'Track 2 · Guide d’Étude'
+            : 'Track 2 · Orthopraxy Curation',
       topic: n.title,
       referencedSource: localHits?.topSource || n.wonderTheme || n.domain,
       actionChips: guided.chips,
@@ -2710,12 +2918,30 @@ export async function runWednesdayCommand(
       lang,
       isScripture: isBibleHit,
       shelfItems,
-      guidingClue: almanacHit
-        ? 'Read the primary passage alongside the timeline clues above—ask what problem or question the original author was answering first.'
-        : 'Compare the exact shelf passages listed above: spot the repeating term, cause-effect pivot, or structural tension between them.',
-      patternBridge: isBibleHit
-        ? 'Trace how Old Testament pattern, Gospel fulfillment in Christ, and daily neighbor-love (Orthopraxy) reinforce one unified arc.'
-        : 'Look for the shared structural bridge across history, natural law, and Scripture rather than memorizing an isolated fact.',
+      guidingClue:
+        lang === 'es'
+          ? almanacHit
+            ? 'Lee el pasaje principal junto con las pistas arriba: pregúntate qué problema estaba resolviendo primero el autor.'
+            : 'Compara los fragmentos arriba: busca la palabra que se repite o la idea puente entre ellos.'
+          : lang === 'fr'
+            ? almanacHit
+              ? 'Lis le passage principal avec les repères ci-dessus : demande-toi à quelle question l’auteur répondait en premier.'
+              : 'Compare les extraits ci-dessus : repère le mot qui revient ou le lien entre les deux.'
+            : almanacHit
+              ? 'Read the primary passage alongside the timeline clues above—ask what problem or question the original author was answering first.'
+              : 'Compare the exact shelf passages listed above: spot the repeating term, cause-effect pivot, or structural tension between them.',
+      patternBridge:
+        lang === 'es'
+          ? isBibleHit
+            ? 'Ejemplo de lectura: Observa qué dice el texto → qué revela de Cristo → un paso práctico de amor al prójimo hoy.'
+            : 'Ejemplo concreto: conecta la definición breve de arriba con algo que ya conoces en la vida diaria.'
+          : lang === 'fr'
+            ? isBibleHit
+              ? 'Exemple de lecture : Observer ce que dit le texte → ce qu’il révèle du Christ → un geste concret aujourd’hui.'
+              : 'Exemple concret : relie l’idée ci-dessus à une situation simple du quotidien.'
+            : isBibleHit
+              ? 'Concrete pattern: trace Observation (what it says) → Christ-centered meaning (what it reveals) → Orthopraxy (one small loving action today).'
+              : 'Concrete pattern: connect one repeating idea above to an ordinary everyday example you already know.',
       sourceRef: localHits?.topSource || almanacHit?.source || q.slice(0, 48),
       bestBookJump: localHits?.bestBookJump,
     });
@@ -2723,7 +2949,12 @@ export async function runWednesdayCommand(
       text: guided.text,
       spokenText: guided.spokenText,
       usedAi: false,
-      modeLabel: 'Track 2 · Orthopraxy Curation',
+      modeLabel:
+        lang === 'es'
+          ? 'Track 2 · Guía de Estudio'
+          : lang === 'fr'
+            ? 'Track 2 · Guide d’Étude'
+            : 'Track 2 · Orthopraxy Curation',
       topic: q.slice(0, 60),
       referencedSource: localHits?.topSource || almanacHit?.source,
       actionChips: guided.chips,
@@ -2739,15 +2970,30 @@ export async function runWednesdayCommand(
         lang,
         isScripture: true,
         shelfItems: [`• **Holy Bible (${exactBible.reference}):** "${exactBible.text}"`],
-        guidingClue: 'Read the surrounding 3–5 verses before and after this line. Who is speaking, to whom, and what concrete obedience follows?',
-        patternBridge: 'Every faithful reading moves from Observation (what it says) -> Christ-Centered Meaning (what it reveals) -> Orthopraxy (one concrete step today).',
+        guidingClue:
+          lang === 'es'
+            ? 'Lee 3–5 versículos antes y después de esta línea. ¿Quién habla, a quién y qué paso sencillo sigue?'
+            : lang === 'fr'
+              ? 'Lis 3 à 5 versets avant et après cette ligne. Qui parle, à qui, et quel geste simple en découle ?'
+              : 'Read the surrounding 3–5 verses before and after this line. Who is speaking, to whom, and what gentle everyday step follows?',
+        patternBridge:
+          lang === 'es'
+            ? 'Patrón simple: Observar (qué dice) → Significado en Cristo → Práctica diaria (un paso concreto hoy).'
+            : lang === 'fr'
+              ? 'Modèle simple : Observer (ce qu’il dit) → Sens en Christ → Pratique (un pas concret aujourd’hui).'
+              : 'Concrete pattern: Observation (what it says) → Christ-Centered Meaning (what it reveals) → Orthopraxy (one concrete step today).',
         sourceRef: exactBible.reference,
       });
       return finalize({
         text: guided.text,
         spokenText: `${exactBible.reference}. ${exactBible.text}`,
         usedAi: false,
-        modeLabel: 'Track 2 · Scripture Orthopraxy',
+        modeLabel:
+          lang === 'es'
+            ? 'Track 2 · Escritura y Práctica'
+            : lang === 'fr'
+              ? 'Track 2 · Écriture & Pratique'
+              : 'Track 2 · Scripture Orthopraxy',
         topic: exactBible.reference,
         referencedSource: exactBible.reference,
         actionChips: guided.chips,
@@ -2794,15 +3040,30 @@ export async function runWednesdayCommand(
         lang,
         isScripture: bibleHits.length > 0,
         shelfItems: vaultLines.slice(0, 5),
-        guidingClue: 'Connect the primary term definition or primer clue above to a real-world example you already understand before reading secondary commentary.',
-        patternBridge: 'Definitions name the boundary; Primers show the mechanism; Scripture grounds the purpose. Check how all three fit together.',
+        guidingClue:
+          lang === 'es'
+            ? 'Conecta la definición breve arriba con un ejemplo cotidiano que ya entiendas antes de pasar al detalle técnico.'
+            : lang === 'fr'
+              ? 'Relie d’abord la définition ci-dessus à un exemple concret du quotidien que tu connais déjà.'
+              : 'Connect the plain-English clue above to a real-world example you already understand before diving into textbook terms.',
+        patternBridge:
+          lang === 'es'
+            ? 'Ejemplo de patrón: la definición marca la idea base, la guía muestra cómo funciona y el ejemplo cotidiano la fija en tu memoria.'
+            : lang === 'fr'
+              ? 'Modèle concret : la définition pose la base, le guide montre le mécanisme et l’exemple du quotidien le fixe.'
+              : 'Concrete pattern: the definition gives the plain meaning, the primer shows how it works, and one everyday example locks it in.',
         sourceRef: topVaultSource || q.slice(0, 48),
       });
       return finalize({
         text: guided.text,
         spokenText: guided.spokenText,
         usedAi: false,
-        modeLabel: 'Track 2 · Vault Orthopraxy Curation',
+        modeLabel:
+          lang === 'es'
+            ? 'Track 2 · Guía del Archivo Local'
+            : lang === 'fr'
+              ? 'Track 2 · Guide du Coffre Local'
+              : 'Track 2 · Vault Orthopraxy Curation',
         topic: q.slice(0, 60),
         referencedSource: topVaultSource,
         actionChips: guided.chips,
@@ -2815,19 +3076,28 @@ export async function runWednesdayCommand(
   // Honest "nothing saved in the local library covers that yet" reply with structured PDA actions
   const honestEmpty =
     lang === 'es'
-      ? 'No se encontró ningún pasaje coincidente en tu biblioteca local. Puedes guardarlo como nota de estudio, crear una tarjeta o importar un libro de referencia.'
+      ? 'No encontré ese pasaje en tu biblioteca local aún, pero cuenta conmigo: puedes guardarlo como nota de estudio, crear una tarjeta o importar un libro.'
       : lang === 'fr'
-        ? 'Aucun passage correspondant trouvé dans ta bibliothèque locale. Tu peux enregistrer comme note d’étude, créer une carte mémoire ou importer un livre de référence.'
-        : 'No matching passage was found in the local library. You can save this topic as a study note, create a flashcard, or import a reference book.';
+        ? 'Je n’ai pas encore trouvé ce passage dans ta bibliothèque locale, mais je suis avec toi : tu peux l’enregistrer en note, créer une carte ou importer un livre.'
+        : "I didn't find a matching passage in your local library yet, and that's okay—you can save this topic as a study note, build a flashcard, or import a reference book.";
 
   return finalize({
     text: honestEmpty,
     spokenText: honestEmpty,
     usedAi: false,
     actionChips: [
-      { label: 'Save as Study Note', actionType: { type: 'navigate', target: 'notes' } },
-      { label: 'Create Flashcard', actionType: { type: 'open-academic', tab: 'flashcards' } },
-      { label: 'Import Reference Book', actionType: { type: 'navigate', target: '/library' } },
+      {
+        label: lang === 'es' ? 'Guardar Nota de Estudio' : lang === 'fr' ? 'Enregistrer en Note' : 'Save as Study Note',
+        actionType: { type: 'navigate', target: 'notes' },
+      },
+      {
+        label: lang === 'es' ? 'Crear Tarjeta' : lang === 'fr' ? 'Créer une Carte' : 'Create Flashcard',
+        actionType: { type: 'open-academic', tab: 'flashcards' },
+      },
+      {
+        label: lang === 'es' ? 'Importar Libro' : lang === 'fr' ? 'Importer un Livre' : 'Import Reference Book',
+        actionType: { type: 'navigate', target: '/library' },
+      },
     ],
   });
 }
@@ -2851,49 +3121,145 @@ export function buildOrthopraxyGuidanceResponse(params: {
     page: params.bestBookJump?.page,
   });
 
-  const outline = params.outlineSteps ?? [
-    '1) **Primary Claim / Observation:** What concrete detail in the source anchors this?',
-    '2) **Evidence & Pattern Link:** Compare two supporting lines or cross-domain clues.',
-    '3) **Your Own Synthesis:** Summarize the takeaway in 2 plain sentences for practice.',
-  ];
+  const lang = params.lang;
+  const warmLead =
+    lang === 'es'
+      ? 'Cuenta conmigo—vamos paso a paso juntos con calma.'
+      : lang === 'fr'
+        ? 'Je suis avec toi—avançons ensemble étape par étape.'
+        : "I've got your back—let's walk through this together step by step.";
+
+  const outline = params.outlineSteps ?? (
+    lang === 'es'
+      ? [
+          '1) **Idea Central:** ¿Cuál es el punto más sencillo que aparece en la fuente?',
+          '2) **Patrón y Ejemplo:** Relaciona una pista de arriba con un ejemplo cotidiano.',
+          '3) **Tu Resumen:** Escríbelo en 1 o 2 frases con tus propias palabras.',
+        ]
+      : lang === 'fr'
+        ? [
+            '1) **Idée Principale :** Quel est le point le plus simple qui ressort du passage ?',
+            '2) **Modèle & Exemple :** Relie un indice ci-dessus à un exemple concret du quotidien.',
+            '3) **Ton Résumé :** Résume l’idée en 1 ou 2 phrases simples avec tes mots.',
+          ]
+        : [
+            '1) **First Building Block:** Spot one clear detail from the reading above.',
+            '2) **Pattern & Everyday Link:** Connect that detail to the concrete example above.',
+            '3) **Your Own Words:** Say or write the takeaway in 1–2 plain sentences.',
+          ]
+  );
+
+  const headings =
+    lang === 'es'
+      ? {
+          shelf: '**1. ESTANTE CURADO (Dónde Mirar):**',
+          clueHeader: '**2. PISTA PREVIA Y EJEMPLO CONCRETO:**',
+          clueLabel: 'Pista Previa (En Palabras Sencillas)',
+          patternLabel: 'Ejemplo de Patrón Concreto',
+          stepsHeader: '**3. PASOS GUIADOS SIN PRESIÓN:**',
+          selfCheck: '*Comprobación suave:* ¿Qué parte ya te hace sentido y qué parte quieres que repasemos juntos?',
+          workbenchHeader: '**4. PRACTIQUEMOS JUNTOS:**',
+          workbenchBody: 'Toca **Guíame en el siguiente paso** si quieres ir más despacio, o elige una herramienta abajo.',
+        }
+      : lang === 'fr'
+        ? {
+            shelf: '**1. ÉTAGÈRE GUIDÉE (Où Regarder) :**',
+            clueHeader: '**2. INDICE PRÉALABLE & EXEMPLE CONCRET :**',
+            clueLabel: 'Indice Préalable (En Mots Simples)',
+            patternLabel: 'Exemple Concret de Modèle',
+            stepsHeader: '**3. ÉTAPES GUIDÉES EN DOUCEUR :**',
+            selfCheck: '*Vérification douce :* Qu’est-ce qui te paraît déjà clair, et quelle partie veux-tu revoir ensemble ?',
+            workbenchHeader: '**4. PRATIQUONS ENSEMBLE :**',
+            workbenchBody: 'Touche **Guide-moi pour l’étape suivante** pour avancer à ton rythme, ou choisis un outil ci-dessous.',
+          }
+        : {
+            shelf: '**1. CURATED SHELF (Where to Look):**',
+            clueHeader: '**2. PLAIN-ENGLISH PRE-TEACH CLUE & CONCRETE PATTERN:**',
+            clueLabel: 'Pre-Teach Clue',
+            patternLabel: 'Concrete Pattern Example',
+            stepsHeader: '**3. GENTLE STEP-BY-STEP GUIDE:**',
+            selfCheck: '*Friendly Check-In:* Which piece clicks right away, and where would you like an extra clue?',
+            workbenchHeader: '**4. PRACTICE TOGETHER WORKBENCH:**',
+            workbenchBody: 'Tap **Walk me through the next step** anytime to go slower, or open a workspace below.',
+          };
 
   const text = [
-    `**1. CURATED SHELF (Where to Look):**`,
+    warmLead,
+    '',
+    headings.shelf,
     ...params.shelfItems,
     '',
-    `**2. GUIDING CLUE & PATTERN BRIDGE:**`,
-    `• **Socratic Clue:** ${params.guidingClue}`,
-    `• **Pattern Bridge:** ${params.patternBridge}`,
+    headings.clueHeader,
+    `• **${headings.clueLabel}:** ${params.guidingClue}`,
+    `• **${headings.patternLabel}:** ${params.patternBridge}`,
     '',
-    `**3. METACOGNITION & STRUCTURING BLUEPRINT:**`,
-    `• *Self-Check:* Where did this click cleanly vs. feel fuzzy? State one claim aloud before peaking back.`,
+    headings.stepsHeader,
+    `• ${headings.selfCheck}`,
     ...outline.map(s => `• ${s}`),
     '',
-    `**4. BUILD IT YOURSELF WORKBENCH:**`,
-    `Pick a workspace below to outline, test your grasp, or schedule focused practice.`,
+    headings.workbenchHeader,
+    headings.workbenchBody,
   ].join('\n');
 
-  const chips: WednesdayActionChip[] = [];
+  const chips: WednesdayActionChip[] = [
+    {
+      label:
+        lang === 'es'
+          ? 'Guíame en el siguiente paso'
+          : lang === 'fr'
+            ? 'Guide-moi pour l’étape suivante'
+            : 'Walk me through the next step',
+      prompt:
+        lang === 'es'
+          ? 'Guíame en el siguiente paso'
+          : lang === 'fr'
+            ? 'Guide-moi pour l’étape suivante'
+            : 'Walk me through the next step',
+    },
+  ];
   if (params.bestBookJump) {
     chips.push({
-      label: `Open Book Passage (${params.bestBookJump.title.slice(0, 18)}, p.${params.bestBookJump.page})`,
+      label:
+        lang === 'es'
+          ? `Abrir Pasaje (${params.bestBookJump.title.slice(0, 18)}, p.${params.bestBookJump.page})`
+          : lang === 'fr'
+            ? `Ouvrir Passage (${params.bestBookJump.title.slice(0, 18)}, p.${params.bestBookJump.page})`
+            : `Open Book Passage (${params.bestBookJump.title.slice(0, 18)}, p.${params.bestBookJump.page})`,
       actionType: { type: 'open-book-page', bookId: params.bestBookJump.bookId, page: params.bestBookJump.page },
     });
   } else if (params.isScripture) {
-    chips.push({ label: 'Open Holy Bible', actionType: { type: 'open-bible' } });
+    chips.push({
+      label: lang === 'es' ? 'Abrir Santa Biblia' : lang === 'fr' ? 'Ouvrir Sainte Bible' : 'Open Holy Bible',
+      actionType: { type: 'open-bible' },
+    });
   } else {
-    chips.push({ label: 'Open Alexandria Pillars', actionType: { type: 'open-alexandria' } });
+    chips.push({
+      label: lang === 'es' ? 'Abrir Pilares Alejandría' : lang === 'fr' ? 'Ouvrir Piliers Alexandrie' : 'Open Alexandria Pillars',
+      actionType: { type: 'open-alexandria' },
+    });
   }
   if (params.isMath) {
-    chips.push({ label: 'Step-by-Step Math Orthopraxy Coach', actionType: { type: 'open-math-coach' } });
+    chips.push({
+      label: lang === 'es' ? 'Coach de Matemáticas Paso a Paso' : lang === 'fr' ? 'Coach Mathématiques Étape par Étape' : 'Step-by-Step Math Orthopraxy Coach',
+      actionType: { type: 'open-math-coach' },
+    });
   }
   chips.push(
-    { label: 'Start Outline in Notes', actionType: { type: 'navigate', target: 'notes' } },
-    { label: 'Build Own Flashcard', actionType: { type: 'open-academic', tab: 'flashcards' } },
-    { label: 'Schedule Study Block', prompt: `schedule Study Block: ${params.query.slice(0, 28)} at 16:00` },
+    {
+      label: lang === 'es' ? 'Iniciar Esquema en Notas' : lang === 'fr' ? 'Démarrer Plan dans Notes' : 'Start Outline in Notes',
+      actionType: { type: 'navigate', target: 'notes' },
+    },
+    {
+      label: lang === 'es' ? 'Crear Tarjeta Propia' : lang === 'fr' ? 'Créer Ma Carte' : 'Build Own Flashcard',
+      actionType: { type: 'open-academic', tab: 'flashcards' },
+    },
+    {
+      label: lang === 'es' ? 'Programar Bloque de Estudio' : lang === 'fr' ? 'Planifier Bloc d’Étude' : 'Schedule Study Block',
+      prompt: `schedule Study Block: ${params.query.slice(0, 28)} at 16:00`,
+    },
   );
 
-  const spokenText = `${params.guidingClue} Check ${params.sourceRef} and check where the concept clicks versus where it feels fuzzy.`;
+  const spokenText = `${warmLead} ${params.guidingClue}`;
   return { text, spokenText, chips };
 }
 
