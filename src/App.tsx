@@ -85,7 +85,11 @@ function GlobalCompanionAndTracking() {
     const onAction = (ev: Event) => {
       const action = (ev as CustomEvent<WednesdayActionType>).detail;
       if (!action) return;
-      if (action.type === 'navigate' && (action.target === '/library' || action.target.startsWith('/meridian'))) {
+      if (action.type === 'navigate' && action.target === '/library') {
+        setLocation('/?view=library');
+        return;
+      }
+      if (action.type === 'navigate' && action.target.startsWith('/meridian')) {
         setLocation(action.target);
         return;
       }

@@ -1,3 +1,4 @@
+import { APP_VERSION } from './pda-db';
 import { getNativeBridge } from './platform-bridge';
 
 export interface PdaHudWidgetPayload {
@@ -36,17 +37,17 @@ export function getLastHudWidgetPayloadJson(): string {
   const cached = readStoredHudPayload();
   if (cached) return JSON.stringify(cached);
   return JSON.stringify({
-    version: '7.0.0',
-    title: 'PocketPDA v7.0.0',
+    version: APP_VERSION,
+    title: `Pocket PDA · v${APP_VERSION}`,
     badge: 'Ready',
-    body: 'Offline Utility Belt & 40-Book Vault',
+    body: 'One House: Vault · Maps · Calc',
     todayLine: 'Tap to open Today Agenda',
     nextEvent: 'No upcoming event',
     taskCount: 0,
     bookCount: 40,
     verseRef: 'Psalm 119:105',
     verseText: 'Thy word is a lamp unto my feet, and a light unto my path.',
-    ledgerLine: 'Ledger offline · Tap to open',
+    ledgerLine: 'One House: Vault · Maps · Calc',
     activeStage: 'adult',
     module: 'steward_hub',
     updatedAt: Date.now(),
@@ -171,8 +172,8 @@ export function computeFrameWidgetSummary(
   switch (state.module) {
     case 'steward_hub':
       return {
-        badge: 'v6.1.6 · 64-Bit',
-        body: extras?.nextTaskTitle ? `Next: ${extras.nextTaskTitle} · 86 Books · 25 Games` : `86 Books · 25 Games · ${extras?.palmSolved ?? 0}/21 Seals Ready`,
+        badge: `v${APP_VERSION} · 64-Bit`,
+        body: extras?.nextTaskTitle ? `Next: ${extras.nextTaskTitle} · 40 Books · 7 Games` : `40 Books · 7 Games · ${extras?.palmSolved ?? 0}/21 Seals Ready`,
       };
     case 'palm_folio':
       return {
@@ -221,8 +222,8 @@ export function pushFrameToAndroidWidget(
     const summary = computeFrameWidgetSummary(state, extras);
     const prev = readStoredHudPayload();
     const merged: PdaHudWidgetPayload = {
-      version: '7.0.0',
-      title: 'PocketPDA v7.0.0',
+      version: APP_VERSION,
+      title: `Pocket PDA · v${APP_VERSION}`,
       badge: summary.badge,
       body: summary.body,
       todayLine: prev?.todayLine || summary.body,
@@ -231,7 +232,7 @@ export function pushFrameToAndroidWidget(
       bookCount: prev?.bookCount ?? 40,
       verseRef: prev?.verseRef || 'Psalm 119:105',
       verseText: prev?.verseText || 'Thy word is a lamp unto my feet, and a light unto my path.',
-      ledgerLine: prev?.ledgerLine || 'Meridian Vault & Ledger Ready',
+      ledgerLine: prev?.ledgerLine || 'One House: Vault · Maps · Calc',
       activeStage: prev?.activeStage || 'adult',
       module: state.module,
       updatedAt: Date.now(),
@@ -253,8 +254,8 @@ export function syncPdaHudWidget(
   try {
     const prev = readStoredHudPayload();
     const merged: PdaHudWidgetPayload = {
-      version: payload.version || '7.0.0',
-      title: payload.title || 'PocketPDA v7.0.0',
+      version: payload.version || APP_VERSION,
+      title: payload.title || `Pocket PDA · v${APP_VERSION}`,
       badge: payload.badge,
       body: payload.body || payload.todayLine,
       todayLine: payload.todayLine,

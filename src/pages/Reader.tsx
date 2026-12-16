@@ -1001,7 +1001,7 @@ export default function Reader() {
       if (showNotes || selectedSent || showAi) return;
       if (e.key === 'Escape') {
         if (showAa) setShowAa(false);
-        else setLocation('/library');
+        else setLocation('/?view=library');
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -1068,7 +1068,7 @@ export default function Reader() {
 
   return <main className={`reader-shell flex h-[100dvh] flex-col overflow-hidden transition-colors duration-300 ${night ? 'reader-night' : surfCfg.stage}`}>
     <header className={`reader-toolbar z-20 flex min-h-[60px] items-center justify-between gap-1.5 border-b px-3 py-2.5 sm:px-7 ${night ? '' : surfCfg.header}`} style={{display:visible?'flex':'none'}}>
-      <button data-testid="button-reader-back" onClick={()=>setLocation('/library')} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-2 text-sm font-semibold text-inherit hover:bg-black/5"><ArrowLeft size={18}/><span className="hidden sm:inline">Library</span></button>
+      <button data-testid="button-reader-back" onClick={()=>setLocation('/?view=library')} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-2 text-sm font-semibold text-inherit hover:bg-black/5"><ArrowLeft size={18}/><span className="hidden sm:inline">Library</span></button>
       <div className="min-w-0 flex-1 text-center"><h1 data-testid="text-reader-title" className="truncate font-display text-[17px] sm:text-xl">{book?.title || 'Opening your book'}</h1><p className={`truncate text-[10px] ${night?'text-[#aab5aa]':'text-[#7a877e]'}`}>{book?.author}</p></div>
       <div className="flex shrink-0 items-center gap-1">
         <span data-testid="status-reader-save" className="hidden text-[10px] text-[#8c9a8e] md:block">{saveState}</span>
@@ -1267,7 +1267,7 @@ export default function Reader() {
 
       <div className="relative flex min-h-full min-w-full justify-center">
         {busy ? <div data-testid="status-reader-loading" className="mx-auto mt-10 aspect-[.72] w-full max-w-[700px] animate-pulse rounded-md bg-[#dcdacf]"/> :
-          error ? <div data-testid="status-reader-error" role="alert" className="mx-auto mt-16 max-w-md rounded-3xl border border-[#e1ddd0] bg-[#fffdf7] p-8 text-center"><AlertCircle size={28} className="mx-auto text-[#a66854]"/><h2 className="mt-3 font-display text-2xl">We couldn’t open this book.</h2><p className="mt-2 text-sm leading-6 text-[#71817a]">{error}</p><button onClick={()=>setLocation('/library')} className="mt-5 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white">Return to library</button></div> :
+          error ? <div data-testid="status-reader-error" role="alert" className="mx-auto mt-16 max-w-md rounded-3xl border border-[#e1ddd0] bg-[#fffdf7] p-8 text-center"><AlertCircle size={28} className="mx-auto text-[#a66854]"/><h2 className="mt-3 font-display text-2xl">We couldn’t open this book.</h2><p className="mt-2 text-sm leading-6 text-[#71817a]">{error}</p><button onClick={()=>setLocation('/?view=library')} className="mt-5 rounded-full bg-[#45695a] px-5 py-3 text-sm font-semibold text-white">Return to library</button></div> :
           viewMode === 'text' ? <div onClick={()=>{ if(showAa) setShowAa(false); else if(!highlightMode) setVisible(v=>!v); }} className={`mx-auto w-full rounded-xl shadow-sm ${transLang && prefs.bilingualSplit ? 'max-w-5xl px-4 py-6 sm:px-7' : marginCls} ${paperColors}`} style={{fontSize:`${prefs.fontSize}px`,lineHeight:prefs.lineHeight,fontFamily:FONT_CSS[prefs.font],letterSpacing:prefs.font==='dyslexic'?'0.04em':prefs.font==='readable'?'0.015em':undefined,wordSpacing:prefs.font==='dyslexic'?'0.12em':undefined}}>
             {transLang && (
               <div onClick={e=>e.stopPropagation()} className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-current/15 px-3 py-2 text-xs">

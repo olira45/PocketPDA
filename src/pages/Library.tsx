@@ -1,7 +1,7 @@
 import { extractDocumentPagesFromBlob } from '../lib/document-adapter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download, ArrowLeft } from 'lucide-react';
+import { BookOpen, Search, Plus, LayoutGrid, List, SlidersHorizontal, ChevronDown, Pencil, X, Upload, ShieldCheck, FolderOpen, Library as LibraryIcon, Clock3, Moon, Sun, FileText, Download } from 'lucide-react';
 import { loadShelfBookmarks } from '../lib/desk-sync';
 import type { Book } from '../lib/library-db';
 import { deleteBook, getBooks, saveBook, seedPreloadedBooksIfNeeded, storageMessage } from '../lib/library-db';
@@ -81,7 +81,7 @@ export interface LibraryProps {
   onBackToToday?: () => void;
 }
 
-export default function Library({ embeddedInShell = false, onBackToToday }: LibraryProps = {}) {
+export default function Library({ embeddedInShell = true, onBackToToday }: LibraryProps = {}) {
   void onBackToToday;
   const { isDark, toggleTheme } = useTheme();
   const { t } = useI18n();
@@ -428,10 +428,7 @@ export default function Library({ embeddedInShell = false, onBackToToday }: Libr
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 sm:px-9 sm:py-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          <Link href="/" data-testid="link-back-to-pda" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#e2e2d7] bg-[#fbfaf4] px-3 text-xs font-semibold text-[#557567] no-underline transition hover:-translate-y-0.5 sm:h-10 sm:px-3.5">
-            <ArrowLeft size={14}/><span>{t('backToPda')}</span>
-          </Link>
-          <Link href="/library" className="flex min-w-0 items-center gap-2.5 text-inherit no-underline" data-testid="link-library-home">
+          <Link href="/?view=library" className="flex min-w-0 items-center gap-2.5 text-inherit no-underline" data-testid="link-library-home">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#45695a] text-[#f5f3ec] shadow-sm sm:h-11 sm:w-11"><BookOpen size={20}/></span>
             <span className="min-w-0"><span className="font-display block truncate text-[19px] leading-none sm:text-[22px]">{t('pocketLibrary')}</span><span className="mt-1 block truncate text-[10px] font-bold uppercase tracking-[.14em] text-[#71817a]">{t('readingNook')}</span></span>
           </Link>

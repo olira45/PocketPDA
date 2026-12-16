@@ -150,6 +150,8 @@ export const SIX_CLEAR_DOORS: readonly ClearDoorItem[] = [
       { chipId: 'notes-scan', label: 'Camera & Scan', roomId: 'notes' },
       { chipId: 'notes-draw', label: 'Draw', roomId: 'notes' },
       { chipId: 'notes-voice', label: 'Voice', roomId: 'notes' },
+      { chipId: 'scanner', label: 'Doc Scanner', roomId: 'scanner' },
+      { chipId: 'sketch', label: '4-Paper Ink', roomId: 'sketch' },
     ],
   },
   {
@@ -190,8 +192,11 @@ export const SIX_CLEAR_DOORS: readonly ClearDoorItem[] = [
       { chipId: 'maps', label: 'GPS Maps', roomId: 'maps' },
       { chipId: 'contacts', label: 'Contacts', roomId: 'contacts' },
       { chipId: 'vault', label: 'AES-256 Vault', roomId: 'vault' },
-      { chipId: 'ledger', label: 'Finance & Habits', roomId: 'ledger' },
+      { chipId: 'ledger', label: 'Finance', roomId: 'ledger' },
+      { chipId: 'habits', label: 'Habits', roomId: 'habits' },
       { chipId: 'files', label: 'Files', roomId: 'files' },
+      { chipId: 'toolbox', label: 'Toolbox', roomId: 'toolbox' },
+      { chipId: 'hardware', label: 'Silicon Lab', roomId: 'hardware' },
     ],
   },
   {
@@ -206,7 +211,7 @@ export const SIX_CLEAR_DOORS: readonly ClearDoorItem[] = [
     accent: 'bg-[#4f3d63]',
     Icon: Gamepad2,
     subRooms: [
-      { chipId: 'games-classics', label: 'Classic Board Games', roomId: 'games' },
+      { chipId: 'games-classics', label: 'Board Games', roomId: 'games' },
       { chipId: 'games-chess', label: 'Chess & Battleship', roomId: 'games' },
       { chipId: 'games-words', label: 'Word Rack & Poetry', roomId: 'games' },
       { chipId: 'games-memory', label: 'Memory & Folio', roomId: 'games' },
@@ -701,39 +706,41 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
         <nav
           data-testid="in-this-door-bar"
           aria-label="In This Door"
-          className={`shrink-0 border-b px-3 py-1.5 ${
+          className={`w-full shrink-0 border-b py-1.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] ${
             isDark
               ? 'border-white/10 bg-[#0b151e]/95 text-slate-100'
               : 'border-[#ddd8c8] bg-[#faf8f1] text-[#223831]'
           }`}
         >
-          <div className="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto no-scrollbar">
-            <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider opacity-65">
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-2">
+            <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider opacity-75">
               In This Door:
             </span>
-            {activeDoor.subRooms.map((chip) => {
-              const isChipActive =
-                activeDoorChipId
-                  ? activeDoorChipId === chip.chipId
-                  : activeRoom === chip.roomId;
-              return (
-                <button
-                  key={chip.chipId}
-                  type="button"
-                  data-testid={`door-chip-${chip.chipId}`}
-                  onClick={() => handleSelectChip(chip)}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition ${
-                    isChipActive
-                      ? 'bg-[#45695a] text-white shadow-sm'
-                      : isDark
-                        ? 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
-                        : 'border border-[#d5d0be] bg-white text-[#263e37] hover:bg-[#eef2ee]'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 pr-2 scrollbar-none">
+              {activeDoor.subRooms.map((chip) => {
+                const isChipActive =
+                  activeDoorChipId
+                    ? activeDoorChipId === chip.chipId
+                    : activeRoom === chip.roomId;
+                return (
+                  <button
+                    key={chip.chipId}
+                    type="button"
+                    data-testid={`door-chip-${chip.chipId}`}
+                    onClick={() => handleSelectChip(chip)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                      isChipActive
+                        ? 'bg-[#45695a] text-white shadow-sm'
+                        : isDark
+                          ? 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+                          : 'border border-[#d5d0be] bg-white text-[#263e37] hover:bg-[#eef2ee]'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </nav>
       )}
@@ -1121,17 +1128,22 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
                           </span>
                         </div>
                       </button>
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {door.subRooms.map((chip) => (
-                          <button
-                            key={chip.chipId}
-                            type="button"
-                            onClick={() => handleSelectChip(chip)}
-                            className="rounded-full border border-white/15 bg-black/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:border-emerald-400 hover:bg-emerald-500/20"
-                          >
-                            {chip.label}
-                          </button>
-                        ))}
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {door.subRooms.map((chip) => {
+                          const appMeta = WEBOS_APP_CATALOG.find((a) => a.id === chip.roomId);
+                          const MiniIcon = appMeta?.Icon ?? door.Icon;
+                          return (
+                            <button
+                              key={chip.chipId}
+                              type="button"
+                              onClick={() => handleSelectChip(chip)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-black/35 px-2 py-1 text-[10px] font-semibold text-emerald-100 hover:border-emerald-400 hover:bg-emerald-500/20"
+                            >
+                              <MiniIcon size={10} className="shrink-0 text-emerald-300" />
+                              <span>{chip.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );

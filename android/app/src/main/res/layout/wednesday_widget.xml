@@ -24,7 +24,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:text="W.E.D.N.E.S.D.A.Y. · v6.3.0"
+                android:text="W.E.D.N.E.S.D.A.Y. · v7.3.2"
                 android:textColor="#FBBF24"
                 android:textSize="12.5sp"
                 android:textStyle="bold" />
@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:text="40 Books · 6 Games · Deterministic PDA · Offline"
+                android:text="40 Books · 7 Games · Offline PDA"
                 android:textColor="#34D399"
                 android:textSize="9.5sp"
                 android:textStyle="bold" />
@@ -49,7 +49,7 @@
             android:paddingTop="3dp"
             android:paddingRight="7dp"
             android:paddingBottom="3dp"
-            android:text="v6.3.0 · Offline"
+            android:text="v7.3.2 · Offline"
             android:textColor="#6EE7B7"
             android:textSize="9.5sp"
             android:textStyle="bold" />

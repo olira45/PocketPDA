@@ -1690,16 +1690,23 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
               <div className="space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#a8b5ae]">Switch OS Face</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['POCKET_PDA', 'POCKET_STATION_DOCK', 'SHIELD_TV_10FT', 'CAR_DESK'] as OSModality[]).map((mod) => (
+                  {(
+                    [
+                      ['POCKET_PDA', 'Phone PDA'],
+                      ['POCKET_STATION_DOCK', 'Web Desktop'],
+                      ['SHIELD_TV_10FT', 'Living Room TV'],
+                      ['CAR_DESK', 'Audi Car OS'],
+                    ] as [OSModality, string][]
+                  ).map(([mod, label]) => (
                     <button
                       key={mod}
                       type="button"
                       onClick={() => void switchTinpetModality(mod)}
-                      className={`rounded-xl border px-3 py-2.5 text-xs font-bold ${
+                      className={`truncate rounded-xl border px-3 py-2.5 text-xs font-bold ${
                         snap.modality === mod ? 'border-[#e0a23b] bg-[#22322b] text-[#e0a23b]' : 'border-[#27362f] bg-[#0b100e]'
                       }`}
                     >
-                      {mod}
+                      {label}
                     </button>
                   ))}
                 </div>

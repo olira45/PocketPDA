@@ -134,7 +134,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
             ensureNotificationChannel(context);
 
-            String version = "6.3.0";
+            String version = "7.3.2";
             String badge = "Ready";
             String todayLine = "";
             int taskCount = 0;
@@ -142,7 +142,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (activeJson != null && !activeJson.isEmpty()) {
                 try {
                     JSONObject obj = new JSONObject(activeJson);
-                    version = obj.optString("version", "6.3.0");
+                    version = obj.optString("version", "7.3.2");
                     badge = obj.optString("badge", "Ready");
                     todayLine = obj.optString("todayLine", obj.optString("body", ""));
                     taskCount = obj.optInt("taskCount", 0);
@@ -155,10 +155,10 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
 
             RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.lock_screen_utility_bar);
-            rv.setTextViewText(R.id.lock_bar_title, "PocketPDA v" + version);
+            rv.setTextViewText(R.id.lock_bar_title, "Pocket PDA · v" + version);
             rv.setTextViewText(R.id.lock_bar_status, todayLine);
             rv.setOnClickPendingIntent(R.id.lock_btn_today, buildLockBarRouteIntent(context, "/?tab=today", 77101));
-            rv.setOnClickPendingIntent(R.id.lock_btn_library, buildLockBarRouteIntent(context, "/library", 77102));
+            rv.setOnClickPendingIntent(R.id.lock_btn_library, buildLockBarRouteIntent(context, "/?view=library", 77102));
             rv.setOnClickPendingIntent(R.id.lock_btn_wednesday, buildLockBarRouteIntent(context, "/?action=wednesday", 77103));
             rv.setOnClickPendingIntent(R.id.lock_btn_meridian, buildLockBarRouteIntent(context, "/meridian/vault", 77104));
             rv.setOnClickPendingIntent(R.id.lock_btn_note, buildLockBarRouteIntent(context, "/?action=quick-note", 77105));
@@ -168,7 +168,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                     : new Notification.Builder(context);
 
             builder.setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle("PocketPDA v" + version + " · " + badge)
+                    .setContentTitle("Pocket PDA · v" + version + " · " + badge)
                     .setContentText(todayLine)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setCategory(Notification.CATEGORY_STATUS)

@@ -61,6 +61,7 @@ import {
   loadBibleProgress,
 } from '../lib/bible-prayer';
 import {
+  APP_VERSION,
   loadEducationStage,
   loadPdaStore,
   savePdaStore,
@@ -564,7 +565,7 @@ export const ColossalWebDock: React.FC = () => {
       <header className="flex items-center justify-between gap-3 border-b border-[#26352e] bg-[#111a16] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="rounded-lg border border-[#e0a23b]/50 bg-[#1e2923] px-2.5 py-1 text-xs font-black tracking-wider text-[#e0a23b]">
-            MARK VII.3 DESKTOP OS · v7.3.0
+            MARK VII.3 DESKTOP OS · v{APP_VERSION}
           </span>
           <div className="hidden items-center gap-1 lg:flex">
             {(
@@ -1214,7 +1215,7 @@ export const ColossalWebDock: React.FC = () => {
           >
             <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1.5">
               <span className="font-black tracking-wider text-[#e0a23b]">❖ MARK VII.3 START</span>
-              <span className="text-[10px] text-[#8fd0b0]">v7.3.0 Offline OS</span>
+              <span className="text-[10px] text-[#8fd0b0]">v{APP_VERSION} Offline OS</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(WEB_ROOM_META) as WebTabId[]).map((roomId) => {

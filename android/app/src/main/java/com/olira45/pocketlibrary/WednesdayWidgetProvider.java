@@ -34,7 +34,7 @@ public class WednesdayWidgetProvider extends AppWidgetProvider {
     static void updateOne(Context ctx, AppWidgetManager mgr, int id) {
         SharedPreferences prefs = ctx.getSharedPreferences(PocketWidgetProvider.WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(PocketWidgetProvider.WIDGET_JSON_KEY, "");
-        String version = "7.0.0";
+        String version = "7.3.2";
         int bookCount = 40;
         int taskCount = 0;
         String activeStage = "Offline";
@@ -64,7 +64,7 @@ public class WednesdayWidgetProvider extends AppWidgetProvider {
         v.setTextViewText(R.id.wed_widget_title, "W.E.D.N.E.S.D.A.Y. · v" + version);
         v.setTextViewText(
                 R.id.wed_widget_sub,
-                bookCount + " Books · 6 Games · " + taskCount + " Due · Deterministic PDA"
+                bookCount + " Books · 7 Games · " + taskCount + " Due · Offline PDA"
         );
         v.setTextViewText(R.id.wed_widget_badge, "v" + version + " · " + activeStage);
         v.setTextViewText(R.id.wed_widget_status, status);
@@ -72,7 +72,7 @@ public class WednesdayWidgetProvider extends AppWidgetProvider {
 
         v.setOnClickPendingIntent(R.id.wed_widget_root, openRoute(ctx, 5101, "/?action=wednesday"));
         v.setOnClickPendingIntent(R.id.wed_btn_talk, openRoute(ctx, 5102, "/?action=wednesday"));
-        v.setOnClickPendingIntent(R.id.wed_btn_library, openRoute(ctx, 5103, "/library"));
+        v.setOnClickPendingIntent(R.id.wed_btn_library, openRoute(ctx, 5103, "/?view=library"));
         v.setOnClickPendingIntent(R.id.wed_btn_bible, openRoute(ctx, 5104, "/?action=bible"));
         v.setOnClickPendingIntent(R.id.wed_btn_note, openRoute(ctx, 5105, "/?action=quick-note"));
         v.setOnClickPendingIntent(R.id.wed_btn_meridian, openRoute(ctx, 5106, "/meridian/vault"));

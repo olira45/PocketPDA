@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pocket PDA</string>
-    <string name="widget_label">PocketPDA 2000s Today &amp; Utility Belt (v6.3.0)</string>
-    <string name="widget_desc">2000s PDA Windows Mobile Today stripes + BlackBerry quick-launch ribbon: Live Clock, Agenda &amp; Due Tasks, Meridian Ledger, Daily Verse, 7-Day Week Strip, 40 Books, W.E.D.N.E.S.D.A.Y., Meridian Belt &amp; Kid Mode</string>
+    <string name="widget_label">Pocket PDA · v7.3.2 Today &amp; One House</string>
+    <string name="widget_desc">Pocket PDA · v7.3.2 Today HUD: Live Clock, Agenda &amp; Due Tasks, One House: Vault · Maps · Calc, Daily Verse, 7-Day Week Strip, 40 Books, W.E.D.N.E.S.D.A.Y. &amp; Kid Mode</string>
     <string name="shortcut_scan_short">Scan Doc</string>
-    <string name="shortcut_scan_long">Meridian Document Scanner</string>
+    <string name="shortcut_scan_long">Pocket PDA Document Scanner</string>
     <string name="shortcut_note_short">Quick Note</string>
     <string name="shortcut_note_long">New Quick Note</string>
     <string name="shortcut_wed_short">W.E.D.N.E.S.D.A.Y.</string>
@@ -12,5 +12,5 @@
     <string name="shortcut_bible_short">Daily Verse</string>
     <string name="shortcut_bible_long">Open Scripture &amp; Daily Verse</string>
     <string name="wednesday_widget_label">W.E.D.N.E.S.D.A.Y. PDA Ribbon (4x2)</string>
-    <string name="wednesday_widget_desc">Deterministic Offline Reference &amp; Study Organizer HUD (v6.3.0): Live Agenda + 40 Books, Scripture, Quick Note &amp; Meridian Vault doors</string>
+    <string name="wednesday_widget_desc">Deterministic Offline Reference &amp; Study Organizer HUD (v7.3.2): Live Agenda + 40 Books, Scripture, Quick Note &amp; One House Vault doors</string>
 </resources>

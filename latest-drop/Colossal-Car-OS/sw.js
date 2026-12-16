@@ -1,4 +1,4 @@
-// Stamped dist/sw.js at 2026-12-16T17:06:38.842Z (23 assets, /packs/ excluded)
+// Stamped dist/sw.js at 2026-12-16T18:05:05.260Z (23 assets, /packs/ excluded)
 const CACHE_NAME = 'pocket-pda-mark7-v7.3.1';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const BOOKS_VAULT_CACHE = 'pocket-pda-books-vault-v1';
@@ -21,8 +21,8 @@ const PRECACHE_ASSETS = [
   "/assets/day7-B48BAp4E.jpg",
   "/assets/eden-7mmceVW4.jpg",
   "/assets/enoch-noah-BxJM2J3p.jpg",
-  "/assets/index-BhMNaT1z.js",
-  "/assets/index-DfFVW5m6.css",
+  "/assets/index-CPiV593p.css",
+  "/assets/index-m92EeiwG.js",
   "/assets/leaving-BcfhxGf7.jpg",
   "/assets/mistake-DpQ5RFHn.jpg",
   "/assets/pdf.worker.min-iDqQPrd3.mjs",

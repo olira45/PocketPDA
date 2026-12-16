@@ -11,9 +11,11 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Download,
   FileText,
+  FolderOpen,
   Home,
   Image as ImageIcon,
   Layers,
@@ -139,6 +141,7 @@ import {
   formatReminderTimeLabel,
 } from '../lib/schedule-unified';
 import {
+  APP_VERSION,
   advanceReminderTime,
   base64ToBytes,
   callAndroidAsync,
@@ -294,6 +297,20 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
   const [exhibitionPreviewOpen, setExhibitionPreviewOpen] = useState(false);
   const [openCards, setOpenCards] = useState<WebOsCard[]>([]);
   const [splitCardId, setSplitCardId] = useState<UnifiedRoomId | null>(null);
+  const [pocketFoldersExpanded, setPocketFoldersExpanded] = useState(true);
+
+  useEffect(() => {
+    if (initialRoom === 'library') {
+      setActiveUtilityRoom('library');
+      return;
+    }
+    const sp = new URLSearchParams(search);
+    const qView = (sp.get('view') || sp.get('room') || '').toLowerCase() as UnifiedRoomId;
+    const valid = new Set<string>(['library', 'audiobooks', 'vault', 'ledger', 'habits', 'sketch', 'scanner', 'voice', 'files', 'maps', 'toolbox', 'hardware', 'pedagogy']);
+    if (qView && valid.has(qView)) {
+      setActiveUtilityRoom(qView);
+    }
+  }, [initialRoom, search]);
 
   useEffect(() => {
     void loadPDASnapshot().then(setMeridianSnap).catch(() => {});
@@ -1998,7 +2015,7 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
               ? `Next: ${nextEventStr}`
               : `${store.notes.length} notes · All tasks clear`;
 
-        let ledgerLine = 'Meridian Belt: Vault · Maps · Calc';
+        let ledgerLine = 'One House: Vault · Maps · Calc';
         try {
           const rawFallback = localStorage.getItem('meridian_pda_fallback_v1');
           if (rawFallback) {
@@ -2022,8 +2039,8 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
             : `${pendingTasks.length} due · ${bookCount} books`;
 
         syncPdaHudWidget({
-          version: '6.3.0',
-          title: 'PocketPDA v6.3.0',
+          version: APP_VERSION,
+          title: `Pocket PDA · v${APP_VERSION}`,
           badge,
           body: todayLine,
           todayLine,
@@ -2333,6 +2350,9 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
     }
     if (id === 'home') {
       setTab('today');
+      if (typeof window !== 'undefined' && (window.location.pathname === '/library' || window.location.search.includes('view='))) {
+        setLocation('/');
+      }
     } else if (id === 'schedule') {
       setScheduleSubTab('calendar');
       setTab('calendar');
@@ -2984,24 +3004,83 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
 
         {tab === 'today' && !activeUtilityRoom && (
           <div className="space-y-3.5 pb-6">
-            {/* 1. Compact 6 Clear Doors Strip */}
-            <div data-testid="living-room-six-doors" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              {SIX_CLEAR_DOORS.map((door) => (
+            {/* 1. Pocket Folders — 6 Folder Doors with 1-Tap Visible Apps */}
+            <div data-testid="living-room-pocket-folders" className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-1.5">
+                  <FolderOpen size={13} className="text-[#45695a] dark:text-[#8fd0b0]" />
+                  <span className={`text-[11px] font-extrabold uppercase tracking-wider ${subText}`}>
+                    Pocket Folders · 6 Doors
+                  </span>
+                </div>
                 <button
-                  key={door.id}
                   type="button"
-                  data-testid={`home-door-${door.id}`}
-                  onClick={() => launchUnifiedRoom(door.roomId)}
-                  className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 ${cardCls}`}
+                  data-testid="toggle-pocket-folders"
+                  onClick={() => setPocketFoldersExpanded((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition ${cardCls}`}
                 >
-                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-white shadow-sm ${door.accent}`}>
-                    <door.Icon size={15} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold leading-tight">{t(door.titleKey)}</span>
-                  </span>
+                  <span>{pocketFoldersExpanded ? 'Compact View' : 'Show All Apps'}</span>
+                  {pocketFoldersExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
                 </button>
-              ))}
+              </div>
+
+              <div
+                data-testid="living-room-six-doors"
+                className={
+                  pocketFoldersExpanded
+                    ? 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
+                    : 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6'
+                }
+              >
+                {SIX_CLEAR_DOORS.map((door) => (
+                  <div
+                    key={door.id}
+                    className={`rounded-2xl border p-2.5 shadow-sm transition ${cardCls}`}
+                  >
+                    <button
+                      type="button"
+                      data-testid={`home-door-${door.id}`}
+                      onClick={() => launchUnifiedRoom(door.roomId)}
+                      className="flex w-full items-center gap-2 text-left"
+                    >
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-xl text-white shadow-sm ${door.accent}`}>
+                        <door.Icon size={14} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-extrabold leading-tight">{t(door.titleKey)}</span>
+                      </span>
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold opacity-65 ${isDark ? 'bg-white/10' : 'bg-black/5'}`}>
+                        {door.subRooms.length}
+                      </span>
+                    </button>
+
+                    {pocketFoldersExpanded && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {door.subRooms.map((chip) => {
+                          const appMeta = WEBOS_APP_CATALOG.find((a) => a.id === chip.roomId);
+                          const MiniIcon = appMeta?.Icon ?? door.Icon;
+                          return (
+                            <button
+                              key={chip.chipId}
+                              type="button"
+                              data-testid={`home-folder-app-${chip.chipId}`}
+                              onClick={() => handleSelectDoorChip(chip.chipId, chip.roomId)}
+                              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-[10px] font-bold transition ${
+                                isDark
+                                  ? 'border-white/12 bg-white/5 text-slate-200 hover:border-emerald-400/50 hover:bg-emerald-500/20'
+                                  : 'border-[#dcd7c5] bg-[#f8f6ef] text-[#223831] hover:border-[#45695a] hover:bg-[#e8eee9]'
+                              }`}
+                            >
+                              <MiniIcon size={10} className="shrink-0 text-[#45695a] dark:text-[#8fd0b0]" />
+                              <span>{chip.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* 3. Departure Alert Banner (ONLY renders when evaluateUpcomingEventDeparture flags leaveSoon === true) */}

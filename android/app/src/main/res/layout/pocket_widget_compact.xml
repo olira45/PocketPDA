@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:singleLine="true"
-            android:text="PocketPDA v6.3.0 · 40 Books · 6 Games"
+            android:text="Pocket PDA · v7.3.2 · 40 Books"
             android:textColor="#FDE68A"
             android:textSize="11.5sp"
             android:textStyle="bold" />
@@ -33,7 +33,7 @@
             android:paddingTop="2dp"
             android:paddingRight="7dp"
             android:paddingBottom="2dp"
-            android:text="v6.3.0 · Offline"
+            android:text="v7.3.2 · Offline"
             android:textColor="#6EE7B7"
             android:textSize="9.5sp"
             android:textStyle="bold" />
@@ -52,7 +52,7 @@
         android:maxLines="2"
         android:paddingLeft="9dp"
         android:paddingRight="9dp"
-        android:text="40 Books · Meridian Utility Belt · Tap Today or W.E.D.N.E.S.D.A.Y."
+        android:text="40 Books · One House: Vault · Maps · Calc · Tap W.E.D."
         android:textColor="#F4F4F5"
         android:textSize="10.5sp" />
 

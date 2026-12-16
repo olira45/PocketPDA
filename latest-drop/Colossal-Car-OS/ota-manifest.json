@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "7.3.1",
-  "codename": "Mark VII.3.1: Clean House",
-  "releaseLabel": "Pocket PDA — Mark VII.3.1: Clean House (v7.3.1)",
-  "builtAt": "2026-12-16T17:05:56.223Z",
-  "bundleHash": "6b3b45eef30e32c28969fbf84640d8c28fb4fe5b66a880ca22222940276f5c8a",
-  "totalShellBytes": 11284220,
+  "version": "7.3.2",
+  "codename": "Mark VII.3.2: Clean House",
+  "releaseLabel": "Pocket PDA — Mark VII.3.2: Clean House (v7.3.2)",
+  "builtAt": "2026-12-16T18:04:43.123Z",
+  "bundleHash": "c88631f3552a2f6d6a7d5f08565a6084c7a2c071d2bd8d0d7357ea932d7d934c",
+  "totalShellBytes": 11292510,
   "totalPackBytes": 14214060,
   "files": [
     {
       "path": "index.html",
-      "sha256": "4443c99feaca7996d6e8fc22bbb6c7ff91c5bab78911605ae8ef3fc4056b1b47",
+      "sha256": "e99da3fed8d07f7e17a4e9c8820d65b96c182ecdd9103f7897a841161483a2ec",
       "bytes": 1613
     },
     {
       "path": "version.json",
-      "sha256": "fce229cdaacc29370efa07eef8df370e73f8dbd36250a13eaf26e6e35d209808",
+      "sha256": "49cff735b1888d076afb682147b1ce2398693c0bde9dafcf31e96fd10ce078aa",
       "bytes": 180
     },
     {
@@ -89,14 +89,14 @@
       "bytes": 390669
     },
     {
-      "path": "assets/index-BhMNaT1z.js",
-      "sha256": "e9acb39abcc37e075e676ac9f9de830a38df14e0da3d818966c831c6f3143393",
-      "bytes": 3559902
+      "path": "assets/index-CPiV593p.css",
+      "sha256": "9818d166794ad597987ddacbf6c3ef0cbadcfeac8d1e31c3f5bc76cd5dc7befa",
+      "bytes": 252324
     },
     {
-      "path": "assets/index-DfFVW5m6.css",
-      "sha256": "543407dcf047f8c9666b7f724966c3955540bbaa02eb29a962bbc1abafda9d52",
-      "bytes": 250979
+      "path": "assets/index-m92EeiwG.js",
+      "sha256": "149a6a63ff05260010c121e83f5b05630ea3a8c05fda5d60a699fbae5a674689",
+      "bytes": 3566847
     },
     {
       "path": "assets/leaving-BcfhxGf7.jpg",
