@@ -110,7 +110,8 @@ export function OfflineAudiobookReader({
   const [selectedVoiceName, setSelectedVoiceName] = useState<string>('');
   const [speed, setSpeed] = useState<number>(1.0);
   const [prosodyStyle, setProsodyStyle] = useState<ProsodyStyle>('nonfiction');
-  const [showPipeline, setShowPipeline] = useState<boolean>(true);
+  const [showPipeline, setShowPipeline] = useState<boolean>(false);
+  const [showTip, setShowTip] = useState<boolean>(false);
   const [showPronunciationPanel, setShowPronunciationPanel] =
     useState<boolean>(false);
   const [showVoiceGuide, setShowVoiceGuide] = useState<boolean>(false);
@@ -634,26 +635,36 @@ export function OfflineAudiobookReader({
   return (
     <section
       id="audiobook-reader"
-      className="py-16 md:py-24 border-t border-slate-200 scroll-mt-16"
+      className="py-6 md:py-8 border-t border-slate-200 scroll-mt-16"
     >
-      <div className="max-w-[1200px] mx-auto px-6 space-y-8">
-        <div className="max-w-3xl">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-3">
-            <span>Offline Audiobook Reader</span>
-            <span aria-hidden="true">·</span>
-            <span>Text Cleaning &amp; Normalization</span>
-            <span aria-hidden="true">·</span>
-            <span>Prosody &amp; Pronunciation Editor</span>
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-900">
+              Offline Audiobook Reader
+            </h2>
+            <button
+              type="button"
+              aria-label="Toggle reader tips"
+              aria-expanded={showTip}
+              onClick={() => setShowTip((p) => !p)}
+              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold transition-colors cursor-pointer ${
+                showTip
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-300 text-slate-600 hover:border-slate-500'
+              }`}
+            >
+              ?
+            </button>
           </div>
-          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-slate-900 mb-4">
-            Listen to any PDF or EPUB offline like an audiobook
-          </h2>
-          <p className="text-base text-slate-600 leading-relaxed">
-            Automatically strips noisy headers, page numbers, and footnotes,
-            normalizes numbers, years, abbreviations, and homographs from
-            context, adds natural punctuation pauses, and remembers your exact
-            sentence offline.
+          <p className="text-xs sm:text-sm text-slate-600">
+            Listen to any PDF or EPUB offline with synced sentence bookmarks.
           </p>
+          {showTip && (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 leading-relaxed">
+              Automatically strips noisy headers, page numbers, and footnotes, normalizes numbers, years, abbreviations, and homographs from context, adds natural punctuation pauses, and remembers your exact sentence offline.
+            </p>
+          )}
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">

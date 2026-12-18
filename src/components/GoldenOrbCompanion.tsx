@@ -31,8 +31,8 @@ export const GoldenOrbCompanion: React.FC<GoldenOrbCompanionProps> = ({
   }, []);
 
   const showMutedLoop = state === 'THINKING' || state === 'VERONICA';
-  const liveScale = 1 + amplitude * 0.22 + (state === 'VERONICA' ? 0.08 : 0);
-  const glowSpread = Math.round(14 + amplitude * 34 + (state === 'VERONICA' ? 16 : 0));
+  const isBreathing = state === 'THINKING' || state === 'SPEAKING' || state === 'VERONICA';
+  const liveScale = isBreathing ? 1 + amplitude * 0.14 + (state === 'VERONICA' ? 0.06 : 0.02) : 1;
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
@@ -49,23 +49,10 @@ export const GoldenOrbCompanion: React.FC<GoldenOrbCompanionProps> = ({
           border: 'none',
           padding: 0,
           cursor: 'pointer',
-          background: 'radial-gradient(circle, rgba(255,214,102,0.35) 0%, rgba(12,14,18,0) 74%)',
+          background: 'transparent',
           outline: 'none'
         }}
       >
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: -4,
-            borderRadius: '50%',
-            pointerEvents: 'none',
-            transform: `scale(${liveScale.toFixed(3)})`,
-            transition: 'transform 60ms linear',
-            boxShadow: `0 0 ${glowSpread}px rgba(246, 196, 69, ${state === 'VERONICA' ? 0.92 : 0.62})`,
-            border: `1.5px solid rgba(255, 222, 130, ${state === 'IDLE' ? 0.35 : 0.85})`
-          }}
-        />
         <span
           style={{
             position: 'relative',
@@ -74,6 +61,8 @@ export const GoldenOrbCompanion: React.FC<GoldenOrbCompanionProps> = ({
             height: '100%',
             borderRadius: '50%',
             overflow: 'hidden',
+            transform: `scale(${liveScale.toFixed(3)})`,
+            transition: 'transform 80ms linear',
             WebkitMaskImage: 'radial-gradient(circle, #000 66%, transparent 100%)',
             maskImage: 'radial-gradient(circle, #000 66%, transparent 100%)'
           }}
@@ -98,9 +87,7 @@ export const GoldenOrbCompanion: React.FC<GoldenOrbCompanionProps> = ({
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                display: 'block',
-                transform: `scale(${(1 + amplitude * 0.08).toFixed(3)})`,
-                transition: 'transform 60ms linear'
+                display: 'block'
               }}
             />
           )}

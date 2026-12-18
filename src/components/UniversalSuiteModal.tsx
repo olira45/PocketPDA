@@ -97,8 +97,58 @@ export default function UniversalSuiteModal({
   const [vaultFiles, setVaultFiles] = useState<VaultFile[]>([]);
   const [inspection, setInspection] = useState<FileInspectionReport | null>(null);
   const [inspectedVault, setInspectedVault] = useState<VaultFile | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewKind, setPreviewKind] = useState<'image' | 'audio' | 'video' | 'none'>('none');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function getBrowserPlayableKind(name: string, mime: string): 'image' | 'audio' | 'video' | 'none' {
+    const lower = name.toLowerCase();
+    // Never fake playback for legacy or unsupported codecs
+    if (/\.(heic|heif|psd|wmv|avi|asf|mkv|flv|raw|tiff?)$/.test(lower)) {
+      return 'none';
+    }
+    if (/\.(png|jpe?g|webp|gif|svg|bmp|avif)$/.test(lower) || /^image\/(png|jpeg|webp|gif|svg\+xml|bmp|avif)$/i.test(mime)) {
+      return 'image';
+    }
+    if (/\.(mp3|wav|ogg|m4a|aac|flac)$/.test(lower) || /^audio\//i.test(mime)) {
+      return 'audio';
+    }
+    if (/\.(mp4|webm|mov|ogv)$/.test(lower) || /^video\/(mp4|webm|ogg)$/i.test(mime)) {
+      return 'video';
+    }
+    return 'none';
+  }
+
+  useEffect(() => {
+    if (!inspectedVault || tab !== 'vault') {
+      setPreviewUrl(null);
+      setPreviewKind('none');
+      return;
+    }
+    const kind = getBrowserPlayableKind(inspectedVault.name, inspectedVault.mimeType);
+    if (kind === 'none') {
+      setPreviewUrl(null);
+      setPreviewKind('none');
+      return;
+    }
+    const fallbackMime =
+      kind === 'image' ? 'image/png' : kind === 'audio' ? 'audio/mpeg' : 'video/mp4';
+    const copy = new Uint8Array(inspectedVault.data.byteLength);
+    copy.set(inspectedVault.data);
+    const blob = new Blob([copy.buffer], {
+      type:
+        inspectedVault.mimeType && inspectedVault.mimeType !== 'application/octet-stream'
+          ? inspectedVault.mimeType
+          : fallbackMime,
+    });
+    const url = URL.createObjectURL(blob);
+    setPreviewUrl(url);
+    setPreviewKind(kind);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [inspectedVault, tab]);
 
   async function refreshVault() {
     try {
@@ -653,7 +703,7 @@ export default function UniversalSuiteModal({
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[#45695a]">Universal File Inspector</p>
                       <h3 className="font-display text-lg">{inspection.name}</h3>
                       <p className={`text-[11px] ${subText}`}>
-                        {inspection.mimeType} · {inspection.sizeLabel} · Magic: {inspection.magicHex || '—'} · SHA-256: {inspection.sha256}
+                        {inspection.detectedFormat} · {inspection.mimeType} · {inspection.sizeLabel} · Magic: {inspection.magicHex || '—'} · SHA-256: {inspection.sha256}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -682,23 +732,53 @@ export default function UniversalSuiteModal({
                       >
                         <Share2 size={11} /> Share
                       </button>
-                      {isRunningInAndroidApp() && window.AndroidBridge?.openExternalFile && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            window.AndroidBridge?.openExternalFile?.(
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isRunningInAndroidApp() && window.AndroidBridge?.openExternalFile) {
+                            window.AndroidBridge.openExternalFile(
                               inspectedVault.name,
                               inspectedVault.mimeType,
                               bytesToBase64(inspectedVault.data)
-                            )
+                            );
+                          } else {
+                            exportBinaryFile(
+                              inspectedVault.name,
+                              inspectedVault.mimeType || 'application/octet-stream',
+                              inspectedVault.data
+                            );
+                            setNotice(`Downloaded "${inspectedVault.name}" to open in a system player or app.`);
                           }
-                          className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
-                        >
-                          <ExternalLink size={11} /> Open External
-                        </button>
-                      )}
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11px] font-semibold"
+                      >
+                        <ExternalLink size={11} /> Open in System Player / App
+                      </button>
                     </div>
                   </div>
+                  {previewUrl && previewKind === 'image' && (
+                    <img
+                      src={previewUrl}
+                      alt={inspectedVault.name}
+                      className="max-h-72 w-full rounded-xl border border-current/15 bg-black/5 object-contain"
+                    />
+                  )}
+                  {previewUrl && previewKind === 'audio' && (
+                    <audio src={previewUrl} controls className="w-full rounded-xl" />
+                  )}
+                  {previewUrl && previewKind === 'video' && (
+                    <video
+                      src={previewUrl}
+                      controls
+                      playsInline
+                      className="max-h-72 w-full rounded-xl border border-current/15 bg-black"
+                    />
+                  )}
+                  {previewKind === 'none' && (
+                    <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px]">
+                      <strong>Lost Format Rescue ({inspection.detectedFormat}):</strong> This browser cannot natively decode this codec or container, so playback is not simulated. Inspect the rescued metadata and printable strings below, or hand it off with <em>Open in System Player / App</em>.
+                    </div>
+                  )}
                   {inspection.zipContents.length > 0 && (
                     <p className={`text-[11px] ${subText}`}>
                       Container entries: {inspection.zipContents.slice(0, 12).join(', ')}

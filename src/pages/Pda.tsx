@@ -458,6 +458,7 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
   const [showAudioBar, setShowAudioBar] = useState(false);
   const [showMoreNoteTools, setShowMoreNoteTools] = useState(false);
   const [showNoteTemplates, setShowNoteTemplates] = useState(false);
+  const [showNotesTip, setShowNotesTip] = useState(false);
   const [showNotePhotoScan, setShowNotePhotoScan] = useState(false);
   const [showMajorMinorScanner, setShowMajorMinorScanner] = useState(false);
   const [liveSyncStatus, setLiveSyncStatus] = useState<LiveSyncStatus>(() => ({
@@ -3838,7 +3839,7 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
             subtitle="Notes · Camera & Scan · Draw · Voice"
             onBack={() => stepBackUi(() => setTab('today'))}
           >
-          <div className="space-y-4 min-w-0">
+          <div className="space-y-3 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-current/15 p-2 min-w-0">
               <button
                 type="button"
@@ -3871,7 +3872,21 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
               >
                 <Mic size={13} className="shrink-0" /> <span>Voice</span>
               </button>
+              <button
+                type="button"
+                aria-label="Toggle Notes & Scan tips"
+                aria-expanded={showNotesTip}
+                onClick={() => setShowNotesTip(v => !v)}
+                className={`ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition ${showNotesTip ? 'border-[#45695a] bg-[#45695a] text-white' : 'border-current/20 opacity-75 hover:opacity-100'}`}
+              >
+                ?
+              </button>
             </div>
+            {showNotesTip && (
+              <p className={`rounded-xl border px-3 py-1.5 text-[11px] ${cardCls} ${subText}`}>
+                Notes saves typed entries &amp; journals, Camera &amp; Scan reads pages offline, Draw opens the 4-paper inkpad, and Voice records local memos.
+              </p>
+            )}
 
             {notesMode !== 'entries' ? (
               <div ref={mmStudioRef} className="space-y-4 rounded-2xl border border-current/15 bg-slate-50 p-3 text-slate-900 sm:p-4 min-w-0">
@@ -3999,7 +4014,7 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
               <div className={`rounded-2xl border p-10 text-center ${cardCls}`}>
                 <NotebookPen size={26} className="mx-auto opacity-50" />
                 <p className="mt-2 font-display text-xl">No notes yet</p>
-                <p className={`mt-1 text-xs ${subText}`}>Write with a stylus or finger, attach photos, or start today&apos;s journal entry.</p>
+                <p className={`mt-1 text-xs ${subText}`}>Tap Quick Note, Scan, Draw, or Voice above.</p>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -4659,7 +4674,7 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
               <textarea
                 ref={noteBodyRef}
                 rows={6}
-                placeholder="Type your note here, or tap Snap & Scan Notes above to pull words from a whiteboard or notebook photo…"
+                placeholder="Type your note or tap Snap & Scan Notes above…"
                 value={noteModal.body || ''}
                 onChange={e => setNoteModal({ ...noteModal, body: e.target.value })}
                 className={`w-full rounded-xl border px-3 py-2.5 text-xs leading-relaxed outline-none ${inputCls}`}

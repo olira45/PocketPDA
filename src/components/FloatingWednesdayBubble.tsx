@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { GraduationCap, Maximize2, Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-react';
+import { Mic, Plus, Send, Sparkles, Square, Undo2, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { getBooks, type Book } from '../lib/library-db';
-import { loadPdaStore, loadStudyPrefs, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
+import { loadPdaStore, savePdaStore, toLocalDateIso, type PdaNote } from '../lib/pda-db';
 import WednesdayRichText, { stripMarkdownSyntax } from './WednesdayRichText';
-import { getWednesdayAssistantState } from '../lib/study-helper';
 import { useTheme } from '../lib/theme';
 import {
   startListening,
@@ -273,261 +272,202 @@ export default function FloatingWednesdayBubble() {
     return null;
   }
 
-  // Inside any SpatialRoomShell modal/game/form, hide the bottom-right bubble
+  // Inside any SpatialRoomShell modal/game/form, hide the floating orb
   // so Save / Unseal buttons stay unobstructed; Wednesday docks cleanly to the top header pill.
   const dockedInsideRoom = (deskSnap.openRoomCount ?? 0) > 0;
-  const openOnLeft = typeof window !== 'undefined' && coords.x > window.innerWidth / 2;
-  const openAbove = typeof window !== 'undefined' && coords.y > window.innerHeight / 2;
   const latestWedIdx = [...thread.messages].map((m, idx) => ({ m, idx })).reverse().find(x => x.m.role === 'wednesday')?.idx ?? -1;
   const latestWed = latestWedIdx >= 0 ? thread.messages[latestWedIdx] : null;
   const latestUser = latestWedIdx > 0 ? thread.messages[latestWedIdx - 1] : null;
-  const studyPrefs = loadStudyPrefs();
-  const assistantState = getWednesdayAssistantState(studyPrefs.localOnly);
   const isNudgeMode = summonContext?.mode === 'nudge';
 
-  const panelPositionStyle = dockedInsideRoom
-    ? { top: '56px', right: '12px' }
-    : {
-        left: openOnLeft ? undefined : Math.max(12, coords.x),
-        right: openOnLeft ? Math.max(12, window.innerWidth - coords.x - 54) : undefined,
-        top: openAbove ? undefined : Math.min(window.innerHeight - 280, coords.y + 62),
-        bottom: openAbove ? Math.min(window.innerHeight - 280, window.innerHeight - coords.y + 10) : undefined,
-      };
+  const screenHelpPrompt = deskSnap.readerBook
+    ? `Summarize page ${deskSnap.readerBook.currentPage} and explain simply what I am reading.`
+    : isNudgeMode
+      ? `Give me a calm non-spoiler Socratic nudge for ${summonContext?.roomTitle || deskSnap.activeRoomTitle || 'this puzzle'} without giving away the answer.`
+      : dockedInsideRoom
+        ? `Explain simply what I am working on in ${summonContext?.roomTitle || deskSnap.activeRoomTitle || 'this screen'}.`
+        : 'Explain simply what I am working on here';
 
   return (
     <>
       {panelOpen && (
-        <div
-          style={panelPositionStyle}
-          className={`fixed z-[55] w-[min(92vw,360px)] rounded-2xl border p-3 shadow-2xl backdrop-blur-md ${
-            isDark
-              ? 'border-white/15 bg-[#1b2923]/95 text-[#e6e4d8]'
-              : 'border-[#dcd7c5] bg-[#fffdf7]/95 text-[#263e37]'
-          }`}
-        >
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#45695a] dark:text-[#8fd0b0]">
-                <Sparkles size={12} />
-                Wednesday · {voiceSnap.state === 'listening' ? 'Listening…' : voiceSnap.state === 'speaking' ? 'Speaking' : dockedInsideRoom ? (summonContext?.roomTitle || deskSnap.activeRoomTitle || 'Docked') : 'Standby'}
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setPanelOpen(false)}
+            className="fixed inset-0 z-[54] bg-black/35"
+          />
+          <div
+            role="dialog"
+            aria-label="W.E.D.N.E.S.D.A.Y. Assistant"
+            className={`fixed inset-x-0 bottom-0 z-[55] mx-auto w-full max-w-lg rounded-t-3xl border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-xl ${
+              isDark
+                ? 'border-white/15 bg-[#1b2923]/95 text-[#e6e4d8]'
+                : 'border-[#dcd7c5] bg-[#fffdf7]/95 text-[#263e37]'
+            }`}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-current/25" aria-hidden="true" />
+
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#45695a] dark:text-[#8fd0b0]">
+                <Sparkles size={13} />
+                W.E.D.N.E.S.D.A.Y.
               </span>
-              <p className="whitespace-normal break-words text-[9px] font-semibold uppercase tracking-wide opacity-65">{assistantState.label}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {isActive && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {isActive && (
+                  <button
+                    type="button"
+                    onClick={stopAllVoice}
+                    className="rounded-full bg-[#b24b3a] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                  >
+                    Stop
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={stopAllVoice}
-                  className="rounded-full bg-[#b24b3a] px-2 py-0.5 text-[10px] font-semibold text-white"
+                  aria-label="Close Wednesday sheet"
+                  onClick={() => setPanelOpen(false)}
+                  className="rounded-full p-1 hover:bg-black/5"
                 >
-                  Stop
+                  <X size={15} />
                 </button>
-              )}
+              </div>
+            </div>
+
+            {voiceSnap.state === 'listening' && voiceSnap.transcript && (
+              <p className="mb-2.5 rounded-xl bg-[#45695a]/10 px-3 py-1.5 text-xs italic">
+                “{voiceSnap.transcript}”
+              </p>
+            )}
+
+            {voiceError && (
+              <p className="mb-2.5 rounded-xl bg-[#fbede7] px-3 py-1.5 text-[11px] text-[#874c3e]">{voiceError}</p>
+            )}
+
+            {noteToast && (
+              <p className="mb-2.5 rounded-xl bg-[#45695a]/15 px-3 py-1.5 text-[11px] font-semibold text-[#45695a] dark:text-[#8fd0b0]">{noteToast}</p>
+            )}
+
+            {(busy || latestWed) && (
+              <div className="mb-3 max-h-48 overflow-y-auto rounded-2xl border border-current/10 px-3 py-2.5 text-xs leading-relaxed">
+                {busy ? (
+                  'Working on it…'
+                ) : latestWed ? (
+                  <>
+                    <div className="whitespace-pre-wrap">
+                      <WednesdayRichText
+                        text={latestWed.text}
+                        books={books}
+                        onNavigate={() => setPanelOpen(false)}
+                      />
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {latestWed.undo && (
+                        <button
+                          type="button"
+                          disabled={latestWed.undone}
+                          onClick={() => {
+                            if (latestWed.undo && executeWednesdayUndo(latestWed.undo)) {
+                              markDeskTurnUndone(latestWed.id);
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                            latestWed.undone ? 'border border-current/15 opacity-55' : 'bg-[#a66854] text-white'
+                          }`}
+                        >
+                          <Undo2 size={10} /> {latestWed.undone ? 'Undone ✓' : 'Undo'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => postReplyToNotes(latestUser?.text || 'Desk Reply', stripMarkdownSyntax(latestWed.text))}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2.5 py-1 text-[10px] font-semibold text-white"
+                      >
+                        <Plus size={10} /> Post Reply to Notes
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            )}
+
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                aria-label="Open full Wednesday Companion"
-                title="Open Full Desk"
+                disabled={busy}
+                onClick={() => void executePrompt(screenHelpPrompt)}
+                className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-3 py-1.5 text-xs font-semibold text-[#45695a] dark:text-[#8fd0b0]"
+              >
+                Help with this screen
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setPanelOpen(false);
                   dispatchWednesdayAction({ type: 'open-memory' });
                 }}
-                className="rounded-full p-1 hover:bg-black/5"
+                className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-semibold"
               >
-                <Maximize2 size={12} />
-              </button>
-              <button
-                type="button"
-                aria-label="Close Wednesday bar"
-                onClick={() => setPanelOpen(false)}
-                className="rounded-full p-1 hover:bg-black/5"
-              >
-                <X size={13} />
+                Open Full W.E.D.N.E.S.D.A.Y.
               </button>
             </div>
-          </div>
 
-              <div className="mb-2 flex flex-wrap items-center gap-1">
+            {deskSnap.readerBook && (
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void executePrompt('Summarize this page')}
+                  className="rounded-full border border-current/15 px-2.5 py-1 text-[10px] font-semibold opacity-85 hover:opacity-100"
+                >
+                  Summarize p.{deskSnap.readerBook.currentPage}
+                </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void executePrompt('Spin the Golden Orb')}
-                  className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-bold text-slate-950 hover:bg-amber-400"
+                  className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
                 >
                   ✦ Spin Golden Orb
                 </button>
               </div>
-              {deskSnap.readerBook && (
-            <div className="mb-2 flex flex-wrap items-center gap-1">
+            )}
+
+            <form onSubmit={handleSubmit} className="flex gap-2">
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void executePrompt('Summarize this page')}
-                className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a] dark:text-[#8fd0b0]"
+                onClick={() => void handleBubbleTap()}
+                aria-label={isActive ? 'Stop voice' : 'Listen with voice'}
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl border ${
+                  voiceSnap.state === 'listening'
+                    ? 'border-[#b24b3a] bg-[#b24b3a] text-white'
+                    : 'border-current/20'
+                }`}
               >
-                Summarize p.{deskSnap.readerBook.currentPage}
+                {isActive ? <Square size={14} fill="currentColor" /> : <Mic size={16} />}
               </button>
+              <input
+                type="text"
+                value={cmdInput}
+                onChange={e => setCmdInput(e.target.value)}
+                placeholder="Ask or tell Wednesday…"
+                className={`min-w-0 flex-1 rounded-2xl border px-3.5 py-2 text-sm outline-none ${
+                  isDark
+                    ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
+                    : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]'
+                }`}
+              />
               <button
-                type="button"
-                disabled={busy}
-                onClick={() => void executePrompt('Make flashcards from this page')}
-                className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
+                type="submit"
+                disabled={busy || !cmdInput.trim()}
+                aria-label="Send command"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#45695a] text-white disabled:opacity-45"
               >
-                + Cards
+                <Send size={15} />
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void executePrompt('Teach it back')}
-                className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
-              >
-                <GraduationCap size={10} /> Teach-Back
-              </button>
-            </div>
-          )}
-
-          {dockedInsideRoom && !deskSnap.readerBook && (
-            <div className="mb-2 flex flex-wrap items-center gap-1">
-              {isNudgeMode ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void executePrompt(
-                        `Give me a calm non-spoiler Socratic nudge for ${summonContext?.roomTitle || deskSnap.activeRoomTitle || 'this puzzle'} without giving away the answer.`
-                      )
-                    }
-                    className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a] dark:text-[#8fd0b0]"
-                  >
-                    Non-spoiler nudge
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void executePrompt(
-                        `Explain the thinking skill behind ${summonContext?.roomTitle || deskSnap.activeRoomTitle || 'this game'} in plain everyday words without spoiling the answer.`
-                      )
-                    }
-                    className="rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
-                  >
-                    Plain-English tip
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void executePrompt('Explain simply what I am working on here')}
-                    className="rounded-full border border-[#45695a]/35 bg-[#45695a]/10 px-2 py-0.5 text-[10px] font-semibold text-[#45695a] dark:text-[#8fd0b0]"
-                  >
-                    Explain simply
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void executePrompt('Teach it back')}
-                    className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-semibold"
-                  >
-                    <GraduationCap size={10} /> Teach-Back
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          {voiceSnap.state === 'listening' && voiceSnap.transcript && (
-            <p className="mb-2 rounded-xl bg-[#45695a]/10 px-2.5 py-1.5 text-xs italic">
-              “{voiceSnap.transcript}”
-            </p>
-          )}
-
-          {voiceError && (
-            <p className="mb-2 rounded-xl bg-[#fbede7] px-2.5 py-1.5 text-[11px] text-[#874c3e]">{voiceError}</p>
-          )}
-
-          {noteToast && (
-            <p className="mb-2 rounded-xl bg-[#45695a]/15 px-2.5 py-1 text-[11px] font-semibold text-[#45695a] dark:text-[#8fd0b0]">{noteToast}</p>
-          )}
-
-          {(busy || latestWed) && (
-            <div className="mb-2 max-h-44 overflow-y-auto rounded-xl border border-current/10 px-2.5 py-2 text-xs leading-relaxed">
-              {busy ? (
-                'Working on it…'
-              ) : latestWed ? (
-                <>
-                  <div className="whitespace-pre-wrap">
-                    <WednesdayRichText
-                      text={latestWed.text}
-                      books={books}
-                      onNavigate={() => setPanelOpen(false)}
-                    />
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    {latestWed.undo && (
-                      <button
-                        type="button"
-                        disabled={latestWed.undone}
-                        onClick={() => {
-                          if (latestWed.undo && executeWednesdayUndo(latestWed.undo)) {
-                            markDeskTurnUndone(latestWed.id);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          latestWed.undone ? 'border border-current/15 opacity-55' : 'bg-[#a66854] text-white'
-                        }`}
-                      >
-                        <Undo2 size={10} /> {latestWed.undone ? 'Undone ✓' : 'Undo'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => postReplyToNotes(latestUser?.text || 'Desk Reply', stripMarkdownSyntax(latestWed.text))}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#45695a] px-2 py-0.5 text-[10px] font-semibold text-white"
-                    >
-                      <Plus size={10} /> Post Reply to Notes
-                    </button>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="flex gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleBubbleTap()}
-              aria-label={isActive ? 'Stop voice' : 'Listen with voice'}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border ${
-                voiceSnap.state === 'listening'
-                  ? 'border-[#b24b3a] bg-[#b24b3a] text-white'
-                  : 'border-current/20'
-              }`}
-            >
-              {isActive ? <Square size={12} fill="currentColor" /> : <Mic size={14} />}
-            </button>
-            <input
-              type="text"
-              value={cmdInput}
-              onChange={e => setCmdInput(e.target.value)}
-              placeholder="Tell or ask Wednesday…"
-              className={`min-w-0 flex-1 rounded-xl border px-2.5 py-1.5 text-xs outline-none ${
-                isDark
-                  ? 'border-white/15 bg-black/25 text-[#e6e4d8] placeholder:text-[#7e8f85]'
-                  : 'border-[#dfd9c7] bg-white text-[#263e37] placeholder:text-[#9aa49d]'
-              }`}
-            />
-            <button
-              type="submit"
-              disabled={busy || !cmdInput.trim()}
-              aria-label="Send command"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#45695a] text-white disabled:opacity-45"
-            >
-              <Send size={13} />
-            </button>
-          </form>
-        </div>
+            </form>
+          </div>
+        </>
       )}
 
       {!dockedInsideRoom && (
@@ -567,14 +507,22 @@ export default function FloatingWednesdayBubble() {
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
-              style={{ touchAction: 'none' }}
-              className={`flex h-12 w-12 select-none items-center justify-center overflow-hidden rounded-full border-2 bg-[#0b101b] p-0 shadow-xl transition-transform ${voiceSnap.state === 'listening' ? 'scale-105 border-rose-400 shadow-rose-500/40' : voiceSnap.state === 'speaking' || busy ? 'scale-105 border-amber-300 shadow-amber-400/60' : 'border-amber-400/80 shadow-amber-500/35 hover:scale-105'}`}
+              style={{ touchAction: 'none', background: 'transparent', border: 'none' }}
+              className={`flex h-12 w-12 select-none items-center justify-center overflow-hidden rounded-full border-0 bg-transparent p-0 transition-transform ${voiceSnap.state === 'listening' ? 'scale-105' : voiceSnap.state === 'speaking' || busy ? 'scale-105 animate-pulse' : 'hover:scale-105'}`}
             >
-              {isActive || busy ? (
-                <video src="/packs/wednesday-orb/wednesday-orb-loop.webm" poster="/packs/wednesday-orb/wednesday-orb-512.webp" autoPlay loop muted playsInline className="h-full w-full object-cover" />
-              ) : (
-                <img src="/packs/wednesday-orb/wednesday-orb-512.webp" alt="W.E.D.N.E.S.D.A.Y. Golden Orb" className="h-full w-full object-cover" />
-              )}
+              <span
+                className="block h-full w-full overflow-hidden rounded-full"
+                style={{
+                  WebkitMaskImage: 'radial-gradient(circle, #000 66%, transparent 100%)',
+                  maskImage: 'radial-gradient(circle, #000 66%, transparent 100%)',
+                }}
+              >
+                {isActive || busy ? (
+                  <video src="/packs/wednesday-orb/wednesday-orb-loop.webm" poster="/packs/wednesday-orb/wednesday-orb-512.webp" autoPlay loop muted playsInline className="h-full w-full object-cover" />
+                ) : (
+                  <img src="/packs/wednesday-orb/wednesday-orb-512.webp" alt="W.E.D.N.E.S.D.A.Y. Golden Orb" className="h-full w-full object-cover" />
+                )}
+              </span>
             </button>
           </div>
         )

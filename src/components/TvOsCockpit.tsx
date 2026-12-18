@@ -8,8 +8,12 @@ import {
   Layers,
   Monitor,
   Navigation,
+  Play,
+  SkipBack,
+  SkipForward,
   Sparkles,
   Smartphone,
+  Square,
   Tv,
   Volume2,
   X,
@@ -33,6 +37,52 @@ import KidGamesHub from './KidGamesHub';
 import { UnifiedGpsMap } from './UnifiedGpsMap';
 import WednesdayParlor from './WednesdayParlor';
 import { loadPdaStore, savePdaStore, toLocalDateIso } from '../lib/pda-db';
+import { readZipArchive } from '../lib/zip-suite';
+
+interface TvCatalogBook {
+  readonly id: string;
+  readonly slugFile?: string;
+  readonly title: string;
+  readonly author: string;
+  readonly totalPages: number;
+  readonly chapters?: number;
+}
+
+interface TvStoryChapter {
+  readonly title: string;
+  readonly text: string;
+}
+
+async function loadTvEpubChapters(slugFile: string): Promise<TvStoryChapter[]> {
+  if (!slugFile) return [];
+  const res = await fetch(`./books/${slugFile}`, { cache: 'no-store' });
+  if (!res.ok) return [];
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const entries = await readZipArchive(bytes);
+  const htmlEntries = entries
+    .filter((e) => !e.isDir && /\.(xhtml|html|htm)$/i.test(e.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const preferred = htmlEntries.filter((e) => !/(^|\/)(nav|toc|cover)\b/i.test(e.name));
+  const chosen = preferred.length > 0 ? preferred : htmlEntries;
+  const parser = new DOMParser();
+  const chapters: TvStoryChapter[] = [];
+  for (let i = 0; i < chosen.length; i++) {
+    const raw = new TextDecoder('utf-8', { fatal: false }).decode(chosen[i].bytes);
+    const doc = parser.parseFromString(raw, 'text/html');
+    const heading =
+      doc.querySelector('h1, h2, h3, title')?.textContent?.replace(/\s+/g, ' ').trim() ||
+      `Chapter ${chapters.length + 1}`;
+    const bodyText = (doc.body?.textContent || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (bodyText.length < 40) continue;
+    chapters.push({
+      title: heading.slice(0, 72),
+      text: bodyText.slice(0, 4000),
+    });
+  }
+  return chapters;
+}
 
 type TvActiveOverlay =
   | null
@@ -64,7 +114,13 @@ export const TvOsCockpit: React.FC = () => {
     new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   );
   const [weatherSnap, setWeatherSnap] = useState<WeatherSnapshot | null>(() => loadCachedWeatherSync());
-  const [catalogBooks, setCatalogBooks] = useState<Array<{ id: string; title: string; author: string; totalPages: number }>>([]);
+  const [catalogBooks, setCatalogBooks] = useState<TvCatalogBook[]>([]);
+  const [storyBookId, setStoryBookId] = useState<string | null>(null);
+  const [storyChapters, setStoryChapters] = useState<TvStoryChapter[]>([]);
+  const [storyChapterIdx, setStoryChapterIdx] = useState(0);
+  const [storyPlaying, setStoryPlaying] = useState(false);
+  const [storyLoading, setStoryLoading] = useState(false);
+  const [storyError, setStoryError] = useState('');
   const [exhibitIdx, setExhibitIdx] = useState(0);
   const arcadeRef = useRef<CarArcadeHandle | null>(null);
 
@@ -82,7 +138,7 @@ export const TvOsCockpit: React.FC = () => {
   useEffect(() => {
     void fetch('./packs/books-catalog.json', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { books?: Array<{ id: string; title: string; author: string; totalPages: number }> } | null) => {
+      .then((d: { books?: TvCatalogBook[] } | null) => {
         if (d?.books?.length) setCatalogBooks(d.books);
       })
       .catch(() => {});
@@ -382,6 +438,7 @@ export const TvOsCockpit: React.FC = () => {
               type="button"
               onClick={() => {
                 stopSpeaking();
+                setStoryPlaying(false);
                 setOverlay(null);
               }}
               className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold hover:bg-white/20"
@@ -419,28 +476,138 @@ export const TvOsCockpit: React.FC = () => {
               </div>
             )}
 
-            {overlay.kind === 'storytime' && (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {catalogBooks.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex flex-col justify-between rounded-2xl border border-white/15 bg-[#0b1520] p-4"
-                  >
-                    <div>
-                      <h3 className="text-lg font-extrabold text-white">{b.title}</h3>
-                      <p className="text-sm text-slate-400">{b.author} · {b.totalPages} pages</p>
+            {overlay.kind === 'storytime' && (() => {
+              const activeBook = catalogBooks.find((b) => b.id === storyBookId) ?? null;
+              const activeChapter = storyChapters[storyChapterIdx] ?? null;
+              const selectStoryBook = (b: TvCatalogBook) => {
+                stopSpeaking();
+                setStoryPlaying(false);
+                setStoryBookId(b.id);
+                setStoryChapters([]);
+                setStoryChapterIdx(0);
+                setStoryError('');
+                if (!b.slugFile) {
+                  setStoryError('No offline EPUB file linked for this title.');
+                  return;
+                }
+                setStoryLoading(true);
+                void loadTvEpubChapters(b.slugFile)
+                  .then((chs) => {
+                    setStoryChapters(chs);
+                    if (chs.length === 0) {
+                      setStoryError('No readable chapter text found in this offline EPUB.');
+                    }
+                  })
+                  .catch(() => {
+                    setStoryError('Could not load this offline EPUB.');
+                  })
+                  .finally(() => setStoryLoading(false));
+              };
+              const speakChapter = (idx: number) => {
+                const ch = storyChapters[idx];
+                if (!ch) return;
+                stopSpeaking();
+                setStoryPlaying(true);
+                speakUtterance({ text: `${ch.title}. ${ch.text.slice(0, 3500)}`, preferMale: true });
+              };
+              return (
+                <div className="space-y-5">
+                  {activeBook && (
+                    <div className="rounded-3xl border border-emerald-400/30 bg-[#0b1822] p-5 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">
+                            Now Reading · {storyChapters.length > 0 ? `Chapter ${storyChapterIdx + 1} of ${storyChapters.length}` : 'Loading'}
+                          </p>
+                          <h3 className="text-2xl font-black text-white">{activeBook.title}</h3>
+                          <p className="text-sm text-slate-400">{activeBook.author}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={storyChapters.length === 0 || storyChapterIdx === 0}
+                            onClick={() => {
+                              const prev = Math.max(0, storyChapterIdx - 1);
+                              setStoryChapterIdx(prev);
+                              if (storyPlaying) speakChapter(prev);
+                              else stopSpeaking();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold disabled:opacity-40"
+                          >
+                            <SkipBack size={16} /> Prev Ch
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!activeChapter || storyLoading}
+                            onClick={() => {
+                              if (storyPlaying) {
+                                stopSpeaking();
+                                setStoryPlaying(false);
+                              } else {
+                                speakChapter(storyChapterIdx);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white disabled:opacity-40"
+                          >
+                            {storyPlaying ? <Square size={15} fill="currentColor" /> : <Play size={16} />}
+                            {storyPlaying ? 'Stop' : 'Play Chapter'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={storyChapters.length === 0 || storyChapterIdx >= storyChapters.length - 1}
+                            onClick={() => {
+                              const next = Math.min(storyChapters.length - 1, storyChapterIdx + 1);
+                              setStoryChapterIdx(next);
+                              if (storyPlaying) speakChapter(next);
+                              else stopSpeaking();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold disabled:opacity-40"
+                          >
+                            Next Ch <SkipForward size={16} />
+                          </button>
+                        </div>
+                      </div>
+                      {storyLoading ? (
+                        <p className="text-sm text-slate-300">Opening offline EPUB chapters…</p>
+                      ) : storyError ? (
+                        <p className="text-sm text-amber-300">{storyError}</p>
+                      ) : activeChapter ? (
+                        <div className="space-y-1.5">
+                          <h4 className="text-base font-bold text-amber-200">{activeChapter.title}</h4>
+                          <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-black/25 p-3 text-sm leading-relaxed text-slate-200">
+                            {activeChapter.text}
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => speakUtterance({ text: `${b.title} by ${b.author}. Ready for storytime.`, preferMale: true })}
-                      className="mt-3 inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-600/25 px-3 py-1.5 text-xs font-bold text-emerald-300"
-                    >
-                      <Volume2 size={14} /> Announce Book
-                    </button>
+                  )}
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {catalogBooks.map((b) => (
+                      <div
+                        key={b.id}
+                        className={`flex flex-col justify-between rounded-2xl border p-4 ${
+                          storyBookId === b.id
+                            ? 'border-emerald-400/60 bg-[#0e222e]'
+                            : 'border-white/15 bg-[#0b1520]'
+                        }`}
+                      >
+                        <div>
+                          <h3 className="text-lg font-extrabold text-white">{b.title}</h3>
+                          <p className="text-sm text-slate-400">{b.author} · {b.totalPages} pages</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => selectStoryBook(b)}
+                          className="mt-3 inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-600/25 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/40"
+                        >
+                          <Volume2 size={14} /> {storyBookId === b.id ? 'Selected' : 'Read Chapters'}
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              );
+            })()}
 
             {overlay.kind === 'atari' && (
               <div className="mx-auto flex h-full max-w-4xl flex-col gap-3">

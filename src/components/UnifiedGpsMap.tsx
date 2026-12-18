@@ -107,6 +107,7 @@ export const UnifiedGpsMap: React.FC<UnifiedGpsMapProps> = ({
   const [tileUrls, setTileUrls] = useState<Record<string, string | null>>({});
 
   const lastTripFixRef = useRef<GpsFix | null>(fix);
+  const geoWatchIdRef = useRef<number | null>(null);
   const createdBlobUrlsRef = useRef<string[]>([]);
 
   const center = useMemo(
@@ -129,39 +130,63 @@ export const UnifiedGpsMap: React.FC<UnifiedGpsMapProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!tracking || typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const next: GpsFix = {
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracyMeters: pos.coords.accuracy,
-          speedMps: pos.coords.speed,
-          headingDeg: pos.coords.heading,
-          altitudeMeters: pos.coords.altitude,
-          timestamp: pos.timestamp,
-        };
-        if (lastTripFixRef.current) {
-          const distM = haversineDistanceMeters(lastTripFixRef.current, next);
-          if (distM > 10 && distM < 5000) {
-            setTripMiles((m) => m + distM / 1609.344);
+    const clearGeoWatch = () => {
+      if (geoWatchIdRef.current !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(geoWatchIdRef.current);
+      }
+      geoWatchIdRef.current = null;
+    };
+
+    const syncGeoWatch = () => {
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      if (!tracking || hidden || typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+        clearGeoWatch();
+        return;
+      }
+      if (geoWatchIdRef.current !== null) return;
+      geoWatchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          const next: GpsFix = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracyMeters: pos.coords.accuracy,
+            speedMps: pos.coords.speed,
+            headingDeg: pos.coords.heading,
+            altitudeMeters: pos.coords.altitude,
+            timestamp: pos.timestamp,
+          };
+          if (lastTripFixRef.current) {
+            const distM = haversineDistanceMeters(lastTripFixRef.current, next);
+            if (distM > 10 && distM < 5000) {
+              setTripMiles((m) => m + distM / 1609.344);
+              lastTripFixRef.current = next;
+            }
+          } else {
             lastTripFixRef.current = next;
           }
-        } else {
-          lastTripFixRef.current = next;
-        }
-        saveLastGpsFix(next);
-        setFix(next);
-        if (typeof next.speedMps === 'number' && Number.isFinite(next.speedMps)) {
-          onSpeedUpdate?.(Math.max(0, Math.round(next.speedMps * 2.23694)));
-        }
-      },
-      () => {
-        // Keep last cached fix or Mid-South home anchor quietly offline
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
-    );
-    return () => navigator.geolocation.clearWatch(watchId);
+          saveLastGpsFix(next);
+          setFix(next);
+          if (typeof next.speedMps === 'number' && Number.isFinite(next.speedMps)) {
+            onSpeedUpdate?.(Math.max(0, Math.round(next.speedMps * 2.23694)));
+          }
+        },
+        () => {
+          // Keep last cached fix or Mid-South home anchor quietly offline
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    };
+
+    syncGeoWatch();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', syncGeoWatch);
+    }
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', syncGeoWatch);
+      }
+      clearGeoWatch();
+    };
   }, [tracking, onSpeedUpdate]);
 
   const tileMeta = useMemo(

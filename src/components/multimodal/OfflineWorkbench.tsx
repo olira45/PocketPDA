@@ -97,6 +97,7 @@ export function OfflineWorkbench({
   );
   const [selectedVoiceName, setSelectedVoiceName] = useState<string>('');
   const [running, setRunning] = useState(false);
+  const [showPipeline, setShowPipeline] = useState(false);
   const [response, setResponse] = useState<OfflineAssistantResponse | null>(
     null
   );
@@ -378,27 +379,30 @@ export function OfflineWorkbench({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-6 min-w-0 overflow-x-hidden">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 min-w-0 overflow-x-hidden">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 mb-1">
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              100% On-Device · Zero Online Capability
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {vaultBookCount} Imported Book{vaultBookCount === 1 ? '' : 's'} +
-              Built-In 20 Pillars Guide
-            </span>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-semibold text-slate-900">
+              Offline Sounding Board
+            </h3>
+            <button
+              type="button"
+              aria-label="Toggle workbench tips"
+              aria-expanded={showPipeline}
+              onClick={() => setShowPipeline((p) => !p)}
+              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold transition-colors cursor-pointer ${
+                showPipeline
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-300 text-slate-600 hover:border-slate-500'
+              }`}
+            >
+              ?
+            </button>
           </div>
-          <h3 className="text-xl font-semibold text-slate-900">
-            Offline Sounding Board — Camera, Phone Screen &amp; Local Voice
-          </h3>
-          <p className="text-sm text-slate-600 mt-1">
-            Every lookup, explanation check, camera preview, and voice readback
-            executes strictly on your own device with zero internet calls.
+          <p className="text-xs text-slate-500 mt-0.5">
+            {vaultBookCount} saved book{vaultBookCount === 1 ? '' : 's'} · 100% on-device
           </p>
         </div>
 
@@ -437,27 +441,39 @@ export function OfflineWorkbench({
         </div>
       </div>
 
+      {showPipeline && (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-slate-700">
+          <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
+          <span>
+            Every lookup, explanation check, camera preview, and voice readback executes strictly on your device with zero internet calls.
+          </span>
+        </div>
+      )}
+
       {/* 3 On-Device Assistant Focus Modes */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
         {ASSISTANT_MODES.map((m) => {
           const active = assistantMode === m.id;
           return (
             <button
               key={m.id}
               type="button"
+              title={m.description}
               onClick={() => setAssistantMode(m.id)}
-              className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
+              className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
                 active
                   ? 'border-sky-600 bg-sky-50/60 text-slate-900'
                   : 'border-slate-200 bg-slate-50/50 text-slate-700 hover:border-slate-300'
               }`}
             >
-              <div className="text-xs font-semibold text-slate-900 mb-1">
+              <div className="text-xs font-semibold text-slate-900">
                 {m.label}
               </div>
-              <div className="text-xs text-slate-600 leading-relaxed">
-                {m.description}
-              </div>
+              {showPipeline && (
+                <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
+                  {m.description}
+                </div>
+              )}
             </button>
           );
         })}

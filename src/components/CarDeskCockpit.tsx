@@ -87,7 +87,53 @@ import {
   loadCarArcadeHighScores,
   type CarArcadeHandle,
 } from './CarArcadeCanvas';
+import { readZipArchive } from '../lib/zip-suite';
 import { UnifiedGpsMap } from './UnifiedGpsMap';
+
+interface CarAudiobookEntry {
+  readonly id: string;
+  readonly slugFile: string;
+  readonly title: string;
+  readonly author: string;
+  readonly totalPages: number;
+  readonly chapters?: number;
+}
+
+interface CarAudiobookChapter {
+  readonly title: string;
+  readonly text: string;
+}
+
+async function loadCarEpubChapters(slugFile: string): Promise<CarAudiobookChapter[]> {
+  if (!slugFile) return [];
+  const res = await fetch(`./books/${slugFile}`, { cache: 'no-store' });
+  if (!res.ok) return [];
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const entries = await readZipArchive(bytes);
+  const htmlEntries = entries
+    .filter((e) => !e.isDir && /\.(xhtml|html|htm)$/i.test(e.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const preferred = htmlEntries.filter((e) => !/(^|\/)(nav|toc|cover)\b/i.test(e.name));
+  const chosen = preferred.length > 0 ? preferred : htmlEntries;
+  const parser = new DOMParser();
+  const chapters: CarAudiobookChapter[] = [];
+  for (let i = 0; i < chosen.length; i++) {
+    const raw = new TextDecoder('utf-8', { fatal: false }).decode(chosen[i].bytes);
+    const doc = parser.parseFromString(raw, 'text/html');
+    const heading =
+      doc.querySelector('h1, h2, h3, title')?.textContent?.replace(/\s+/g, ' ').trim() ||
+      `Chapter ${chapters.length + 1}`;
+    const bodyText = (doc.body?.textContent || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (bodyText.length < 40) continue;
+    chapters.push({
+      title: heading.slice(0, 72),
+      text: bodyText.slice(0, 4000),
+    });
+  }
+  return chapters;
+}
 
 function speakCarVoice(text: string, rate = 1.0): void {
   try {
@@ -428,12 +474,59 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
   const [weatherSyncing, setWeatherSyncing] = useState(false);
   const [hourlyIndex, setHourlyIndex] = useState(0);
 
-  // Media / Bluetooth Player State
+  // Media / Bluetooth / Offline Audiobook Player State
   const [mediaPlaying, setMediaPlaying] = useState(true);
-  const [mediaSource, setMediaSource] = useState<'BLUETOOTH' | 'SD_LOCAL' | 'SCRIPTURE' | 'WEDNESDAY'>('BLUETOOTH');
+  const [mediaSource, setMediaSource] = useState<'BLUETOOTH' | 'SD_LOCAL' | 'SCRIPTURE' | 'WEDNESDAY' | 'AUDIOBOOK'>('BLUETOOTH');
   const [shuffleOn, setShuffleOn] = useState(false);
   const [repeatOn, setRepeatOn] = useState(false);
   const [trackIndex, setTrackIndex] = useState(0);
+  const [audiobookCatalog, setAudiobookCatalog] = useState<CarAudiobookEntry[]>([]);
+  const [audiobookIdx, setAudiobookIdx] = useState(0);
+  const [audiobookChapters, setAudiobookChapters] = useState<CarAudiobookChapter[]>([]);
+  const [audiobookChapterIdx, setAudiobookChapterIdx] = useState(0);
+  const [audiobookLoading, setAudiobookLoading] = useState(false);
+  const [audiobookError, setAudiobookError] = useState('');
+
+  useEffect(() => {
+    if (mediaSource !== 'AUDIOBOOK' && view !== 'media') return;
+    if (audiobookCatalog.length > 0) return;
+    void fetch('./packs/books-catalog.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { books?: CarAudiobookEntry[] } | null) => {
+        if (d?.books?.length) setAudiobookCatalog(d.books);
+      })
+      .catch(() => {});
+  }, [mediaSource, view, audiobookCatalog.length]);
+
+  const activeAudiobook = audiobookCatalog[audiobookIdx] ?? null;
+  const activeAudiobookChapter = audiobookChapters[audiobookChapterIdx] ?? null;
+
+  useEffect(() => {
+    if (mediaSource !== 'AUDIOBOOK' || !activeAudiobook?.slugFile) return;
+    let cancelled = false;
+    setAudiobookLoading(true);
+    setAudiobookError('');
+    setAudiobookChapters([]);
+    setAudiobookChapterIdx(0);
+    stopCarVoice();
+    void loadCarEpubChapters(activeAudiobook.slugFile)
+      .then((chs) => {
+        if (cancelled) return;
+        setAudiobookChapters(chs);
+        if (chs.length === 0) {
+          setAudiobookError('No readable chapter text found in this offline EPUB.');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAudiobookError('Could not load this offline EPUB.');
+      })
+      .finally(() => {
+        if (!cancelled) setAudiobookLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mediaSource, activeAudiobook?.slugFile]);
 
   // Real Playable 64-Bit Car Arcade State (Isolated CAR_DESK High Scores)
   const [arcadeGameIdx, setArcadeGameIdx] = useState(0);
@@ -1485,41 +1578,150 @@ export const CarDeskCockpit: React.FC<CarDeskCockpitProps> = ({
         {view === 'media' && (
           <div className="grid min-h-0 grid-cols-1 gap-2.5 md:h-full md:grid-cols-12">
             <section className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 text-center md:col-span-5">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-[#45695a] bg-[#0b100e] sm:h-28 sm:w-28">
-                <Disc3 size={48} className={mediaPlaying ? 'animate-spin text-[#e0a23b]' : 'text-[#8fd0b0]'} />
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-[#45695a] bg-[#0b100e] sm:h-24 sm:w-24">
+                <Disc3 size={42} className={mediaPlaying ? 'animate-spin text-[#e0a23b]' : 'text-[#8fd0b0]'} />
               </div>
-              <p className="mt-3 text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">
+              <p className="mt-2.5 text-xs font-bold uppercase tracking-widest text-[#8fd0b0]">
                 {mediaSource} · {mediaPlaying ? 'ACTIVE' : 'PAUSED'}
               </p>
-              <h2 className="mt-1 text-lg font-black">{currentTrack.title}</h2>
-              <p className="text-xs text-[#a8b5ae] sm:text-sm">{currentTrack.artist} · {currentTrack.time}</p>
+              {mediaSource === 'AUDIOBOOK' ? (
+                <>
+                  <h2 className="mt-1 line-clamp-2 text-base font-black sm:text-lg">
+                    {activeAudiobook?.title || 'Offline Audiobooks'}
+                  </h2>
+                  <p className="text-xs text-[#a8b5ae]">
+                    {activeAudiobook?.author || '40-Book Vault'}
+                    {audiobookChapters.length > 0
+                      ? ` · Ch ${audiobookChapterIdx + 1}/${audiobookChapters.length}`
+                      : ''}
+                  </p>
+                  <p className="mt-1.5 line-clamp-2 max-w-xs text-[11px] text-[#8fd0b0]/90">
+                    {audiobookLoading
+                      ? 'Loading EPUB chapters offline…'
+                      : audiobookError || activeAudiobookChapter?.title || 'Select a book and press Play'}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="mt-1 text-lg font-black">{currentTrack.title}</h2>
+                  <p className="text-xs text-[#a8b5ae] sm:text-sm">{currentTrack.artist} · {currentTrack.time}</p>
+                </>
+              )}
             </section>
-            <section className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-7">
-              <h3 className="text-lg font-extrabold text-[#e0a23b]">Bluetooth Audio &amp; SD Media Controls</h3>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <button type="button" onClick={() => setShuffleOn((s) => !s)} className={`rounded-xl border p-4 ${shuffleOn ? 'border-[#e0a23b] bg-[#22322b]' : 'border-[#33463d]'}`}>
-                  <Shuffle size={20} />
-                </button>
-                <button type="button" onClick={() => setTrackIndex((i) => (i + 2) % 3)} className="rounded-xl border border-[#33463d] p-4">
-                  <SkipBack size={20} />
-                </button>
-                <button type="button" onClick={() => setMediaPlaying((p) => !p)} className="rounded-xl border border-[#8fd0b0] bg-[#1c352b] px-8 py-4">
-                  {mediaPlaying ? <Pause size={24} /> : <Play size={24} />}
-                </button>
-                <button type="button" onClick={() => setTrackIndex((i) => (i + 1) % 3)} className="rounded-xl border border-[#33463d] p-4">
-                  <SkipForward size={20} />
-                </button>
-                <button type="button" onClick={() => setRepeatOn((r) => !r)} className={`rounded-xl border p-4 ${repeatOn ? 'border-[#e0a23b] bg-[#22322b]' : 'border-[#33463d]'}`}>
-                  <Repeat size={20} />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {(['BLUETOOTH', 'SD_LOCAL', 'SCRIPTURE', 'WEDNESDAY'] as const).map((src) => (
+            <section className="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-y-auto rounded-2xl border border-[#33463d] bg-[#111a16] p-3 sm:p-4 md:col-span-7">
+              <h3 className="text-base font-extrabold text-[#e0a23b] sm:text-lg">
+                {mediaSource === 'AUDIOBOOK' ? 'Offline Audiobook Narration' : 'Bluetooth Audio & SD Media Controls'}
+              </h3>
+
+              {mediaSource === 'AUDIOBOOK' ? (
+                <div className="space-y-2.5">
+                  <select
+                    aria-label="Select offline audiobook"
+                    value={audiobookIdx}
+                    onChange={(e) => {
+                      stopCarVoice();
+                      setMediaPlaying(false);
+                      setAudiobookIdx(Number(e.target.value));
+                    }}
+                    className="w-full rounded-xl border border-[#33463d] bg-[#0b100e] px-3 py-2 text-xs font-semibold text-[#e6e4d8] outline-none focus:border-[#e0a23b]"
+                  >
+                    {audiobookCatalog.length === 0 ? (
+                      <option value={0}>Loading catalog…</option>
+                    ) : (
+                      audiobookCatalog.map((b, idx) => (
+                        <option key={b.id} value={idx}>
+                          {b.title} — {b.author}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      aria-label="Previous chapter"
+                      disabled={audiobookChapters.length === 0 || audiobookChapterIdx === 0}
+                      onClick={() => {
+                        const prevIdx = Math.max(0, audiobookChapterIdx - 1);
+                        setAudiobookChapterIdx(prevIdx);
+                        stopCarVoice();
+                        if (mediaPlaying && audiobookChapters[prevIdx]) {
+                          speakCarVoice(`${audiobookChapters[prevIdx].title}. ${audiobookChapters[prevIdx].text}`, 0.96);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#33463d] px-3.5 py-2.5 text-xs font-bold disabled:opacity-40"
+                    >
+                      <SkipBack size={16} /> Prev Ch
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!activeAudiobookChapter || audiobookLoading}
+                      onClick={() => {
+                        if (mediaPlaying) {
+                          stopCarVoice();
+                          setMediaPlaying(false);
+                        } else if (activeAudiobookChapter) {
+                          speakCarVoice(`${activeAudiobookChapter.title}. ${activeAudiobookChapter.text}`, 0.96);
+                          setMediaPlaying(true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#8fd0b0] bg-[#1c352b] px-6 py-2.5 text-xs font-extrabold disabled:opacity-40"
+                    >
+                      {mediaPlaying ? <Pause size={18} /> : <Play size={18} />}
+                      {mediaPlaying ? 'Stop' : 'Play'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next chapter"
+                      disabled={audiobookChapters.length === 0 || audiobookChapterIdx >= audiobookChapters.length - 1}
+                      onClick={() => {
+                        const nextIdx = Math.min(audiobookChapters.length - 1, audiobookChapterIdx + 1);
+                        setAudiobookChapterIdx(nextIdx);
+                        stopCarVoice();
+                        if (mediaPlaying && audiobookChapters[nextIdx]) {
+                          speakCarVoice(`${audiobookChapters[nextIdx].title}. ${audiobookChapters[nextIdx].text}`, 0.96);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#33463d] px-3.5 py-2.5 text-xs font-bold disabled:opacity-40"
+                    >
+                      Next Ch <SkipForward size={16} />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button type="button" onClick={() => setShuffleOn((s) => !s)} className={`rounded-xl border p-4 ${shuffleOn ? 'border-[#e0a23b] bg-[#22322b]' : 'border-[#33463d]'}`}>
+                    <Shuffle size={20} />
+                  </button>
+                  <button type="button" onClick={() => setTrackIndex((i) => (i + 2) % 3)} className="rounded-xl border border-[#33463d] p-4">
+                    <SkipBack size={20} />
+                  </button>
+                  <button type="button" onClick={() => setMediaPlaying((p) => !p)} className="rounded-xl border border-[#8fd0b0] bg-[#1c352b] px-8 py-4">
+                    {mediaPlaying ? <Pause size={24} /> : <Play size={24} />}
+                  </button>
+                  <button type="button" onClick={() => setTrackIndex((i) => (i + 1) % 3)} className="rounded-xl border border-[#33463d] p-4">
+                    <SkipForward size={20} />
+                  </button>
+                  <button type="button" onClick={() => setRepeatOn((r) => !r)} className={`rounded-xl border p-4 ${repeatOn ? 'border-[#e0a23b] bg-[#22322b]' : 'border-[#33463d]'}`}>
+                    <Repeat size={20} />
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                {(['BLUETOOTH', 'SD_LOCAL', 'SCRIPTURE', 'WEDNESDAY', 'AUDIOBOOK'] as const).map((src) => (
                   <button
                     key={src}
                     type="button"
-                    onClick={() => setMediaSource(src)}
-                    className={`rounded-xl border py-3 text-xs font-bold ${
+                    onClick={() => {
+                      if (src !== mediaSource && mediaSource === 'AUDIOBOOK') {
+                        stopCarVoice();
+                      }
+                      if (src === 'AUDIOBOOK') {
+                        setMediaPlaying(false);
+                      }
+                      setMediaSource(src);
+                    }}
+                    className={`rounded-xl border py-2.5 text-[11px] font-bold ${
                       mediaSource === src ? 'border-[#e0a23b] bg-[#22322b]' : 'border-[#27362f] bg-[#0b100e]'
                     }`}
                   >

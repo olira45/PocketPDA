@@ -441,6 +441,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
         if (nfcAndUsbHub != null) {
             nfcAndUsbHub.enableForegroundDispatch(this);
         }
@@ -456,6 +459,9 @@ public class MainActivity extends Activity {
         }
         if (pixelSensorHub != null) {
             pixelSensorHub.stop();
+        }
+        if (webView != null) {
+            webView.onPause();
         }
         super.onPause();
     }

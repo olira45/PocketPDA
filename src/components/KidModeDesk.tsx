@@ -1114,326 +1114,150 @@ export default function KidModeDesk({
 
       {/* Scrollable Palm OS Viewport Stage */}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip pb-6">
-        <div className="mx-auto max-w-4xl space-y-3 px-3 pt-3 sm:px-6">
-          {/* Compact Kindergarten Band & Daily Verse Bar */}
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-sm ${cardSurfaceClass}`}
-          >
-            <div className="min-w-0">
-              <p className="font-display text-sm font-extrabold leading-tight">
-                Pre-K / JK / SK Sanctuary
-              </p>
-              <p className="text-[10px] font-semibold opacity-70">
-                Band: {kindergartenBand} · Offline Palm Desk
-              </p>
-            </div>
-
+        <div className="mx-auto max-w-2xl space-y-4 px-4 pt-3 sm:px-6">
+          {/* Compact Palm Band & Daily Verse Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex flex-wrap items-center gap-1.5">
               {(['Pre-K', 'JK (Junior K)', 'SK (Senior K)'] as const).map(band => (
                 <button
                   key={band}
                   type="button"
                   onClick={() => selectKindergartenBand(band)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
                     kindergartenBand === band
                       ? 'bg-[#45695a] text-white shadow-sm'
-                      : 'border border-current/20 opacity-80 hover:opacity-100'
+                      : 'border border-current/20 opacity-75 hover:opacity-100'
                   }`}
                 >
                   {band}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() =>
-                  speakUtterance({
-                    text: `${(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}. ${verse.text}`,
-                    lang,
-                    rate: 0.92,
-                    source: 'kid-verse',
-                  })
-                }
-                className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-[11px] font-extrabold text-slate-950 shadow-sm"
-              >
-                <Volume2 size={12} /> Daily Verse
-              </button>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                speakUtterance({
+                  text: `${(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}. ${verse.text}`,
+                  lang,
+                  rate: 0.92,
+                  source: 'kid-verse',
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-sm"
+            >
+              <Volume2 size={11} /> Daily Verse
+            </button>
           </div>
 
-          {/* CLEAN PALM OS FRONT HUB */}
+          {/* CLEAN PALM PIXI ICON LAUNCHER */}
           {activity === 'home' && (
-            <div className="space-y-3">
-              {/* Today's Scripture + John 1:14 Hands Spark */}
-              <div className={`space-y-2 rounded-2xl border p-3.5 shadow-sm ${cardSurfaceClass}`}>
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  Today’s Scripture · {(verse as { reference?: string; ref?: string }).reference || (verse as { ref?: string }).ref || 'Daily Scripture'}
-                </p>
-                <p className="font-serif text-sm font-semibold leading-relaxed">“{verse.text}”</p>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-2.5 py-1.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-orange-900 dark:text-orange-200">
-                    <Hand size={13} className="shrink-0" />
-                    John 1:14 Hands: Open palms (&quot;Word&quot;) → arm (&quot;flesh&quot;) → roof (&quot;dwelt among us&quot;)
-                  </span>
+            <div className="space-y-5">
+              <div
+                data-testid="kid-palm-card-grid"
+                className="grid grid-cols-3 justify-items-center gap-x-3 gap-y-5 px-1 pt-2 sm:grid-cols-4"
+              >
+                {(
+                  [
+                    {
+                      id: 'storybook',
+                      label: 'Storybook',
+                      bg: 'bg-[#2a5c4b] text-white',
+                      icon: <BookOpen size={26} />,
+                    },
+                    {
+                      id: 'aesop',
+                      label: 'Fables',
+                      bg: 'bg-amber-500 text-slate-950',
+                      icon: <span className="text-2xl leading-none">🦊</span>,
+                    },
+                    {
+                      id: 'timeline',
+                      label: 'Timeline',
+                      bg: 'bg-[#6e5536] text-white',
+                      icon: <BookOpen size={26} />,
+                    },
+                    {
+                      id: 'symmetry',
+                      label: 'Mirrors',
+                      bg: 'bg-[#2a5766] text-white',
+                      icon: <FlipHorizontal2 size={26} />,
+                    },
+                    {
+                      id: 'boardgames',
+                      label: 'Board Games',
+                      bg: 'bg-[#51326b] text-white',
+                      icon: <Trophy size={26} />,
+                    },
+                    {
+                      id: 'chalkboard',
+                      label: 'Chalkboard',
+                      bg: 'bg-pink-600 text-white',
+                      icon: <Palette size={26} />,
+                    },
+                    {
+                      id: 'shapes',
+                      label: 'Shapes',
+                      bg: 'bg-sky-600 text-white',
+                      icon: <Sparkles size={26} />,
+                    },
+                    {
+                      id: 'games',
+                      label: 'Arcade',
+                      bg: 'bg-[#4f3d63] text-white',
+                      icon: <Gamepad2 size={26} />,
+                    },
+                    {
+                      id: 'parlor',
+                      label: 'Parlor',
+                      bg: 'bg-[#2d5948] text-white',
+                      icon: <Compass size={26} />,
+                    },
+                  ] as const
+                ).map(tile => (
                   <button
+                    key={tile.id}
                     type="button"
-                    onClick={() =>
-                      speakUtterance({
-                        text: 'John chapter 1 verse 14. And the Word was made flesh, and dwelt among us, full of grace and truth!',
-                        lang,
-                        rate: 0.9,
-                        source: 'kid-john114',
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white"
+                    onClick={() => {
+                      playAppSound('tap', { kidMode: true });
+                      setActivity(tile.id);
+                    }}
+                    className="group flex w-20 flex-col items-center gap-1.5 text-center transition active:scale-95"
                   >
-                    <Volume2 size={11} /> Hear John 1:14
+                    <span
+                      className={`relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl shadow-[0_8px_18px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] ring-1 ring-white/20 transition group-hover:-translate-y-0.5 sm:h-16 sm:w-16 ${tile.bg}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/30 to-transparent"
+                      />
+                      <span className="relative z-10 flex items-center justify-center">
+                        {tile.icon}
+                      </span>
+                    </span>
+                    <span className="w-full truncate font-display text-[11px] font-bold leading-tight sm:text-xs">
+                      {tile.label}
+                    </span>
                   </button>
-                </div>
+                ))}
               </div>
 
-              {/* Clean 2-Column Compact Palm OS Card Grid */}
-              <div data-testid="kid-palm-card-grid" className="grid grid-cols-2 gap-2.5">
+              {/* Quiet Single-Line Scripture & John 1:14 Hands Pill */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('storybook');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
+                  onClick={() =>
+                    speakUtterance({
+                      text: 'John chapter 1 verse 14. And the Word was made flesh, and dwelt among us, full of grace and truth!',
+                      lang,
+                      rate: 0.9,
+                      source: 'kid-john114',
+                    })
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition hover:opacity-100 ${cardSurfaceClass}`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#2a5c4b] text-white shadow-sm">
-                        <BookOpen size={20} />
-                      </span>
-                      <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[9px] font-bold uppercase text-[#45695a] dark:text-[#8fd0b0]">
-                        Stories
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Genesis Chapter 1</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      7 Days of Creation read aloud word by word.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-[#45695a] dark:text-[#8fd0b0]">
-                    Open Story →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('aesop');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500 text-xl text-slate-950 shadow-sm">
-                        🦊
-                      </span>
-                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-800 dark:text-amber-300">
-                        Fables
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">12 Aesop’s Fables</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Read-aloud fables with gentle family morals.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">
-                    Read Fables →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('timeline');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#6e5536] text-white shadow-sm">
-                        <BookOpen size={20} />
-                      </span>
-                      <span className="rounded-full bg-[#6e5536]/15 px-2 py-0.5 text-[9px] font-bold uppercase text-[#6e5536] dark:text-amber-200">
-                        Timeline
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Biblical Timeline</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      10 bright eras from Creation to John 1:14.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-[#6e5536] dark:text-amber-200">
-                    Explore Eras →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('symmetry');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#2a5766] text-white shadow-sm">
-                        <FlipHorizontal2 size={20} />
-                      </span>
-                      <span className="rounded-full bg-cyan-600/15 px-2 py-0.5 text-[9px] font-bold uppercase text-cyan-800 dark:text-cyan-300">
-                        Mirrors
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Mirror &amp; Symmetry</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Tap bright tiles for butterfly mirror art.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-cyan-700 dark:text-cyan-300">
-                    Mirror Lab →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('boardgames');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#51326b] text-white shadow-sm">
-                        <Trophy size={20} />
-                      </span>
-                      <span className="rounded-full bg-violet-600/15 px-2 py-0.5 text-[9px] font-bold uppercase text-violet-800 dark:text-violet-300">
-                        Board
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Kindergarten Games</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Tic-Tac-Toe, Mancala Seeds &amp; Connect Four.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-violet-700 dark:text-violet-300">
-                    Play Board →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('chalkboard');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pink-600 text-white shadow-sm">
-                        <Palette size={20} />
-                      </span>
-                      <span className="rounded-full bg-pink-600/15 px-2 py-0.5 text-[9px] font-bold uppercase text-pink-800 dark:text-pink-300">
-                        Art
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Chalkboard Studio</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Neon chalk, glitter, stickers &amp; coloring.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-pink-700 dark:text-pink-300">
-                    Open Canvas →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('shapes');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-600 text-white shadow-sm">
-                        <Sparkles size={20} />
-                      </span>
-                      <span className="rounded-full bg-sky-600/15 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-800 dark:text-sky-300">
-                        Trace
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Shape Tracer</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Trace dotted shapes and earn stars.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-sky-700 dark:text-sky-300">
-                    Trace Shapes →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('games');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#4f3d63] text-white shadow-sm">
-                        <Gamepad2 size={20} />
-                      </span>
-                      <span className="rounded-full bg-amber-600/15 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-800 dark:text-amber-300">
-                        Arcade
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">64-Bit Arcade</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Star Galaga, Pitfall Runner &amp; Pac-Maze.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-[#4f3d63] dark:text-amber-300">
-                    Play Arcade →
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAppSound('tap', { kidMode: true });
-                    setActivity('parlor');
-                  }}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 ${cardSurfaceClass}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#2d5948] text-white shadow-sm">
-                        <Compass size={20} />
-                      </span>
-                      <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[9px] font-bold uppercase text-[#45695a] dark:text-[#8fd0b0]">
-                        Parlor
-                      </span>
-                    </div>
-                    <h2 className="mt-2 font-display text-sm font-extrabold leading-snug">Board &amp; Parlor</h2>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug opacity-75">
-                      Chess, Battleship, Word Rack &amp; Memory.
-                    </p>
-                  </div>
-                  <span className="mt-2 text-[10px] font-extrabold text-[#45695a] dark:text-[#8fd0b0]">
-                    Open Shelf →
-                  </span>
+                  <Hand size={12} className="shrink-0 text-orange-500" />
+                  <span>John 1:14 Hands</span>
+                  <Volume2 size={11} className="opacity-70" />
                 </button>
               </div>
             </div>
