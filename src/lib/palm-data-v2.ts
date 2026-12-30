@@ -192,6 +192,13 @@ export function updatePalmDevotional(devotional: PalmDataV2['devotional']): Palm
   return current;
 }
 
+export function updatePalmSettings(patch: Partial<PalmDataV2['settings']>): PalmDataV2 {
+  const current = loadPalmData();
+  current.settings = { ...current.settings, ...patch };
+  savePalmData(current);
+  return current;
+}
+
 export function exportPalmCalendarIcs(events: PalmCalendarEvent[]): string {
   const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
   const lines = [
