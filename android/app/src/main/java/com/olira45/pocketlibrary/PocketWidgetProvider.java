@@ -68,8 +68,8 @@ public class PocketWidgetProvider extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(WIDGET_JSON_KEY, "");
 
-        String version = "8.0.0";
-        String badge = "v8.0.0 · Offline";
+        String version = "8.0.1";
+        String badge = "v8.0.1 · Offline";
         String todayLine = "Tap to open Today Agenda, Notes & Schedule";
         String nextEvent = "WEEK STRIP · TAP FOR SCHEDULE";
         int taskCount = 0;

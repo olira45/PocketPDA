@@ -34,7 +34,7 @@ public class WednesdayWidgetProvider extends AppWidgetProvider {
     static void updateOne(Context ctx, AppWidgetManager mgr, int id) {
         SharedPreferences prefs = ctx.getSharedPreferences(PocketWidgetProvider.WIDGET_PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(PocketWidgetProvider.WIDGET_JSON_KEY, "");
-        String version = "8.0.0";
+        String version = "8.0.1";
         int bookCount = 40;
         int taskCount = 0;
         String activeStage = "Offline";

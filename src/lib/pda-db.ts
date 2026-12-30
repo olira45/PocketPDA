@@ -309,7 +309,7 @@ export const EDUCATION_STAGE_KEY = 'pocket-library-education-stage-v1';
 export const DISPLAY_PREFS_KEY = 'pocket-library-display-prefs-v1';
 export const LOCK_SCREEN_BAR_KEY = 'pocket-library-lock-bar-v1';
 export const APP_RELEASE_LABEL = 'PalmPDA — Mark 8';
-export const APP_VERSION = '8.0.0';
+export const APP_VERSION = '8.0.1';
 
 export const DEFAULT_STUDY_PREFS: StudyHelperPrefs = {
   localOnly: false,

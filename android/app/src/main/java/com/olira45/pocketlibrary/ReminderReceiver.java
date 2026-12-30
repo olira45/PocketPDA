@@ -134,7 +134,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
             ensureNotificationChannel(context);
 
-            String version = "8.0.0";
+            String version = "8.0.1";
             String badge = "Ready";
             String todayLine = "";
             int taskCount = 0;
@@ -142,7 +142,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (activeJson != null && !activeJson.isEmpty()) {
                 try {
                     JSONObject obj = new JSONObject(activeJson);
-                    version = obj.optString("version", "8.0.0");
+                    version = obj.optString("version", "8.0.1");
                     badge = obj.optString("badge", "Ready");
                     todayLine = obj.optString("todayLine", obj.optString("body", ""));
                     taskCount = obj.optInt("taskCount", 0);

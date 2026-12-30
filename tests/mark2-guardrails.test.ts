@@ -258,7 +258,7 @@ test('Utility-belt integrity v2.3.1: zero React.lazy across src/ and stamped dis
   assert.ok(fs.existsSync(distSwPath), 'dist/sw.js must exist after npm run build');
 
   const swContent = fs.readFileSync(distSwPath, 'utf8');
-  assert.match(swContent, /const CACHE_NAME\s*=\s*['"]palm-pda-v8\.0\.0['"]/);
+  assert.match(swContent, /const CACHE_NAME\s*=\s*['"]palm-pda-v8\.0\.1['"]/);
   const precacheMatch = swContent.match(/const PRECACHE_ASSETS\s*=\s*(\[[\s\S]*?\]);/);
   assert.ok(precacheMatch, 'dist/sw.js must declare stamped PRECACHE_ASSETS array');
   const precacheAssets = JSON.parse(precacheMatch[1]) as string[];

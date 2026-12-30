@@ -1,10 +1,10 @@
-// src/lib/wednesday-capability-receipt.ts — PalmPDA Mark 8 v8.0.0
+// src/lib/wednesday-capability-receipt.ts — PalmPDA Mark 8 v8.0.1
 // Built-In Database Capability Receipt for Offline Reference Modules & Local Desk
 
 export interface WednesdayCapabilityReceipt {
   readonly schemaVersion: '1.0.0';
   readonly receiptId: string;
-  readonly version: '8.0.0';
+  readonly version: '8.0.1';
   readonly codename: 'PalmPDA — Mark 8';
   readonly stewardName: 'W.E.D.N.E.S.D.A.Y.';
   readonly acronymExpansion: string;
@@ -46,7 +46,7 @@ export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
   return {
     schemaVersion: '1.0.0',
     receiptId: 'WED-MARK6-V615-CAPABILITY-RECEIPT',
-    version: '8.0.0',
+    version: '8.0.1',
     codename: 'PalmPDA — Mark 8',
     stewardName: 'W.E.D.N.E.S.D.A.Y.',
     acronymExpansion:
@@ -176,8 +176,8 @@ export function formatCapabilityReceiptMarkdown(
 
 export const WED_MARK6_V615_CAPABILITY_RECEIPT = {
   receiptId: 'WED-MARK6-V615-CAPABILITY-RECEIPT',
-  version: '8.0.0',
-  androidVersionCode: 42,
+  version: '8.0.1',
+  androidVersionCode: 43,
   codename: 'PalmPDA — Mark 8',
   reactLazyCount: 0,
   domainsSealed: [

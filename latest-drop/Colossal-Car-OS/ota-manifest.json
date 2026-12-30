@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "8.0.0",
+  "version": "8.0.1",
   "codename": "Mark 8",
-  "releaseLabel": "PalmPDA — Mark 8 (v8.0.0)",
-  "builtAt": "2026-12-30T20:31:28.225Z",
-  "bundleHash": "786cc0ed36af282882f0da31faeb1a497a84c3c6c778dfa0b940d79a1378b474",
+  "releaseLabel": "PalmPDA — Mark 8 (v8.0.1)",
+  "builtAt": "2026-12-30T20:53:56.336Z",
+  "bundleHash": "c3250c85e0141663004b76882303eb877dba7f93615585c218183106ce87a929",
   "totalShellBytes": 11299647,
   "totalPackBytes": 14214060,
   "files": [
     {
       "path": "index.html",
-      "sha256": "e5e34f83024539b93042dbaca000c3a83cffdd1427c27becd7b0560052af2b99",
+      "sha256": "77a659e754c087f8a34565f0eb251daae28effb5b0f20a863ce44d24abaa43d4",
       "bytes": 1582
     },
     {
       "path": "version.json",
-      "sha256": "98311fe8742815e5c6e302fd3cf59608c60c39d25e9129a82a21a3cd153d6c72",
+      "sha256": "86ce01e00e1d1d4ce0471cb900aa6e4c193ebfd3c515c707b29cbe5b75cf7378",
       "bytes": 139
     },
     {
@@ -89,8 +89,8 @@
       "bytes": 390669
     },
     {
-      "path": "assets/index-BNEAFGau.js",
-      "sha256": "958b5f9b69d3998ad494f29f9b51675a036a3984522ea544088f17c7dfe626d6",
+      "path": "assets/index-DM-MLxfQ.js",
+      "sha256": "867bc93bdf5d100cb8c6e7f1d4093bc48be8f2ae4c5721f9298e92bfccffadc5",
       "bytes": 3568972
     },
     {
