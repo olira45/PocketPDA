@@ -128,7 +128,7 @@ import {
   retrieveGroundedPassages,
   runSourceNotebookQuery,
 } from '../src/lib/source-notebook';
-import { GEMINI_MODELS, buildCrossAppContext, getWednesdayBrainState } from '../src/lib/study-helper';
+import { buildCrossAppContext, getWednesdayAssistantState } from '../src/lib/study-helper';
 import { scanPhotoImage } from '../src/lib/camera-measure';
 import { generateForgeDocxBytes, generateForgePdfBytes, generateForgePptxBytes } from '../src/lib/document-forge';
 import { compareSemver, formatUpdateBannerText, isNewerBuildAvailable } from '../src/lib/update-checker';
@@ -510,16 +510,12 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
   ]);
   assert.equal(androidWebPick?.name, 'en-us-x-iom-local');
 
-  assert.equal(GEMINI_MODELS[0], 'gemini-3.8-flash');
-  assert.ok(GEMINI_MODELS.includes('gemini-3.5-flash-lite'));
-  assert.ok(GEMINI_MODELS.includes('gemini-3.1-flash-lite'));
-  assert.ok(!GEMINI_MODELS.includes('gemini-2.0-flash' as never));
-  assert.equal(getWednesdayBrainState(true, 'AIza123').label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
-  assert.equal(getWednesdayBrainState(false, '').label, 'ON-DEVICE LOCAL BRAIN (NO API KEY NEEDED — FULL VAULT ACTIVE)');
-  assert.equal(getWednesdayBrainState(false, 'AQ.testKey', 'idle').label, 'LIVE GEMINI READY (ON-DEVICE + CLOUD KEY SAVED)');
-  assert.equal(getWednesdayBrainState(false, 'AQ.testKey', 'connected').mode, 'hybrid-gemini');
-  assert.match(getWednesdayBrainState(false, 'AQ.testKey', 'connected').label, /LIVE GEMINI CONNECTED/);
-  assert.match(getWednesdayBrainState(false, 'AQ.testKey', 'quota-rest').label, /QUOTA REST/);
+  assert.equal(getWednesdayAssistantState(true).label, 'STRICT LOCAL-ONLY MODE (ZERO NETWORK CALLS)');
+  assert.equal(getWednesdayAssistantState(false).mode, 'strict-local');
+  assert.equal(getWednesdayAssistantState(false).isLocalOnly, true);
+  assert.equal(getWednesdayAssistantState(false).hasKey, false);
+  assert.equal(getWednesdayAssistantState(false, 'ready').runtimeStatus, 'ready');
+  assert.match(getWednesdayAssistantState(false).label, /OFFLINE PERSONAL ASSISTANT/);
 
   const scopeStore = {
     tasks: [{ id: 't1', title: 'Calc HW', notes: '', priority: 'high' as const, completed: false, createdAt: 1 }],

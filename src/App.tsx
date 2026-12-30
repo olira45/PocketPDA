@@ -18,6 +18,7 @@ import KidModeDesk from './components/KidModeDesk';
 import { loadPdaStore, saveEducationStage, savePdaStore, toLocalDateIso, type EducationStage } from './lib/pda-db';
 import { type Book } from './lib/library-db';
 import Pda from './pages/Pda';
+import PalmPdaSuite from './pages/PalmPdaSuite';
 import Reader from './pages/Reader';
 import { TvOsCockpit } from './components/TvOsCockpit';
 import { TouchstoneExhibitionView } from './components/TouchstoneExhibitionView';
@@ -305,7 +306,10 @@ export default function App() {
           <KidModeGuard>
           <Switch>
             <Route path="/">{() => <Pda />}</Route>
+            <Route path="/pocketpda">{() => <Pda />}</Route>
             <Route path="/pda">{() => <Pda />}</Route>
+            <Route path="/palmpda">{() => <PalmPdaSuite />}</Route>
+            <Route path="/pixipalm">{() => <PalmPdaSuite />}</Route>
             <Route path="/meridian">{() => <Pda />}</Route>
             <Route path="/meridian/:view">{() => <Pda />}</Route>
             <Route path="/library">{() => <Pda initialRoom="library" />}</Route>
