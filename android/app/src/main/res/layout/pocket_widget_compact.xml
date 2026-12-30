@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:singleLine="true"
-            android:text="Pocket PDA · v7.3.2 · 40 Books"
+            android:text="PalmPDA · v8.0.0 · 40 Books"
             android:textColor="#FDE68A"
             android:textSize="11.5sp"
             android:textStyle="bold" />
@@ -33,7 +33,7 @@
             android:paddingTop="2dp"
             android:paddingRight="7dp"
             android:paddingBottom="2dp"
-            android:text="v7.3.2 · Offline"
+            android:text="v8.0.0 · Offline"
             android:textColor="#6EE7B7"
             android:textSize="9.5sp"
             android:textStyle="bold" />

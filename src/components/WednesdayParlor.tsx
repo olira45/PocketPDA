@@ -5,8 +5,18 @@ import BattleshipGame from './BattleshipGame';
 import ClassicBoardGamesSuite from './ClassicBoardGamesSuite';
 import { StauntonVectorPiece64 } from './StauntonVectorPieces64';
 import { MineHuntApp } from './palmpda/MineHuntApp';
-import { loadPalmData, updateBestTime } from '../lib/palm-data-v2';
 import { useTheme } from '../lib/theme';
+import type { PalmDifficulty } from '../lib/palm-data-v2';
+
+function loadMineHuntBestTimes(): Record<PalmDifficulty, number | null> {
+  const getTime = (d: PalmDifficulty) => {
+    const rec = universalHighScores.getRecord('PARLOR', `minehunt-${d}`);
+    return typeof rec.fastestMovesOrTime === 'number' && rec.fastestMovesOrTime > 0
+      ? rec.fastestMovesOrTime
+      : null;
+  };
+  return { easy: getTime('easy'), medium: getTime('medium'), hard: getTime('hard') };
+}
 
 const SESSION_POEMS_READ = new Set<string>();
 let lastRecordedChessWinSig = '';
@@ -227,7 +237,7 @@ export function WednesdayParlor({
   const { t } = useI18n();
   const { isDark } = useTheme();
   const [launcherTab, setLauncherTab] = useState<'parlor' | 'arcade' | 'classic'>('parlor');
-  const [mineBestTimes, setMineBestTimes] = useState(() => loadPalmData().bestTimes);
+  const [mineBestTimes, setMineBestTimes] = useState(loadMineHuntBestTimes);
   // --- Shared mount guard & cleanup ---
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -1062,8 +1072,10 @@ export function WednesdayParlor({
         <MineHuntApp
           bestTimes={mineBestTimes}
           onWin={(diff, secs) => {
-            const next = updateBestTime(diff, secs);
-            setMineBestTimes(next.bestTimes);
+            const key = `minehunt-${diff}`;
+            const prev = universalHighScores.getRecord('PARLOR', key);
+            universalHighScores.recordScore('PARLOR', key, prev.highScore + 1, prev.bestStreak + 1, secs);
+            setMineBestTimes(loadMineHuntBestTimes());
           }}
         />
       </SpatialRoomShell>
@@ -1243,7 +1255,7 @@ export function WednesdayParlor({
 
           {/* Promotion Modal Bar */}
           {pendingPromotion && (
-            <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#8c6d46] bg-[#f7eed7] p-2.5 text-xs text-[#263e37]">
+            <div className={`flex flex-wrap items-center justify-center gap-2 rounded-xl border p-2.5 text-xs ${isDark ? 'border-amber-400/40 bg-[#1a2230] text-amber-100' : 'border-[#8c6d46] bg-[#f7eed7] text-[#263e37]'}`}>
               <span className="font-bold">Promote pawn to:</span>
               {pendingPromotion.map(m => (
                 <button
@@ -1728,9 +1740,9 @@ export function WednesdayParlor({
           )}
 
           {/* Poem Scroll Card */}
-          <div className={`surface-locked-ink rounded-2xl border-2 border-amber-500/60 bg-[#fbf5e7] p-5 shadow-[0_16px_36px_rgba(0,0,0,0.45)] ring-1 ring-amber-300/30 text-[#1f2f28] ${poetryAmbience !== 'none' ? 'parlor-hearth-glow' : ''}`}>
-            <h4 className="font-serif text-base font-bold text-[#263e37]">{activePoem.title}</h4>
-            <div className="mb-3 text-xs font-medium text-[#7a5837]">
+          <div className={`rounded-2xl border-2 p-5 shadow-[0_16px_36px_rgba(0,0,0,0.45)] ring-1 ${isDark ? 'border-amber-400/35 bg-[#151d29] ring-amber-400/15 text-slate-100' : 'surface-locked-ink border-amber-500/60 bg-[#fbf5e7] ring-amber-300/30 text-[#1f2f28]'} ${poetryAmbience !== 'none' ? 'parlor-hearth-glow' : ''}`}>
+            <h4 className={`font-serif text-base font-bold ${isDark ? 'text-amber-100' : 'text-[#263e37]'}`}>{activePoem.title}</h4>
+            <div className={`mb-3 text-xs font-medium ${isDark ? 'text-amber-300/85' : 'text-[#7a5837]'}`}>
               {activePoem.author} ({activePoem.year})
             </div>
             <div className="space-y-3 font-serif text-[14px] leading-relaxed">
@@ -1800,7 +1812,9 @@ export function WednesdayParlor({
                               : picked
                                 ? 'border-rose-500 bg-rose-500/20 text-rose-700'
                                 : 'border-current/15 opacity-70'
-                            : 'border-[#8c6d46]/35 bg-white/80 text-[#263e37] hover:bg-white'
+                            : isDark
+                              ? 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
+                              : 'border-[#8c6d46]/35 bg-white/80 text-[#263e37] hover:bg-white'
                         }`}
                       >
                         {opt}
@@ -1820,7 +1834,9 @@ export function WednesdayParlor({
               {activePoem.choices.map((choice, idx) => {
                 const isSelected = poetryState.selectedChoice === idx;
                 const isCorrect = idx === activePoem.correctIndex;
-                let btnStyle = 'surface-locked-ink border-current/20 bg-white/90 text-[#1f2f28] hover:bg-white';
+                let btnStyle = isDark
+                  ? 'border-white/15 bg-[#1a2230] text-slate-100 hover:bg-[#243043]'
+                  : 'surface-locked-ink border-current/20 bg-white/90 text-[#1f2f28] hover:bg-white';
                 if (poetryState.selectedChoice !== null) {
                   if (isCorrect) btnStyle = 'border-[#45695a] bg-[#45695a] text-white';
                   else if (isSelected) btnStyle = 'border-[#9e3f32] bg-[#9e3f32]/15 text-[#7a291f]';
@@ -1847,7 +1863,7 @@ export function WednesdayParlor({
             </div>
 
             {poetryState.selectedChoice !== null && (
-              <div className="surface-locked-ink mt-2 rounded-xl border border-[#45695a]/30 bg-white/90 p-2.5 leading-relaxed text-[#1f2f28]">
+              <div className={`mt-2 rounded-xl border p-2.5 leading-relaxed ${isDark ? 'border-emerald-400/30 bg-[#12201b] text-slate-100' : 'surface-locked-ink border-[#45695a]/30 bg-white/90 text-[#1f2f28]'}`}>
                 <strong>{t('wednesdayReflection')}</strong> {activePoem.wednesdayCommentary}
               </div>
             )}

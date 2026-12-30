@@ -2063,7 +2063,7 @@ public class MainActivity extends Activity {
                 } else {
                     sendIntent.setType("text/plain");
                 }
-                startActivity(Intent.createChooser(sendIntent, title != null && !title.isEmpty() ? title : "Share from Pocket PDA"));
+                startActivity(Intent.createChooser(sendIntent, title != null && !title.isEmpty() ? title : "Share from PalmPDA"));
                 return true;
             } catch (Exception e) {
                 return false;

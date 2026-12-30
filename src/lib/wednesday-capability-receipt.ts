@@ -1,11 +1,11 @@
-// src/lib/wednesday-capability-receipt.ts — Mark VI: Colossal v6.1.6
+// src/lib/wednesday-capability-receipt.ts — PalmPDA Mark 8 v8.0.0
 // Built-In Database Capability Receipt for Offline Reference Modules & Local Desk
 
 export interface WednesdayCapabilityReceipt {
   readonly schemaVersion: '1.0.0';
   readonly receiptId: string;
-  readonly version: '6.1.6';
-  readonly codename: 'Mark VI: Colossal';
+  readonly version: '8.0.0';
+  readonly codename: 'PalmPDA — Mark 8';
   readonly stewardName: 'W.E.D.N.E.S.D.A.Y.';
   readonly acronymExpansion: string;
   readonly architecture: {
@@ -46,8 +46,8 @@ export function buildWednesdayCapabilityReceipt(): WednesdayCapabilityReceipt {
   return {
     schemaVersion: '1.0.0',
     receiptId: 'WED-MARK6-V615-CAPABILITY-RECEIPT',
-    version: '6.1.6',
-    codename: 'Mark VI: Colossal',
+    version: '8.0.0',
+    codename: 'PalmPDA — Mark 8',
     stewardName: 'W.E.D.N.E.S.D.A.Y.',
     acronymExpansion:
       'Wise, Empathetic, Diligent, Nurturing, Educational, Structured, Dependable, Analytical, Yielding',
@@ -176,9 +176,9 @@ export function formatCapabilityReceiptMarkdown(
 
 export const WED_MARK6_V615_CAPABILITY_RECEIPT = {
   receiptId: 'WED-MARK6-V615-CAPABILITY-RECEIPT',
-  version: '6.1.6',
-  androidVersionCode: 32,
-  codename: 'Mark VI: Colossal — The Grand Synthesis Seal',
+  version: '8.0.0',
+  androidVersionCode: 42,
+  codename: 'PalmPDA — Mark 8',
   reactLazyCount: 0,
   domainsSealed: [
     'DOMAIN_I_ALEXANDRIA_20_PILLARS',

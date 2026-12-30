@@ -255,7 +255,7 @@ export function MineHuntApp({ bestTimes, onWin }: MineHuntAppProps) {
 
       {status === 'won' && (
         <div className="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-center text-sm font-medium text-emerald-200">
-          Cleared in {seconds}s! Best saved to palm_data_v2.
+          Cleared in {seconds}s! Best time saved.
         </div>
       )}
       {status === 'lost' && (

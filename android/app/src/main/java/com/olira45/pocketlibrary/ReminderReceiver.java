@@ -20,7 +20,7 @@ import java.util.List;
 
 public class ReminderReceiver extends BroadcastReceiver {
     public static final String CHANNEL_ID = "pocket_pda_alerts";
-    public static final String CHANNEL_NAME = "Pocket PDA Reminders & Prayer Times";
+    public static final String CHANNEL_NAME = "PalmPDA Reminders & Prayer Times";
     public static final String LOCK_BAR_CHANNEL_ID = "pocket_pda_utility_bar";
     public static final String LOCK_BAR_CHANNEL_NAME = "PocketPDA Lock-Screen Utility Bar";
     public static final int LOCK_BAR_NOTIFICATION_ID = 77001;
@@ -74,7 +74,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
         );
-        ch.setDescription("Locked-screen tray alerts for Pocket PDA reminders, events, and prayer windows");
+        ch.setDescription("Locked-screen tray alerts for PalmPDA reminders, events, and prayer windows");
         ch.enableVibration(true);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
@@ -134,7 +134,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
             ensureNotificationChannel(context);
 
-            String version = "7.3.2";
+            String version = "8.0.0";
             String badge = "Ready";
             String todayLine = "";
             int taskCount = 0;
@@ -142,7 +142,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (activeJson != null && !activeJson.isEmpty()) {
                 try {
                     JSONObject obj = new JSONObject(activeJson);
-                    version = obj.optString("version", "7.3.2");
+                    version = obj.optString("version", "8.0.0");
                     badge = obj.optString("badge", "Ready");
                     todayLine = obj.optString("todayLine", obj.optString("body", ""));
                     taskCount = obj.optInt("taskCount", 0);
@@ -155,7 +155,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
 
             RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.lock_screen_utility_bar);
-            rv.setTextViewText(R.id.lock_bar_title, "Pocket PDA · v" + version);
+            rv.setTextViewText(R.id.lock_bar_title, "PalmPDA · v" + version);
             rv.setTextViewText(R.id.lock_bar_status, todayLine);
             rv.setOnClickPendingIntent(R.id.lock_btn_today, buildLockBarRouteIntent(context, "/?tab=today", 77101));
             rv.setOnClickPendingIntent(R.id.lock_btn_library, buildLockBarRouteIntent(context, "/?view=library", 77102));
@@ -168,7 +168,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                     : new Notification.Builder(context);
 
             builder.setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle("Pocket PDA · v" + version + " · " + badge)
+                    .setContentTitle("PalmPDA · v" + version + " · " + badge)
                     .setContentText(todayLine)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setCategory(Notification.CATEGORY_STATUS)
@@ -197,8 +197,8 @@ public class ReminderReceiver extends BroadcastReceiver {
         boolean isDaily = intent.getBooleanExtra("isDaily", "daily".equals(repeat));
         long triggerAt = intent.getLongExtra("triggerAt", System.currentTimeMillis());
 
-        if (title == null || title.isEmpty()) title = "Pocket PDA Reminder";
-        if (body == null || body.isEmpty()) body = "Tap to open Pocket PDA";
+        if (title == null || title.isEmpty()) title = "PalmPDA Reminder";
+        if (body == null || body.isEmpty()) body = "Tap to open PalmPDA";
         if (id == null || id.isEmpty()) id = String.valueOf(System.currentTimeMillis());
 
         int requestCode = intent.getIntExtra("requestCode", computeRequestCode(id));
@@ -315,8 +315,8 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (context == null) return;
         ensureNotificationChannel(context);
         String safeId = (id != null && !id.isEmpty()) ? id : ("alarm-" + requestCode);
-        String safeTitle = (title != null && !title.isEmpty()) ? title : "Pocket PDA Reminder";
-        String safeBody = (body != null && !body.isEmpty()) ? body : "Tap to open Pocket PDA";
+        String safeTitle = (title != null && !title.isEmpty()) ? title : "PalmPDA Reminder";
+        String safeBody = (body != null && !body.isEmpty()) ? body : "Tap to open PalmPDA";
         String safeRepeat = (repeat != null && !repeat.isEmpty()) ? repeat : (isDaily ? "daily" : "none");
 
         saveMirroredAlarm(context, requestCode, safeId, safeTitle, safeBody, triggerAtMillis, isDaily, safeRepeat);
@@ -452,8 +452,8 @@ public class ReminderReceiver extends BroadcastReceiver {
                 }
                 int requestCode = item.optInt("requestCode", -1);
                 String id = item.optString("id", "");
-                String title = item.optString("title", "Pocket PDA Reminder");
-                String body = item.optString("body", "Tap to open Pocket PDA");
+                String title = item.optString("title", "PalmPDA Reminder");
+                String body = item.optString("body", "Tap to open PalmPDA");
                 long triggerAtMillis = item.optLong("triggerAtMillis", 0L);
                 boolean isDaily = item.optBoolean("isDaily", false);
                 String repeat = item.optString("repeat", isDaily ? "daily" : "none");

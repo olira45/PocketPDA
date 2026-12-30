@@ -25,7 +25,7 @@
             android:paddingTop="2dp"
             android:paddingRight="7dp"
             android:paddingBottom="2dp"
-            android:text="Pocket PDA · v7.3.2"
+            android:text="PalmPDA · v8.0.0"
             android:textColor="#FEF3C7"
             android:textSize="10sp"
             android:textStyle="bold" />

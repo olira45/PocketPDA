@@ -80,6 +80,8 @@ import UniversalSuiteModal from '../components/UniversalSuiteModal';
 import UsageInsightsModal from '../components/UsageInsightsModal';
 import WeatherRoom, { CompactWeatherBubble } from '../components/WeatherRoom';
 import type { ParlorGameId } from '../components/WednesdayParlor';
+import { migrateLegacyPalmDataToPdaStore } from '../lib/palm-data-v2';
+import { universalHighScores } from '../lib/arcade-scores-v612';
 import {
   SIX_CLEAR_DOORS,
   WebOsShell,
@@ -314,6 +316,20 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
 
   useEffect(() => {
     void loadPDASnapshot().then(setMeridianSnap).catch(() => {});
+    const migrated = migrateLegacyPalmDataToPdaStore(
+      () => loadPdaStore() as never,
+      (next) => savePdaStore(next as never),
+      (diff, secs) => {
+        const key = `minehunt-${diff}`;
+        const prev = universalHighScores.getRecord('PARLOR', key);
+        if (!prev.fastestMovesOrTime || secs < prev.fastestMovesOrTime) {
+          universalHighScores.recordScore('PARLOR', key, Math.max(prev.highScore, 1), prev.bestStreak, secs);
+        }
+      }
+    );
+    if (migrated) {
+      setStore(loadPdaStore());
+    }
   }, []);
 
   const updateMeridianSnap = (updater: (prev: PDADataSnapshot) => PDADataSnapshot) => {
@@ -2276,6 +2292,21 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
         : 'max-w-6xl'
       : 'max-w-4xl';
 
+  const hasExclusiveOverlay =
+    showBible ||
+    showWeather ||
+    showLearningHub ||
+    showAlexandriaStudio ||
+    showAcademicStudio ||
+    showOfficeSuite ||
+    showStillnessStudio ||
+    showCalculator ||
+    dictWord !== null ||
+    showStudyHelper ||
+    showSettings ||
+    showUsage ||
+    showGlobalSearch;
+
   const currentActiveRoomId: UnifiedRoomId = showSettings
     ? 'settings'
     : showBible
@@ -3005,7 +3036,7 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
           </SpatialRoomShell>
         )}
 
-        {tab === 'today' && !activeUtilityRoom && (
+        {tab === 'today' && !activeUtilityRoom && !hasExclusiveOverlay && (
           <div className="space-y-4 pb-6">
             {/* Calm 4-column PalmPDA Launcher Grid over Pocket PDA's real engines */}
             <div data-testid="living-room-pocket-folders" className="space-y-2.5">

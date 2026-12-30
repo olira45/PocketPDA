@@ -466,7 +466,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                   <div className="text-[10px] font-black uppercase tracking-wider text-[#8c6d46]">
                     Book {activeBook.roman} · Folio Seal
                   </div>
-                  <h3 className="font-display text-base font-black text-[#263e37]">{seal.title}</h3>
+                  <h3 className="font-display text-base font-black text-[#263e37] dark:text-amber-100">{seal.title}</h3>
                 </div>
                 <button
                   type="button"
@@ -476,7 +476,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                   Core Tools
                 </button>
               </div>
-              <p className="mt-2 rounded-xl border border-[#8c6d46]/20 bg-white/75 p-3 text-xs leading-relaxed">
+              <p className="mt-2 rounded-xl border border-[#8c6d46]/20 bg-white/75 p-3 text-xs leading-relaxed dark:border-amber-400/20 dark:bg-black/30 dark:text-slate-100">
                 {seal.clue}
               </p>
               {solved ? (
@@ -490,7 +490,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
                     value={extInputs[seal.id] || ''}
                     onChange={e => setExtInputs(prev => ({ ...prev, [seal.id]: e.target.value }))}
                     placeholder="Enter decoded watchword..."
-                    className="min-w-0 flex-1 rounded-xl border border-[#8c6d46]/40 bg-white px-3 py-2 text-xs font-bold uppercase tracking-wider text-[#263e37]"
+                    className="min-w-0 flex-1 rounded-xl border border-[#8c6d46]/40 bg-white px-3 py-2 text-xs font-bold uppercase tracking-wider text-[#263e37] dark:border-amber-400/30 dark:bg-[#0f1622] dark:text-amber-100"
                   />
                   <button
                     type="button"
@@ -592,7 +592,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
             )}
           </div>
 
-          <p className="rounded-xl border border-[#8c6d46]/25 bg-white/75 p-3 text-xs leading-relaxed">
+          <p className="rounded-xl border border-[#8c6d46]/25 bg-white/75 p-3 text-xs leading-relaxed dark:border-amber-400/20 dark:bg-black/30 dark:text-slate-100">
             {activeTrial.archivistNote[folioLang]}
           </p>
 

@@ -2034,7 +2034,7 @@ test('Mark VI v6.1.3: Built-in Database Capability Receipt embeds in PdaStore an
   const { formatCapabilityReceiptMarkdown } = await import('../src/lib/wednesday-capability-receipt.ts');
   const store = loadPdaStore();
   assert.equal(store.capabilityReceipt?.receiptId, 'WED-MARK6-V615-CAPABILITY-RECEIPT');
-  assert.equal(store.capabilityReceipt?.version, '6.1.6');
+  assert.equal(store.capabilityReceipt?.version, '8.0.0');
   assert.equal(store.capabilityReceipt?.crossAgentHandshake.coordinator, 'NotebookLM');
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Alpha'));
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Air'));
@@ -2088,8 +2088,8 @@ test('Mark VI v6.1.5: The Grand Synthesis Seal (20 Alexandria Pillars, 8 Prayer 
   } = await import('../src/lib/auto-can-embedded-dossier.ts');
   const { WED_MARK6_V615_CAPABILITY_RECEIPT } = await import('../src/lib/wednesday-capability-receipt.ts');
 
-  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.version, '6.1.6');
-  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.androidVersionCode, 32);
+  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.version, '8.0.0');
+  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.androidVersionCode, 42);
   assert.equal(ALEXANDRIA_20_PILLARS_REGISTRY.length, 20);
   assert.equal(FLORILEGIUM_EIGHT_VIRTUES_VAULT.length, 8);
   assert.ok(calculateOfflineLunarEphemeris().phaseName.length > 0);

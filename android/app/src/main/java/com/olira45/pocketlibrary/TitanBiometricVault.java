@@ -199,7 +199,7 @@ public final class TitanBiometricVault {
 
             Executor executor = mainExecutor();
             BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
-                    .setTitle("Unlock Pocket PDA Vault")
+                    .setTitle("Unlock PalmPDA Vault")
                     .setSubtitle(strongBoxBacked ? "Titan M2 StrongBox Hardware Key" : "Hardware TEE Biometric Key")
                     .setNegativeButton("Use Passphrase", executor, (dialog, which) ->
                             cb.onResult(errJson("Switched to manual passphrase.", false)))
