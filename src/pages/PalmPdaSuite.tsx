@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Calculator,
   Calendar,
   CheckSquare,
+  Download,
   FileText,
   Gamepad2,
   Globe,
@@ -15,14 +17,29 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useLocation } from 'wouter';
+import { MineHuntApp } from '../components/palmpda/MineHuntApp';
+import { ScratchpadApp } from '../components/palmpda/ScratchpadApp';
+import { StillnessApp } from '../components/palmpda/StillnessApp';
+import {
+  exportPalmCalendarIcs,
+  loadPalmData,
+  savePalmSketch,
+  updateBestTime,
+  type PalmDataV2,
+  type PalmDifficulty,
+  type PalmSketch,
+} from '../lib/palm-data-v2';
+
+type InlineAppId = 'minehunt' | 'stillness' | 'scratchpad';
 
 interface SuiteApp {
   id: string;
   label: string;
   desc: string;
   color: string;
-  targetRoute: string;
   icon: LucideIcon;
+  inlineApp?: InlineAppId;
+  targetRoute?: string;
 }
 
 const SUITE_APPS: SuiteApp[] = [
@@ -31,30 +48,66 @@ const SUITE_APPS: SuiteApp[] = [
   { id: 'memopad', label: 'Memo Pad', desc: 'Lined notes & memos', color: '#b7791f', targetRoute: '/pda?tab=notes', icon: FileText },
   { id: 'addressbook', label: 'Contacts', desc: 'Address book', color: '#553c9a', targetRoute: '/pda?tab=contacts', icon: Users },
   { id: 'calc', label: 'Calc & Clock', desc: 'Scientific calc & timer', color: '#2c7a7b', targetRoute: '/pda?room=toolbox', icon: Calculator },
-  { id: 'scratchpad', label: 'Scratchpad', desc: 'Quick sketch canvas', color: '#c05621', targetRoute: '/pda?room=sketch', icon: PenTool },
-  { id: 'minehunt', label: 'MineHunt', desc: 'Classic puzzle game', color: '#c53030', targetRoute: '/pda', icon: Gamepad2 },
+  { id: 'scratchpad', label: 'Scratchpad', desc: 'Quick sketch canvas', color: '#c05621', inlineApp: 'scratchpad', icon: PenTool },
+  { id: 'minehunt', label: 'MineHunt', desc: 'Classic puzzle game', color: '#c53030', inlineApp: 'minehunt', icon: Gamepad2 },
   { id: 'games', label: 'Games Suite', desc: 'Chess, Battleship, Arcade', color: '#7b341e', targetRoute: '/pda', icon: Gamepad2 },
   { id: 'browser', label: 'Browser & Files', desc: 'Tabs & FileViewerPane', color: '#2b6cb0', targetRoute: '/pda?room=files', icon: Globe },
   { id: 'devotional', label: 'Devotional', desc: 'Stories & traditions', color: '#276749', targetRoute: '/library', icon: BookOpen },
-  { id: 'stillness', label: 'Stillness', desc: 'Focus & breathing studio', color: '#4a5568', targetRoute: '/pda?room=habits', icon: Wind },
+  { id: 'stillness', label: 'Stillness', desc: 'Focus & breathing studio', color: '#4a5568', inlineApp: 'stillness', icon: Wind },
 ];
 
 export default function PalmPdaSuite() {
   const [, setLocation] = useLocation();
+  const [activeApp, setActiveApp] = useState<InlineAppId | null>(null);
+  const [palmData, setPalmData] = useState<PalmDataV2>(() => loadPalmData());
+  const [notice, setNotice] = useState('');
+
+  const handleMineHuntWin = (difficulty: PalmDifficulty, seconds: number) => {
+    setPalmData(updateBestTime(difficulty, seconds));
+  };
+
+  const handleSaveSketch = (sketch: PalmSketch) => {
+    setPalmData(savePalmSketch(sketch));
+  };
+
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify(palmData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `palm-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice('Exported palm_data_v2 JSON backup.');
+  };
+
+  const handleExportIcs = () => {
+    const ics = exportPalmCalendarIcs(palmData.events);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'palm-calendar.ics';
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice(`Exported ${palmData.events.length} calendar event(s) as .ics.`);
+  };
+
+  const activeMeta = activeApp ? SUITE_APPS.find((a) => a.inlineApp === activeApp) : null;
 
   return (
     <div className="min-h-[100dvh] bg-[#141820] text-white">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#141820]/90 px-4 py-3 backdrop-blur-md">
         <button
           type="button"
-          onClick={() => setLocation('/')}
+          onClick={() => (activeApp ? setActiveApp(null) : setLocation('/'))}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/90 transition hover:bg-white/10"
         >
-          <ArrowLeft size={14} /> Pocket PDA
+          <ArrowLeft size={14} /> {activeApp ? 'Suite' : 'Pocket PDA'}
         </button>
         <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-300">
           <Sparkles size={13} />
-          <span>PalmPDA Suite</span>
+          <span>{activeMeta ? activeMeta.label : 'PalmPDA Suite'}</span>
         </div>
         <button
           type="button"
@@ -66,39 +119,81 @@ export default function PalmPdaSuite() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-white">PalmPDA Suite</h1>
-          <p className="mt-1 text-sm text-white/60">
-            PixiPalm classic apps &amp; design integrated inside your PocketPDA shell.
-          </p>
-        </div>
+        {activeApp === 'minehunt' && (
+          <MineHuntApp bestTimes={palmData.bestTimes} onWin={handleMineHuntWin} />
+        )}
+        {activeApp === 'stillness' && <StillnessApp />}
+        {activeApp === 'scratchpad' && (
+          <ScratchpadApp sketches={palmData.sketches} onSaveSketch={handleSaveSketch} />
+        )}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          {SUITE_APPS.map((app) => {
-            const Icon = app.icon;
-            return (
-              <button
-                key={app.id}
-                type="button"
-                onClick={() => setLocation(app.targetRoute)}
-                className="group flex flex-col items-start gap-3 rounded-2xl border border-white/10 bg-[#1f2530] p-4 text-left transition hover:border-emerald-400/50 hover:bg-[#252d3b]"
-              >
-                <div
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm"
-                  style={{ backgroundColor: app.color }}
+        {!activeApp && (
+          <>
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold tracking-tight text-white">PalmPDA Suite</h1>
+              <p className="mt-1 text-sm text-white/60">
+                PixiPalm classic apps &amp; design integrated inside your PocketPDA shell.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {SUITE_APPS.map((app) => {
+                const Icon = app.icon;
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => {
+                      if (app.inlineApp) {
+                        setActiveApp(app.inlineApp);
+                      } else if (app.targetRoute) {
+                        setLocation(app.targetRoute);
+                      }
+                    }}
+                    className="group flex flex-col items-start gap-3 rounded-2xl border border-white/10 bg-[#1f2530] p-4 text-left transition hover:border-emerald-400/50 hover:bg-[#252d3b]"
+                  >
+                    <div
+                      className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm"
+                      style={{ backgroundColor: app.color }}
+                    >
+                      <Icon size={22} />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-white group-hover:text-emerald-200">
+                        {app.label}
+                      </div>
+                      <div className="mt-0.5 text-xs text-white/55">{app.desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1f2530] px-4 py-3">
+              <div className="text-xs text-white/65">
+                <span className="font-mono text-emerald-300">palm_data_v2</span> · {palmData.sketches.length} sketch(es) ·{' '}
+                {palmData.events.length} event(s)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/85 hover:bg-white/10"
                 >
-                  <Icon size={22} />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold text-white group-hover:text-emerald-200">
-                    {app.label}
-                  </div>
-                  <div className="mt-0.5 text-xs text-white/55">{app.desc}</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  <Download size={12} /> Backup JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportIcs}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/85 hover:bg-white/10"
+                >
+                  <Calendar size={12} /> Export .ics
+                </button>
+              </div>
+            </div>
+            {notice && <p className="mt-2 text-center text-xs text-emerald-300">{notice}</p>}
+          </>
+        )}
 
         <footer className="mt-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 pt-6">
           <button
