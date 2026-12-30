@@ -460,7 +460,7 @@ export const PalmFolioTrilogy: React.FC<PalmFolioTrilogyProps> = ({
           if (!seal) return null;
           const solved = extendedSolved.includes(seal.id);
           return (
-            <div className="rounded-2xl border-2 border-[#8c6d46]/45 bg-[#faf3e3] p-4 text-[#2b2118] shadow-sm surface-locked-ink">
+            <div className="rounded-2xl border-2 border-[#8c6d46]/45 bg-[#faf3e3] p-4 text-[#2b2118] shadow-sm dark:border-amber-400/30 dark:bg-[#1a2230] dark:text-slate-100">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="text-[10px] font-black uppercase tracking-wider text-[#8c6d46]">

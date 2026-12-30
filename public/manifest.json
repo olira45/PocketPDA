@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Pocket PDA",
-  "short_name": "Pocket PDA",
+  "name": "PalmPDA",
+  "short_name": "PalmPDA",
   "description": "Private offline-ready PDA with Holy Bible, Learning Hub, Wednesday Companion, Library, Tasks, Calendar, Notes, Reminders, Contacts, Sheets, Slides, and ZIP Archiver.",
   "start_url": "/",
   "scope": "/",
@@ -11,8 +11,8 @@
     "standalone"
   ],
   "orientation": "any",
-  "background_color": "#f6f4ec",
-  "theme_color": "#45695a",
+  "background_color": "#070e18",
+  "theme_color": "#04070b",
   "categories": [
     "education",
     "productivity",

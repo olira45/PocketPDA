@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-pda-mark7-v7.3.4';
+const CACHE_NAME = 'palm-pda-v8.0.0';
 const SHARE_CACHE = 'pocket-pda-share-v1';
 const BOOKS_VAULT_CACHE = 'pocket-pda-books-vault-v1';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/version.json', '/icon-192.png', '/icon-512.png'];

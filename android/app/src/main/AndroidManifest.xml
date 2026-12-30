@@ -47,7 +47,7 @@
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
-        android:label="Pocket PDA"
+        android:label="PalmPDA"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -133,7 +133,7 @@
         <service
             android:name=".PocketExhibitionDreamService"
             android:exported="true"
-            android:label="Pocket PDA · Touchstone Exhibition"
+            android:label="PalmPDA · Touchstone Exhibition"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />

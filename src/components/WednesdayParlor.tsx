@@ -4,6 +4,9 @@ import MemoryPulse64 from './MemoryPulse64';
 import BattleshipGame from './BattleshipGame';
 import ClassicBoardGamesSuite from './ClassicBoardGamesSuite';
 import { StauntonVectorPiece64 } from './StauntonVectorPieces64';
+import { MineHuntApp } from './palmpda/MineHuntApp';
+import { loadPalmData, updateBestTime } from '../lib/palm-data-v2';
+import { useTheme } from '../lib/theme';
 
 const SESSION_POEMS_READ = new Set<string>();
 let lastRecordedChessWinSig = '';
@@ -86,6 +89,7 @@ export type ParlorGameId =
   | 'memory'
   | 'arcade'
   | 'classics'
+  | 'minehunt'
   | 'mancala'
   | 'connect4'
   | 'checkers'
@@ -221,6 +225,9 @@ export function WednesdayParlor({
   };
 
   const { t } = useI18n();
+  const { isDark } = useTheme();
+  const [launcherTab, setLauncherTab] = useState<'parlor' | 'arcade' | 'classic'>('parlor');
+  const [mineBestTimes, setMineBestTimes] = useState(() => loadPalmData().bestTimes);
   // --- Shared mount guard & cleanup ---
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -734,233 +741,332 @@ export function WednesdayParlor({
   if (activeGame === 'launcher') {
     const chessInProgress = chessBundle.game.moveHistorySan.length > 0;
     const wordsInProgress = wordState.playerWords.length > 0 || wordState.wednesdayWords.length > 0;
+    const lightCard = isDark
+      ? 'border-white/10 bg-[#1a2230] text-slate-100 hover:border-emerald-400/50 hover:bg-[#222d3f]'
+      : 'border-[#45695a]/25 bg-[#f7f3e8] text-[#1f2f28] hover:border-[#45695a] hover:bg-[#efe9d8]';
+    const cardHeading = isDark ? 'text-white' : 'text-[#263e37]';
+    const cardDesc = isDark ? 'text-slate-300' : 'text-[#45504a]';
+    const badgeCls = isDark
+      ? 'bg-emerald-500/20 text-emerald-200'
+      : 'bg-[#45695a]/15 text-[#263e37]';
+    const ctaCls = isDark ? 'text-emerald-300' : 'text-[#45695a]';
 
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-[#45695a]/25 bg-[#45695a]/10 px-3.5 py-3 text-xs leading-relaxed">
-          <div className="flex items-center gap-2 font-bold text-[#263e37]">
-            <Sparkles size={14} className="text-[#45695a]" />
+        <div
+          className={`rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${
+            isDark
+              ? 'border-emerald-400/25 bg-[#12201b] text-slate-100'
+              : 'border-[#45695a]/25 bg-[#45695a]/10 text-[#263e37]'
+          }`}
+        >
+          <div className={`flex items-center gap-2 font-bold ${isDark ? 'text-emerald-200' : 'text-[#263e37]'}`}>
+            <Sparkles size={14} className={isDark ? 'text-emerald-300' : 'text-[#45695a]'} />
             {t('parlorTitle')}
           </div>
-          <p className="mt-1 opacity-85">
+          <p className={`mt-1 ${isDark ? 'text-slate-300' : 'opacity-85'}`}>
             {t('parlorSubtitle')}
           </p>
         </div>
 
-        <Native64BitEngineStrip subsystem={kidMode ? 'KID PARLOR · 12 GAMES ACTIVE' : '12 BOARD & PARLOR GAMES'} lookupMs={12} ramMb={42.4} compact />
+        {/* Strict non-overlapping Parlor | Arcade | Classic tab bar */}
+        <div
+          role="tablist"
+          aria-label="Game categories"
+          className={`grid grid-cols-3 gap-1 rounded-2xl border p-1 ${
+            isDark ? 'border-white/10 bg-black/30' : 'border-[#dcd7c5] bg-[#efece2]'
+          }`}
+        >
+          {(
+            [
+              ['parlor', 'Parlor'],
+              ['arcade', 'Arcade'],
+              ['classic', 'Classic'],
+            ] as const
+          ).map(([tabId, label]) => (
+            <button
+              key={tabId}
+              type="button"
+              role="tab"
+              aria-selected={launcherTab === tabId}
+              onClick={() => setLauncherTab(tabId)}
+              className={`rounded-xl py-2 text-xs font-bold transition ${
+                launcherTab === tabId
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : isDark
+                    ? 'text-slate-300 hover:bg-white/10'
+                    : 'text-[#263e37] hover:bg-black/5'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {/* Classic Board Games Suite (5) + 1-Tap Direct Launchers */}
-          <div className="rounded-2xl border border-amber-500/35 bg-gradient-to-br from-[#23190f] via-[#2d2114] to-[#1a130b] p-4 text-amber-100 shadow-md sm:col-span-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-sm font-black tracking-wide text-amber-300">
-                  Classic Board Games Suite (5)
-                </div>
-                <p className="mt-0.5 text-xs text-amber-100/80">
-                  Authentic rules, deterministic CPU (Easy / Medium / Hard) &amp; 2-Player Pass &amp; Play. Jump into any board in 1 tap:
+        <Native64BitEngineStrip subsystem={kidMode ? 'KID PARLOR · GAMES ACTIVE' : launcherTab === 'parlor' ? 'PARLOR · 6 STRATEGY GAMES' : launcherTab === 'arcade' ? 'ARCADE · 25 ATARI CLASSICS' : 'CLASSIC · MINEHUNT & 5 BOARDS'} lookupMs={12} ramMb={42.4} compact />
+
+        {launcherTab === 'parlor' && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* Battleship 10x10 Naval Strategy */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('battleship')}
+              className="group flex flex-col justify-between rounded-2xl border border-sky-400/45 bg-gradient-to-br from-[#0b1524] via-[#102038] to-[#142a44] p-4 text-left text-slate-100 shadow-md transition hover:border-sky-300 sm:col-span-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/50 bg-sky-500/15 text-2xl">
+                  🚢
+                </span>
+                <span className="rounded-full border border-sky-400/45 bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
+                  Dual 10×10 (A1–J10) · 5 Ships
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className="text-sm font-black tracking-wide text-sky-200">Battleship Naval Command</div>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Full 10×10 fleet strategy vs. Wednesday with sonar pings, Carrier–Destroyer deployment, red/white pegs, and optional parity Coach.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => switchParlorView('classics')}
-                className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
-              >
-                Open Full Suite <ChevronRight size={13} />
-              </button>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {(
-                [
-                  { id: 'mancala', title: 'Mancala', sub: 'Kalah Seeds' },
-                  { id: 'connect4', title: 'Connect Four', sub: '7×6 Drop' },
-                  { id: 'checkers', title: 'Checkers', sub: '8×8 Draughts' },
-                  { id: 'reversi', title: 'Reversi', sub: 'Othello 8×8' },
-                  { id: 'tictactoe', title: 'Tic-Tac-Toe', sub: '3×3 & 4×4' },
-                ] as const
-              ).map(g => (
+              <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-sky-300">
+                Launch Fleet Grid <ChevronRight size={13} />
+              </div>
+            </button>
+
+            {/* Chess */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('chess')}
+              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition ${lightCard}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <ChessKingEmblem className="h-14 w-14 shrink-0" />
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeCls}`}>
+                  {chessInProgress ? `${t('moveLabel')} ${chessBundle.game.fullmove}` : t('readyLabel')} · 🏆 {chessBest.highScore}W
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className={`text-sm font-bold ${cardHeading}`}>{t('chessVsWednesday')}</div>
+                <p className={`mt-0.5 text-xs ${cardDesc}`}>{t('chessCardDesc')}</p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 text-[11px] font-semibold ${ctaCls}`}>
+                {t('openBoard')} <ChevronRight size={13} />
+              </div>
+            </button>
+
+            {/* Word Rack */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('words')}
+              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition ${lightCard}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <WordRackEmblem className="h-14 w-24 shrink-0" />
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeCls}`}>
+                  {wordsInProgress ? `${wordState.playerScore} pts` : t('tiles7Label')} · 🏆 {wordBest.highScore}
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className={`text-sm font-bold ${cardHeading}`}>{t('wordRackTitle')}</div>
+                <p className={`mt-0.5 text-xs ${cardDesc}`}>{t('wordRackCardDesc')}</p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 text-[11px] font-semibold ${ctaCls}`}>
+                {t('drawTiles')} <ChevronRight size={13} />
+              </div>
+            </button>
+
+            {/* Poetry Parlor */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('poetry')}
+              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition ${lightCard}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <PoetryScrollEmblem className="h-14 w-14 shrink-0" />
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeCls}`}>
+                  {t('classics24Label')} · 🏆 {poetryBest.highScore}/24
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className={`text-sm font-bold ${cardHeading}`}>{t('poetryParlorTitle')}</div>
+                <p className={`mt-0.5 text-xs ${cardDesc}`}>{t('poetryCardDesc')}</p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 text-[11px] font-semibold ${ctaCls}`}>
+                {t('enterParlor')} <ChevronRight size={13} />
+              </div>
+            </button>
+
+            {/* The Palm Folio */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('palm')}
+              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition ${lightCard}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <PalmFolioEmblem className="h-14 w-14 shrink-0" />
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeCls}`}>
+                  {Math.max(trilogySolvedCount, folioBest.highScore)}/21 {t('sealsLabel')} · 🏆
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className={`text-sm font-bold ${cardHeading}`}>The Palm Folio</div>
+                <p className={`mt-0.5 text-xs ${cardDesc}`}>{t('palmCardDesc')}</p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 text-[11px] font-semibold ${ctaCls}`}>
+                {t('openFolio')} <ChevronRight size={13} />
+              </div>
+            </button>
+
+            {/* Memory Pulse 64 */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('memory')}
+              className="group flex flex-col justify-between rounded-2xl border border-amber-500/45 bg-gradient-to-br from-[#0b101b] via-[#121826] to-[#1a1510] p-4 text-left text-zinc-100 shadow-md transition hover:border-amber-400 sm:col-span-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/50 bg-amber-500/15 text-xl">
+                  🎛️
+                </span>
+                <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                  🏆 BEST: {String(universalHighScores.getRecord('PARLOR', 'memory-pulse-64').highScore).padStart(2, '0')} · 4-PAD SYNTH
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className="text-sm font-black tracking-wide text-amber-200">Memory Pulse 64</div>
+                <p className="mt-0.5 text-xs text-zinc-300">
+                  4-color tactile hardware pattern memory (Emerald, Ruby, Amber, Sapphire) with acoustic tones, live step counter, and persistent high score.
+                </p>
+              </div>
+              <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                Play Pattern Memory <ChevronRight size={13} />
+              </div>
+            </button>
+          </div>
+        )}
+
+        {launcherTab === 'arcade' && (
+          <div className="grid grid-cols-1 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                sharedAudioBus64.unlock();
+                sharedAudioBus64.playTone(392, 0.08, 'triangle', 'PARLOR_ACOUSTIC');
+                switchParlorView('arcade');
+              }}
+              className={`group flex flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition ${lightCard}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3b2114] text-amber-300 shadow-inner">
+                  <Sparkles size={22} />
+                </span>
+                <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                  64-Bit · 25 Atari Classics
+                </span>
+              </div>
+              <div className="mt-3">
+                <div className={`text-base font-bold ${cardHeading}`}>64-Bit Atari Cabinet</div>
+                <p className={`mt-1 text-xs ${cardDesc}`}>
+                  All 25 upgraded 64-bit Atari classics with the 10-sided decagon stick, CRT scanlines, and isolated high scores.
+                </p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 text-[11px] font-bold ${ctaCls}`}>
+                Launch 64-Bit Cabinet <ChevronRight size={13} />
+              </div>
+            </button>
+          </div>
+        )}
+
+        {launcherTab === 'classic' && (
+          <div className="grid grid-cols-1 gap-3">
+            {/* MineHunt */}
+            <button
+              type="button"
+              onClick={() => switchParlorView('minehunt')}
+              className={`group flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition ${lightCard}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-600 text-xl text-white shadow-sm">
+                  ⚑
+                </span>
+                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${badgeCls}`}>
+                  Easy {mineBestTimes.easy !== null ? `${mineBestTimes.easy}s` : '—'} · Med {mineBestTimes.medium !== null ? `${mineBestTimes.medium}s` : '—'}
+                </span>
+              </div>
+              <div className="mt-2">
+                <div className={`text-sm font-bold ${cardHeading}`}>MineHunt</div>
+                <p className={`mt-0.5 text-xs ${cardDesc}`}>
+                  Classic palmtop mine sweeper with Easy, Medium, and Hard grids, flag mode, and saved best times.
+                </p>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1 text-[11px] font-bold ${ctaCls}`}>
+                Play MineHunt <ChevronRight size={13} />
+              </div>
+            </button>
+
+            {/* Classic Board Games Suite (5) */}
+            <div className="rounded-2xl border border-amber-500/35 bg-gradient-to-br from-[#23190f] via-[#2d2114] to-[#1a130b] p-4 text-amber-100 shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-black tracking-wide text-amber-300">
+                    Classic Board Games Suite (5)
+                  </div>
+                  <p className="mt-0.5 text-xs text-amber-100/80">
+                    Authentic rules, CPU (Easy / Medium / Hard) &amp; 2-Player Pass &amp; Play:
+                  </p>
+                </div>
                 <button
-                  key={g.id}
                   type="button"
-                  onClick={() => switchParlorView(g.id)}
-                  className="flex flex-col items-start justify-between rounded-xl border border-amber-400/30 bg-black/25 p-2.5 text-left transition hover:border-amber-300 hover:bg-amber-900/40"
+                  onClick={() => switchParlorView('classics')}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
                 >
-                  <span className="text-xs font-bold text-amber-200">{g.title}</span>
-                  <span className="mt-1 text-[10px] text-amber-100/75">{g.sub} →</span>
+                  Open Suite <ChevronRight size={13} />
                 </button>
-              ))}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {(
+                  [
+                    { id: 'mancala', title: 'Mancala', sub: 'Kalah Seeds' },
+                    { id: 'connect4', title: 'Connect Four', sub: '7×6 Drop' },
+                    { id: 'checkers', title: 'Checkers', sub: '8×8 Draughts' },
+                    { id: 'reversi', title: 'Reversi', sub: 'Othello 8×8' },
+                    { id: 'tictactoe', title: 'Tic-Tac-Toe', sub: '3×3 & 4×4' },
+                  ] as const
+                ).map(g => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => switchParlorView(g.id)}
+                    className="flex flex-col items-start justify-between rounded-xl border border-amber-400/30 bg-black/25 p-2.5 text-left transition hover:border-amber-300 hover:bg-amber-900/40"
+                  >
+                    <span className="text-xs font-bold text-amber-200">{g.title}</span>
+                    <span className="mt-1 text-[10px] text-amber-100/75">{g.sub} →</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          {/* Card 1: Battleship 10x10 Naval Strategy */}
-          <button
-            type="button"
-            onClick={() => switchParlorView('battleship')}
-            className="group flex flex-col justify-between rounded-2xl border border-sky-400/45 bg-gradient-to-br from-[#0b1524] via-[#102038] to-[#142a44] p-4 text-left text-slate-100 shadow-md transition hover:border-sky-300 sm:col-span-2"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/50 bg-sky-500/15 text-2xl">
-                🚢
-              </span>
-              <span className="rounded-full border border-sky-400/45 bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
-                Dual 10×10 (A1–J10) · 5 Ships
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-black tracking-wide text-sky-200">Battleship Naval Command</div>
-              <p className="mt-0.5 text-xs text-slate-300">
-                Full 10×10 fleet strategy vs. Wednesday with sonar pings, Carrier–Destroyer deployment, red/white pegs, and optional parity Coach.
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-sky-300">
-              Launch Fleet Grid <ChevronRight size={13} />
-            </div>
-          </button>
-
-          {/* Card 2: Chess */}
-          <button
-            type="button"
-            onClick={() => switchParlorView('chess')}
-            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#45695a]/25 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <ChessKingEmblem className="h-14 w-14 shrink-0" />
-              <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#263e37]">
-                {chessInProgress ? `${t('moveLabel')} ${chessBundle.game.fullmove}` : t('readyLabel')} · 🏆 {chessBest.highScore}W
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">{t('chessVsWednesday')}</div>
-              <p className="mt-0.5 text-xs text-[#45504a]">
-                {t('chessCardDesc')}
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
-              {t('openBoard')} <ChevronRight size={13} />
-            </div>
-          </button>
-
-          {/* Card 2: Word Rack */}
-          <button
-            type="button"
-            onClick={() => switchParlorView('words')}
-            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <WordRackEmblem className="h-14 w-24 shrink-0" />
-              <span className="rounded-full bg-[#8c6d46]/15 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {wordsInProgress ? `${wordState.playerScore} pts` : t('tiles7Label')} · 🏆 {wordBest.highScore}
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-bold text-[#1f2f28]">{t('wordRackTitle')}</div>
-              <p className="mt-0.5 text-xs text-[#45504a]">
-                {t('wordRackCardDesc')}
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7a5837]">
-              {t('drawTiles')} <ChevronRight size={13} />
-            </div>
-          </button>
-
-          {/* Card 3: Poetry Parlor */}
-          <button
-            type="button"
-            onClick={() => switchParlorView('poetry')}
-            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#45695a]/25 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#45695a] hover:bg-[#efe9d8]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <PoetryScrollEmblem className="h-14 w-14 shrink-0" />
-              <span className="rounded-full bg-[#45695a]/15 px-2 py-0.5 text-[10px] font-bold text-[#263e37]">
-                {t('classics24Label')} · 🏆 {poetryBest.highScore}/24
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-bold text-[#1f2f28]">{t('poetryParlorTitle')}</div>
-              <p className="mt-0.5 text-xs text-[#45504a]">
-                {t('poetryCardDesc')}
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#45695a]">
-              {t('enterParlor')} <ChevronRight size={13} />
-            </div>
-          </button>
-
-          {/* Card 4: The Palm Folio */}
-          <button
-            type="button"
-            onClick={() => switchParlorView('palm')}
-            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/30 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <PalmFolioEmblem className="h-14 w-14 shrink-0" />
-              <span className="rounded-full bg-[#b88635]/20 px-2 py-0.5 text-[10px] font-bold text-[#614726]">
-                {Math.max(trilogySolvedCount, folioBest.highScore)}/21 {t('sealsLabel')} · 🏆
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">The Palm Folio</div>
-              <p className="mt-0.5 text-xs text-[#45504a]">
-                {t('palmCardDesc')}
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7a5837]">
-              {t('openFolio')} <ChevronRight size={13} />
-            </div>
-          </button>
-          {/* Card 5: Memory Pulse 64 (4-Color Tactile Pattern Memory) */}
-          <button
-            type="button"
-            onClick={() => switchParlorView('memory')}
-            className="group flex flex-col justify-between rounded-2xl border border-amber-500/45 bg-gradient-to-br from-[#0b101b] via-[#121826] to-[#1a1510] p-4 text-left text-zinc-100 shadow-md transition hover:border-amber-400 sm:col-span-2"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/50 bg-amber-500/15 text-xl">
-                🎛️
-              </span>
-              <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-                🏆 BEST: {String(universalHighScores.getRecord('PARLOR', 'memory-pulse-64').highScore).padStart(2, '0')} · 4-PAD SYNTH
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-black tracking-wide text-amber-200">Memory Pulse 64</div>
-              <p className="mt-0.5 text-xs text-zinc-300">
-                4-color tactile hardware pattern memory (Emerald, Ruby, Amber, Sapphire) with acoustic tones, live step counter, and persistent high score.
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
-              Play Pattern Memory <ChevronRight size={13} />
-            </div>
-          </button>
-          {/* Card 6: 64-Bit Atari Classics (Adult Parlor Wing) */}
-          <button
-            type="button"
-            onClick={() => {
-              sharedAudioBus64.unlock();
-              sharedAudioBus64.playTone(392, 0.08, 'triangle', 'PARLOR_ACOUSTIC');
-              switchParlorView('arcade');
-            }}
-            className="surface-locked-ink text-[#1f2f28] group flex flex-col justify-between rounded-2xl border border-[#8c6d46]/40 bg-[#f7f3e8] p-4 text-left shadow-sm transition hover:border-[#8c6d46] hover:bg-[#efe9d8] sm:col-span-2"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3b2114] text-amber-300 shadow-inner">
-                <Sparkles size={22} />
-              </span>
-              <span className="rounded-full bg-[#b88635]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#614726]">
-                64-Bit · 25 Atari Classics
-              </span>
-            </div>
-            <div className="mt-2">
-              <div className="text-sm font-bold text-[#263e37]">64-Bit Atari Parlor Cabinet</div>
-              <p className="mt-0.5 text-xs text-[#45504a]">
-                All 25 upgraded 64-bit Atari classics with the 10-sided decagon stick, CRT scanlines, and Adult Parlor high-score isolation.
-              </p>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7a5837]">
-              Launch 64-Bit Cabinet <ChevronRight size={13} />
-            </div>
-          </button>
-        </div>
+        )}
       </div>
+    );
+  }
+
+  if (activeGame === 'minehunt') {
+    return (
+      <SpatialRoomShell
+        zIndexClass="z-50"
+        backLabel="Games"
+        breadcrumbs={['Home', 'Games', 'Classic', 'MineHunt']}
+        title="MineHunt"
+        subtitle="Classic palmtop puzzle · Easy, Medium & Hard"
+        onBack={() => switchParlorView('launcher')}
+      >
+        <MineHuntApp
+          bestTimes={mineBestTimes}
+          onWin={(diff, secs) => {
+            const next = updateBestTime(diff, secs);
+            setMineBestTimes(next.bestTimes);
+          }}
+        />
+      </SpatialRoomShell>
     );
   }
 

@@ -13,12 +13,10 @@ import {
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { ArrowLeft, BookOpen, RefreshCw } from 'lucide-react';
-import FloatingWednesdayBubble from './components/FloatingWednesdayBubble';
 import KidModeDesk from './components/KidModeDesk';
 import { loadPdaStore, saveEducationStage, savePdaStore, toLocalDateIso, type EducationStage } from './lib/pda-db';
 import { type Book } from './lib/library-db';
 import Pda from './pages/Pda';
-import PalmPdaSuite from './pages/PalmPdaSuite';
 import Reader from './pages/Reader';
 import { TvOsCockpit } from './components/TvOsCockpit';
 import { TouchstoneExhibitionView } from './components/TouchstoneExhibitionView';
@@ -135,7 +133,7 @@ function GlobalCompanionAndTracking() {
     };
   }, [location]);
 
-  return <FloatingWednesdayBubble />;
+  return null;
 }
 
 function NotFound() {
@@ -308,8 +306,8 @@ export default function App() {
             <Route path="/">{() => <Pda />}</Route>
             <Route path="/pocketpda">{() => <Pda />}</Route>
             <Route path="/pda">{() => <Pda />}</Route>
-            <Route path="/palmpda">{() => <PalmPdaSuite />}</Route>
-            <Route path="/pixipalm">{() => <PalmPdaSuite />}</Route>
+            <Route path="/palmpda">{() => <Pda />}</Route>
+            <Route path="/pixipalm">{() => <Pda />}</Route>
             <Route path="/meridian">{() => <Pda />}</Route>
             <Route path="/meridian/:view">{() => <Pda />}</Route>
             <Route path="/library">{() => <Pda initialRoom="library" />}</Route>

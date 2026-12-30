@@ -373,10 +373,10 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
   const bibleItem = snap.features.find(f => f.id === 'bible-tracker');
   assert.equal(bibleItem?.tested, true);
 
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark VI: Colossal');
+  assert.equal(APP_RELEASE_LABEL, 'PalmPDA — Mark 8');
   assert.equal(APP_VERSION, APP_VERSION);
   const report = formatSystemCheckReport(snap.capabilities, snap.features);
-  assert.match(report, new RegExp(`Pocket PDA — Mark VI: Colossal \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
+  assert.match(report, new RegExp(`PalmPDA — Mark 8 \\(v${APP_VERSION.replace(/\./g, "\\.")}\\)`));
   assert.match(report, /K-12 Students/);
   assert.match(report, /College Students & Professors/);
   assert.match(report, /Trade & Apprenticeship Learners/);
@@ -1934,9 +1934,9 @@ test('v4.1.0 Phase 3 Bootable SD-Card Pocket OS Blueprint & Kiosk Staging', () =
 });
 
 test('Batch 6 Owner Field Manual (EN/ES/FR), Stealth Scrub, Worker Trap Routing & v4.4.0 Seal', () => {
-  assert.equal(APP_VERSION, '6.1.5');
+  assert.equal(APP_VERSION, '8.0.0');
   const pkg = JSON.parse(_readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '6.1.5');
+  assert.equal(pkg.version, '8.0.0');
   const manualSrc = _readFileSync('src/components/FieldManualModal.tsx', 'utf8');
   assert.ok(manualSrc.includes("Owner's Field Manual"));
   assert.ok(manualSrc.includes('Manual de Campo'));
@@ -1985,8 +1985,8 @@ test('Mark 5.1.0: 4-way dominant snapping, Q*bert isometric & dual-wing score is
 });
 
 test('Mark 5.1.0 Seal: v5.1.0 version, private blueprints out of dist, and Mark V core modules', () => {
-  assert.equal(APP_VERSION, '6.1.5');
-  assert.equal(APP_RELEASE_LABEL, 'Pocket PDA — Mark VI: Colossal');
+  assert.equal(APP_VERSION, '8.0.0');
+  assert.equal(APP_RELEASE_LABEL, 'PalmPDA — Mark 8');
   const seal = _readFileSync('docs/MARK_V_5_1_SEAL.md', 'utf8');
   for (const k of ['Mark V', '5.1.0', 'engine-64bit.ts', 'DecagonAtariDeck.tsx', 'DiagnosticsOmnitrixRoom.tsx', 'SHIELD_TV_10FT', 'app-registry.ts']) {
     assert.ok(seal.includes(k), `MARK_V_5_1_SEAL.md missing ${k}`);
@@ -2034,7 +2034,7 @@ test('Mark VI v6.1.3: Built-in Database Capability Receipt embeds in PdaStore an
   const { formatCapabilityReceiptMarkdown } = await import('../src/lib/wednesday-capability-receipt.ts');
   const store = loadPdaStore();
   assert.equal(store.capabilityReceipt?.receiptId, 'WED-MARK6-V615-CAPABILITY-RECEIPT');
-  assert.equal(store.capabilityReceipt?.version, '6.1.5');
+  assert.equal(store.capabilityReceipt?.version, '6.1.6');
   assert.equal(store.capabilityReceipt?.crossAgentHandshake.coordinator, 'NotebookLM');
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Alpha'));
   assert.ok(store.capabilityReceipt?.crossAgentHandshake.collaborators.includes('Air'));
@@ -2060,7 +2060,7 @@ test('Mark VI v6.1.4: Dual Auto-Sensing Pixel 6 Dark-Glass HUD Widgets, 16-Bit F
     scratchText: '',
     updatedAt: 1,
   });
-  assert.equal(summary.badge, 'v6.1.5 · 64-Bit');
+  assert.equal(summary.badge, 'v8.0.0 · 64-Bit');
   assert.ok(summary.body.includes('25 Games'));
 
   const pocketWidgetJava = _readFileSync('android/app/src/main/java/com/olira45/pocketlibrary/PocketWidgetProvider.java', 'utf8');
@@ -2088,7 +2088,7 @@ test('Mark VI v6.1.5: The Grand Synthesis Seal (20 Alexandria Pillars, 8 Prayer 
   } = await import('../src/lib/auto-can-embedded-dossier.ts');
   const { WED_MARK6_V615_CAPABILITY_RECEIPT } = await import('../src/lib/wednesday-capability-receipt.ts');
 
-  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.version, '6.1.5');
+  assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.version, '6.1.6');
   assert.equal(WED_MARK6_V615_CAPABILITY_RECEIPT.androidVersionCode, 32);
   assert.equal(ALEXANDRIA_20_PILLARS_REGISTRY.length, 20);
   assert.equal(FLORILEGIUM_EIGHT_VIRTUES_VAULT.length, 8);

@@ -118,7 +118,7 @@ export function CalcClockApp() {
             timerDoneRef.current = true;
             if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
               try {
-                new Notification('Mark 8 PalmPDA Timer', { body: 'Timer finished.' });
+                new Notification('PalmPDA Timer', { body: 'Timer finished.' });
               } catch {
                 // ignore notification errors
               }

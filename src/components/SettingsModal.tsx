@@ -823,7 +823,7 @@ export default function SettingsModal({
           <div className="rounded-2xl border border-current/15 p-3.5">
             <p className="font-bold">Install on iPhone &amp; E-Reader Export</p>
             <p className={`mt-1 text-[11px] leading-relaxed ${subText}`}>
-              <strong>iPhone / iPad PWA:</strong> Open Pocket PDA in Safari &rarr; tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> for offline standalone launch, safe-area layout, and Files/iCloud Drive snapshot saving.
+              <strong>iPhone / iPad PWA:</strong> Open PalmPDA in Safari &rarr; tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> for offline standalone launch, safe-area layout, and Files/iCloud Drive snapshot saving.
               <br />
               <strong>E-Reader / Desktop Export:</strong> Export study briefs, flashcards, or full snapshots as <code>.pdf</code>, <code>.docx</code>, <code>.pptx</code>, <code>.txt</code>, or <code>.json</code> into your device Files or Drive folder for any e-reader.
             </p>

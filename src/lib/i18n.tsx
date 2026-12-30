@@ -234,7 +234,7 @@ const EN_STRINGS = {
   instructorPlaceholder: 'Instructor Name',
   slideTopicPlaceholder: 'Lecture Slide Topic',
   exportClassPack: 'Export Class Pack (.pocketpack.zip)',
-  settingsTitle: 'Pocket PDA Settings & Sync',
+  settingsTitle: 'Settings & Sync',
   settingsSubtitle: 'Theme, Wednesday, Memory Bank, Cross-Device Sync & Updates',
   themeModeLabel: 'Theme Mode (Automatic Day/Night)',
   themeAuto: 'Auto',

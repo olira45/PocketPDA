@@ -204,7 +204,7 @@ export function exportPalmCalendarIcs(events: PalmCalendarEvent[]): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Mark 8 PalmPDA//PixiPalm//EN',
+    'PRODID:-//PalmPDA//Calendar//EN',
     'CALSCALE:GREGORIAN',
   ];
   for (const ev of events) {

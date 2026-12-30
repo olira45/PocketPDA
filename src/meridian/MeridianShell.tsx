@@ -1540,16 +1540,6 @@ export default function App() {
         data={data}
         onNavigate={handleSpotlightNavigate}
       />
-
-      <button
-        type="button"
-        data-testid="button-exit-meridian"
-        onClick={() => setLocation('/')}
-        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-50 inline-flex items-center gap-1.5 rounded-full border border-slate-500/40 bg-slate-900/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur hover:bg-slate-800"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        PocketPDA
-      </button>
     </>
   );
 }

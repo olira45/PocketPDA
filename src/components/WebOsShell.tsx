@@ -386,10 +386,10 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
   const activeCard = openCards.find((c) => c.id === activeRoom);
   const activeRoomLabel =
     activeRoom === 'home'
-      ? 'Pocket PDA · Mark VII'
+      ? 'PalmPDA'
       : activeRoom === 'library'
         ? t('pocketLibrary')
-        : activeCard?.title || WEBOS_APP_CATALOG.find((a) => a.id === activeRoom)?.label || 'Pocket PDA';
+        : activeCard?.title || WEBOS_APP_CATALOG.find((a) => a.id === activeRoom)?.label || 'PalmPDA';
 
   const matchingApps = useMemo(() => {
     const q = justTypeQuery.trim().toLowerCase();
@@ -453,7 +453,14 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
       }`}
     >
       {/* 1. THIN BLACK PALM webOS TOP STATUS BAR */}
-      <header className="z-40 flex h-9 shrink-0 w-full items-center justify-between border-b border-white/10 bg-[#04070b]/95 px-3 text-[11px] font-semibold text-slate-100 backdrop-blur-md">
+      <header
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingLeft: 'max(env(safe-area-inset-left, 0px), 12px)',
+          paddingRight: 'max(env(safe-area-inset-right, 0px), 12px)',
+        }}
+        className="z-40 flex min-h-10 shrink-0 w-full items-center justify-between border-b border-white/10 bg-[#04070b]/95 text-[11px] font-semibold text-slate-100 backdrop-blur-md"
+      >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {activeRoom !== 'home' && (
             <button
@@ -526,7 +533,7 @@ export const WebOsShell: React.FC<WebOsShellProps> = ({
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-                  webOS System · Mark VII
+                  PalmPDA System
                 </p>
                 <p className="text-sm font-bold">
                   {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}

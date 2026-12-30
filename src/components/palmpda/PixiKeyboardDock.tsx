@@ -57,12 +57,12 @@ export function PixiKeyboardDock({ onClose }: PixiKeyboardDockProps) {
 
   return (
     <div
-      className="mx-auto w-full max-w-2xl rounded-t-3xl border border-b-0 border-white/15 bg-[#0c0f15] px-2.5 pb-3 pt-2.5 shadow-2xl"
+      className="mx-auto w-full max-w-2xl rounded-t-3xl border border-b-0 border-white/15 bg-[#0c0f15] px-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl"
       onMouseDown={(e) => e.preventDefault()}
     >
       <div className="mb-2 flex items-center justify-between px-2">
         <span className="text-[10px] font-semibold uppercase tracking-widest text-white/40">
-          PixiPalm Thumb Keyboard
+          PalmPDA Thumb Keyboard
         </span>
         <button
           type="button"

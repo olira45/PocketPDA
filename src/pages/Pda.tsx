@@ -2276,7 +2276,9 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
         : 'max-w-6xl'
       : 'max-w-4xl';
 
-  const currentActiveRoomId: UnifiedRoomId = showBible
+  const currentActiveRoomId: UnifiedRoomId = showSettings
+    ? 'settings'
+    : showBible
     ? 'bible'
     : showWeather
       ? 'weather'
@@ -3004,82 +3006,41 @@ export default function Pda({ initialRoom }: { initialRoom?: UnifiedRoomId } = {
         )}
 
         {tab === 'today' && !activeUtilityRoom && (
-          <div className="space-y-3.5 pb-6">
-            {/* 1. Pocket Folders — 6 Folder Doors with 1-Tap Visible Apps */}
-            <div data-testid="living-room-pocket-folders" className="space-y-2">
+          <div className="space-y-4 pb-6">
+            {/* Calm 4-column PalmPDA Launcher Grid over Pocket PDA's real engines */}
+            <div data-testid="living-room-pocket-folders" className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
-                <div className="flex items-center gap-1.5">
-                  <FolderOpen size={13} className="text-[#45695a] dark:text-[#8fd0b0]" />
-                  <span className={`text-[11px] font-extrabold uppercase tracking-wider ${subText}`}>
-                    Pocket Folders · 6 Doors
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  data-testid="toggle-pocket-folders"
-                  onClick={() => setPocketFoldersExpanded((v) => !v)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition ${cardCls}`}
-                >
-                  <span>{pocketFoldersExpanded ? 'Compact View' : 'Show All Apps'}</span>
-                  {pocketFoldersExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                </button>
+                <span className={`text-[11px] font-extrabold uppercase tracking-wider ${subText}`}>
+                  Applications
+                </span>
+                <span className={`text-[10px] font-semibold opacity-65 ${subText}`}>
+                  {WEBOS_APP_CATALOG.length} rooms
+                </span>
               </div>
 
               <div
                 data-testid="living-room-six-doors"
-                className={
-                  pocketFoldersExpanded
-                    ? 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
-                    : 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6'
-                }
+                className="grid grid-cols-4 gap-2 sm:grid-cols-4 md:grid-cols-6 sm:gap-3"
               >
-                {SIX_CLEAR_DOORS.map((door) => (
-                  <div
-                    key={door.id}
-                    className={`rounded-2xl border p-2.5 shadow-sm transition ${cardCls}`}
+                {WEBOS_APP_CATALOG.filter((app) => app.id !== 'home').map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    data-testid={`home-door-${app.id}`}
+                    onClick={() => launchUnifiedRoom(app.id)}
+                    className={`group flex flex-col items-center rounded-2xl border p-2.5 text-center transition hover:-translate-y-0.5 active:scale-95 ${
+                      isDark
+                        ? 'border-white/10 bg-white/[0.04] text-slate-100 hover:border-emerald-400/50 hover:bg-white/[0.09]'
+                        : 'border-[#dcd7c5] bg-[#fffdf7] text-[#223831] hover:border-[#45695a] hover:bg-[#eef2ec]'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      data-testid={`home-door-${door.id}`}
-                      onClick={() => launchUnifiedRoom(door.roomId)}
-                      className="flex w-full items-center gap-2 text-left"
-                    >
-                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-xl text-white shadow-sm ${door.accent}`}>
-                        <door.Icon size={14} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-extrabold leading-tight">{t(door.titleKey)}</span>
-                      </span>
-                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold opacity-65 ${isDark ? 'bg-white/10' : 'bg-black/5'}`}>
-                        {door.subRooms.length}
-                      </span>
-                    </button>
-
-                    {pocketFoldersExpanded && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {door.subRooms.map((chip) => {
-                          const appMeta = WEBOS_APP_CATALOG.find((a) => a.id === chip.roomId);
-                          const MiniIcon = appMeta?.Icon ?? door.Icon;
-                          return (
-                            <button
-                              key={chip.chipId}
-                              type="button"
-                              data-testid={`home-folder-app-${chip.chipId}`}
-                              onClick={() => handleSelectDoorChip(chip.chipId, chip.roomId)}
-                              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-[10px] font-bold transition ${
-                                isDark
-                                  ? 'border-white/12 bg-white/5 text-slate-200 hover:border-emerald-400/50 hover:bg-emerald-500/20'
-                                  : 'border-[#dcd7c5] bg-[#f8f6ef] text-[#223831] hover:border-[#45695a] hover:bg-[#e8eee9]'
-                              }`}
-                            >
-                              <MiniIcon size={10} className="shrink-0 text-[#45695a] dark:text-[#8fd0b0]" />
-                              <span>{chip.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white shadow-sm ${app.accent}`}>
+                      <app.Icon size={20} />
+                    </span>
+                    <span className="mt-1.5 line-clamp-1 text-[11px] font-semibold leading-tight">
+                      {app.label}
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
