@@ -17,7 +17,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useLocation } from 'wouter';
+import { CalcClockApp } from '../components/palmpda/CalcClockApp';
+import { DevotionalApp } from '../components/palmpda/DevotionalApp';
+import { MemoContactsApp } from '../components/palmpda/MemoContactsApp';
 import { MineHuntApp } from '../components/palmpda/MineHuntApp';
+import { PlannerApp } from '../components/palmpda/PlannerApp';
 import { ScratchpadApp } from '../components/palmpda/ScratchpadApp';
 import { StillnessApp } from '../components/palmpda/StillnessApp';
 import {
@@ -25,12 +29,26 @@ import {
   loadPalmData,
   savePalmSketch,
   updateBestTime,
+  updatePalmContacts,
+  updatePalmDevotional,
+  updatePalmEvents,
+  updatePalmMemos,
+  updatePalmTasks,
   type PalmDataV2,
   type PalmDifficulty,
   type PalmSketch,
 } from '../lib/palm-data-v2';
 
-type InlineAppId = 'minehunt' | 'stillness' | 'scratchpad';
+type InlineAppId =
+  | 'datebook'
+  | 'todo'
+  | 'memopad'
+  | 'addressbook'
+  | 'calc'
+  | 'scratchpad'
+  | 'minehunt'
+  | 'devotional'
+  | 'stillness';
 
 interface SuiteApp {
   id: string;
@@ -43,16 +61,16 @@ interface SuiteApp {
 }
 
 const SUITE_APPS: SuiteApp[] = [
-  { id: 'datebook', label: 'Date Book', desc: 'Calendar & schedule', color: '#2b6cb0', targetRoute: '/pda?tab=calendar', icon: Calendar },
-  { id: 'todo', label: 'To Do', desc: 'Tasks & priorities', color: '#2f855a', targetRoute: '/pda?tab=tasks', icon: CheckSquare },
-  { id: 'memopad', label: 'Memo Pad', desc: 'Lined notes & memos', color: '#b7791f', targetRoute: '/pda?tab=notes', icon: FileText },
-  { id: 'addressbook', label: 'Contacts', desc: 'Address book', color: '#553c9a', targetRoute: '/pda?tab=contacts', icon: Users },
-  { id: 'calc', label: 'Calc & Clock', desc: 'Scientific calc & timer', color: '#2c7a7b', targetRoute: '/pda?room=toolbox', icon: Calculator },
+  { id: 'datebook', label: 'Date Book', desc: 'Calendar & schedule', color: '#2b6cb0', inlineApp: 'datebook', icon: Calendar },
+  { id: 'todo', label: 'To Do', desc: 'Tasks & priorities', color: '#2f855a', inlineApp: 'todo', icon: CheckSquare },
+  { id: 'memopad', label: 'Memo Pad', desc: 'Lined notes & memos', color: '#b7791f', inlineApp: 'memopad', icon: FileText },
+  { id: 'addressbook', label: 'Contacts', desc: 'Address book', color: '#553c9a', inlineApp: 'addressbook', icon: Users },
+  { id: 'calc', label: 'Calc & Clock', desc: 'Calc, timer & stopwatch', color: '#2c7a7b', inlineApp: 'calc', icon: Calculator },
   { id: 'scratchpad', label: 'Scratchpad', desc: 'Quick sketch canvas', color: '#c05621', inlineApp: 'scratchpad', icon: PenTool },
   { id: 'minehunt', label: 'MineHunt', desc: 'Classic puzzle game', color: '#c53030', inlineApp: 'minehunt', icon: Gamepad2 },
   { id: 'games', label: 'Games Suite', desc: 'Chess, Battleship, Arcade', color: '#7b341e', targetRoute: '/pda', icon: Gamepad2 },
   { id: 'browser', label: 'Browser & Files', desc: 'Tabs & FileViewerPane', color: '#2b6cb0', targetRoute: '/pda?room=files', icon: Globe },
-  { id: 'devotional', label: 'Devotional', desc: 'Stories & traditions', color: '#276749', targetRoute: '/library', icon: BookOpen },
+  { id: 'devotional', label: 'Devotional', desc: 'Hours & reflections', color: '#276749', inlineApp: 'devotional', icon: BookOpen },
   { id: 'stillness', label: 'Stillness', desc: 'Focus & breathing studio', color: '#4a5568', inlineApp: 'stillness', icon: Wind },
 ];
 
@@ -119,8 +137,37 @@ export default function PalmPdaSuite() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-8">
+        {(activeApp === 'datebook' || activeApp === 'todo') && (
+          <PlannerApp
+            key={activeApp}
+            initialView={activeApp === 'todo' ? 'tasks' : 'events'}
+            events={palmData.events}
+            tasks={palmData.tasks}
+            onEventsChange={(events) => setPalmData(updatePalmEvents(events))}
+            onTasksChange={(tasks) => setPalmData(updatePalmTasks(tasks))}
+            onExportIcs={handleExportIcs}
+          />
+        )}
+        {(activeApp === 'memopad' || activeApp === 'addressbook') && (
+          <MemoContactsApp
+            key={activeApp}
+            initialView={activeApp === 'addressbook' ? 'contacts' : 'memos'}
+            memos={palmData.memos}
+            contacts={palmData.contacts}
+            onMemosChange={(memos) => setPalmData(updatePalmMemos(memos))}
+            onContactsChange={(contacts) => setPalmData(updatePalmContacts(contacts))}
+          />
+        )}
+        {activeApp === 'calc' && <CalcClockApp />}
         {activeApp === 'minehunt' && (
           <MineHuntApp bestTimes={palmData.bestTimes} onWin={handleMineHuntWin} />
+        )}
+        {activeApp === 'devotional' && (
+          <DevotionalApp
+            devotional={palmData.devotional}
+            onChange={(devotional) => setPalmData(updatePalmDevotional(devotional))}
+            onOpenLibrary={() => setLocation('/library')}
+          />
         )}
         {activeApp === 'stillness' && <StillnessApp />}
         {activeApp === 'scratchpad' && (
@@ -171,8 +218,8 @@ export default function PalmPdaSuite() {
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1f2530] px-4 py-3">
               <div className="text-xs text-white/65">
-                <span className="font-mono text-emerald-300">palm_data_v2</span> · {palmData.sketches.length} sketch(es) ·{' '}
-                {palmData.events.length} event(s)
+                <span className="font-mono text-emerald-300">palm_data_v2</span> · {palmData.events.length} event(s) ·{' '}
+                {palmData.tasks.length} task(s) · {palmData.memos.length} memo(s) · {palmData.sketches.length} sketch(es)
               </div>
               <div className="flex flex-wrap gap-2">
                 <button

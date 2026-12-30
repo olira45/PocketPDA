@@ -157,6 +157,41 @@ export function savePalmSketch(sketch: PalmSketch): PalmDataV2 {
   return current;
 }
 
+export function updatePalmEvents(events: PalmCalendarEvent[]): PalmDataV2 {
+  const current = loadPalmData();
+  current.events = events;
+  savePalmData(current);
+  return current;
+}
+
+export function updatePalmTasks(tasks: PalmDataV2['tasks']): PalmDataV2 {
+  const current = loadPalmData();
+  current.tasks = tasks;
+  savePalmData(current);
+  return current;
+}
+
+export function updatePalmMemos(memos: PalmDataV2['memos']): PalmDataV2 {
+  const current = loadPalmData();
+  current.memos = memos;
+  savePalmData(current);
+  return current;
+}
+
+export function updatePalmContacts(contacts: PalmDataV2['contacts']): PalmDataV2 {
+  const current = loadPalmData();
+  current.contacts = contacts;
+  savePalmData(current);
+  return current;
+}
+
+export function updatePalmDevotional(devotional: PalmDataV2['devotional']): PalmDataV2 {
+  const current = loadPalmData();
+  current.devotional = devotional;
+  savePalmData(current);
+  return current;
+}
+
 export function exportPalmCalendarIcs(events: PalmCalendarEvent[]): string {
   const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
   const lines = [
