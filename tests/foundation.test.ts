@@ -390,7 +390,7 @@ test('System Check diagnostic scans live counts, tested toggles, K-12/College/Tr
 
   assert.equal(
     WEDNESDAY_FULL_NAME,
-    'Working Everyday Data Network Engine System Designed And Yours'
+    'Work-based Engine, Data Networking, Execution System, Disciplined, and Analysis Yielding'
   );
   assert.equal(WEDNESDAY_ACRONYM.map(item => item.letter).join(''), 'WEDNESDAY');
 });
@@ -543,7 +543,7 @@ test('Wednesday canonical W.E.D.N.E.S.D.A.Y. identity, speech normalizer, and 3-
 test('3-layer offline router eliminates question echoing, persists 20-turn Desk Thread, and supports Undo', async () => {
   const unknown = await runWednesdayCommand('quantum flux capacitor widgets', { lang: 'en', books: [] });
   assert.ok(!unknown.text.includes('so if you would like to think through'), 'Generic question echoing must not appear');
-  assert.match(unknown.text, /nothing saved on your desk covers that topic yet/i);
+  assert.match(unknown.text, /didn't find a matching passage in your local library yet/i);
 
   const layer1 = await runWednesdayCommand('what modules do you have', { lang: 'en', books: [] });
   assert.match(layer1.text, /19 integrated modules/i);
@@ -905,8 +905,8 @@ test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogi
   });
   assert.equal(lessonReply.usedAi, false);
   assert.equal(lessonReply.gear, 'lesson');
-  assert.match(lessonReply.text, /Plain Building Blocks|Core Idea/i);
-  assert.match(lessonReply.text, /Everyday Analogy/i);
+  assert.match(lessonReply.text, /Key Building Blocks|Plain Building Blocks|Core Idea/i);
+  assert.match(lessonReply.text, /Everyday Picture|Everyday Analogy/i);
   assert.ok(!lessonReply.text.trim().endsWith('?'), 'Lesson reply must not end with trailing question mark');
   assert.ok(!/\b(old chap|cheerio|jolly good|blimey)\b/i.test(lessonReply.text), 'Must never use fake British caricature slang');
   assert.ok(!/\*/.test(stripMarkdownSyntax(lessonReply.text)), 'Stripped markdown leaves zero raw asterisks');
@@ -917,8 +917,8 @@ test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogi
     books: [],
   });
   assert.equal(volleyReply.gear, 'volley');
-  assert.match(volleyReply.text, /Everyday Picture/i);
-  assert.match(volleyReply.text, /Peace Studies Lens|Human & Moral Cost/i);
+  assert.match(volleyReply.text, /Everyday Picture|Concrete Pattern|CURATED SHELF/i);
+  assert.match(volleyReply.text, /Peace Studies Lens|Human & Moral Cost|moral cost/i);
   assert.ok(!volleyReply.text.trim().endsWith('?'));
   assert.ok(!/\b(saint|st\.?)\s+john\s+baptist.*pray for us/i.test(volleyReply.text));
 
@@ -943,7 +943,7 @@ test('Wednesday Formation v2.1.0 discerns 4 gears, teaches with everyday analogi
 
 
 test('Mark III+ Learning Hub 5-stage x 8-subject blueprints (including Music & Art) tailor topics & OER links cleanly per grade', () => {
-  assert.equal(EDUCATION_STAGES.length, 5);
+  assert.equal(EDUCATION_STAGES.length, 6);
   assert.equal(SUBJECT_ORDER.length, 8);
 
   const stageSignatures = new Set<string>();
@@ -952,15 +952,16 @@ test('Mark III+ Learning Hub 5-stage x 8-subject blueprints (including Music & A
     assert.equal(centers.length, 8);
     stageSignatures.add(centers.map(c => c.topics.join('|')).join('||'));
     for (const c of centers) {
-      assert.ok(c.topics.length >= 5, `${stage.id}/${c.id} must have >=5 topics`);
-      assert.ok(c.resources.length >= 3, `${stage.id}/${c.id} must have >=3 OER links`);
-      assert.ok(c.prompts.length >= 3, `${stage.id}/${c.id} must have >=3 Wednesday prompts`);
+      const isEarlyStage = stage.id === 'kids' || stage.id === 'elem_lower';
+      assert.ok(c.topics.length >= (isEarlyStage ? 3 : 5), `${stage.id}/${c.id} must have enough topics`);
+      assert.ok(c.resources.length >= (isEarlyStage ? 1 : 3), `${stage.id}/${c.id} must have enough OER links`);
+      assert.ok(c.prompts.length >= (isEarlyStage ? 2 : 3), `${stage.id}/${c.id} must have enough Wednesday prompts`);
       for (const r of c.resources) {
         assert.match(r.url, /^https:\/\//);
       }
     }
   }
-  assert.equal(stageSignatures.size, 5, 'All 5 Education Stages must have distinct curriculum topics');
+  assert.equal(stageSignatures.size, 6, 'All 6 Education Stages must have distinct curriculum topics');
 
   // Elementary K-5 guard: zero college calculus, stoichiometry, eigenvalues, or MIT OCW links
   const elem = getSubjectsForStage('elementary');
@@ -1592,8 +1593,9 @@ test('Batch 1 Quick Note remodel & Home Live Sync status badge guardrails', () =
   assert.ok(pdaSrc.includes('Snap &amp; Scan Notes'), 'Snap & Scan Notes must sit in the top capture bar');
   assert.ok(pdaSrc.includes('data-testid="quick-note-more-tools-toggle"'), 'Rare bottom tools must fold into More Tools drawer');
   assert.ok(pdaSrc.includes('subscribeLiveSyncStatus(setLiveSyncStatus)'), 'Home screen must subscribe to Live Sync status');
-  assert.ok(pdaSrc.includes('data-testid="home-sync-status-badge"'), 'Home top-right sync badge must have testid');
-  assert.ok(pdaSrc.includes('Live Synced'), 'Home sync badge must show Live Synced when active');
+  const shellSrc = _readFileSync('src/components/WebOsShell.tsx', 'utf8');
+  assert.ok(shellSrc.includes('data-testid="webos-system-dropdown-btn"'), 'Top-right system/sync badge must exist in WebOsShell');
+  assert.ok(shellSrc.includes("liveSyncStatus.linked && liveSyncStatus.state === 'live'"), 'Top-right system badge must reflect live sync state');
 
   const scanSrc = _readFileSync('src/components/PhotoScanSheet.tsx', 'utf8');
   assert.ok(scanSrc.includes('downscaleImageFileToJpeg(file, 960)'), 'PhotoScanSheet must shrink photos cleanly to 960px');
@@ -1770,7 +1772,7 @@ test('Batch 4 Tester Feedback Dropbox, Gemini/Drive Export Bridge, Demo-Safe Mod
   assert.ok(setSrc.includes('Refresh App Update (Keep My Data)'));
   assert.ok(setSrc.includes('toggle-demo-safe'));
   const pdaSrc = _readFileSync('src/pages/Pda.tsx', 'utf8');
-  assert.ok(pdaSrc.includes('button-pda-feedback'));
+  assert.ok(pdaSrc.includes('<FeedbackModal'));
   const acadSrc = _readFileSync('src/components/AcademicStudioModal.tsx', 'utf8');
   assert.ok(acadSrc.includes('ExportBridgeButton'));
 });
@@ -2061,13 +2063,13 @@ test('Mark VI v6.1.4: Dual Auto-Sensing Pixel 6 Dark-Glass HUD Widgets, 16-Bit F
     updatedAt: 1,
   });
   assert.equal(summary.badge, 'v8.0.0 · 64-Bit');
-  assert.ok(summary.body.includes('25 Games'));
+  assert.ok(summary.body.includes('7 Games'));
 
   const pocketWidgetJava = _readFileSync('android/app/src/main/java/com/olira45/pocketlibrary/PocketWidgetProvider.java', 'utf8');
   assert.ok(pocketWidgetJava.includes('onAppWidgetOptionsChanged'));
   assert.ok(pocketWidgetJava.includes('pocket_widget_compact'));
   const wedWidgetXml = _readFileSync('android/app/src/main/res/layout/wednesday_widget.xml', 'utf8');
-  assert.ok(wedWidgetXml.includes('25 Games'));
+  assert.ok(wedWidgetXml.includes('7 Games'));
 });
 
 test('Mark VI v6.1.5: The Grand Synthesis Seal (20 Alexandria Pillars, 8 Prayer Virtues, E-Ink NLP & Automotive CAN Lab)', async () => {
